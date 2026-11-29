@@ -19,6 +19,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - run: npm run assets:check
       - run: npm test
       - run: npm run typecheck
       - run: npm run lan:release

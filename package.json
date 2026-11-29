@@ -31,7 +31,8 @@
     "test:hosted-phase-local": "node src/test/e2e/hosted-phase.smoke.mjs",
     "test:touch-browser": "node src/test/e2e/touch-drag.smoke.mjs",
     "test:rulebook-browser": "node src/test/e2e/rulebook.smoke.mjs",
-    "assets:optimize": "node scripts/optimize-assets.mjs"
+    "assets:optimize": "node scripts/optimize-assets.mjs",
+    "assets:check": "node scripts/optimize-assets.mjs --check"
   },
   "dependencies": {
     "@fontsource/cinzel": "5.3.0",
