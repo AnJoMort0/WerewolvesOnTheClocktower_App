@@ -10,6 +10,7 @@ const actions = {
 
 export const en: Translation = {
   roleLabels: {
+    t08: "Harlot", t09: "Archangel",
     t07: "Gangster",
     t01: "Lawyer", t02: "Gambler", t03: "Gunslinger", t04: "Devil's Advocate", t05: "Bone Collector", t06: "Bureaucrat",
     e01: "Werewolf",
@@ -78,6 +79,7 @@ export const en: Translation = {
     firstNight: [
       { text: "There will be no deaths tonight." },
       { text: "The {Gambler} wakes up, points at a group of players, and discreetly asks the Narrator whether one of them has a specific character.", requires: ["t02"], phoneMode: PHONE_MODE.GAMBLER_GUESS },
+      { text: "The {Harlot} wakes up and may choose a player. If their alignment changes, the Narrator wakes them up to tell them.", requires: ["t08"], phoneMode: PHONE_MODE.HARLOT_CONVERT },
       { text: "{Cupid} wakes up and chooses two players who will become Lovers. {Cupid} goes back to sleep, and the Lovers are now touched so they can wake up and get to know each other. If one Lover dies, the other commits suicide. The goal of the Lovers and {Cupid} is for the Lovers to be the last survivors. The game continues for as long as both Lovers are alive.", requires: ["s01"], phoneMode: PHONE_MODE.CUPID_PAIR },
       { text: "{Evil Cupid} wakes up and chooses two players who will become Enemies. {Evil Cupid} goes back to sleep, and the Enemies are touched so they can wake up and get to know each other. If one Enemy manages to have the other condemned to execution, the first gains immunity from the next assassination attempt.", requires: ["m05"], phoneMode: PHONE_MODE.EVIL_CUPID_PAIR },
       { text: "The {Sisters} wake up to see each other.", requires: ["l03"] },
@@ -104,6 +106,7 @@ export const en: Translation = {
     ],
     normalNight: [
       { text: "The {Gambler} wakes up, points at a group of players, and discreetly asks the Narrator whether one of them has a specific character.", requires: ["t02"], phoneMode: PHONE_MODE.GAMBLER_GUESS },
+      { text: "The {Harlot} wakes up and may choose a player. If their alignment changes, the Narrator wakes them up to tell them.", requires: ["t08"], phoneMode: PHONE_MODE.HARLOT_CONVERT },
       { text: "The {Spider Tamer} wakes up and chooses a new player on whom to weave a web.", requires: ["v23"], conditionKey: "spiderWebbedDied", phoneMode: PHONE_MODE.SPIDER_TAMER_WEB },
       { text: "({Little Red Riding Hood} was executed) The {Hunter} wakes up furious and chooses whom to assassinate.", requires: ["v08"], conditionKey: "redHoodExecuted", phoneMode: PHONE_MODE.HUNTER_ASSASSINATION },
       { text: "(The {Hunter} died) The {Hunter}'s Ghost wakes up and chooses whom to assassinate.", requires: ["v08"], conditionKey: "hunterDied", phoneMode: PHONE_MODE.HUNTER_ASSASSINATION },
@@ -208,6 +211,7 @@ export const en: Translation = {
     },
     // GM phone controls and player night action screens.
     phoneActions: {
+      alignmentChanged: "Alignment changed.", alignmentUnchanged: "Alignment stayed the same.",
       colossusInstructions: "Assassinate",
       huntVotes: "Live hunt votes",
       hunt: "Group hunt",
@@ -393,6 +397,7 @@ export const en: Translation = {
       immunity_onetime: "One-Time Immunity",
       lover: "Lover",
       immunity_cupid: "Cupid Immunity",
+      villager_aligned: "Villager",
       evil_being: "Evil Being",
       vote_revoked: "Vote Stolen",
       adoptive_dad: "Adoptive Parent",

@@ -12,10 +12,11 @@ const BONE_COLLECTOR_COPY_KEY = "boneCollectorCopy";
 const PROPHECY_UNTIL_KEY = "prophecyUntil";
 const KNOWN_WEREWOLVES_KEY = "knownWerewolves";
 
-export const OBJECTIVE_EFFECT_IDS = ["lover", "evil_being", "werewolf_turned"] as const;
+export const OBJECTIVE_EFFECT_IDS = ["lover", "evil_being", "werewolf_turned", "villager_aligned"] as const;
 export type ObjectiveEffectId = typeof OBJECTIVE_EFFECT_IDS[number];
 
 export type PlayerCharacterMetadata = {
+  advancedEnabled?: boolean;
   ownerRole: RoleId | null;
   ownerPlayerId: string | null;
   objectiveRole: RoleId | null;
@@ -44,6 +45,7 @@ export function parsePlayerCharacterMetadata(character: string | null | undefine
   if (!character?.includes(METADATA_SEPARATOR)) return metadata;
   const rawMetadata = character.slice(character.indexOf(METADATA_SEPARATOR) + 1);
   const params = new URLSearchParams(rawMetadata);
+  if (params.has("advanced")) metadata.advancedEnabled = params.get("advanced") === "1";
   const ownerRole = params.get(OWNER_ROLE_KEY) as RoleId | null;
   if (ownerRole && ROLES[ownerRole]) metadata.ownerRole = ownerRole;
   metadata.ownerPlayerId = params.get(OWNER_PLAYER_KEY);
@@ -72,6 +74,7 @@ export function encodePlayerCharacterMetadata(
   metadata: Partial<PlayerCharacterMetadata>,
 ): string {
   const params = new URLSearchParams();
+  if (metadata.advancedEnabled) params.set("advanced", "1");
   if (metadata.ownerRole) params.set(OWNER_ROLE_KEY, metadata.ownerRole);
   if (metadata.ownerPlayerId) params.set(OWNER_PLAYER_KEY, metadata.ownerPlayerId);
   if (metadata.objectiveRole) params.set(OBJECTIVE_ROLE_KEY, metadata.objectiveRole);

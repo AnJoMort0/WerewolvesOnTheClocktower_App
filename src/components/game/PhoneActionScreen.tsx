@@ -183,6 +183,8 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
         <strong className="font-display text-lg text-foreground">{
           viewingCurseNotice
             ? text.cursedNotice
+            : session.mode === PHONE_MODE.HARLOT_CONVERT
+            ? text[session.alignmentChanged ? "alignmentChanged" : "alignmentUnchanged"]
             : completedText
         }</strong>
       </div> : usesVictimList ? <div className="grid gap-2" data-testid="hunt-victim-list">

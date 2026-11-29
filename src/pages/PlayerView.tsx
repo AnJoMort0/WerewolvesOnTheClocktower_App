@@ -1,3 +1,4 @@
+import { RoleSelector } from "@/components/game/RoleSelector";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -131,7 +132,7 @@ const PlayerView = () => {
   const [resurrectionSubmitting, setResurrectionSubmitting] = useState(false);
   const [webMode, setWebMode] = useState(false);
   const getMirroredRequestId = usePlayerActionMirror(player?.room_id, playerId,
-    roomStatus === "playing" ? assassinationMode ? "v10-assassinate" : resurrectionMode ? "v18-resurrect" : webMode ? "v23-web" : null : null,
+    roomStatus === "playing" ? assassinationMode ? "v10-assassinate" : resurrectionMode ? player?.character?.startsWith("t09") ? "t09-resurrect" : "v18-resurrect" : webMode ? "v23-web" : null : null,
     () => { setAssassinationMode(false); setResurrectionMode(false); setWebMode(false); });
   const [webTargetId, setWebTargetId] = useState<string | null>(null);
   const [webSubmitting, setWebSubmitting] = useState(false);
@@ -697,11 +698,13 @@ const PlayerView = () => {
   const objectiveIndicators = (() => {
     const indicators: Array<{ id: string; image: string; label: string }> = [];
     for (const effect of characterMetadata.objectiveEffects) {
-      if (effect === "lover") {
+      if (effect === "villager_aligned") {
+        indicators.push({ id: effect, image: villagerIcon, label: t("objectiveVillage", language) });
+      } else if (effect === "lover") {
         indicators.push({ id: effect, image: loverIcon, label: t("objectiveLovers", language) });
-      } else if (effect === "evil_being") {
+      } else if (effect === "evil_being" && !characterMetadata.objectiveEffects.includes("villager_aligned")) {
         indicators.push({ id: effect, image: evilBeingIcon, label: t("objectiveEvilBeing", language) });
-      } else if (effect === "werewolf_turned") {
+      } else if (effect === "werewolf_turned" && !characterMetadata.objectiveEffects.includes("villager_aligned")) {
         indicators.push({ id: effect, image: werewolfIcon, label: t("objectiveWerewolf", language) });
       }
     }
@@ -742,7 +745,8 @@ const PlayerView = () => {
   );
   const currentRoomId = player?.room_id ?? null;
   const isParanoidPower = copiedActionRole === "v10";
-  const isAngelPower = copiedActionRole === "v18";
+  const isArchangelPower = copiedActionRole === "t09";
+  const isAngelPower = copiedActionRole === "v18" || isArchangelPower;
   const isSpiderPower = copiedActionRole === "v23";
   const v10HasUnlimitedUses = parsedCharacter.baseRole === "a03" && copiedActionRole === "v10";
   const v18HasUnlimitedUses = parsedCharacter.baseRole === "a03" && copiedActionRole === "v18";
@@ -751,7 +755,7 @@ const PlayerView = () => {
     request.kind === kind && request.actorPlayerId === playerId
   )), [playerActionState.requests, playerId]);
   const pendingV10Request = hasPendingAction("v10-assassinate");
-  const pendingV18Request = hasPendingAction("v18-resurrect");
+  const pendingV18Request = hasPendingAction(isArchangelPower ? "t09-resurrect" : "v18-resurrect");
   const pendingV23Request = hasPendingAction("v23-web");
   const pendingT05Request = hasPendingAction("t05-copy");
   const hasActualPendingPlayerAction = pendingV10Request || pendingV18Request || pendingV23Request || pendingT05Request;
@@ -759,7 +763,7 @@ const PlayerView = () => {
   const visiblePendingV18Request = pendingV18Request || fakePlayerActionKind === "v18-resurrect";
   const visiblePendingV23Request = pendingV23Request || fakePlayerActionKind === "v23-web";
   const v10Uses = playerId ? playerActionState.powerUses.v10?.[playerId] ?? 0 : 0;
-  const v18Uses = playerId ? playerActionState.powerUses.v18?.[playerId] ?? 0 : 0;
+  const v18Uses = playerId ? playerActionState.powerUses[isArchangelPower ? "t09" : "v18"]?.[playerId] ?? 0 : 0;
   const v23Uses = playerId ? playerActionState.powerUses.v23?.[playerId] ?? 0 : 0;
   const canStartAssassination = isParanoidPower
     && roomStatus === "playing"
@@ -769,7 +773,7 @@ const PlayerView = () => {
     && roomStatus === "playing"
     && (!playerIsDead || hasRetainedProphecyPower)
     && !visiblePendingV18Request
-    && roomPlayers.some((roomPlayer) => !roomPlayer.is_alive);
+    && (isArchangelPower || roomPlayers.some((roomPlayer) => !roomPlayer.is_alive));
   const canStartWebChange = isSpiderPower
     && roomStatus === "playing"
     && (!playerIsDead || hasRetainedProphecyPower)
@@ -935,8 +939,8 @@ const PlayerView = () => {
     setResurrectionSubmitting(true);
     try {
       await sendPlayerActionRequest({
-        kind: "v18-resurrect",
-        role: "v18",
+        kind: isArchangelPower ? "t09-resurrect" : "v18-resurrect",
+        role: isArchangelPower ? "t09" : "v18",
         targetPlayerId: resurrectionTargetId,
         maxUses: 2,
         currentUses: v18Uses,
@@ -949,7 +953,7 @@ const PlayerView = () => {
     } finally {
       setResurrectionSubmitting(false);
     }
-  }, [isAngelPower, resurrectionTargetId, sendPlayerActionRequest, v18HasUnlimitedUses, v18Uses]);
+  }, [isArchangelPower, isAngelPower, resurrectionTargetId, sendPlayerActionRequest, v18HasUnlimitedUses, v18Uses]);
 
   const sendWebRequest = useCallback(async () => {
     if (!webTargetId || !isSpiderPower) return;
@@ -1267,11 +1271,15 @@ const PlayerView = () => {
                       {actionTitle}
                     </h2>
                   </div>
-                  <ActionSelectionPrompt instruction={getTranslation(language).ui.phoneActions.chooseOnePlayer}
-                    selection={actionPlayers.find((candidate) => candidate.id === actionTargetId)?.name}
+                  <ActionSelectionPrompt instruction={getTranslation(language).ui.phoneActions[isArchangelPower && actionMode === "v18" ? "chooseCharacter" : "chooseOnePlayer"]}
+                    selection={isArchangelPower && actionMode === "v18" ? actionTargetId ? getRoleLabel(actionTargetId as RoleId, language) : undefined : actionPlayers.find((candidate) => candidate.id === actionTargetId)?.name}
                     selectionLabel={getTranslation(language).ui.phoneActions.selectedTarget}
                     emptyLabel={getTranslation(language).ui.phoneActions.noTargetSelected} />
-                  <div className="relative mx-auto" style={{ width: 280, height: 280 }}>
+                  {isArchangelPower && actionMode === "v18" ? <RoleSelector
+                    value={(resurrectionTargetId ?? "v01") as RoleId} onChange={setResurrectionTargetId}
+                    beginnerMode={phaseInfo?.beginnerMode}
+                    advancedEnabled={characterMetadata.advancedEnabled} />
+                  : <div className="relative mx-auto" style={{ width: 280, height: 280 }}>
                     <div className="absolute inset-0 flex items-center justify-center">
                       <div className={`h-12 w-12 rounded-full border ${actionCenterClass}`} />
                     </div>
@@ -1309,6 +1317,7 @@ const PlayerView = () => {
                       );
                     })}
                   </div>
+                  }
                   <div className="grid grid-cols-2 gap-2">
                     <Button
                       type="button"
@@ -1557,7 +1566,7 @@ const PlayerView = () => {
                         disabled={!canStartResurrection}
                         onClick={() => {
                           setResurrectionMode(true);
-                          setResurrectionTargetId(null);
+                          setResurrectionTargetId(isArchangelPower ? "v01" : null);
                           setAssassinationMessage(null);
                         }}
                         className="w-full border-emerald-400/50 bg-emerald-500/10 font-display tracking-wider text-emerald-100 hover:bg-emerald-500/20"

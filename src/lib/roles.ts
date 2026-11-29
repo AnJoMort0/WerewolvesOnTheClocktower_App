@@ -64,6 +64,8 @@ import t02Img from "@/assets/display/roles/t02.webp";
 import t03Img from "@/assets/display/roles/t03.webp";
 import t04Img from "@/assets/display/roles/t04.webp";
 import t05Img from "@/assets/display/roles/t05.webp";
+import t08Img from "@/assets/display/roles/t08.webp";
+import t09Img from "@/assets/display/roles/t09.webp";
 import t07Img from "@/assets/display/roles/t07.webp";
 import t06Img from "@/assets/display/roles/t06.webp";
 
@@ -144,6 +146,8 @@ const ROLE_DEFINITIONS = {
   t03: { id: "t03", label: "Gunslinger", image: t03Img, category: "t" },
   t04: { id: "t04", label: "Devil's Advocate", image: t04Img, category: "t" },
   t05: { id: "t05", label: "Bone Collector", image: t05Img, category: "t" },
+  t08: { id: "t08", label: "Harlot", image: t08Img, category: "t" },
+  t09: { id: "t09", label: "Archangel", image: t09Img, category: "t" },
   t07: { id: "t07", label: "Gangster", image: t07Img, category: "t" },
   t06: { id: "t06", label: "Bureaucrat", image: t06Img, category: "t" },
 } as const satisfies Record<string, RoleDefinition>;
@@ -164,7 +168,7 @@ export const ROLES: Record<RoleId, RoleDef> = ROLE_DEFINITIONS;
 
 export const ALL_ROLE_IDS: RoleId[] = Object.keys(ROLES) as RoleId[];
 
-export const TRAVELLER_ROLES: RoleId[] = ["t01", "t02", "t03", "t04", "t05", "t06", "t07"];
+export const TRAVELLER_ROLES: RoleId[] = ["t01", "t02", "t03", "t04", "t05", "t06", "t07", "t08", "t09"];
 
 export function isUniqueRole(id: RoleId): boolean {
   return id !== "e01" && id !== "l01" && !TRAVELLER_ROLES.includes(id);

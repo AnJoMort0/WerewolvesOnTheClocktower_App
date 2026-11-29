@@ -22,6 +22,31 @@ const hunt = (): PhoneSession => ({
   participantIds: ["wolf", "hiddenWolf", "puppeteer"], votes: {}, sequences: {},
 });
 
+describe("Harlot phone choice", () => {
+  it("keeps an inherited Solo objective from granting the Harlot a Werewolf hunt", () => {
+    const world: PhoneWorld = { packBlocked: false, players: [
+      phonePlayer("wolf", "e01"),
+      phonePlayer("harlot", "t08", { objectiveRole: "s02", evil: true }),
+    ] };
+    expect(getPhoneParticipants(PHONE_MODE.WEREWOLF_HUNT, null, world)).toEqual(["wolf"]);
+  });
+  it("requires a living target and confirmation, then reports whether alignment changes", () => {
+    const harlotWorld: PhoneWorld = { packBlocked: false, players: [
+      phonePlayer("harlot", "t08"), phonePlayer("wolf", "e01", { evil: true }),
+      phonePlayer("ghost", "v01", { dead: true }), phonePlayer("red", "v02", { redX: true }),
+    ] };
+    const session: PhoneSession = { ...hunt(), mode: PHONE_MODE.HARLOT_CONVERT, sourcePlayerId: "harlot", participantIds: ["harlot"] };
+    const view = getPhoneView(session, "harlot", harlotWorld)!;
+    expect(view.players.filter(player => player.selectable).map(player => player.id)).toEqual(["wolf"]);
+    const selected = applyPhoneCommand(session, "harlot", { id: "select", sessionId: session.id, sequence: 1, type: "select", targetPlayerId: "wolf" }, harlotWorld);
+    expect(selected.action).toBeUndefined();
+    const confirmed = applyPhoneCommand(session, "harlot", { id: "confirm", sessionId: session.id, sequence: 2, type: "confirm", targetPlayerId: "wolf" }, harlotWorld);
+    expect(confirmed.action?.action).toBe(PHONE_MODE.HARLOT_CONVERT);
+    expect(confirmed.session?.alignmentChanged).toBe(true);
+    expect(getPhoneView(confirmed.session, "ghost", harlotWorld)).toBeNull();
+  });
+});
+
 describe("GM-controlled phone rules", () => {
   it("keeps every phone mode unique and descriptively named", () => {
     const modes = Object.values(PHONE_MODE);

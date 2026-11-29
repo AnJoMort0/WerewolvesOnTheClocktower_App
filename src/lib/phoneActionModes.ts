@@ -6,6 +6,7 @@
 export const PHONE_MODE = {
   WEREWOLF_SEER_SAVE: "werewolf-seer-save",
   VAMPIRE_WEREWOLF_TURN: "vampire-werewolf-turn",
+  HARLOT_CONVERT: "harlot-convert",
   WEREWOLF_HUNT: "werewolf-hunt",
   WEREWOLF_ALLIES: "werewolf-allies",
   EVIL_WITCH_POISON: "evil-witch-poison",

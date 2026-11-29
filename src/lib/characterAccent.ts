@@ -17,6 +17,7 @@ export function getCharacterAffiliation(
   effects: ReadonlySet<StatusEffect>,
   nightNumber: number,
 ): CharacterAffiliation {
+  if (effects.has("villager_aligned")) return "villager";
   if (!baseRoleId) return "unknown";
   const objective = objectiveRoleId ?? baseRoleId;
   if (effects.has("evil_being") || effects.has("werewolf_turned")

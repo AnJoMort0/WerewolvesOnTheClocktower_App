@@ -298,6 +298,19 @@ describe("offline LAN server", () => {
     expect((await outsider.request("replay", { topic })).data).toBeNull();
   });
 
+  it("accepts an Archangel character guess without requiring a player ID", async () => {
+    const gm = await device(true), phone = await device();
+    const game = await room(gm), actor = await player(phone, game.id, "Archangel");
+    const result = await phone.query({ table: "rooms", operation: "update", filters: [["id", game.id]], values: {
+      player_action_state: { version: 1, powerUses: {}, requests: [{
+        id: "archangel-guess", kind: "t09-resurrect", actorPlayerId: actor.id, targetPlayerId: "v01",
+      }] },
+    } });
+    expect(result.error).toBeNull();
+    const saved = await gm.query({ table: "rooms", filters: [["id", game.id]], cardinality: "single" });
+    expect(saved.data.player_action_state.requests[0].targetPlayerId).toBe("v01");
+  });
+
   it("merges simultaneous day requests without losing another player's request or changing charge counts", async () => {
     const gm = await device(true), phone = await device(), other = await device();
     const game = await room(gm), alice = await player(phone, game.id, "Alice"), bob = await player(other, game.id, "Bob");

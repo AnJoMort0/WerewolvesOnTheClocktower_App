@@ -245,6 +245,17 @@ describe("player recovery and room isolation", () => {
     await waitFor(() => expect(screen.getByText(t("sessionEnded", "pt"))).toBeInTheDocument());
   });
 
+  it("lets the Archangel choose a character instead of a player", async () => {
+    backend.state.character = encodePlayerCharacterMetadata("t09", { advancedEnabled: false });
+    backend.state.phaseKind = "day";
+    showPlayer();
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: t("resurrectPlayer", "en") }));
+    expect(await screen.findByText("Choose a character.")).toBeInTheDocument();
+    expect(screen.getAllByRole("combobox")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Human" })).not.toBeInTheDocument();
+  });
+
   it("lets a prophetic dead Angel select and resurrect themself on the following day", async () => {
     backend.state.character = encodePlayerCharacterMetadata("v18", { prophecyRetainedUntilNight: 2 });
     backend.state.alive = false;

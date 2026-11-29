@@ -10,6 +10,18 @@ const player = (
 ): VictoryPlayer => ({ id, role, alive, effects });
 
 describe("detectAutomaticVictory", () => {
+  it("allows living Villager Werewolves when the last Evil Werewolf is eliminated", () => {
+    const goodWolf = { ...player("good", "v01", true, ["villager_aligned"]), characterRole: "m01" as const };
+    expect(detectAutomaticVictory([goodWolf, player("villager", "v02")])).toBe("village");
+    expect(playerWinsVictoryGroup(goodWolf, "village")).toBe(true);
+    expect(detectAutomaticVictory([goodWolf, player("evil", "e01")])).toBeNull();
+  });
+  it("requires a Harlot with the White Werewolf objective to be the final survivor", () => {
+    const harlot = { ...player("harlot", "s02"), soloMustBeLast: true };
+    expect(detectAutomaticVictory([harlot, player("wolf", "s02")])).toBeNull();
+    expect(detectAutomaticVictory([harlot])).toBe("whiteWolf");
+  });
+
   it("detects village victory when no living werewolf remains", () => {
     expect(detectAutomaticVictory([
       player("wolf", "e01", false),

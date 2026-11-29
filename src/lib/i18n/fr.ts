@@ -10,6 +10,7 @@ const actions = {
 
 export const fr: Translation = {
   roleLabels: {
+    t08: "Courtisane", t09: "Archange",
     t07: "Gangster",
     t01: "Avocate", t02: "Parieur", t03: "Pistolero", t04: "Avocat du Diable", t05: "Collecteur d'Os", t06: "Bureaucrate",
     e01: "Loup-garou",
@@ -78,6 +79,7 @@ export const fr: Translation = {
     firstNight: [
       { text: "Cette nuit n'aura pas de morts." },
       { text: "Le {Parieur} se réveille, désigne un groupe de joueurs et demande discrètement au Meneur si l'un d'eux possède un personnage précis.", requires: ["t02"], phoneMode: PHONE_MODE.GAMBLER_GUESS },
+      { text: "La {Courtisane} se réveille et peut choisir un joueur. Si son camp change, le Narrateur le réveille pour le lui annoncer.", requires: ["t08"], phoneMode: PHONE_MODE.HARLOT_CONVERT },
       { text: "Le {Cupidon} se réveille et choisit deux joueurs qui seront Amoureux. Le {Cupidon} s'endort et les Amoureux seront maintenant touchés et peuvent se connaître. Si un Amoureux meurt, l'autre se suicide. L'objectif des Amoureux et du {Cupidon} est que les Amoureux soient les derniers survivants. Tant que les Amoureux sont en vie, le jeu continue.", requires: ["s01"], phoneMode: PHONE_MODE.CUPID_PAIR },
       { text: "Le {Méchant Cupidon} se réveille et choisit deux joueurs qui seront Ennemis. Le {Méchant Cupidon} s'endort et les Ennemis seront touchés et peuvent se connaître. Si un Ennemi parvient à faire condamner l'autre à l'exécution, le premier reçoit une immunité contre la prochaine tentative d'assassinat.", requires: ["m05"], phoneMode: PHONE_MODE.EVIL_CUPID_PAIR },
       { text: "Les {Sœurs} se réveillent pour se connaître.", requires: ["l03"] },
@@ -104,6 +106,7 @@ export const fr: Translation = {
     ],
     normalNight: [
       { text: "Le {Parieur} se réveille, désigne un groupe de joueurs et demande discrètement au Meneur si l'un d'eux possède un personnage précis.", requires: ["t02"], phoneMode: PHONE_MODE.GAMBLER_GUESS },
+      { text: "La {Courtisane} se réveille et peut choisir un joueur. Si son camp change, le Narrateur le réveille pour le lui annoncer.", requires: ["t08"], phoneMode: PHONE_MODE.HARLOT_CONVERT },
       { text: "Le {Maître de l'Araignée} se réveille et choisit un nouveau joueur sur lequel il tisse sa toile.", requires: ["v23"], conditionKey: "spiderWebbedDied", phoneMode: PHONE_MODE.SPIDER_TAMER_WEB },
       { text: "({Petit Chaperon Rouge} a été exécuté) Le {Chasseur} se réveille furieux et choisit qui il veut assassiner.", requires: ["v08"], conditionKey: "redHoodExecuted", phoneMode: PHONE_MODE.HUNTER_ASSASSINATION },
       { text: "({Chasseur} est mort) Le Fantôme du {Chasseur} se réveille et choisit qui il veut assassiner.", requires: ["v08"], conditionKey: "hunterDied", phoneMode: PHONE_MODE.HUNTER_ASSASSINATION },
@@ -208,6 +211,7 @@ export const fr: Translation = {
     },
     // GM phone controls and player night action screens.
     phoneActions: {
+      alignmentChanged: "Le camp a changé.", alignmentUnchanged: "Le camp reste le même.",
       colossusInstructions: "Assassiner",
       huntVotes: "Votes de chasse en direct",
       hunt: "Chasse en groupe",
@@ -393,6 +397,7 @@ export const fr: Translation = {
       immunity_onetime: "Immunité Unique",
       lover: "Amoureux",
       immunity_cupid: "Immunité du Cupidon",
+      villager_aligned: "Villageois",
       evil_being: "Créature Maléfique",
       vote_revoked: "Vote Retiré",
       adoptive_dad: "Père Adoptif",
@@ -651,9 +656,9 @@ export const fr: Translation = {
         gaudete: "Dimanche de Gaudete",
         laetare: "Dimanche de Laetare",
         advent: "Avent",
-        lent: "Car?me",
+        lent: "Carême",
         passion: "Passion",
-        pentecost: "Pentec?te",
+        pentecost: "Pentecôte",
         carnival: "Carnaval",
         christmas: "Noël",
         easter: "Pâques",

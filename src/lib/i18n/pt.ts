@@ -10,6 +10,7 @@ const actions = {
 
 export const pt: Translation = {
   roleLabels: {
+    t08: "Cortesã", t09: "Arcanjo",
     t07: "Gangster",
     t01: "Advogada", t02: "Apostador", t03: "Pistoleiro", t04: "Advogado do Diabo", t05: "Colecionador de Ossos", t06: "Burocrata",
     e01: "Lobisomem",
@@ -78,6 +79,7 @@ export const pt: Translation = {
     firstNight: [
       { text: "Esta noite não terá mortos." },
       { text: "O {Apostador} acorda, aponta para um grupo de jogadores e pergunta discretamente ao Narrador se um deles tem uma personagem específica.", requires: ["t02"], phoneMode: PHONE_MODE.GAMBLER_GUESS },
+      { text: "A {Cortesã} acorda e pode escolher um jogador. Se a equipa mudar, o Narrador acorda o jogador para o informar.", requires: ["t08"], phoneMode: PHONE_MODE.HARLOT_CONVERT },
       { text: "O {Cupido} acorda e escolhe dois jogadores que serão Namorados. O {Cupido} adormece e os Namorados serão agora tocados e podem se conhecer. Se um Namorado morre, o outro se suicida. O objetivo dos Namorados e do {Cupido} é que os Namorados sejam os últimos sobreviventes. Enquanto os Namorados estiverem vivos, o jogo continua.", requires: ["s01"], phoneMode: PHONE_MODE.CUPID_PAIR },
       { text: "O {Cupido Malvado} acorda e escolhe dois jogadores que serão Inimigos. O {Cupido Malvado} adormece e os Inimigos serão tocados e podem se conhecer. Se um Inimigo consegue condenar o outro a execução, o primeiro recebe imunidade na próxima tentativa de assassinato.", requires: ["m05"], phoneMode: PHONE_MODE.EVIL_CUPID_PAIR },
       { text: "As {Irmãs} acordam para se conhecerem.", requires: ["l03"] },
@@ -104,6 +106,7 @@ export const pt: Translation = {
     ],
     normalNight: [
       { text: "O {Apostador} acorda, aponta para um grupo de jogadores e pergunta discretamente ao Narrador se um deles tem uma personagem específica.", requires: ["t02"], phoneMode: PHONE_MODE.GAMBLER_GUESS },
+      { text: "A {Cortesã} acorda e pode escolher um jogador. Se a equipa mudar, o Narrador acorda o jogador para o informar.", requires: ["t08"], phoneMode: PHONE_MODE.HARLOT_CONVERT },
       { text: "O {Domador da Aranha} acorda e escolhe um novo jogador no qual tece uma teia.", requires: ["v23"], conditionKey: "spiderWebbedDied", phoneMode: PHONE_MODE.SPIDER_TAMER_WEB },
       { text: "(O {Capuchinho Vermelho} foi executado) O {Caçador} acorda furioso e escolhe quem quer assassinar.", requires: ["v08"], conditionKey: "redHoodExecuted", phoneMode: PHONE_MODE.HUNTER_ASSASSINATION },
       { text: "(O {Caçador} morreu) O Fantasma do {Caçador} acorda e escolhe quem quer assassinar.", requires: ["v08"], conditionKey: "hunterDied", phoneMode: PHONE_MODE.HUNTER_ASSASSINATION },
@@ -208,6 +211,7 @@ export const pt: Translation = {
     },
     // GM phone controls and player night action screens.
     phoneActions: {
+      alignmentChanged: "A equipa mudou.", alignmentUnchanged: "A equipa manteve-se.",
       colossusInstructions: "Assassinar",
       huntVotes: "Votos da caça em direto",
       hunt: "Caça em grupo",
@@ -393,6 +397,7 @@ export const pt: Translation = {
       immunity_onetime: "Imunidade Única",
       lover: "Namorado",
       immunity_cupid: "Imunidade de Cúpido",
+      villager_aligned: "Aldeão",
       evil_being: "Criatura Malvada",
       vote_revoked: "Voto Roubado",
       adoptive_dad: "Pai Adotivo",

@@ -1,3 +1,4 @@
+import villagerIcon from "@/assets/display/icons/villager.webp";
 import adoptiveDadIcon from "@/assets/display/icons/adoptive_dad.webp";
 import dogAdoptiveDadIcon from "@/assets/display/icons/adoptive_dad_dog.webp";
 import asleepIcon from "@/assets/display/icons/asleep.webp";
@@ -61,6 +62,7 @@ export const STATUS_EFFECT_ICONS: Record<StatusEffect, string> = {
   immunity_onetime: immunityOnetimeIcon,
   lover: loverIcon,
   immunity_cupid: immunityCupidIcon,
+  villager_aligned: villagerIcon,
   evil_being: evilBeingIcon,
   vote_revoked: voteRevokedIcon,
   adoptive_dad: adoptiveDadIcon,

@@ -128,9 +128,9 @@ const WEREWOLF_POISON_DETAIL: RulebookCharacter["details"][number] = {
 };
 
 const VILLAGER_OBJECTIVE: RulebookCharacter["objective"] = {
-    pt: `Matar todos os Lobisomens.`,
-    fr: `Tuer tous les Loups-garous.`,
-    en: `Kill all the Werewolves.`
+    pt: `Eliminar todos os Lobisomens Malvados.`,
+    fr: `Éliminer tous les Loups-garous Maléfiques.`,
+    en: `Eliminate all Evil Werewolves.`
 };
 
 const EVIL_BEING_OBJECTIVE: RulebookCharacter["objective"] = {
@@ -250,7 +250,7 @@ export const RULEBOOK_TEXT = {
                 type: `p`,
                 text: `Lobisomens da Torre Sangrenta é uma versão personalizada do jogo de dedução social Os Lobisomens da Aldeia Velha, criado por Philippe des Pallières e Hervé Marly e adaptado aqui por AnJoMorto e L_PT_1463.
 
-Cada jogador recebe uma personagem secreta com um poder ou objetivo que influencia a forma como ajuda a sua equipa a ganhar. Os dias, Tribunais e noites alternam enquanto a aldeia tenta identificar e eliminar os Lobisomens antes que estes eliminem os Aldeões.
+Cada jogador recebe uma personagem secreta com um poder ou objetivo que influencia a forma como ajuda a sua equipa a ganhar. Os dias, Tribunais e noites alternam enquanto a aldeia tenta identificar e eliminar os Lobisomens Malvados antes que estes eliminem os Aldeões.
 
 Esta versão amplia vários poderes conhecidos e introduz personagens originais. A morte não te retira do jogo: continuas a jogar como Fantasma.`
             },
@@ -419,7 +419,7 @@ Os jogadores mortos tornam-se Fantasmas e mantêm o seu objetivo original. Podem
                 type: `p`,
                 text: `Loups-garous de la Tour Sanglante est une version personnalisée du jeu de déduction sociale Les Loups-garous de Thiercelieux, créé par Philippe des Pallières et Hervé Marly et adapté ici par AnJoMorto et L_PT_1463.
 
-Chaque joueur reçoit un personnage secret dont le pouvoir ou l'objectif détermine sa façon d'aider son équipe à gagner. Les journées, les Tribunaux et les nuits se succèdent tandis que le village tente d'identifier et d'éliminer les Loups-garous avant qu'ils n'éliminent les Villageois.
+Chaque joueur reçoit un personnage secret dont le pouvoir ou l'objectif détermine sa façon d'aider son équipe à gagner. Les journées, les Tribunaux et les nuits se succèdent tandis que le village tente d'identifier et d'éliminer les Loups-garous Maléfiques avant qu'ils n'éliminent les Villageois.
 
 Cette version enrichit de nombreux pouvoirs connus et introduit des personnages originaux. La mort ne te retire pas du jeu : tu continues à jouer en tant que Fantôme.`
             },
@@ -588,7 +588,7 @@ Les joueurs morts deviennent des Fantômes et conservent leur objectif d'origine
                 type: `p`,
                 text: `Werewolves of the Clocktower is a custom version of the social deduction game The Werewolves of Miller's Hollow, created by Philippe des Pallières and Hervé Marly and adapted here by AnJoMorto and L_PT_1463.
 
-Each player receives a secret character with an ability or objective that shapes how they help their team win. Days, Tribunals, and nights alternate as the village tries to identify and eliminate the Werewolves before they eliminate the Villagers.
+Each player receives a secret character with an ability or objective that shapes how they help their team win. Days, Tribunals, and nights alternate as the village tries to identify and eliminate the Evil Werewolves before they eliminate the Villagers.
 
 This version expands many familiar abilities and introduces original characters. Death does not remove you from the game: you continue playing as a Ghost.`
             },
@@ -893,8 +893,8 @@ export const RULEBOOK_CHARACTERS = {
                 },
                 description: {
                     pt: `Não salva o jogador.`,
-                    fr: `Il ne sauve pas le joueur.`,
-                    en: `He does not save the player.`
+                    fr: `Ne sauve pas le joueur.`,
+                    en: `Does not save the player.`
                 }
             }
         ],
@@ -2078,6 +2078,15 @@ export const RULEBOOK_CHARACTERS = {
             }
         ],
         objective: VILLAGER_OBJECTIVE,
+        lore: [
+            {
+                text: {
+                    pt: `Paz, amor e imortalidade.`,
+                    fr: `Paix, amour et immortalité.`,
+                    en: `Peace, love and immortality.`
+                },
+            },
+        ],
         origin: {
             pt: [`Salvador`, WOMH],
             fr: [`Salvateur`, WOMH],
@@ -2437,6 +2446,15 @@ export const RULEBOOK_CHARACTERS = {
             }
         ],
         objective: VILLAGER_OBJECTIVE,
+        lore: [
+            {
+                text: {
+                    pt: `Na verdade, é um encantador de mosquitos e usa-os como isco para levar a aranha a tecer teias nas casas dos outros.`,
+                    fr: `En réalité, c’est un charmeur de moustiques, dont il se sert comme appâts pour inciter l’araignée à tisser ses toiles chez les autres.`,
+                    en: `He is actually a mosquito charmer, and uses them to bait the spider into making webs in other people's homes.`
+                },
+            },
+        ],
         origin: WOTCT,
     },
 
@@ -3575,6 +3593,15 @@ export const RULEBOOK_CHARACTERS = {
             }
         ],
         objective: EVIL_BEING_OBJECTIVE,
+        lore: [
+            {
+                text: {
+                    pt: `Os terríveis rumores de que as suas ilusões foram usadas para afogar as crianças da aldeia são pura propaganda. Nunca causou nenhuma morte… diretamente.`,
+                    fr: `Les terribles rumeurs selon lesquelles ses illusions auraient servi à noyer les enfants du village ne sont que de la propagande. Il n’a jamais causé de mort… directement.`,
+                    en: `The dreadful rumours that his illusions have been used to drown the town's children is blatant propaganda. He never caused any deaths… directly.`
+                },
+            },
+        ],
         origin: {
             pt: [`Flautista`, WOMH, WOTCT],
             fr: [`Joueur de flûte`, WOMH, WOTCT],
@@ -3671,6 +3698,15 @@ export const RULEBOOK_CHARACTERS = {
             }
         }],
         objective: TRAVELLER_OBJECTIVE,
+        lore: [
+            {
+                text: {
+                    pt: `É uma mestre da retórica. Com persuasão suficiente, o Ilusionista parece um mero flautista quando comparado com o Paranoico que mata à machadada.`,
+                    fr: `C’est une maîtresse de la rhétorique. Avec assez de persuasion, l’Illusionniste passe pour un simple flûtiste à côté du Paranoïaque qui tue à coups de hache.`,
+                    en: `She is a master of rhetoric. With enough persuasion, the Illusionist seems like a mere flutist when compared to the axe-murdering Paranoid.`
+                },
+            },
+        ],
         origin: {
             pt: [`Juiz`, BOCT],
             fr: [`Juge`, BOCT],
@@ -3733,6 +3769,15 @@ export const RULEBOOK_CHARACTERS = {
             }
         }],
         objective: TRAVELLER_OBJECTIVE,
+        lore: [
+            {
+                text: {
+                    pt: `Incrivelmente rancoroso e, na verdade, bastante mesquinho, o Pistoleiro responde aos insultos com uma bala.`,
+                    fr: `Incroyablement rancunier et, à vrai dire, assez mesquin, le Pistolero répond aux affronts par une balle.`,
+                    en: `Incredibly resentful, and truthfully quite petty, the Gunslinger replies to indignity with a bullet.`
+                },
+            },
+        ],
         origin: {
             pt: [`Pistoleiro`, BOCT],
             fr: [`Pistolero`, BOCT],
@@ -3777,6 +3822,15 @@ export const RULEBOOK_CHARACTERS = {
             }
         }],
         objective: TRAVELLER_OBJECTIVE,
+        lore: [
+            {
+                text: {
+                    pt: `Em termos conceptuais, dir-se-ia que o Advogado do Diabo, a Advogada e o Juiz são muito semelhantes, mas, do ponto de vista do design visual das cartas, vê-se que são, na verdade, bastante diferentes.`,
+                    fr: `Sur le plan conceptuel, on pourrait dire que l’Avocat du Diable, l’Avocate et le Juge se ressemblent beaucoup, mais du point de vue de la conception visuelle des cartes, on voit qu’ils sont en réalité assez différents.`,
+                    en: `Conceptually, you might say the Devil's Advocate, Lawyer and Judge are very similar, but if you look at it from the point of view of visual card design you'll see they're actually quite different.`
+                },
+            },
+        ],
         origin: {
             pt: [`Advogado do Diabo`, BOCT],
             fr: [`Avocat du Diable`, BOCT],
@@ -3824,6 +3878,15 @@ export const RULEBOOK_CHARACTERS = {
             }
         }],
         objective: TRAVELLER_OBJECTIVE,
+        lore: [
+            {
+                text: {
+                    pt: `Acredita que isto é perfeitamente ético. Não é como se ainda precisassem dos ossos. O quê, vão os mortos começar a sair dos túmulos?`,
+                    fr: `Il estime que c’est parfaitement éthique. Ce n’est pas comme s’ils avaient encore besoin de leurs os. Quoi, les morts vont-ils commencer à sortir de leurs tombes ?`,
+                    en: `He believes this is perfectly ethical. It's not like they need their bones anymore. What, are the dead going to start walking out of their tomb?`
+                },
+            },
+        ],
         origin: {
             pt: [`Colecionador de Ossos`, BOCT],
             fr: [`Collecteur d'Os`, BOCT],
@@ -3862,6 +3925,15 @@ export const RULEBOOK_CHARACTERS = {
                 en: `The power does not work.` }
         }],
         objective: TRAVELLER_OBJECTIVE,
+        lore: [
+            {
+                text: {
+                    pt: `O Burocrata ficou muito ofendido com o sistema de votação arcaico do Tribunal. Tanto que nem questionou por que razão o tribunal desta aldeia, que, note-se, tem um Juiz, realiza votações públicas para decidir sobre execuções.`,
+                    fr: `Le Bureaucrate a été très offensé par le système de vote archaïque du Tribunal. À tel point qu’il ne s’est même pas demandé pourquoi le tribunal de ce village, qui dispose pourtant d’un Juge, organise des votes publics pour décider des exécutions.`,
+                    en: `The Bureaucrat was very offended by the Tribunal's archaic voting system. So much so that he did not question why this town's courthouse, which mind you does have a Judge, holds a public vote for matters of execution.`
+                },
+            },
+        ],
         origin: {
             pt: [`Tocador de Realejo`, BOCT],
             fr: [`Joueur d'Orgue de Barbarie`, BOCT],
@@ -3919,6 +3991,86 @@ export const RULEBOOK_CHARACTERS = {
             fr: [`Gangster`, BOCT],
             en: [`Gangster`, BOCT]
         },
+    },
+
+    // t08 | Harlot
+    "t08": {
+        id: "t08",
+        group: "traveller",
+        team: "traveller",
+        name: {
+                pt: `Cortesã`,
+                fr: `Courtisane`,
+                en: `Harlot`
+        },
+        mainDescription: {
+            pt: [
+                `<red>Uma vez por jogo</red>, durante a noite, a Cortesã pode escolher um jogador vivo, que é então acordado.`,
+                `Se pertencer a uma equipa diferente, o jogador muda para a equipa da Cortesã.`
+            ],
+            fr: [
+                `<red>Une fois par partie</red>, durant la nuit, la Courtisane peut choisir un joueur vivant, qui est alors réveillé.`,
+                `Si le joueur appartient à un camp différent, il rejoint celui de la Courtisane.`
+            ],
+            en: [
+                `<red>Once per game</red>, during the night, the Harlot may choose a living player, who is then awakened.`,
+                `If the player is of a different alignment, they switch to the Harlot’s alignment.`
+            ]
+        },
+        details: [{
+            title: {
+                pt: `Se envenenada:`,
+                fr: `Si empoisonnée :`,
+                en: `If poisoned:`
+            },
+            description: {
+                pt: `Muda para a equipa do jogador escolhido.`,
+                fr: `Rejoint le camp du joueur choisi.`,
+                en: `Switches to the chosen player’s alignment.`
+            }
+        }],
+        objective: TRAVELLER_OBJECTIVE,
+        origin: {pt: [`Cortesã`, BOCT], fr: [`Courtisane`, BOCT], en: [`Harlot`, BOCT]},
+    },
+
+    // t09 | Archangel
+    "t09": {
+        id: "t09",
+        group: "traveller",
+        team: "traveller",
+        name: {
+                pt: `Arcanjo`,
+                fr: `Archange`,
+                en: `Archangel`
+        },
+        mainDescription: {
+            pt: [
+                `<red>Duas vezes por jogo</red> o Arcanjo pode escolher uma personagem (e não um jogador).`,
+                `Se a personagem escolhida for um Fantasma, o jogador regressa à vida. Se houver vários Fantasmas com essa personagem, é escolhido um ao acaso.`
+            ],
+            fr: [
+                `<red>Deux fois par partie</red> l’Archange peut choisir un personnage (et non un joueur).`,
+                `Si le personnage choisi est un Fantôme, le joueur revient à la vie. Si plusieurs Fantômes ont ce personnage, un seul est choisi au hasard.`
+            ],
+            en: [
+                `<red>Twice per game</red> the Archangel may choose a character (not a player).`,
+                `If the chosen character is a Ghost, the player comes back to life. If several Ghosts have that character, one is chosen at random.`
+            ]
+        },
+        details: [{
+            title: {
+                pt: `Se envenenado:`,
+                fr: `Si empoisonné :`,
+                en: `If poisoned:`
+            },
+            description: {
+                pt: `Ressuscita um Fantasma ao acaso, mesmo que a personagem escolhida esteja viva ou não esteja em jogo.`,
+                fr: `Ressuscite un Fantôme au hasard, même si le personnage choisi est vivant ou absent de la partie.`,
+                en: `Resurrects a random Ghost, even if the chosen character is alive or absent from the game.`
+            }
+        }],
+        objective: TRAVELLER_OBJECTIVE,
+        origin: WOTCT,
     },
 
     // ---- LAME CHARACTERS -----------------------------------------
@@ -3994,8 +4146,8 @@ export const RULEBOOK_CHARACTERS = {
                     en: `If poisoned:`
                 },
                 description: {
-                    pt: `Transforma-se em Lobisomem.`,
-                    fr: `Il se transforme en Loup-garou.`,
+                    pt: `Torna-se num Lobisomem.`,
+                    fr: `Se transforme en Loup-garou.`,
                     en: `Becomes a Werewolf.`
                 }
             }
@@ -4044,7 +4196,7 @@ export const RULEBOOK_CHARACTERS = {
                 },
                 description: {
                     pt: `Torna-se num Lobisomem.`,
-                    fr: `Elle se transforme en Loup-garou.`,
+                    fr: `Se transforme en Loup-garou.`,
                     en: `Becomes a Werewolf.`
                 }
             }
@@ -4184,8 +4336,8 @@ export const RULEBOOK_CHARACTERS = {
                 },
                 description: {
                     pt: `Não salva o jogador.`,
-                    fr: `Elle ne sauve pas le joueur.`,
-                    en: `She does not save the player.`
+                    fr: `Ne sauve pas le joueur.`,
+                    en: `Does not save the player.`
                 }
             }
         ],
@@ -4549,7 +4701,9 @@ export const RULEBOOK_CHARACTER_ORDER = [
     "t04",
     "t05",
     "t06",
-    "t07"
+    "t07",
+    "t08",
+    "t09"
 ] as RulebookCharacterId[];
 // ============================================================================
 // PRINTED NIGHT SCRIPTS — these also feed the analog character generator
@@ -4583,6 +4737,15 @@ export const RULEBOOK_NIGHT_SCRIPT = {
                 pt: `O Apostador acorda, aponta para um grupo de jogadores e pergunta discretamente ao Narrador se um deles tem uma personagem específica.`,
                 fr: `Le Parieur se réveille, désigne un groupe de joueurs et demande discrètement au Meneur si l'un d'eux possède un personnage précis.`,
                 en: `The Gambler wakes up, points at a group of players, and discreetly asks the Narrator whether one of them has a specific character.`
+            }
+        },
+        {
+            id: "first-t08",
+            refs: ["t08"],
+            text: {
+                pt: `A Cortesã acorda e pode escolher um jogador. Se o jogador não for da mesma equipa, ele será acordado para saber que mudou de equipa.`,
+                fr: `La Courtisane se réveille et peut choisir un joueur. Si le joueur change de camp, le Narrateur le réveille et lui indique qu'il a changé de camp.`,
+                en: `The Harlot wakes up and may choose a player. If the player's alignment changes, the Narrator will wake them up and indicate their alignment changed.`
             }
         },
         {
@@ -4796,6 +4959,15 @@ export const RULEBOOK_NIGHT_SCRIPT = {
                 pt: `O Apostador acorda, aponta para um grupo de jogadores e pergunta discretamente ao Narrador se um deles tem uma personagem específica.`,
                 fr: `Le Parieur se réveille, désigne un groupe de joueurs et demande discrètement au Meneur si l'un d'eux possède un personnage précis.`,
                 en: `The Gambler wakes up, points at a group of players, and discreetly asks the Narrator whether one of them has a specific character.`
+            }
+        },
+        {
+            id: "normal-t08",
+            refs: ["t08"],
+            text: {
+                pt: `A Cortesã acorda e pode escolher um jogador. Se o jogador não for da mesma equipa, ele será acordado para saber que mudou de equipa.`,
+                fr: `La Courtisane se réveille et peut choisir un joueur. Si le joueur change de camp, le Narrateur le réveille et lui indique qu'il a changé de camp.`,
+                en: `The Harlot wakes up and may choose a player. If the player's alignment changes, the Narrator will wake them up and indicate their alignment changed.`
             }
         },
         {

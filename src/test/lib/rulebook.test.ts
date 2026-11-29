@@ -74,7 +74,7 @@ describe("in-app rulebook rendering", () => {
       expect(html).toContain(RULEBOOK_CHARACTERS.t06.name[language]);
       expect(html).not.toContain('id="normal-t06"');
     }
-    expect(RULEBOOK_CHARACTER_ORDER.slice(-2)).toEqual(["t06", "t07"]);
+    expect(RULEBOOK_CHARACTER_ORDER.slice(-4)).toEqual(["t06", "t07", "t08", "t09"]);
   });
 
   it("calls the Washerwoman only from the second night", () => {

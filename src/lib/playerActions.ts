@@ -2,7 +2,7 @@ import type { RoleId } from "@/lib/roles";
 
 export const PLAYER_ACTION_STATE_VERSION = 1;
 
-export type PlayerActionKind = "v10-assassinate" | "v18-resurrect" | "v23-web" | "t05-copy";
+export type PlayerActionKind = "t09-resurrect" | "v10-assassinate" | "v18-resurrect" | "v23-web" | "t05-copy";
 export type PlayerActionNotice = "request" | "complete" | "denied";
 export type PlayerActionNoticeKey =
   | "gmV10AssassinationRequest"
@@ -17,6 +17,7 @@ export type PlayerActionNoticeKey =
   | "gmT05CopyDenied";
 
 export function getPlayerActionNoticeKey(kind: PlayerActionKind, notice: PlayerActionNotice): PlayerActionNoticeKey {
+  if (kind === "t09-resurrect") return notice === "request" ? "gmV18ResurrectionRequest" : notice === "complete" ? "gmV18ResurrectionComplete" : "gmPlayerActionDenied";
   if (notice === "denied") return kind === "t05-copy" ? "gmT05CopyDenied" : "gmPlayerActionDenied";
   if (kind === "t05-copy") return notice === "request" ? "gmT05CopyRequest" : "gmT05CopyComplete";
   if (kind === "v18-resurrect") return notice === "request" ? "gmV18ResurrectionRequest" : "gmV18ResurrectionComplete";
@@ -26,6 +27,7 @@ export function getPlayerActionNoticeKey(kind: PlayerActionKind, notice: PlayerA
 
 const PLAYER_ACTION_KINDS = new Set<PlayerActionKind>([
   "v10-assassinate",
+  "t09-resurrect",
   "v18-resurrect",
   "v23-web",
   "t05-copy",

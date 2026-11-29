@@ -746,6 +746,7 @@ export const NightScript = ({
     isDrunkardActingPoisoned(playerId, drunkardMechanicPlayerIds, poisonedPlayerIds)
   ), [drunkardMechanicPlayerIds, poisonedPlayerIds]);
   const countsAsEvilBeing = useCallback((playerId: string) => {
+    if (_playerEffects[playerId]?.has("villager_aligned")) return false;
     const role = objectiveRoleAssignments[playerId] ?? roleAssignments[playerId];
     const effects = _playerEffects[playerId] || new Set<string>();
     return EVIL_ROLES.includes(role) || effects.has("werewolf_turned") || effects.has("evil_being");
@@ -912,7 +913,8 @@ export const NightScript = ({
       if (illusionPlayerIds.has(player.id)) return `${player.name}: ${labels.boyIllusion}`;
       const effects = _playerEffects[player.id] ?? new Set<string>();
       const objectiveRole = objectiveRoleAssignments[player.id] ?? abilityRoleAssignments[player.id];
-      const isWerewolf = effects.has("werewolf_turned") || WEREWOLF_ROLES.includes(objectiveRole);
+      const isWerewolf = effects.has("werewolf_turned") || WEREWOLF_ROLES.includes(abilityRoleAssignments[player.id])
+        || (abilityRoleAssignments[player.id] !== "t08" && WEREWOLF_ROLES.includes(objectiveRole));
       return `${player.name}: ${(sourcePoisoned ? !isWerewolf : isWerewolf) ? ui.actions.yes : ui.actions.no}`;
     });
     return `${line.text.replace(/\.$/, "")} (${answers.join(", ")})`;

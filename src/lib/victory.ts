@@ -7,6 +7,8 @@ export type AutomaticWinKind = Exclude<WinKind, "tie">;
 export type VictoryPlayer = {
   id: string;
   role: RoleId;
+  characterRole?: RoleId;
+  soloMustBeLast?: boolean;
   alive: boolean;
   effects?: Iterable<string>;
 };
@@ -14,14 +16,14 @@ export type VictoryPlayer = {
 const hasEffect = (player: VictoryPlayer, effect: StatusEffect) =>
   player.effects ? normalizeStatusEffectSet(player.effects).has(effect) : false;
 
-const isEvil = (player: VictoryPlayer) =>
+const isEvil = (player: VictoryPlayer) => !hasEffect(player, "villager_aligned") && (
   EVIL_ROLES.includes(player.role)
   || WEREWOLF_ROLES.includes(player.role)
   || hasEffect(player, "evil_being")
-  || hasEffect(player, "werewolf_turned");
+  || hasEffect(player, "werewolf_turned"));
 
 const isWerewolf = (player: VictoryPlayer) =>
-  WEREWOLF_ROLES.includes(player.role) || hasEffect(player, "werewolf_turned");
+  WEREWOLF_ROLES.includes(player.characterRole ?? player.role) || hasEffect(player, "werewolf_turned");
 
 const isLover = (player: VictoryPlayer) => hasEffect(player, "lover");
 
@@ -77,13 +79,13 @@ export function detectAutomaticVictory(players: VictoryPlayer[]): AutomaticWinKi
   // Living lovers keep pursuing their own endgame, blocking all faction wins.
   if (aliveLovers.length > 0) return null;
 
-  if (alive.every((player) => player.role === "s02")) return "whiteWolf";
+  if (alive.every(player => player.role === "s02") && (!alive.some(player => player.soloMustBeLast) || alive.length === 1)) return "whiteWolf";
 
   // The White Werewolf must be eliminated before the werewolf faction can win.
   if (alive.some((player) => player.role === "s02")) return null;
 
   if (alive.every(isEvil)) return "werewolves";
-  if (!alive.some(isWerewolf)) return "village";
+  if (!alive.some(player => isWerewolf(player) && isEvil(player))) return "village";
 
   return null;
 }
@@ -92,7 +94,7 @@ export function getVictoryStateSignature(players: VictoryPlayer[], phaseKey: str
   const playerState = [...players]
     .sort((a, b) => a.id.localeCompare(b.id))
     .map((player) => {
-      const relevantEffects: StatusEffect[] = ["evil_being", "lover", "werewolf_turned"];
+      const relevantEffects: StatusEffect[] = ["villager_aligned", "evil_being", "lover", "werewolf_turned"];
       const relevantEffectLabels = relevantEffects
         .filter((effect) => hasEffect(player, effect))
         .join(",");

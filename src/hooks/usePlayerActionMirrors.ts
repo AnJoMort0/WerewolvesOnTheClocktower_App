@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { createPlayerActionRequestId, type PlayerActionKind } from "@/lib/playerActions";
 
 export type PlayerActionMirror = { id: string; actorPlayerId: string; kind: PlayerActionKind };
-const kinds = new Set<PlayerActionKind>(["v10-assassinate", "v18-resurrect", "v23-web"]);
+const kinds = new Set<PlayerActionKind>(["t09-resurrect", "v10-assassinate", "v18-resurrect", "v23-web"]);
 type Channel = ReturnType<typeof supabase.channel>;
 
 /** Announce an open selection screen independently of submitting its action.

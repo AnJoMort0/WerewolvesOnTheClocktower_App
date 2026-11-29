@@ -319,6 +319,7 @@ export interface UIStrings {
   };
   // GM script phone controls, player night modes, and hunt approval dialog.
   phoneActions: {
+    alignmentChanged: string; alignmentUnchanged: string;
     colossusInstructions: string;
     huntVotes: string;
     hunt: string;

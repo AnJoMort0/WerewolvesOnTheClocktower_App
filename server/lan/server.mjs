@@ -1,4 +1,4 @@
-// Offline backend: Node built-ins only. No database, npm runtime packages, or internet required.
+﻿// Offline backend: Node built-ins only. No database, npm runtime packages, or internet required.
 import { createServer } from "node:http";
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
@@ -9,7 +9,7 @@ const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".
 const ROOM_FIELDS = new Set(["code", "language", "status", "phase_state", "timer_state", "timer_defaults", "game_over_state", "player_action_state"]);
 const PLAYER_FIELDS = new Set(["name", "room_id", "seat_position", "character", "is_alive", "is_ready", "last_seen_at", "is_traveller", "traveller_state", "traveller_role", "traveller_alignment"]);
 const SNAPSHOT_KEY = /^wotct_(gm_snapshot_|phone_|runtime_)/;
-const ACTION_KINDS = new Set(["v10-assassinate", "v18-resurrect", "v23-web"]);
+const ACTION_KINDS = new Set(["t09-resurrect", "v10-assassinate", "v18-resurrect", "v23-web"]);
 const TOPICS = ["phone-", "player-action-modes-", "player-sync-", "fortune-teller-reveal-", "little-girl-reveal-", "lamplighter-reveal-", "werewolf-seer-reveal-", "spider-reveal-", "spy-reveal-", "mime-reveal-", "room-phase-", "room-timer-", "game-over-", "player-actions-"];
 const failure = (message, code = "LAN_ERROR", status = 400) => Object.assign(new Error(message), { code, status });
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -140,7 +140,7 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
     for (const action of submitted.requests) {
       if (requests.some(existing => existing.id === action.id)) continue;
       if (!session.players.has(action.actorPlayerId) || !ACTION_KINDS.has(action.kind) || typeof action.id !== "string" || action.id.length > 300
-        || !state.players.some(player => player.id === action.targetPlayerId && player.room_id === room.id)
+        || !(action.kind === "t09-resurrect" ? typeof action.targetPlayerId === "string" && /^[a-z]{1,2}[0-9]{2}(?:b)?$/.test(action.targetPlayerId) : state.players.some(player => player.id === action.targetPlayerId && player.room_id === room.id))
         || !state.players.some(player => player.id === action.actorPlayerId && player.room_id === room.id)) throw failure("Invalid player action.", "FORBIDDEN", 403);
       if (requests.some(existing => existing.actorPlayerId === action.actorPlayerId && existing.kind === action.kind)) continue;
       if (requests.length >= 200) throw failure("Too many pending actions.");

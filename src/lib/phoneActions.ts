@@ -6,6 +6,7 @@ import { clothingNumbers, wrongClothingNumbers, type ClothingEffect } from "@/li
 import { ROLE_DRAG_ACTIONS } from "@/lib/roleActions";
 
 const ROLE_ACTION_PHONE_MODES = {
+  [PHONE_MODE.HARLOT_CONVERT]: { roleId: "t08", dragAction: "role-t08", canIgnore: true },
   [PHONE_MODE.WEREWOLF_SEER_SAVE]: { roleId: "m02", dragAction: "seer-save", canIgnore: true },
   [PHONE_MODE.VAMPIRE_WEREWOLF_TURN]: { roleId: "m03", dragAction: "role-m03", canIgnore: true },
   [PHONE_MODE.HUNTER_ASSASSINATION]: { roleId: "v08", dragAction: ROLE_DRAG_ACTIONS.v08 },
@@ -80,6 +81,7 @@ export type PhonePlayer = {
   abilityRole?: RoleId;
   objectiveRole?: RoleId;
   werewolfTurned: boolean;
+  villagerAligned?: boolean;
   evil: boolean;
   mime: boolean;
   canWake: boolean;
@@ -128,6 +130,7 @@ export type PhoneSession = {
   targetCount?: number;
   approvalResult?: "accepted" | "denied";
   whiteWolfSolo?: boolean;
+  alignmentChanged?: boolean;
   completed?: boolean;
   ignored?: boolean;
 };
@@ -153,6 +156,7 @@ export type PhoneAction = {
   gamblerReveal?: GamblerReveal;
 };
 export type PhoneView = Pick<PhoneSession, "id" | "mode" | "votes" | "participantIds"> & {
+  alignmentChanged?: boolean;
   sourcePlayerId?: string | null;
   visible?: boolean;
   monkeyReveal?: MonkeyReveal;
@@ -186,7 +190,8 @@ export function getScriptPhoneMode(line: ScriptLine): PhoneMode | null {
 
 function looksLikeWerewolf(player: PhonePlayer) {
   return !player.mime && !(player.abilityRole === "v06" && player.actingPoisoned) && (player.werewolfTurned
-    || (!!player.objectiveRole && WEREWOLF_ROLES.includes(player.objectiveRole))
+    || (!!player.abilityRole && WEREWOLF_ROLES.includes(player.abilityRole))
+    || (!!player.objectiveRole && (!player.abilityRole || ROLES[player.abilityRole].category !== "t") && WEREWOLF_ROLES.includes(player.objectiveRole))
     || player.abilityRole === "v06");
 }
 
@@ -219,7 +224,7 @@ export function isWhiteWolfSolo(sourcePlayerId: string | null, world: PhoneWorld
 
 function countsAsEvilBeing(player: PhonePlayer) {
   const objectiveRole = player.objectiveRole ?? player.abilityRole;
-  return player.evil || player.werewolfTurned || (!!objectiveRole && EVIL_ROLES.includes(objectiveRole));
+  return !player.villagerAligned && (player.evil || player.werewolfTurned || (!!objectiveRole && EVIL_ROLES.includes(objectiveRole)));
 }
 
 /** The selected living player and their nearest living neighbours around the seating circle. */
@@ -321,7 +326,7 @@ export function getPhoneParticipants(mode: PhoneMode, sourcePlayerId: string | n
   if (mode !== PHONE_MODE.WEREWOLF_HUNT && mode !== PHONE_MODE.WEREWOLF_ALLIES) return [];
   if (mode === PHONE_MODE.WEREWOLF_HUNT && world.packBlocked) return [];
   const pack = world.players.filter((p) => p.canWake && looksLikeWerewolf(p));
-  const hasWolf = pack.some((p) => p.werewolfTurned || (!!p.objectiveRole && WEREWOLF_ROLES.includes(p.objectiveRole)));
+  const hasWolf = pack.some((p) => (!!p.abilityRole && WEREWOLF_ROLES.includes(p.abilityRole)) || p.werewolfTurned || (!!p.objectiveRole && WEREWOLF_ROLES.includes(p.objectiveRole)));
   return hasWolf ? pack.map((p) => p.id) : [];
 }
 
@@ -329,6 +334,7 @@ export function isPhoneTarget(session: PhoneSession, player: PhonePlayer): boole
   if (session.completed || session.excludedHuntTargets?.includes(player.id)) return false;
   if (isRoleActionPhoneMode(session.mode)) {
     if (session.approvalResult) return false;
+    if (session.mode === PHONE_MODE.HARLOT_CONVERT) return !player.dead && !player.redX && player.id !== session.sourcePlayerId;
     if (session.mode === PHONE_MODE.WEREWOLF_SEER_SAVE || session.mode === PHONE_MODE.VAMPIRE_WEREWOLF_TURN) return !!player.huntVictim && player.redX && !player.dead;
     if (session.mode === PHONE_MODE.GRAVE_ROBBER_SWAP || session.mode === PHONE_MODE.DEVOUT_SERVANT_SAVE) {
       return player.redX && player.id !== session.sourcePlayerId;
@@ -506,8 +512,15 @@ export function applyPhoneCommand(session: PhoneSession | null, actorId: string,
         ...(accepted ? { action: { action: session.mode, targetPlayerId: chosen.id, targetPlayerIds: [chosen.id], sourcePlayerId: actorId } as PhoneAction } : {}),
       };
     }
+    const actor = world.players.find(player => player.id === actorId);
+    const target = world.players.find(player => player.id === targetIds[0]);
     const completed = {
       ...next,
+      ...(session.mode === PHONE_MODE.HARLOT_CONVERT ? { alignmentChanged:
+        actor?.objectiveRole === "s01" || target?.objectiveRole === "s01"
+          || actor?.objectiveRole === "s02" || target?.objectiveRole === "s02"
+          || actor?.objectiveRole === "as01b" || target?.objectiveRole === "as01b"
+          || actor?.evil !== target?.evil } : {}),
       pendingTargetPlayerId: targetIds[0],
       pendingTargetPlayerIds: targetIds,
       participantIds: session.mode === PHONE_MODE.MOTHER_OF_WEREWOLVES_CURSE
@@ -622,6 +635,7 @@ export function getPhoneView(session: PhoneSession | null, viewerId: string, wor
     minTargetCount: session.minTargetCount,
     targetCount: session.targetCount,
     approvalResult: session.approvalResult,
+    alignmentChanged: session.alignmentChanged,
     completed: session.completed,
     ignored: session.ignored,
     ...((session.mode === PHONE_MODE.MONKEY_TAMER_REVEAL || session.mode === PHONE_MODE.FOX_TAMER_CHECK

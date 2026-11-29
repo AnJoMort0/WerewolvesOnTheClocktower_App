@@ -275,7 +275,7 @@ function resolveFlexibleVariant(
   const objectiveRoleId = flexible?.objectiveRoleId ?? null;
   const isWerewolfObjective = !!objectiveRoleId && WEREWOLF_ROLES.includes(objectiveRoleId);
   const isEvilObjective = !!objectiveRoleId && EVIL_ROLES.includes(objectiveRoleId);
-  const isEvil = isWerewolfObjective || isEvilObjective || effects.has("werewolf_turned") || effects.has("evil_being");
+  const isEvil = !effects.has("villager_aligned") && (isWerewolfObjective || isEvilObjective || effects.has("werewolf_turned") || effects.has("evil_being"));
 
   // Traveller alignment is private. A dynamic card is therefore returned only
   // when the caller deliberately supplies private flexible-role context.

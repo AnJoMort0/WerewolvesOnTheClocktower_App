@@ -13,6 +13,7 @@ export const STATUS_EFFECTS = [
   "immunity_onetime",
   "lover",
   "immunity_cupid",
+  "villager_aligned",
   "evil_being",
   "vote_revoked",
   "adoptive_dad",
