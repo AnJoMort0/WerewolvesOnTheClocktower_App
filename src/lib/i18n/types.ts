@@ -256,9 +256,6 @@ interface NightScriptUiStrings {
 interface GMRoomStrings {
   gameLog: string;
   roomDisplay: string;
-  shareLiveLog: string;
-  hideLiveLog: string;
-  confirmShareLiveLog: string;
   checkpointIncompatible: string;
   checkpointStale: string;
   recoverGM: string;

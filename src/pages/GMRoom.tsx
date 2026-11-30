@@ -73,7 +73,7 @@ import {
 import { detectAutomaticVictory, getVictoryStateSignature, playerWinsAnyVictoryGroup, type AutomaticWinKind, type VictoryPlayer } from "@/lib/victory";
 import { WinConfirmModal, WinPickerModal } from "@/components/game/WinConfirmModal";
 import { MAX_GAME_LOG_EVENTS, type GameLogEvent, type GameLogPhase, type GameLogPlayerSnapshot, type GameLogSnapshot } from "@/lib/gameLog";
-import { clearSharedLiveLog, getRoomDisplayStorageKey, ROOM_DISPLAY_SNAPSHOT_VERSION, type RoomDisplaySnapshot } from "@/lib/roomDisplay";
+import { getRoomDisplayStorageKey, ROOM_DISPLAY_SNAPSHOT_VERSION, type RoomDisplaySnapshot } from "@/lib/roomDisplay";
 import { normalizeStatusEffectSet, type PlayerStatus, type StatusEffect } from "@/lib/effects";
 import { STATUS_EFFECT_ICONS } from "@/lib/effectPresentation";
 import { WASHERWOMAN_CLOTHES, type ClothingEffect } from "@/lib/washerwoman";
@@ -631,7 +631,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const [rulebookOpen, setRulebookOpen] = useState(false);
   const [rulebookRoleId, setRulebookRoleId] = useState<RoleId | null>(null);
   const [gameLogOpen, setGameLogOpen] = useState(false);
-  const [shareLiveLog, setShareLiveLog] = useState(false);
 
   const [mimeRevealOpen, setMimeRevealOpen] = useState(false);
   const [mimeRevealCards, setMimeRevealCards] = useState<RevealCard[]>([]);
@@ -1523,14 +1522,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   }, [roleAssignments, setAdvancedEnabled]);
 
   useEffect(() => {
-    if (!roomId) return;
-    const clear = () => clearSharedLiveLog(roomId);
-    clear();
-    window.addEventListener("pagehide", clear);
-    return () => { window.removeEventListener("pagehide", clear); clear(); };
-  }, [roomId]);
-
-  useEffect(() => {
     if (typeof window === "undefined" || !roomId || !room || !gmSnapshotLoaded) return;
     const latestGameOverEvent = [...gameLogEvents]
       .reverse()
@@ -1558,7 +1549,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       phaseNumber: nightNumber,
       timerState: syncedTimerState,
       permanentlyDead: [...permanentlyDead],
-      liveLog: shareLiveLog ? {
+      liveLog: {
         players: players.map(({ id, name, seat_position, character, is_alive }) => ({ id, name, seat_position, character, is_alive })),
         events: gameLogEvents,
         roleAssignments,
@@ -1569,7 +1560,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         poisonedPlayerIds: [...poisonedPlayerIds],
         illusionPlayerId,
         illusionPlayerIds: [...illusionPlayerIds],
-      } : null,
+      },
       gameOver: latestGameOverEvent?.winKind
         ? { id: latestGameOverEvent.id, kind: latestGameOverEvent.winKind }
         : null,
@@ -1583,7 +1574,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     roomId,
     room,
     joinUrl,
-    shareLiveLog,
     gmSnapshotLoaded,
     players,
     beginnerMode,
@@ -2129,7 +2119,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     phone.reset();
     clearLocalGameState();
     clearDisplaySnapshot();
-    setShareLiveLog(false);
     setRoom((prev) => (prev ? { ...prev, status: "lobby", phase_state: null, timer_state: null, player_action_state: null } : prev));
     setPlayers((prev) => prev.map((player) => ({
       ...player,
@@ -6848,20 +6837,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                 aria-label={roomDisplayLabel}
               >
                 <MonitorUp className="h-4 w-4" />
-              </Button>
-              <Button
-                type="button"
-                variant={shareLiveLog ? "default" : "secondary"}
-                size="icon"
-                aria-pressed={shareLiveLog}
-                title={shareLiveLog ? gmRoomCopy.hideLiveLog : gmRoomCopy.shareLiveLog}
-                aria-label={shareLiveLog ? gmRoomCopy.hideLiveLog : gmRoomCopy.shareLiveLog}
-                onClick={() => {
-                  if (shareLiveLog) setShareLiveLog(false);
-                  else if (window.confirm(gmRoomCopy.confirmShareLiveLog)) setShareLiveLog(true);
-                }}
-              >
-                <ScrollText className="h-4 w-4" />
               </Button>
               <Button
                 type="button"

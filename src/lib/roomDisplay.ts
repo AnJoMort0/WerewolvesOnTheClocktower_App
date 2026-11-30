@@ -54,13 +54,3 @@ export function readRoomDisplaySnapshot(roomId: string): RoomDisplaySnapshot | n
     return null;
   }
 }
-
-export function clearSharedLiveLog(roomId: string) {
-  const snapshot = readRoomDisplaySnapshot(roomId);
-  if (!snapshot?.liveLog) return;
-  try {
-    window.localStorage.setItem(getRoomDisplayStorageKey(roomId), JSON.stringify({ ...snapshot, liveLog: null }));
-  } catch {
-    // A blocked browser store cannot publish a newer display snapshot.
-  }
-}

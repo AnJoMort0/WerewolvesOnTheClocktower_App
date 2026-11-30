@@ -649,9 +649,6 @@ export const en: Translation = {
     gmRoom: {
       gameLog: "Game log",
       roomDisplay: "Room display",
-      shareLiveLog: "Show live log on room display",
-      hideLiveLog: "Hide live log on room display",
-      confirmShareLiveLog: "Show the full log on the room display? It includes hidden roles and private events.",
       checkpointIncompatible: "This room has no compatible GM checkpoint. Start a new room to play.",
       checkpointStale: "The room changed on another screen. Reload the latest saved game before continuing.",
       recoverGM: "Recover as GM",

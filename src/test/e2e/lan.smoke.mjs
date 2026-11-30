@@ -105,22 +105,14 @@ try {
   await cdp.wait(phones[1], "document.body.innerText.includes('Werewolf')");
   const display = await cdp.page(`${base}/display/${roomId}`, gm);
   await cdp.wait(display, `document.body.innerText.includes(${JSON.stringify(game.code)})`);
-  assert.equal(await cdp.evaluate(display, `document.querySelector('[aria-label="Game log"]') === null
-    && !document.body.innerText.includes('Monkey Tamer')`), true);
-  await cdp.evaluate(gm, `window.confirm = message => {
-    window.testLogConfirmation = message;
-    return true;
-  }; document.querySelector('[aria-label="Show live log on room display"]').click()`);
+  assert.equal(await cdp.evaluate(display, "document.body.innerText.includes('Monkey Tamer')"), false);
   await cdp.wait(display, `!!document.querySelector('[aria-label="Game log"]')`);
-  assert.ok(await cdp.evaluate(gm, "window.testLogConfirmation"));
   await cdp.evaluate(display, `document.querySelector('[aria-label="Game log"]').click()`);
   await cdp.wait(display, `!!document.querySelector('[role="dialog"]')`);
-  await cdp.evaluate(gm, `document.querySelector('[aria-label="Hide live log on room display"]').click()`);
-  await cdp.wait(display, `!document.querySelector('[role="dialog"], [aria-label="Game log"]')`);
   await cdp.call("Page.navigate", { url: `${base}/display/other-room` }, display);
   await cdp.wait(display, `!document.body.innerText.includes(${JSON.stringify(game.code)})
     && !document.querySelector('[aria-label="Game log"]')`);
-  console.log("Shared display kept roles hidden, disclosed and withdrew the live log, and isolated rooms.");
+  console.log("Shared display opened the log on request and isolated rooms.");
   roster = await query({ table: "players", filters: [["room_id", roomId]] });
   assert.ok(roster.filter(player => ["Monkey", "Wolf"].includes(player.name)).every(player => player.is_ready));
   await cdp.evaluate(phones[0], "document.querySelector('button[aria-label=Rulebook]').click()");

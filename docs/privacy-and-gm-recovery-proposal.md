@@ -7,7 +7,7 @@ The application accompanies a physical, GM-led social deduction game. Trusted pa
 1. Add a versioned GM checkpoint saved by the backend, with one per room and a monotonic revision. Keep it out of the ordinary room and player subscriptions. Read it when the GM opens or recovers the room. Preserve the existing room and LAN host concepts, with the room code or GM room link as the recovery entry point.
 2. Make approval and phase changes transactional. The GM resolves mechanics and any random targets once. The operation carries the resulting checkpoint, roster changes and, when applicable, a request decision and the next phase. Postgres commits behind a room lock. LAN validates the same operation and publishes after replacing its saved state. Request and revision checks protect against duplicate clicks, lost responses and an older GM tab.
 3. Coalesce ordinary checkpoint saves for meaningful GM state such as roles, effects and script progress. Keep the timer's projection, dialogs and personal preferences outside recurring saves. Use explicit recovery on ambiguous write results and retain the last confirmed revision.
-4. Keep display disclosure under an explicit GM control. The shared display uses a public projection when disclosure is off. Closing or changing rooms clears the active presentation, and the disclosure starts off in a newly opened GM session. Character-specific reveal mechanics retain their existing phone presentation.
+4. Keep the full live log available through the shared display's log button. The GM decides when to open it. Character-specific reveal mechanics retain their existing phone presentation.
 5. Explain infeasible Generator drafts in terms of the seat shortfall and competing role groups. Keep the draft editable and warn on deliberate custom choices. Reject obsolete session formats explicitly and leave unrelated preferences and files intact.
 6. Verify the commit contract independently in Postgres and LAN, including storage failure, retries, revision conflicts, roster changes, and checkpoint recovery. Exercise normal player/display presentation and GM recovery through local browser tests. Repeat builds, artwork inventory and Windows package checks on the final code.
 
@@ -21,7 +21,7 @@ The existing trusted-group model governs access. The app uses backend input vali
 
 ## Shared display
 
-Ordinary seating, visible deaths, phase, timer and existing public announcements remain available. The GM explicitly shows or hides the full live log. The control explains that sharing the full log may reveal hidden roles and effects. This is a presentation setting and needs no independent admission flow.
+Ordinary seating, visible deaths, phase, timer and existing public announcements remain available. The shared display has a button that opens the full live log, including hidden roles and private events. The GM decides when to open it.
 
 ## Rollout boundary
 

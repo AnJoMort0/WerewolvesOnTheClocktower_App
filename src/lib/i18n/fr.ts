@@ -649,9 +649,6 @@ export const fr: Translation = {
     gmRoom: {
       gameLog: "Journal de partie",
       roomDisplay: "Écran de salle",
-      shareLiveLog: "Afficher le journal sur l’écran de salle",
-      hideLiveLog: "Masquer le journal sur l’écran de salle",
-      confirmShareLiveLog: "Afficher le journal complet sur l’écran de salle ? Il contient les rôles cachés et les événements privés.",
       checkpointIncompatible: "Cette salle n’a pas de sauvegarde MJ compatible. Créez une nouvelle salle pour jouer.",
       checkpointStale: "La salle a changé sur un autre écran. Rechargez la dernière sauvegarde avant de continuer.",
       recoverGM: "Reprendre en tant que MJ",
