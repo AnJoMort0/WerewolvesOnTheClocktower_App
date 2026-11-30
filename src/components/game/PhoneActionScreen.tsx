@@ -3,7 +3,8 @@ import { Button } from "@/components/ui/button";
 import { RevealCardGallery } from "./RevealCardGallery";
 import { ActionSelectionPrompt } from "./ActionSelectionPrompt";
 import { format, getRoleLabel, getTranslation, type Language } from "@/lib/i18n";
-import { canIgnoreRoleActionPhoneMode, getFoxTargetPlayerIds, isRoleActionPhoneMode, type PhoneCommand, type PhoneView } from "@/lib/phoneActions";
+import { canIgnoreRoleActionPhoneMode, isRoleActionPhoneMode, type PhoneCommand, type PhoneView } from "@/lib/phoneActions";
+import { getLivingSeatGroup } from "@/lib/gameRules";
 import { PHONE_MODE, isAssassinationPhoneMode } from "@/lib/phoneActionModes";
 import { getPhoneActionTitle, PHONE_ACTION_PRESENTATION } from "@/lib/phoneActionPresentation";
 import { ROLES, type RoleId } from "@/lib/roles";
@@ -91,7 +92,8 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
   const highlightsEligibility = session.mode === PHONE_MODE.COLOSSUS_RETALIATION
     || session.mode === PHONE_MODE.PYROMANIAC_BURN;
   const neighborhoodTargetIds = new Set((session.mode === PHONE_MODE.FOX_TAMER_CHECK || session.mode === PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK || session.mode === PHONE_MODE.GYPSY_POISON_CHECK) && selected
-    ? session.foxReveal?.playerIds ?? session.investigatorReveal?.playerIds ?? session.gypsyReveal?.playerIds ?? getFoxTargetPlayerIds(players, selected)
+    ? session.foxReveal?.playerIds ?? session.investigatorReveal?.playerIds ?? session.gypsyReveal?.playerIds
+      ?? getLivingSeatGroup(players, selected, player => player.dead)
     : []);
   const mapHeight = Math.max(MAP_MIN_HEIGHT, players.length * PLAYER_ARC_SPACE);
   const verticalRadius = mapHeight / 2 - PLAYER_EDGE_SPACE;

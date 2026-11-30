@@ -222,13 +222,20 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
     const { table, operation = "select", filters = [], columns = "*", cardinality, order } = query;
     if (!["rooms", "players"].includes(table) || !["select", "insert", "update", "delete"].includes(operation)) throw failure("Unsupported query.");
     const fields = new Set(["id", "created_at", ...(table === "rooms" ? ["gm_token", "last_activity_at", "completed_at", ...ROOM_FIELDS] : ["player_token", ...PLAYER_FIELDS])]);
-    if (!Array.isArray(filters) || filters.some(filter => !Array.isArray(filter) || filter.length !== 2 || !fields.has(filter[0]))) throw failure("Invalid filters.");
+    if (!Array.isArray(filters) || filters.some(filter => {
+      if (!Array.isArray(filter) || !fields.has(filter[0])) return true;
+      if (filter.length === 2) return false;
+      return !(filter.length === 3 && filter[2] === "in" && table === "players" && filter[0] === "id"
+        && Array.isArray(filter[1]) && filter[1].length >= 1 && filter[1].length <= 100
+        && filter[1].every(id => typeof id === "string"));
+    })) throw failure("Invalid filters.");
+    if (filters.some(filter => filter[2] === "in")) hostOnly(session);
     if (order && !fields.has(order)) throw failure("Invalid ordering.");
     if (typeof columns !== "string") throw failure("Invalid selected columns.");
     if (cardinality !== undefined && !["single", "maybeSingle"].includes(cardinality)) throw failure("Invalid cardinality.");
     const projection = columns === "*" ? null : columns.split(",").map(column => column.trim());
     if (projection?.some(column => !fields.has(column))) throw failure("Invalid selected columns.");
-    const matches = row => filters.every(([key, value]) => row[key] === value);
+    const matches = row => filters.every(([key, value, operator]) => operator === "in" ? value.includes(row[key]) : row[key] === value);
     let rows = state[table].filter(matches);
     const checkCardinality = count => {
       if ((cardinality === "single" && count !== 1) || (cardinality === "maybeSingle" && count > 1)) {

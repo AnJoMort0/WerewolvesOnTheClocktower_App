@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { getScripts } from "@/lib/i18n";
 import type { RoleId } from "@/lib/roles";
 import {
-  applyPhoneCommand, getCompletedPhoneActionParticipants, getFoxTargetPlayerIds, getHuntConsensus, getPhoneMinimumTargetCount, getPhoneParticipants,
+  applyPhoneCommand, getCompletedPhoneActionParticipants, getHuntConsensus, getPhoneMinimumTargetCount, getPhoneParticipants,
   getPhoneTargetCount, getPhoneView, getRoleActionPhoneConfig, getScriptPhoneMode,
   reconcilePhoneSession, resolveFoxReveal, resolveGypsyReveal, resolveInvestigatorReveal, resolveWasherwomanReveal,
   type PhonePlayer, type PhoneSession, type PhoneWorld,
@@ -470,17 +470,6 @@ describe("GM-controlled phone rules", () => {
     expect(proposed).toEqual({ session: expect.objectContaining({ pendingTargetPlayerId: "ghost" }) });
     const poisoned = { ...changed, players: changed.players.map((player) => player.id === "mime" ? { ...player, actingPoisoned: true } : player) };
     expect(getPhoneParticipants(PHONE_MODE.PRIEST_CONFESSION, "mime", poisoned)).toEqual([]);
-  });
-
-  it("checks the selected player and nearest living neighbours around the circle", () => {
-    const players = [
-      phonePlayer("one", "v01", { seat_position: 0 }),
-      phonePlayer("dead", "v01", { seat_position: 1, dead: true }),
-      phonePlayer("three", "v01", { seat_position: 2 }),
-      phonePlayer("four", "v01", { seat_position: 3 }),
-    ];
-    expect(getFoxTargetPlayerIds(players, "three")).toEqual(["one", "three", "four"]);
-    expect(getFoxTargetPlayerIds(players, "one")).toEqual(["four", "one", "three"]);
   });
 
   it("resolves truthful, poisoned, first-night, runaway, and Illusionist Fox information", () => {

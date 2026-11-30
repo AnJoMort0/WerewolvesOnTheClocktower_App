@@ -400,6 +400,29 @@ describe("offline LAN server", () => {
     await expect.poll(() => messages.length).toBe(1);
   });
 
+  it("commits a room-scoped death batch once and leaves the roster as it was if the save fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const gm = await device(true), phone = await device();
+    const game = await room(gm), other = await room(gm, "OTHER");
+    const alice = await player(phone, game.id, "Alice"), bob = await player(phone, game.id, "Bob");
+    const outsider = await player(phone, other.id, "Outside");
+    const write = {
+      table: "players", operation: "update", values: { is_alive: false }, columns: "id,is_alive",
+      filters: [["room_id", game.id], ["is_alive", true], ["id", [alice.id, bob.id, outsider.id], "in"]],
+    };
+    expect((await phone.query(write)).status).toBe(403);
+    const temporaryFile = `${lan.databaseFile}.tmp`;
+    mkdirSync(temporaryFile);
+    try {
+      expect((await gm.query(write)).status).toBe(503);
+      expect((await gm.query({ table: "players", filters: [["room_id", game.id]], columns: "is_alive" })).data)
+        .toEqual([{ is_alive: true }, { is_alive: true }]);
+    } finally { rmdirSync(temporaryFile); }
+    expect((await gm.query(write)).data).toEqual([{ id: alice.id, is_alive: false }, { id: bob.id, is_alive: false }]);
+    expect((await gm.query(write)).data).toEqual([]);
+    expect((await gm.query({ table: "players", filters: [["id", outsider.id]], cardinality: "single" })).data.is_alive).toBe(true);
+  });
+
   it("persists rooms, phone state and GM backups across a server restart and restores player permissions from their token", async () => {
     const gm = await device(true), phone = await device();
     const game = await room(gm), alice = await player(phone, game.id, "Alice");

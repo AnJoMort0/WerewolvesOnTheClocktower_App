@@ -86,6 +86,7 @@ export interface ToastStrings {
   okRoomEnded: string;
   okCleanupOldRooms: string;
   errRoomAction: string;
+  errClipboard: string;
   errGraveRobberOnlyGhost: string;
 }
 

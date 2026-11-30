@@ -4,6 +4,7 @@ import { isColossusTarget } from "@/lib/colossus";
 import { PHONE_MODE, type PhoneMode } from "@/lib/phoneActionModes";
 import { clothingNumbers, wrongClothingNumbers, type ClothingEffect } from "@/lib/washerwoman";
 import { ROLE_DRAG_ACTIONS } from "@/lib/roleActions";
+import { getLivingSeatGroup } from "@/lib/gameRules";
 
 const ROLE_ACTION_PHONE_MODES = {
   [PHONE_MODE.HARLOT_CONVERT]: { roleId: "t08", dragAction: "role-t08", canIgnore: true },
@@ -227,29 +228,9 @@ function countsAsEvilBeing(player: PhonePlayer) {
   return !player.villagerAligned && (player.evil || player.werewolfTurned || (!!objectiveRole && EVIL_ROLES.includes(objectiveRole)));
 }
 
-/** The selected living player and their nearest living neighbours around the seating circle. */
-export function getFoxTargetPlayerIds(
-  players: ReadonlyArray<Pick<PhonePlayer, "id" | "seat_position" | "dead">>,
-  targetPlayerId: string,
-): string[] {
-  const seated = [...players]
-    .filter((player) => player.seat_position !== null)
-    .sort((left, right) => left.seat_position! - right.seat_position!);
-  const targetIndex = seated.findIndex((player) => player.id === targetPlayerId && !player.dead);
-  if (targetIndex === -1) return [];
-  const findNeighbor = (direction: 1 | -1) => {
-    for (let distance = 1; distance < seated.length; distance += 1) {
-      const index = (targetIndex + direction * distance + seated.length) % seated.length;
-      if (!seated[index].dead) return seated[index].id;
-    }
-    return null;
-  };
-  return [...new Set([findNeighbor(-1), targetPlayerId, findNeighbor(1)].filter((id): id is string => !!id))];
-}
-
 export function resolveFoxReveal(sourcePlayerId: string, targetPlayerId: string, world: PhoneWorld): FoxReveal | null {
   const source = world.players.find((player) => player.id === sourcePlayerId);
-  const playerIds = getFoxTargetPlayerIds(world.players, targetPlayerId);
+  const playerIds = getLivingSeatGroup(world.players, targetPlayerId, player => player.dead);
   if (!source || playerIds.length === 0) return null;
   const targets = playerIds.map((id) => world.players.find((player) => player.id === id)).filter((player): player is PhonePlayer => !!player);
   const confused = targets.some((player) => player.illusion);
@@ -267,7 +248,7 @@ export function resolveGypsyReveal(targetPlayerId: string, world: PhoneWorld): {
   reveal: GypsyReveal;
   poisonedPlayerId: string | null;
 } | null {
-  const playerIds = getFoxTargetPlayerIds(world.players, targetPlayerId);
+  const playerIds = getLivingSeatGroup(world.players, targetPlayerId, player => player.dead);
   if (playerIds.length === 0) return null;
   const poisonedPlayerId = playerIds.find((id) => world.players.some((player) => player.id === id && player.poisoned)) ?? null;
   return {
@@ -278,7 +259,7 @@ export function resolveGypsyReveal(targetPlayerId: string, world: PhoneWorld): {
 
 export function resolveInvestigatorReveal(sourcePlayerId: string, targetPlayerId: string, world: PhoneWorld): InvestigatorReveal | null {
   const source = world.players.find((player) => player.id === sourcePlayerId);
-  const playerIds = getFoxTargetPlayerIds(world.players, targetPlayerId);
+  const playerIds = getLivingSeatGroup(world.players, targetPlayerId, player => player.dead);
   if (!source || playerIds.length !== 3) return null;
   const actual = playerIds.filter((id) => world.players.some((player) => player.id === id && player.actedTonight)).length;
   const alternatives = [0, 1, 2, 3].filter((count) => count !== actual);

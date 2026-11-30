@@ -489,6 +489,7 @@ export const pt: Translation = {
       okRoomEnded: "Sala terminada.",
       okCleanupOldRooms: "{n} salas antigas limpas.",
       errRoomAction: "Não foi possível atualizar a sala.",
+      errClipboard: "Não foi possível copiar para a área de transferência.",
       errGraveRobberOnlyGhost: "O Rouba-Túmulos só pode trocar com jogadores permanentemente mortos.",
     },
     validations: {

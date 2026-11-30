@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { ROLES, type RoleId } from "@/lib/roles";
+import { ROLES, isRoleId, type RoleId } from "@/lib/roles";
+import { getFortuneTellerFalseRoles } from "@/lib/gameRules";
 import { useLanguage, getRoleLabel, useT } from "@/lib/i18n";
 import { RevealModal, type RevealCard } from "./RevealModal";
 import villagerIcon from "@/assets/display/icons/villager.webp";
@@ -39,33 +40,16 @@ export const FortuneTellerRevealModal = ({
   );
 
   const fakeRoleMap = useMemo(() => {
-    if (precomputedFakeMap) return precomputedFakeMap as Record<string, RoleId>;
+    if (precomputedFakeMap) return precomputedFakeMap;
     if (!isFortuneTellerPoisoned || deadPlayerIds.length === 0) return null;
-
-    const inPlayRoles = Object.values(roleAssignments).filter((r) => r !== "e04");
-    const uniqueInPlay = [...new Set(inPlayRoles)];
-    const deadActualRoles = new Set(deadPlayerIds.map((pid) => roleAssignments[pid]).filter(Boolean));
-    const candidateRoles = uniqueInPlay.filter((r) => !deadActualRoles.has(r));
-
-    const map: Record<string, RoleId> = {};
-    const usedIndices = new Set<number>();
-
-    for (const pid of deadPlayerIds) {
-      if (candidateRoles.length === 0) break;
-      let idx: number;
-      do {
-        idx = Math.floor(Math.random() * candidateRoles.length);
-      } while (usedIndices.has(idx) && usedIndices.size < candidateRoles.length);
-      usedIndices.add(idx);
-      map[pid] = candidateRoles[idx];
-    }
-    return map;
+    return getFortuneTellerFalseRoles(deadPlayerIds, roleAssignments);
   }, [isFortuneTellerPoisoned, deadPlayerIds, roleAssignments, precomputedFakeMap]);
 
   const cards: RevealCard[] = deadPlayerIds.map((pid) => {
     const player = players.find((p) => p.id === pid);
-    const displayRole = isFortuneTellerPoisoned && fakeRoleMap?.[pid]
-      ? fakeRoleMap[pid]
+    const fakeRole = fakeRoleMap?.[pid];
+    const displayRole = isFortuneTellerPoisoned && isRoleId(fakeRole)
+      ? fakeRole
       : illusionIds.has(pid) ? "a06" : roleAssignments[pid];
     const roleDef = displayRole ? ROLES[displayRole] : null;
     return {

@@ -7,9 +7,14 @@ type Resolution = { mutationId: string; accepted: boolean; uses?: number };
 
 function parseStateResult<Status extends string>(data: Json, statuses: readonly Status[]) {
   if (!data || typeof data !== "object" || Array.isArray(data) || !data.state
-    || typeof data.state !== "object" || Array.isArray(data.state) || data.state.version !== 1) return null;
+    || typeof data.state !== "object" || Array.isArray(data.state) || data.state.version !== 1
+    || !Array.isArray(data.state.requests) || !data.state.powerUses
+    || typeof data.state.powerUses !== "object" || Array.isArray(data.state.powerUses)) return null;
   const status = statuses.find((value) => value === data.status);
-  return status ? { status, state: normalizePlayerActionState(data.state) } : null;
+  const state = normalizePlayerActionState(data.state);
+  const requiresRevision = ["submitted", "resolved", "already-resolved", "synced"].includes(status ?? "");
+  if (!status || (state.revision === undefined && (requiresRevision || data.state.revision !== undefined))) return null;
+  return { status, state };
 }
 
 export async function submitRoomPlayerAction(roomId: string, request: PlayerActionRequest) {
@@ -41,14 +46,17 @@ export async function resolveRoomPlayerAction(roomId: string, requestId: string,
     ...(decision.uses === undefined ? {} : { p_power_uses: decision.uses }),
   };
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const { data, error } = await supabase.rpc("resolve_room_player_action", args);
-    if (error) continue;
+    // Both a transport exception and an error result can follow a committed write.
+    const response = await Promise.resolve(supabase.rpc("resolve_room_player_action", args)).catch(() => null);
+    if (!response || response.error) continue;
+    const { data } = response;
     const result = parseStateResult(data, ["resolved", "already-resolved", "missing"] as const);
     if (!result) return null;
     if (result.status === "missing") return { ...result, resolution: null };
     const resolution = data && typeof data === "object" && !Array.isArray(data) ? data.resolution : null;
     if (!resolution || typeof resolution !== "object" || Array.isArray(resolution)
-      || typeof resolution.mutationId !== "string" || typeof resolution.accepted !== "boolean") return null;
+      || typeof resolution.mutationId !== "string" || !resolution.mutationId
+      || typeof resolution.accepted !== "boolean") return null;
     return { ...result, resolution: {
       mutationId: resolution.mutationId,
       accepted: resolution.accepted,

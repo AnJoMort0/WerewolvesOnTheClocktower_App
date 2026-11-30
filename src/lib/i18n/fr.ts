@@ -489,6 +489,7 @@ export const fr: Translation = {
       okRoomEnded: "Salle terminée.",
       okCleanupOldRooms: "{n} anciennes salles nettoyées.",
       errRoomAction: "Impossible de mettre à jour la salle.",
+      errClipboard: "Impossible de copier dans le presse-papiers.",
       errGraveRobberOnlyGhost: "Le Pilleur de Tombes ne peut échanger qu'avec des joueurs définitivement morts.",
     },
     validations: {

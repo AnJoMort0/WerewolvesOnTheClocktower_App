@@ -489,6 +489,7 @@ export const en: Translation = {
       okRoomEnded: "Room ended.",
       okCleanupOldRooms: "{n} old rooms cleaned up.",
       errRoomAction: "The room could not be updated.",
+      errClipboard: "Could not copy to the clipboard.",
       errGraveRobberOnlyGhost: "The Grave Robber may only swap with permanently dead players.",
     },
     validations: {

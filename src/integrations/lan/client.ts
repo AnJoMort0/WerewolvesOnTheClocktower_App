@@ -8,7 +8,7 @@ export type GameTransport = Pick<SupabaseClient<Database>, "from" | "rpc" | "cha
 type Result = { data: unknown; error: { message: string; code?: string } | null };
 type Query = {
   table: string; operation: string; values?: unknown; columns?: string;
-  filters: [string, unknown][]; order?: string; cardinality?: string;
+  filters: ([string, unknown] | [string, readonly string[], "in"])[]; order?: string; cardinality?: string;
 };
 type Subscription = { type: string; filter: Record<string, string>; callback: (value: Record<string, unknown>) => void };
 type WireEvent =
@@ -72,6 +72,7 @@ export function createLanClient(): GameTransport {
     constructor(table: string) { this.query = { table, operation: "select", filters: [] }; }
     select(columns = "*") { this.query.columns = columns; return this; }
     eq(column: string, value: unknown) { this.query.filters.push([column, value]); return this; }
+    in(column: string, values: readonly string[]) { this.query.filters.push([column, values, "in"]); return this; }
     order(column: string) { this.query.order = column; return this; }
     single() { this.query.cardinality = "single"; return this; }
     maybeSingle() { this.query.cardinality = "maybeSingle"; return this; }
