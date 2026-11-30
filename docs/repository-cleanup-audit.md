@@ -41,7 +41,7 @@ Start with `npm ci`, `npm test`, `npm run typecheck`, `npm run lint`, and `npm r
 
 The maintenance audits are optional. Use pinned packages in a temporary directory with `--ignore-scripts` and leave them out of the application manifests. Install `knip@6.49.0`, `jscpd@5.4.3`, and `dependency-cruiser@18.9.0` there. Execute these tools from the checkout and put raw results in an ignored build folder.
 
-- Knip uses `config/knip.json` and `--tsConfig config/tsconfig.app.json`. Review reports against CSS imports, package and workflow commands, dynamic imports, asset and rule registries, migrations, SQL tests and launchers before removing anything.
+- Knip uses `config/knip.json` and `--tsConfig config/tsconfig.app.json`. If its raw parser cannot allocate memory on Windows, set `KNIP_DISABLE_RAW_TRANSFER=1` to use Knip's supported parser path. Review reports against CSS imports, package and workflow commands, dynamic imports, asset and rule registries, migrations, SQL tests and launchers before removing anything.
 - Run jscpd on `src scripts server config public supabase .github` with `--min-lines 10 --min-tokens 70 --reporters json --ignore "**/assets/**,**/.temp/**"`. Keep workload and tokenizer versions consistent across comparisons.
 - Run dependency-cruiser on `src server scripts config public` with `--no-config --ts-config config/tsconfig.app.json --ts-pre-compilation-deps --exclude '^node_modules' --output-type json`. When installed outside the checkout, set `NODE_PATH` to the repository's absolute `node_modules` path to resolve TypeScript. Verify the graph contains the TSX entry points and includes type-only edges.
 - Review Modern Web Guidance on `src` and `public` and check candidates against the shipped browser target. Run guardrails that already have clear findings, such as the asset inventory check and app typechecking, in the existing release workflow.
@@ -105,3 +105,68 @@ The protected artwork audit rehashed all 249 original binaries against the Git b
 2. Assign roles, start a game, and confirm private reveals, touch seat changes, phone choice confirmation and a Traveller's approval with different phone and GM screens.
 3. Sleep and wake one phone during a countdown. Refresh another during an active prompt. Compare paused and resumed deadlines and verify that an approved action consumes its charge once.
 4. Restart the LAN launcher and rejoin the saved room. Run Day, Tribunal, vote and game-over. Repeat the reconnect and action flows on an approved hosted test environment when one is available.
+
+## Targeted pre-merge review
+
+The follow-up began at `fb76a79`, which includes the owner's AI skills commit. The technical scope was the previous audit's outstanding findings, compatibility, and production handoff. [Integration and rollout](premerge-integration.md) · [Player privacy and GM recovery proposal](privacy-and-gm-recovery-proposal.md) · [Character Generator choices](character-generator-constraints.md)
+
+### Review of all 16 original jscpd matches
+
+Locations refer to the pre-merge baseline. The reproduction command and tokenizer thresholds above apply to this list.
+
+| # | Files and baseline lines | Responsibility and disposition |
+| --- | --- | --- |
+| 1 | `scripts/capture-presentation.mjs:70`, `src/test/e2e/lan.smoke.mjs:78` | Both restore deterministic roles and deliver them via the GM UI. Shared `deliverFixtureRoles` in the existing browser helper. The demonstration and test assertions stay with their callers. |
+| 2 | `src/components/game/FortuneTellerRevealModal.tsx:53`, `src/pages/GMRoom.tsx:6445` | Same poisoned Fortune Teller misinformation. Shared the rule in `gameRules.ts`. It chooses distinct eligible false roles until the pool is exhausted, then permits repeats. |
+| 3 | `src/components/game/GameOverModal.tsx:14`, `src/components/game/WinConfirmModal.tsx:27` | Same animation pattern on two overlays with distinct stacking, audiences, content, and actions. Both consume the authoritative backdrop hook. Kept the local layout. |
+| 4 | `src/components/game/NightScript.tsx:88,318` | Overlapping type fields describe the Night Script's public controls and the line renderer's selected inputs. Kept the visible boundary around the renderer's required line-specific values. |
+| 5 | `src/components/game/NightScript.tsx:801,856` | Same nearest-living-neighbour lookup, also used for phone selection. Shared the seat ordering in `gameRules.ts`. Bear, Bunny, and phone callers retain distinct selection eligibility and results. |
+| 6 | `src/integrations/supabase/types.ts:221,246` | Generated types for separate RPCs have similar parameter shapes. Kept the generated interface intact. |
+| 7 | `src/pages/GMRoom.tsx:2532,2571` | Reset and undo share local cleanup through existing helpers. Their durable writes, final status and allowed next screen differ. Kept the explicit operations and error boundaries. |
+| 8 | `src/pages/GMRoom.tsx:3455,3653` | The Rusted Knight branches share tetanus and source bookkeeping. Shared that state change. Target selection, poisoning rules and execution wording stay in their own branches. |
+| 9 | `src/pages/GMRoom.tsx:3862,4368` | Death finalization applies the same Prophecy marker and removes Enemy. Shared the effect settlement across the two boundaries. |
+| 10 | `src/pages/GMRoom.tsx:7686,7884` | Identical independent-power controls on two GM layouts. Both call the same handler. |
+| 11 | `src/test/components/game/NightScript.test.tsx:1041,1067` | Identical Actor and idol setup exercises distinct initial and later night behavior. Retained the explicit fixture inputs and expectations. |
+| 12 | `src/test/components/game/NightScript.test.tsx:1377,1454` | Shared Dog-Wolf setup tests different copied roles and observable results. The fixture shows the condition each test needs. |
+| 13 | `src/test/e2e/hosted-phase.smoke.mjs:3`, `src/test/e2e/hosted-timer.smoke.mjs:3` | Shared loopback credential validation and local REST behavior belong in the existing local Supabase helper. Temporary browser contexts and assertions stay per suite. |
+| 14 | `src/test/e2e/hosted-phase.smoke.mjs:47`, `src/test/e2e/hosted-timer.smoke.mjs:52` | Same Vite subprocess startup, readiness, and shutdown. Shared the lifecycle in the local Supabase helper with the two existing ports. |
+| 15 | `supabase/migrations/20261129235126_atomic_room_player_actions.sql:24,92` | Submit and resolve validate and lock the same shape before evaluating different requests. Kept the deployed migration's explicit transaction boundaries and SQL history. |
+| 16 | `supabase/migrations/20261129235126_atomic_room_player_actions.sql:25,176` | The matching load/lock logic also protects compare-and-swap sync. Same state schema, distinct write intent. Kept the migration SQL unchanged. |
+
+### Silent failures and deliberate recovery
+
+- A room-scoped, idempotent death batch now runs before either local night boundary advances. The GM checks every target and re-reads on a lost or incomplete response. A failed batch leaves the current phase, red-X statuses and script progress available for retry. The shared timer RPC still owns the public phase and its revision. The roster batch and timer update have separate commits.
+- The approval client checks the RPC envelope and preserves command identity after a rejected promise or an error response. Pre-revision no-op states remain supported. A successful-looking approval without a revision is rejected. Duplicate resolutions return the durable decision, while applying a private effect after the GM process closes still depends on the proposed authority change.
+- GM join-link and Generator copying now share the clipboard helper. Copy failures display a localized status and rich copy can fall back to text. The Generator rejects fractional headcounts and keeps existing game-card policy. The browser's legacy text-copy path is intentional for LAN devices on plain HTTP.
+- Reviewed remaining storage, timer, auth, event, UI and launcher fallbacks. Absent optional preferences, LAN clipboard/audio limitations, cancelled browser requests, cached static navigation after a disconnect, pre-revision queues and versioned saved snapshots retain their existing recovery paths. The LAN SDK cast adapts the supported game transport methods and the real-browser checks exercise that subset.
+- Known residuals include multi-write dawn role changes, browser-only effect application and game log persistence, and permissive hosted room/player policies. A subset of an intended batch may already have changed if a roster target was removed concurrently. Verification keeps the GM in the current phase until targets reconcile. The cross-backend private checkpoint and public phase change require the design decision recorded in the [separate proposal](privacy-and-gm-recovery-proposal.md).
+
+### Production JavaScript size
+
+Sizes are decimal kB for minified output, with gzip in parentheses. Totals add all JavaScript chunks, including chunks users may never load. Use a configured hosted build for comparison. An empty hosted environment can let the compiler discard the client because startup will fail.
+
+| Build | Before, all JS | Final, all JS | Final largest chunk |
+| --- | ---: | ---: | ---: |
+| Hosted main app | 1,673.8 (584.9) | 1,673.6 (584.9) | App, 542.4 (169.6) |
+| Windows LAN | 1,674.6 (585.3) | 1,500.0 (539.5) | App, 368.9 (124.2) |
+| Standalone rulebook | 603.1 (194.3) | 603.2 (194.4) | Rulebook entry, 603.2 (194.4) |
+
+Rollup module attribution found the main App chunk's largest contributors in Supabase Auth and Storage, React Router, Tailwind Merge, Motion's projection engine and the select component. The standalone entry's largest contributions were the complete three-language rulebook content, React DOM, Router, Tailwind Merge, select and translations. The hosted and rulebook chunk warnings remain.
+
+The LAN build now uses Vite's explicit `lan` mode and excludes the hosted SDK at compile time. An instrumented Rollup build found 32 Supabase SDK modules in a configured hosted build and none in LAN mode, even when the environment had a disposable hosted URL. The actual Windows preparation reduced emitted JavaScript by 174.7 kB and its total gzip size by 45.8 kB. The game and rulebook still use the existing browser target. Further splitting the large chunks would require measuring which code can truly be omitted for a visited route or language. A split solely to lower a warning redistributes the same bytes.
+
+### Final targeted verification
+
+| Check | Result |
+| --- | --- |
+| jscpd `5.4.3` | 8 matches and 97 duplicated lines across 213 inputs, down from 16 matches and 201 lines across 210 inputs. The eight retained pairs are items 3, 4, 6, 7, 11, 12, 15 and 16 above. |
+| Knip `6.49.0` | One unused-export flag (`Constants`) and four unused-type flags (`Tables`, `TablesInsert`, `Enums`, `CompositeTypes`) all belong to generated Supabase bindings and are retained. The one unused-file flag is `server/lan/server.d.mts`, used by TypeScript for the Node server import. Zero unused dependencies and zero unresolved references. |
+| dependency-cruiser `18.9.0` | 206 JavaScript and TypeScript modules. Zero cycles, including type-only imports. |
+| npm advisories | Both the complete locked tree and production scope reported zero advisories. Dependency versions above still apply. Node was `26.13.1` with npm `11.20.0`. |
+| TypeScript, ESLint and Vitest | Passed. 527 tests across 61 files. New coverage checks lost approval responses, the legacy no-revision response, incomplete or lost roster writes, duplicate clicks and LAN persistence failure. |
+| Builds and browser tests | App, rulebook and LAN builds passed. LAN browser, touch and standalone rulebook browser checks passed. The LAN smoke interrupted the roster write, checked that the current phase and GM red X remained, and confirmed that a duplicate retry click advanced once. |
+| Local Supabase | Both SQL suites and both browser suites passed on a disposable project. The SQL tests cover stale requests. The hosted timer smoke verified the roster death and recovery after a phase request failed. The hosted phase smoke initially timed out at browser navigation and passed on a separate rerun. |
+| Windows packaging | The 283-entry archive, SHA-256, exclusions, and packaged `-PrepareOnly` launch passed. |
+| Artwork | The 249 protected originals matched the recorded inventory hash. All 242 display images passed `assets:check`, and Git shows zero changes to either artwork tree. |
+
+Physical Android and iPhone testing and production rollout remain owner actions. The [integration guide](premerge-integration.md) contains a checklist.

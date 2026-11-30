@@ -53,6 +53,8 @@ For measured asset/database sizes, Realtime message estimates, free-tier capacit
 
 The normal Vite development/preview servers use Supabase Cloud and require internet. For fully offline games, use `npm run lan` after preparing the app, or the portable Windows launcher. See the [offline LAN guide](offline-lan.md) for detailed instructions.
 
+`npm run lan:prepare` builds with Vite's `lan` mode and uses the local transport without the hosted Supabase SDK. The LAN preparation and hosted build share `.build/app`, so prepare the offline app again after a hosted build when running the local server from source.
+
 ## Repository structure
 
 - `src/pages/Index.tsx`: create a room or enter a room code
@@ -287,6 +289,8 @@ npm test -- src/test/lib/timerState.test.ts src/test/lib/timerAlarm.test.ts src/
 Use `npx --no-install supabase migration list --local` to inspect the local migration history. These commands require no production credentials and do not use the linked project. Keep any keys printed by `supabase start` out of commits.
 
 Hosted deployment of the atomic day-action client requires the additive `20261129235126_atomic_room_player_actions.sql` migration first. Its submit, resolve, and sync functions preserve unrelated requests. Reload old game tabs before playing with the rebuilt client so every active participant uses the same request contract. Test the SQL and hosted browser paths locally before coordinating a production rollout.
+
+The [cleanup integration guide](premerge-integration.md) lists rollout order, backup and rollback considerations, saved-game compatibility, and the physical checklist.
 
 ### Reuse the current production backend
 
