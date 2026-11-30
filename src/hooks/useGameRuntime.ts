@@ -16,7 +16,7 @@ export function useGameRuntime(roomId: string | undefined, status: string | unde
     setNow(at);
     if (storageKey) {
       try { window.localStorage.setItem(storageKey, JSON.stringify(next)); }
-      catch { /* The clock still works when storage is unavailable. */ }
+      catch { console.warn("Could not save the elapsed game time. It remains available in this tab."); }
     }
     return getGameRuntimeMs(next, at);
   }, [storageKey]);
@@ -24,8 +24,16 @@ export function useGameRuntime(roomId: string | undefined, status: string | unde
   useEffect(() => {
     if (!ready || !storageKey || !status) return;
     if (loadedKey.current !== storageKey) {
-      try { current.current = normalizeGameRuntime(JSON.parse(window.localStorage.getItem(storageKey) ?? "null")); }
-      catch { current.current = EMPTY_GAME_RUNTIME; }
+      try {
+        const stored = window.localStorage.getItem(storageKey);
+        current.current = stored === null ? EMPTY_GAME_RUNTIME : normalizeGameRuntime(JSON.parse(stored));
+        if (stored !== null && current.current === EMPTY_GAME_RUNTIME) {
+          console.warn("Saved game time was invalid. The game can continue with a new elapsed-time counter.");
+        }
+      } catch {
+        current.current = EMPTY_GAME_RUNTIME;
+        console.warn("Could not restore the elapsed game time from this browser.");
+      }
       loadedKey.current = storageKey;
     }
     transition(status);
@@ -39,5 +47,6 @@ export function useGameRuntime(roomId: string | undefined, status: string | unde
     return () => { window.clearInterval(interval); window.removeEventListener("focus", refresh); };
   }, [runtime.runningSince]);
 
-  return { elapsedMs: getGameRuntimeMs(runtime, now), transition };
+  const elapsedAt = (at: number) => getGameRuntimeMs(current.current, at);
+  return { elapsedMs: getGameRuntimeMs(runtime, now), elapsedAt, transition };
 }

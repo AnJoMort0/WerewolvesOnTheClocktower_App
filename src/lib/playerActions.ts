@@ -1,8 +1,20 @@
-import type { RoleId } from "@/lib/roles";
+import { isRoleId, type RoleId } from "@/lib/roles";
 
-export const PLAYER_ACTION_STATE_VERSION = 1;
+const PLAYER_ACTION_STATE_VERSION = 1;
 
-export type PlayerActionKind = "t09-resurrect" | "v10-assassinate" | "v18-resurrect" | "v23-web" | "t05-copy";
+const PLAYER_ACTION_ROLES = {
+  "t09-resurrect": "t09",
+  "v10-assassinate": "v10",
+  "v18-resurrect": "v18",
+  "v23-web": "v23",
+  "t05-copy": "t05",
+} as const satisfies Record<string, RoleId>;
+
+export type PlayerActionKind = keyof typeof PLAYER_ACTION_ROLES;
+
+export function getPlayerActionRole(kind: PlayerActionKind) {
+  return PLAYER_ACTION_ROLES[kind];
+}
 export type PlayerActionNotice = "request" | "complete" | "denied";
 export type PlayerActionNoticeKey =
   | "gmV10AssassinationRequest"
@@ -25,14 +37,6 @@ export function getPlayerActionNoticeKey(kind: PlayerActionKind, notice: PlayerA
   return notice === "request" ? "gmV10AssassinationRequest" : "gmV10AssassinationComplete";
 }
 
-const PLAYER_ACTION_KINDS = new Set<PlayerActionKind>([
-  "v10-assassinate",
-  "t09-resurrect",
-  "v18-resurrect",
-  "v23-web",
-  "t05-copy",
-]);
-
 export type PlayerActionRequest = {
   id: string;
   kind: PlayerActionKind;
@@ -43,6 +47,7 @@ export type PlayerActionRequest = {
 
 export type PlayerActionState = {
   version: typeof PLAYER_ACTION_STATE_VERSION;
+  revision?: number;
   requests: PlayerActionRequest[];
   powerUses: Partial<Record<RoleId, Record<string, number>>>;
 };
@@ -57,22 +62,24 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
+function isPlayerActionKind(value: unknown): value is PlayerActionKind {
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(PLAYER_ACTION_ROLES, value);
+}
+
 function normalizeRequests(value: unknown): PlayerActionRequest[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((request): PlayerActionRequest[] => {
     if (!isRecord(request)) return [];
-    if (typeof request.kind !== "string" || !PLAYER_ACTION_KINDS.has(request.kind as PlayerActionKind)) return [];
+    if (!isPlayerActionKind(request.kind)) return [];
     if (typeof request.actorPlayerId !== "string" || typeof request.targetPlayerId !== "string") return [];
-    const requestedAt = typeof request.requestedAt === "number" ? request.requestedAt : Date.now();
-    const id = typeof request.id === "string" && request.id.trim()
-      ? request.id
-      : createPlayerActionRequestId(request.actorPlayerId, request.targetPlayerId, requestedAt);
+    if (typeof request.requestedAt !== "number" || !Number.isFinite(request.requestedAt)) return [];
+    if (typeof request.id !== "string" || !request.id.trim()) return [];
     return [{
-      id,
-      kind: request.kind as PlayerActionKind,
+      id: request.id,
+      kind: request.kind,
       actorPlayerId: request.actorPlayerId,
       targetPlayerId: request.targetPlayerId,
-      requestedAt,
+      requestedAt: request.requestedAt,
     }];
   });
 }
@@ -81,12 +88,13 @@ function normalizePowerUses(value: unknown): PlayerActionState["powerUses"] {
   if (!isRecord(value)) return {};
   const normalized: PlayerActionState["powerUses"] = {};
   for (const [roleId, usesByPlayer] of Object.entries(value)) {
-    if (!isRecord(usesByPlayer)) continue;
+    if (!isRoleId(roleId) || !isRecord(usesByPlayer)) continue;
     const entries = Object.entries(usesByPlayer)
-      .filter(([, uses]) => typeof uses === "number" && Number.isFinite(uses))
-      .map(([playerId, uses]) => [playerId, Math.max(0, Math.floor(uses as number))] as const);
+      .flatMap(([playerId, uses]) => typeof uses === "number" && Number.isFinite(uses)
+        ? [[playerId, Math.max(0, Math.floor(uses))] as const]
+        : []);
     if (entries.length > 0) {
-      normalized[roleId as RoleId] = Object.fromEntries(entries);
+      normalized[roleId] = Object.fromEntries(entries);
     }
   }
   return normalized;
@@ -94,8 +102,11 @@ function normalizePowerUses(value: unknown): PlayerActionState["powerUses"] {
 
 export function normalizePlayerActionState(value: unknown): PlayerActionState {
   if (!isRecord(value)) return { ...EMPTY_PLAYER_ACTION_STATE };
+  const revision = typeof value.revision === "number" && Number.isSafeInteger(value.revision) && value.revision >= 0
+    ? value.revision : undefined;
   return {
     version: PLAYER_ACTION_STATE_VERSION,
+    ...(revision === undefined ? {} : { revision }),
     requests: normalizeRequests(value.requests),
     powerUses: normalizePowerUses(value.powerUses),
   };
@@ -142,4 +153,12 @@ export function removePlayerActionRequest(state: PlayerActionState, requestId: s
     ...state,
     requests: state.requests.filter((request) => request.id !== requestId),
   };
+}
+
+export function getPowerUseChanges(current: PlayerActionState["powerUses"], desired: PlayerActionState["powerUses"]): PlayerActionState["powerUses"] {
+  return Object.fromEntries(Object.entries(desired).filter(([role, uses]) => {
+    const previous = current[role as RoleId] ?? {};
+    const entries = Object.entries(uses);
+    return Object.keys(previous).length !== entries.length || entries.some(([id, count]) => previous[id] !== count);
+  }));
 }

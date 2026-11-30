@@ -5,10 +5,10 @@ import type { Language, WinKind } from "@/lib/i18n";
 import type { RoleId } from "@/lib/roles";
 import type { TimerState } from "@/lib/timerState";
 
-export const ROOM_DISPLAY_STORAGE_PREFIX = "wotct_room_display_";
+const ROOM_DISPLAY_STORAGE_PREFIX = "wotct_room_display_";
 export const ROOM_DISPLAY_SNAPSHOT_VERSION = 1;
 
-export type RoomDisplayPlayer = {
+type RoomDisplayPlayer = {
   id: string;
   name: string;
   seat_position: number | null;
@@ -23,6 +23,7 @@ export type RoomDisplaySnapshot = {
   updatedAt: number;
   roomId: string;
   roomCode: string;
+  joinUrl?: string;
   language: Language;
   beginnerMode?: boolean;
   status: string;

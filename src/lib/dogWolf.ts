@@ -97,17 +97,6 @@ export function getDogWolfAbilityRoleAssignments(
   return assignments;
 }
 
-export function getDogWolfObjectiveRole(
-  dogPlayerId: string,
-  effectiveRoleAssignments: Record<string, RoleId>,
-  dogWolfStates: DogWolfStates,
-): RoleId | null {
-  const state = dogWolfStates[dogPlayerId];
-  if (state?.objectiveRoleOverride) return state.objectiveRoleOverride;
-  const ownerPlayerId = state?.ownerPlayerId;
-  return ownerPlayerId ? effectiveRoleAssignments[ownerPlayerId] ?? null : null;
-}
-
 export function advanceDogWolfStateForNight(
   state: DogWolfState,
   roleAssignments: Record<string, RoleId>,

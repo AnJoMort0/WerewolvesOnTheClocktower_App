@@ -4,12 +4,12 @@ import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from "@
 import { Button } from "@/components/ui/button";
 import { SkinPackSelectButton } from "@/components/game/SkinPackSelector";
 import { getRulebookHtml, RULEBOOK_SUMMARY_ID, RULEBOOK_TOP_ID } from "@/lib/rulebook";
-import { getTranslation, t, type Language } from "@/lib/i18n";
+import { getRoleLabel, getTranslation, t, type Language } from "@/lib/i18n";
 import type { RoleId } from "@/lib/roles";
 import { useSkinPack } from "@/lib/skinPackContext";
 import type { RulebookSkinPreviewValue } from "@/lib/skinPacks";
 import { handleRulebookSkinPreviewChange } from "@/lib/rulebookSkinPreview";
-import { RULEBOOK_CHARACTERS, RULEBOOK_TEXT, type RulebookCharacterId } from "@/lib/rulebookContent";
+import { RULEBOOK_TEXT, type RulebookCharacterId } from "@/lib/rulebookContent";
 import { RulebookLoreNotes } from "./RulebookLoreNotes";
 
 interface RulebookModalProps {
@@ -32,7 +32,7 @@ export function RulebookModal({ open, onOpenChange, language, roleId = null, beg
     () => getRulebookHtml(language, viewRoleId, { skinPackId, skinPreviewOverrides, beginnerMode }),
     [language, viewRoleId, skinPackId, skinPreviewOverrides, beginnerMode],
   );
-  const title = viewRoleId ? RULEBOOK_CHARACTERS[viewRoleId]?.name[language] ?? t("rulebook", language) : t("rulebook", language);
+  const title = viewRoleId ? getRoleLabel(viewRoleId, language) : t("rulebook", language);
 
   const findRulebookTarget = useCallback((targetId: string): HTMLElement | null => {
     const scroller = scrollerRef.current;

@@ -24,6 +24,30 @@ describe("role validation", () => {
     expect(fixed.filter((roleId) => roleId === "l04")).toHaveLength(3);
   });
 
+  it("keeps linked cards while filling prerequisites and both families in available seats", () => {
+    const roles = [
+      "v08b", "as01b", "l03", "l04", "e02", "e03", "e04", "e01", "e01", "e01",
+      "v02", "v03", "v04", "v05", "v06",
+    ] as const;
+    const fixed = autoFixRoleSelection(roles);
+    expect(fixed).toHaveLength(roles.length);
+    expect(fixed).toEqual(expect.arrayContaining(["v08b", "v08", "as01b", "s01"]));
+    expect(validateRoleSelection(fixed, "en")).toEqual([]);
+  });
+
+  it("leaves the unresolved family warning when otherwise valid cards occupy its remaining seats", () => {
+    const roles = ["e02", "e03", "e04", "e01", "m02", "v08b", "v08", "l04"] as const;
+    const fixed = autoFixRoleSelection(roles);
+    expect(fixed).toEqual(roles);
+    expect(validateRoleSelection(fixed, "en")).toEqual(validateRoleSelection(roles, "en"));
+  });
+
+  it("replaces a duplicate special wolf without reducing the pack below its minimum", () => {
+    const fixed = autoFixRoleSelection(["e02", "e03", "e04", "m02", "m02", "v02", "v03", "v04"]);
+    expect(fixed.filter((roleId) => WEREWOLF_ROLES.includes(roleId))).toEqual(["m02", "e01"]);
+    expect(validateRoleSelection(fixed, "en")).toEqual([]);
+  });
+
   it("shares expected werewolf and duplicate role helpers", () => {
     expect(getExpectedWerewolfCount(11)).toBe(2);
     expect(getExpectedWerewolfCount(12)).toBe(3);

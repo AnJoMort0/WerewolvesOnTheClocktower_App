@@ -1,4 +1,14 @@
-import { isDetectableWerewolfRole, WEREWOLF_ROLES, type RoleId } from "@/lib/roles";
+import type { StatusEffect } from "@/lib/effects";
+import { EVIL_ROLES, isDetectableWerewolfRole, isRoleId, isWerewolfRole, type RoleId } from "@/lib/roles";
+
+export function hasEvilObjectiveMarker(role: RoleId | null, effects: ReadonlySet<StatusEffect>): boolean {
+  return (role !== null && (isWerewolfRole(role) || EVIL_ROLES.includes(role)))
+    || effects.has("werewolf_turned") || effects.has("evil_being");
+}
+
+export function hasEvilObjective(role: RoleId | null, effects: ReadonlySet<StatusEffect>): boolean {
+  return !effects.has("villager_aligned") && hasEvilObjectiveMarker(role, effects);
+}
 
 export type WhiteWolfPlayerState = {
   id: string;
@@ -9,7 +19,7 @@ export type WhiteWolfPlayerState = {
 
 const isLivingWerewolf = (player: WhiteWolfPlayerState) =>
   player.alive && (
-    (!!player.role && WEREWOLF_ROLES.includes(player.role)) || player.werewolfTurned
+    (!!player.role && isWerewolfRole(player.role)) || player.werewolfTurned
   );
 
 export function hasOtherLivingWerewolf(players: WhiteWolfPlayerState[], whiteWolfId: string): boolean {
@@ -64,7 +74,7 @@ export function getLittleGirlAnswerKind(source: string | undefined): LittleGirlA
   if (source === "a03") return "mime";
   if (source === "a04") return "actor";
   if (source === "s02") return "whiteWerewolf";
-  if (source && isDetectableWerewolfRole(source as RoleId)) return "werewolves";
+  if (isRoleId(source) && isDetectableWerewolfRole(source)) return "werewolves";
   return null;
 }
 

@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { Crosshair, X } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -74,7 +74,6 @@ interface PlayerCircleProps {
   isPuppeteer?: boolean;
   shamanCharges?: number;
   onShamanChargeToggle?: (index: number) => void;
-  onShamanDrop?: (targetPlayerId: string) => void;
   compact?: boolean;
   foxDisabled?: boolean;
   onFoxDisabledToggle?: () => void;
@@ -157,7 +156,6 @@ export const PlayerCircle = ({
   isPuppeteer = false,
   shamanCharges = 0,
   onShamanChargeToggle,
-  onShamanDrop,
   compact = false,
   foxDisabled = false,
   onFoxDisabledToggle,
@@ -222,13 +220,6 @@ export const PlayerCircle = ({
   const radiusX = Math.min(520, baseSize * 2.0) * scale;
   const radiusY = Math.min(280, baseSize * 0.95) * scale;
 
-  const isShamanPoisoned = useMemo(() => {
-    const assignments = abilityRoleAssignments ?? roleAssignments;
-    if (!assignments) return false;
-    return Object.entries(assignments)
-      .some(([playerId, role]) => role === SHAMAN_ROLE && actingPoisonedPlayerIds.has(playerId));
-  }, [abilityRoleAssignments, actingPoisonedPlayerIds, roleAssignments]);
-
   const handleDrop = (e: React.DragEvent, position: number) => {
     e.preventDefault();
     const action = e.dataTransfer.getData("action");
@@ -237,34 +228,9 @@ export const PlayerCircle = ({
       fromScriptLine: e.dataTransfer.getData("fromScriptLine") === "1",
       scriptConditionKey: e.dataTransfer.getData("scriptConditionKey") || null,
     };
-    if (action && isPlaying && onPlayerStatusChange) {
+    if (action && isPlaying && onDragAction) {
       const seated = seatedPlayers.find((p) => p.seat_position === position);
-      if (!seated) return;
-      if (onDragAction) {
-        onDragAction(action, seated.id, sourcePlayerId, meta);
-        return;
-      }
-
-      if (action === "poison") {
-        onPlayerStatusChange(seated.id, "poisoned");
-        onDragAction?.("__catch__", seated.id, sourcePlayerId, meta);
-      } else if (action === "kill") {
-        onPlayerStatusChange(seated.id, "dead-this-night", "e01");
-        onDragAction?.("__catch__", seated.id, sourcePlayerId, meta);
-      } else if (action === "shaman") {
-        if (isShamanPoisoned) {
-          toast.warning(getToast("warnShamanPoisoned", lang));
-          return;
-        }
-        onShamanDrop?.(seated.id);
-        onDragAction?.("__catch__", seated.id, sourcePlayerId, meta);
-      } else if (action === "illusion") {
-        if (onDragAction) onDragAction(action, seated.id, sourcePlayerId, meta);
-        else onSetIllusion?.(seated.id);
-      } else {
-        // Generic drag-drop action
-        onDragAction?.(action, seated.id, sourcePlayerId, meta);
-      }
+      if (seated) onDragAction(action, seated.id, sourcePlayerId, meta);
       return;
     }
     const playerId = e.dataTransfer.getData("playerId");
@@ -493,6 +459,75 @@ export const PlayerCircle = ({
           ...Array.from(effects).filter((effect) => !defaultObjectiveEffects.includes(effect)),
         ];
 
+        const showPoison = true;
+        const showIllusion = isPuppeteer;
+        const availableEffectsForPlayer = seated && _availableEffects ? _availableEffects(seated.id) : [];
+
+        const showStatusPopover = seated && !onPlayerClick && !hideSensitiveInfo && isGM && isPlaying && onPlayerStatusChange;
+        const wrapStatusControl = (control: React.ReactNode) => seated && showStatusPopover ? (
+          <PlayerStatusPopover
+            status={status}
+            isPermanentlyDead={isPermanentlyDead}
+            isPoisoned={isThisPoisoned}
+            open={openPopoverId === seated.id}
+            onOpenChange={(open) => setOpenPopoverId(open ? seated.id : null)}
+            showPoison={showPoison}
+            showIllusion={showIllusion}
+            isIllusion={isThisIllusion}
+            poisonDisabled={isWitchPermaDead}
+            activeEffects={effects}
+            availableEffects={availableEffectsForPlayer}
+            onSetPoisoned={() => {
+              onPlayerStatusChange(seated.id, "poisoned");
+              setOpenPopoverId(null);
+            }}
+            onSetDead={() => {
+              if (mechanicalRole === "e02" && isThisPoisoned) {
+                toast.warning(getToast("warnWitchPoisonedImmune", lang));
+                setOpenPopoverId(null);
+                return;
+              }
+              onPlayerStatusChange(seated.id, "dead-this-night");
+              setOpenPopoverId(null);
+            }}
+            onSetAlive={() => {
+              onPlayerStatusChange(seated.id, "alive");
+              setOpenPopoverId(null);
+            }}
+            onSetPermaDead={() => {
+              onPlayerStatusChange(seated.id, "dead");
+              setOpenPopoverId(null);
+            }}
+            onSetIllusion={() => {
+              onSetIllusion?.(seated.id);
+              setOpenPopoverId(null);
+            }}
+            onSetExecuted={() => {
+              _onExecute?.(seated.id);
+              setOpenPopoverId(null);
+            }}
+            isTraveller={!!seated.is_traveller}
+            onSetExiled={seated.is_traveller && _onExile ? () => {
+              _onExile?.(seated.id);
+              setOpenPopoverId(null);
+            } : undefined}
+            onToggleEffect={(effect) => {
+              _onToggleEffect?.(seated.id, effect);
+              setOpenPopoverId(null);
+            }}
+            onStopCopying={isBoneCollector && role !== "t05" ? () => {
+              onStopCopying?.(seated.id);
+              setOpenPopoverId(null);
+            } : undefined}
+          >
+            {control}
+          </PlayerStatusPopover>
+        ) : (
+          control
+        );
+
+        const canUnseat = !hideSensitiveInfo && isGM && !roleAssignments;
+        const SeatControl = onPlayerClick || showStatusPopover || canUnseat ? "button" : "div";
         const playerNode = seated ? (
           <div
             draggable={hasDrag}
@@ -503,15 +538,6 @@ export const PlayerCircle = ({
               initial={{ scale: 0.5, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               className={`flex cursor-pointer flex-col items-center rounded-lg ${getStatusClasses(seated.id)} ${hasDrag ? "cursor-grab active:cursor-grabbing" : ""} ${selectedPlayerId === seated.id ? "outline outline-4 outline-primary/70 outline-offset-4" : ""}`}
-              onClick={() => {
-                if (onPlayerClick) {
-                  onPlayerClick(seated.id);
-                } else if (!hideSensitiveInfo && isGM && isPlaying && onPlayerStatusChange) {
-                  setOpenPopoverId(openPopoverId === seated.id ? null : seated.id);
-                } else if (!hideSensitiveInfo && isGM && !roleAssignments) {
-                  handleUnseat(seated.id);
-                }
-              }}
             >
               {/* Status effect icons above player image */}
               {effectsList.length > 0 && (
@@ -521,111 +547,116 @@ export const PlayerCircle = ({
                   ) : null)}
                 </div>
               )}
-              <div className="relative">
-                {roleDef ? (
-                  <div
-                    className={`h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg border-2 shadow-md ${getBorderClass(seated.id)}`}
-                    style={getGlowStyle(seated.id)}
-                  >
-                    <img
-                      src={getRoleImage(roleDef.id, seated.id)}
-                      alt={role ? roleLabel(role) : ""}
-                      className={`w-full h-full object-cover ${isPermanentlyDead ? "grayscale" : ""}`}
-                    />
-                  </div>
-                ) : (
-                  <div className={`w-12 h-12 rounded-full bg-card border-2 ${getBorderClass(seated.id)} flex items-center justify-center paper-texture flex-shrink-0`}>
-                    <span className="font-display text-sm font-bold">
-                      {seated.name.charAt(0).toUpperCase()}
+              {wrapStatusControl(<SeatControl type={SeatControl === "button" ? "button" : undefined}
+                aria-label={SeatControl === "button" ? seated.name : undefined}
+                onClick={onPlayerClick ? () => onPlayerClick(seated.id) : canUnseat ? () => handleUnseat(seated.id) : undefined}
+                className="flex flex-col items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+                <span className="relative block">
+                  {roleDef && role ? (
+                    <span
+                      className={`block h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg border-2 shadow-md ${getBorderClass(seated.id)}`}
+                      style={getGlowStyle(seated.id)}
+                    >
+                      <img
+                        src={getRoleImage(role, seated.id)}
+                        alt={role ? roleLabel(role) : ""}
+                        className={`w-full h-full object-cover ${isPermanentlyDead ? "grayscale" : ""}`}
+                      />
                     </span>
-                  </div>
-                )}
-                {/* Dead X overlay */}
-                {(status === "dead-this-night" || isPermanentlyDead) && (
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <X
-                      className={`w-10 h-10 ${isPermanentlyDead ? "text-muted-foreground" : "text-destructive"}`}
-                      strokeWidth={3}
+                  ) : (
+                    <span className={`w-12 h-12 rounded-full bg-card border-2 ${getBorderClass(seated.id)} flex items-center justify-center paper-texture flex-shrink-0`}>
+                      <span className="font-display text-sm font-bold">
+                        {seated.name.charAt(0).toUpperCase()}
+                      </span>
+                    </span>
+                  )}
+                  {/* Dead X overlay */}
+                  {(status === "dead-this-night" || isPermanentlyDead) && (
+                    <span className="absolute inset-0 flex items-center justify-center">
+                      <X
+                        className={`w-10 h-10 ${isPermanentlyDead ? "text-muted-foreground" : "text-destructive"}`}
+                        strokeWidth={3}
+                      />
+                    </span>
+                  )}
+                  {effects.has("devil_advocate_execution") && (
+                    <Crosshair
+                      aria-label={getEffectLabel("devil_advocate_execution", lang)}
+                      className="pointer-events-none absolute inset-0 h-full w-full p-1 text-destructive drop-shadow-[0_0_3px_rgba(0,0,0,0.9)]"
+                      strokeWidth={2.5}
                     />
-                  </div>
-                )}
-                {effects.has("devil_advocate_execution") && (
-                  <Crosshair
-                    aria-label={getEffectLabel("devil_advocate_execution", lang)}
-                    className="pointer-events-none absolute inset-0 h-full w-full p-1 text-destructive drop-shadow-[0_0_3px_rgba(0,0,0,0.9)]"
-                    strokeWidth={2.5}
-                  />
-                )}
-                {/* Illusion icon */}
-                {isThisIllusion && (
-                  <img src={illusionIcon} alt="ilusão" className="absolute -top-1 -right-1 w-5 h-5" />
-                )}
-                {/* Poison icon */}
-                {isThisPoisoned && !isThisWitchPoisoned && (
-                  <img src={poisonedIcon} alt="envenenado" className="absolute -bottom-1 -right-1 w-5 h-5" />
-                )}
-                {/* Witch immunity icon when poisoned */}
-                {isThisWitchPoisoned && (
-                  <>
-                    <img src={immunityIcon} alt="imunidade" className="absolute -top-1 -left-1 w-5 h-5" />
+                  )}
+                  {/* Illusion icon */}
+                  {isThisIllusion && (
+                    <img src={illusionIcon} alt="ilusão" className="absolute -top-1 -right-1 w-5 h-5" />
+                  )}
+                  {/* Poison icon */}
+                  {isThisPoisoned && !isThisWitchPoisoned && (
                     <img src={poisonedIcon} alt="envenenado" className="absolute -bottom-1 -right-1 w-5 h-5" />
-                  </>
-                )}
-                {/* RedHood werewolf immunity icon */}
-                {effects.has("immunity_werewolf") && (
-                  <img src={immunityWerewolfIcon} alt="imunidade lobisomens" className="absolute -top-1 -left-1 w-5 h-5" />
-                )}
-                {isActor && role !== "a04" && (
-                  <img
-                    src={getRoleImage("a04")}
-                    alt={roleLabel("a04")}
-                    className="absolute -bottom-1 -left-1 h-6 w-6 rounded border border-border object-cover shadow"
-                  />
-                )}
-                {isActor && actorCopiesDrunkard && role !== "a01" && (
-                  <img
-                    src={getRoleImage("a01")}
-                    alt={roleLabel("a01")}
-                    className="absolute -left-1 -top-1 h-6 w-6 rounded border border-green-400 object-cover shadow"
-                  />
-                )}
-                {isDrunkard && role !== "a01" && (
-                  <img
-                    src={getRoleImage("a01")}
-                    alt={roleLabel("a01")}
-                    className="absolute -bottom-1 -left-1 h-6 w-6 rounded border border-green-400 object-cover shadow"
-                  />
-                )}
-                {isMime && role !== "a03" && (
-                  <img
-                    src={getRoleImage("a03")}
-                    alt={roleLabel("a03")}
-                    className="absolute -bottom-1 -left-1 h-6 w-6 rounded border border-cyan-300 object-cover shadow"
-                  />
-                )}
-                {isBoneCollector && role !== "t05" && (
-                  <img
-                    src={getRoleImage("t05")}
-                    alt={roleLabel("t05")}
-                    className="absolute -bottom-1 -left-1 h-6 w-6 rounded border border-amber-300 object-cover shadow"
-                  />
-                )}
-                {seated && dogWolfOwnerRoles[seated.id] && (
-                  <img
-                    src={getRoleImage(dogWolfOwnerRoles[seated.id])}
-                    alt={roleLabel(dogWolfOwnerRoles[seated.id])}
-                    className="absolute -bottom-1 -right-1 h-6 w-6 rounded border border-amber-400 object-cover shadow"
-                  />
-                )}
-              </div>
-              <span className="text-xs font-body max-w-[80px] truncate text-center mt-1 text-foreground">
-                {seated.name}
-              </span>
-              {(isGM || !!publicRole) && roleDef && (
-                <span className={`text-[10px] font-display leading-tight ${accent.text}`}>
-                  {role ? roleLabel(role) : ""}
+                  )}
+                  {/* Witch immunity icon when poisoned */}
+                  {isThisWitchPoisoned && (
+                    <>
+                      <img src={immunityIcon} alt="imunidade" className="absolute -top-1 -left-1 w-5 h-5" />
+                      <img src={poisonedIcon} alt="envenenado" className="absolute -bottom-1 -right-1 w-5 h-5" />
+                    </>
+                  )}
+                  {/* RedHood werewolf immunity icon */}
+                  {effects.has("immunity_werewolf") && (
+                    <img src={immunityWerewolfIcon} alt="imunidade lobisomens" className="absolute -top-1 -left-1 w-5 h-5" />
+                  )}
+                  {isActor && role !== "a04" && (
+                    <img
+                      src={getRoleImage("a04")}
+                      alt={roleLabel("a04")}
+                      className="absolute -bottom-1 -left-1 h-6 w-6 rounded border border-border object-cover shadow"
+                    />
+                  )}
+                  {isActor && actorCopiesDrunkard && role !== "a01" && (
+                    <img
+                      src={getRoleImage("a01")}
+                      alt={roleLabel("a01")}
+                      className="absolute -left-1 -top-1 h-6 w-6 rounded border border-green-400 object-cover shadow"
+                    />
+                  )}
+                  {isDrunkard && role !== "a01" && (
+                    <img
+                      src={getRoleImage("a01")}
+                      alt={roleLabel("a01")}
+                      className="absolute -bottom-1 -left-1 h-6 w-6 rounded border border-green-400 object-cover shadow"
+                    />
+                  )}
+                  {isMime && role !== "a03" && (
+                    <img
+                      src={getRoleImage("a03")}
+                      alt={roleLabel("a03")}
+                      className="absolute -bottom-1 -left-1 h-6 w-6 rounded border border-cyan-300 object-cover shadow"
+                    />
+                  )}
+                  {isBoneCollector && role !== "t05" && (
+                    <img
+                      src={getRoleImage("t05")}
+                      alt={roleLabel("t05")}
+                      className="absolute -bottom-1 -left-1 h-6 w-6 rounded border border-amber-300 object-cover shadow"
+                    />
+                  )}
+                  {seated && dogWolfOwnerRoles[seated.id] && (
+                    <img
+                      src={getRoleImage(dogWolfOwnerRoles[seated.id])}
+                      alt={roleLabel(dogWolfOwnerRoles[seated.id])}
+                      className="absolute -bottom-1 -right-1 h-6 w-6 rounded border border-amber-400 object-cover shadow"
+                    />
+                  )}
                 </span>
-              )}
+                <span className="text-xs font-body max-w-[80px] truncate text-center mt-1 text-foreground">
+                  {seated.name}
+                </span>
+                {(isGM || !!publicRole) && roleDef && (
+                  <span className={`text-[10px] font-display leading-tight ${accent.text}`}>
+                    {role ? roleLabel(role) : ""}
+                  </span>
+                )}
+              </SeatControl>)}
               {/* Shaman charge boxes */}
               {isGM && isShaman && !isPermanentlyDead && onShamanChargeToggle && (
                 <div className="flex gap-1 mt-0.5" onClick={(e) => e.stopPropagation()}>
@@ -842,72 +873,6 @@ export const PlayerCircle = ({
           </motion.div>
         );
 
-        const showPoison = true;
-        const showIllusion = isPuppeteer;
-        const availableEffectsForPlayer = seated && _availableEffects ? _availableEffects(seated.id) : [];
-
-        const wrappedNode = seated && !hideSensitiveInfo && isGM && isPlaying && onPlayerStatusChange ? (
-          <PlayerStatusPopover
-            status={status}
-            isPermanentlyDead={isPermanentlyDead}
-            isPoisoned={isThisPoisoned}
-            open={openPopoverId === seated.id}
-            onOpenChange={(open) => setOpenPopoverId(open ? seated.id : null)}
-            showPoison={showPoison}
-            showIllusion={showIllusion}
-            isIllusion={isThisIllusion}
-            poisonDisabled={isWitchPermaDead}
-            activeEffects={effects}
-            availableEffects={availableEffectsForPlayer}
-            onSetPoisoned={() => {
-              onPlayerStatusChange(seated.id, "poisoned");
-              setOpenPopoverId(null);
-            }}
-            onSetDead={() => {
-              if (mechanicalRole === "e02" && isThisPoisoned) {
-                toast.warning(getToast("warnWitchPoisonedImmune", lang));
-                setOpenPopoverId(null);
-                return;
-              }
-              onPlayerStatusChange(seated.id, "dead-this-night");
-              setOpenPopoverId(null);
-            }}
-            onSetAlive={() => {
-              onPlayerStatusChange(seated.id, "alive");
-              setOpenPopoverId(null);
-            }}
-            onSetPermaDead={() => {
-              onPlayerStatusChange(seated.id, "dead");
-              setOpenPopoverId(null);
-            }}
-            onSetIllusion={() => {
-              onSetIllusion?.(seated.id);
-              setOpenPopoverId(null);
-            }}
-            onSetExecuted={() => {
-              _onExecute?.(seated.id);
-              setOpenPopoverId(null);
-            }}
-            isTraveller={!!seated.is_traveller}
-            onSetExiled={seated.is_traveller && _onExile ? () => {
-              _onExile?.(seated.id);
-              setOpenPopoverId(null);
-            } : undefined}
-            onToggleEffect={(effect) => {
-              _onToggleEffect?.(seated.id, effect);
-              setOpenPopoverId(null);
-            }}
-            onStopCopying={isBoneCollector && role !== "t05" ? () => {
-              onStopCopying?.(seated.id);
-              setOpenPopoverId(null);
-            } : undefined}
-          >
-            {playerNode}
-          </PlayerStatusPopover>
-        ) : (
-          playerNode
-        );
-
         return (
           <div
             key={i}
@@ -917,7 +882,7 @@ export const PlayerCircle = ({
             onDragEnter={handleDragOver}
             onDragOver={handleDragOver}
           >
-            {wrappedNode}
+            {playerNode}
             {seated && exiledPlayerIds.has(seated.id) && (
               <img src={ghostExiledIcon} alt="" className="pointer-events-none absolute inset-0 m-auto h-10 w-10 drop-shadow-lg" />
             )}

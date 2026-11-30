@@ -1,5 +1,5 @@
 import { EVIL_ROLES, ROLES, WEREWOLF_ROLES, type RoleId } from "@/lib/roles";
-import type { ScriptLine } from "@/lib/i18n/types";
+import type { ScriptLine } from "@/lib/nightScript";
 import { isColossusTarget } from "@/lib/colossus";
 import { PHONE_MODE, type PhoneMode } from "@/lib/phoneActionModes";
 import { clothingNumbers, wrongClothingNumbers, type ClothingEffect } from "@/lib/washerwoman";
@@ -35,7 +35,7 @@ const ROLE_ACTION_PHONE_MODES = {
 } as const satisfies Partial<Record<PhoneMode, { roleId: RoleId; dragAction: string; canIgnore?: boolean }>>;
 export type RoleActionPhoneMode = keyof typeof ROLE_ACTION_PHONE_MODES;
 export function isRoleActionPhoneMode(mode: string): mode is RoleActionPhoneMode {
-  return mode in ROLE_ACTION_PHONE_MODES;
+  return Object.prototype.hasOwnProperty.call(ROLE_ACTION_PHONE_MODES, mode);
 }
 export function getRoleActionPhoneConfig(mode: RoleActionPhoneMode) {
   return ROLE_ACTION_PHONE_MODES[mode];
@@ -66,8 +66,8 @@ export type GypsyReveal = {
 };
 export type InvestigatorReveal = { targetPlayerId: string; playerIds: string[]; count: number };
 export type WasherwomanReveal = { targetPlayerId: string; numbers: number[] };
-export type PriestReveal = { targetPlayerId: string; roleId: RoleId };
-export type GamblerReveal = { playerIds: string[]; roleId: RoleId; correct: boolean };
+type PriestReveal = { targetPlayerId: string; roleId: RoleId };
+type GamblerReveal = { playerIds: string[]; roleId: RoleId; correct: boolean };
 export function shouldExhaustMonkeyPower(reveal: MonkeyReveal, nightNumber: number): boolean {
   return nightNumber > 1 && reveal.evil;
 }

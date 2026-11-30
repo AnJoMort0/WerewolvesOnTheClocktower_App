@@ -1,6 +1,7 @@
-import { EVIL_ROLES, WEREWOLF_ROLES, type RoleId } from "@/lib/roles";
+import { isWerewolfRole, type RoleId } from "@/lib/roles";
 import type { WinKind } from "@/lib/i18n";
 import { normalizeStatusEffectSet, type StatusEffect } from "@/lib/effects";
+import { hasEvilObjective } from "@/lib/gameRules";
 
 export type AutomaticWinKind = Exclude<WinKind, "tie">;
 
@@ -13,24 +14,24 @@ export type VictoryPlayer = {
   effects?: Iterable<string>;
 };
 
-const hasEffect = (player: VictoryPlayer, effect: StatusEffect) =>
-  player.effects ? normalizeStatusEffectSet(player.effects).has(effect) : false;
+type EvaluatedPlayer = Omit<VictoryPlayer, "effects"> & { effects: ReadonlySet<StatusEffect> };
 
-const isEvil = (player: VictoryPlayer) => !hasEffect(player, "villager_aligned") && (
-  EVIL_ROLES.includes(player.role)
-  || WEREWOLF_ROLES.includes(player.role)
-  || hasEffect(player, "evil_being")
-  || hasEffect(player, "werewolf_turned"));
+const evaluateEffects = (player: VictoryPlayer): EvaluatedPlayer => ({
+  ...player,
+  effects: normalizeStatusEffectSet(player.effects),
+});
 
-const isWerewolf = (player: VictoryPlayer) =>
-  WEREWOLF_ROLES.includes(player.characterRole ?? player.role) || hasEffect(player, "werewolf_turned");
+const isEvil = (player: EvaluatedPlayer) => hasEvilObjective(player.role, player.effects);
 
-const isLover = (player: VictoryPlayer) => hasEffect(player, "lover");
+const isWerewolf = (player: EvaluatedPlayer) =>
+  isWerewolfRole(player.characterRole ?? player.role) || player.effects.has("werewolf_turned");
 
-export function playerWinsVictoryGroup(
-  player: VictoryPlayer,
+const isLover = (player: EvaluatedPlayer) => player.effects.has("lover");
+
+function winsGroup(
+  player: EvaluatedPlayer,
   kind: AutomaticWinKind,
-  players: VictoryPlayer[] = [player],
+  players: readonly VictoryPlayer[],
 ): boolean {
   if (kind === "village") {
     return !isEvil(player)
@@ -49,19 +50,28 @@ export function playerWinsVictoryGroup(
   return false;
 }
 
+export function playerWinsVictoryGroup(
+  player: VictoryPlayer,
+  kind: AutomaticWinKind,
+  players: VictoryPlayer[] = [player],
+): boolean {
+  return winsGroup(evaluateEffects(player), kind, players);
+}
+
 export function playerWinsAnyVictoryGroup(
   player: VictoryPlayer,
   kinds: Iterable<AutomaticWinKind>,
   players: VictoryPlayer[] = [player],
 ): boolean {
+  const evaluated = evaluateEffects(player);
   for (const kind of kinds) {
-    if (playerWinsVictoryGroup(player, kind, players)) return true;
+    if (winsGroup(evaluated, kind, players)) return true;
   }
   return false;
 }
 
 export function detectAutomaticVictory(players: VictoryPlayer[]): AutomaticWinKind | null {
-  const alive = players.filter((player) => player.alive);
+  const alive = players.filter((player) => player.alive).map(evaluateEffects);
   if (alive.length === 0) return null;
 
   const secretLovers = alive.filter((player) => player.role === "as01b");
@@ -94,9 +104,10 @@ export function getVictoryStateSignature(players: VictoryPlayer[], phaseKey: str
   const playerState = [...players]
     .sort((a, b) => a.id.localeCompare(b.id))
     .map((player) => {
+      const effects = normalizeStatusEffectSet(player.effects);
       const relevantEffects: StatusEffect[] = ["villager_aligned", "evil_being", "lover", "werewolf_turned"];
       const relevantEffectLabels = relevantEffects
-        .filter((effect) => hasEffect(player, effect))
+        .filter((effect) => effects.has(effect))
         .join(",");
       return `${player.id}:${player.role}:${player.alive ? "1" : "0"}:${relevantEffectLabels}`;
     })

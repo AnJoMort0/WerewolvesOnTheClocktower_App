@@ -28,6 +28,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { PHONE_MODE, type PhoneMode } from "@/lib/phoneActionModes";
+import { getRoleActionPhoneConfig, isRoleActionPhoneMode, type RoleActionPhoneMode } from "@/lib/phoneActions";
+import type { Translation } from "@/lib/i18n";
 
 type PhoneActionPresentation = {
   icon: LucideIcon;
@@ -77,3 +79,25 @@ export const PHONE_ACTION_PRESENTATION: Record<PhoneMode, PhoneActionPresentatio
   [PHONE_MODE.GAMBLER_GUESS]: { icon: Dices, iconClass: "text-violet-300" },
   [PHONE_MODE.DEVIL_ADVOCATE_PROTECT]: { icon: ShieldCheck, iconClass: "text-indigo-300" },
 };
+
+export function getPhoneActionTitle(mode: PhoneMode, { roleLabels, ui }: Translation): string {
+  if (mode === PHONE_MODE.SOLDIER_ASSASSINATION) return ui.phoneActions.soldier;
+  if (isRoleActionPhoneMode(mode)) return roleLabels[getRoleActionPhoneConfig(mode).roleId];
+  const titles: Record<Exclude<PhoneMode, RoleActionPhoneMode>, string> = {
+    [PHONE_MODE.WEREWOLF_HUNT]: ui.phoneActions.hunt,
+    [PHONE_MODE.WEREWOLF_ALLIES]: ui.phoneActions.allies,
+    [PHONE_MODE.EVIL_WITCH_POISON]: ui.phoneActions.poison,
+    [PHONE_MODE.SHAMAN_SAVE]: ui.phoneActions.shaman,
+    [PHONE_MODE.MONKEY_TAMER_REVEAL]: roleLabels.v26,
+    [PHONE_MODE.FOX_TAMER_CHECK]: roleLabels.v04,
+    [PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK]: roleLabels.v29,
+    [PHONE_MODE.WASHERWOMAN_CHECK]: roleLabels.a07,
+    [PHONE_MODE.GYPSY_POISON_CHECK]: roleLabels.v12,
+    [PHONE_MODE.SPIDER_TAMER_WEB]: roleLabels.v23,
+    [PHONE_MODE.PRIEST_CONFESSION]: roleLabels.v25,
+    [PHONE_MODE.SLEEPWALKER_VISIT]: roleLabels.v16,
+    [PHONE_MODE.COLOSSUS_RETALIATION]: roleLabels.v27,
+    [PHONE_MODE.GAMBLER_GUESS]: roleLabels.t02,
+  };
+  return titles[mode];
+}

@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { getScripts } from "@/lib/i18n";
-import type { ScriptLine } from "@/lib/i18n/types";
-import { RULEBOOK_NIGHT_SCRIPT, type RulebookNightPhase } from "@/lib/rulebookContent";
+import { getScripts, SUPPORTED_LANGUAGES } from "@/lib/i18n";
+import type { ScriptLine } from "@/lib/nightScript";
+import { RULEBOOK_NIGHT_SCRIPT, type RulebookNightPhase, type RulebookNightScriptLine } from "@/lib/rulebookContent";
 
 const PHASES = ["firstNight", "secondNight", "normalNight"] as const satisfies readonly RulebookNightPhase[];
+const ANALOG_DICE_ROLLS = new Set(["first-general.2", "normal-general"]);
+const ANALOG_REMINDERS = new Set(["normal-v18", "normal-v07.1", "normal-v07.2"]);
 
-function appSignature(lines: ScriptLine[]) {
+function sharedRulebookSteps(phase: RulebookNightPhase): readonly RulebookNightScriptLine[] {
+  return RULEBOOK_NIGHT_SCRIPT[phase].filter((line) => (
+    !ANALOG_DICE_ROLLS.has(line.id) && !ANALOG_REMINDERS.has(line.id)
+  ));
+}
+
+function appRoleSignature(lines: readonly ScriptLine[]) {
   return lines.map((line) => line.conditionKey === "soldierDied"
     ? "v09"
     // The Cub triggers the analog reminder; the surviving pack performs the app action.
@@ -13,30 +21,23 @@ function appSignature(lines: ScriptLine[]) {
     : line.requires?.join(",") ?? "general");
 }
 
-function rulebookSignature(phase: RulebookNightPhase) {
-  return RULEBOOK_NIGHT_SCRIPT[phase]
-    // These are analog bookkeeping reminders. The app resolves them from its
-    // day/tribunal state instead of showing an actionable night line.
-    .filter((line) => (
-      line.text.en !== "Roll a d12."
-      && (phase !== "normalNight" || (line.refs[0] !== "v18" && line.refs[0] !== "v07"))
-    ))
-    .map((line) => (line.refs as readonly string[]).includes("v08")
-      ? "v08"
-      : (line.refs as readonly string[]).filter((ref) => ref !== "general").join(",") || "general");
-}
-
 describe("night script parity", () => {
-  it("keeps the same lines and order in every app language", () => {
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))("renders the corresponding rulebook steps in %s", (language) => {
     for (const phase of PHASES) {
-      expect(appSignature(getScripts("pt")[phase])).toEqual(appSignature(getScripts("en")[phase]));
-      expect(appSignature(getScripts("fr")[phase])).toEqual(appSignature(getScripts("en")[phase]));
+      const analog = sharedRulebookSteps(phase);
+      const digital = getScripts(language)[phase];
+      expect(digital.map((line) => line.id), phase).toEqual(analog.map((line) => line.id));
+      for (const line of digital) expect(line.text.trim(), line.id).not.toBe("");
     }
   });
 
-  it("keeps the app scripts aligned with the rulebook scripts", () => {
+  it("wakes the corresponding roles for shared night steps", () => {
     for (const phase of PHASES) {
-      expect(appSignature(getScripts("en")[phase]), phase).toEqual(rulebookSignature(phase));
+      const analog = sharedRulebookSteps(phase);
+      const roles = analog.map((line) => line.refs.includes("v08")
+        ? "v08"
+        : line.refs.filter((ref) => ref !== "general").join(",") || "general");
+      expect(appRoleSignature(getScripts("en")[phase]), phase).toEqual(roles);
     }
   });
 

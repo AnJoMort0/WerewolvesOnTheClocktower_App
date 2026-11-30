@@ -1,6 +1,6 @@
-import { ROLES, WEREWOLF_ROLES, type RoleId } from "@/lib/roles";
-import { BEGINNER_CHARACTER_IDS } from "@/lib/beginnerMode";
-import { getTranslation, type Language } from "@/lib/i18n";
+import { BEGINNER_ROLE_SET, isRoleId, isWerewolfRole } from "@/lib/roles";
+import { getRoleLabel, getTranslation, type Language } from "@/lib/i18n";
+import { getRoleGroup, getRoleTeam, ROLE_DISPLAY_ORDER, ROLE_TEAM_LABELS, type RoleGroup, type RoleTeam } from "@/lib/rolePresentation";
 import {
   getRulebookSkinOptions,
   resolveRulebookRoleImage,
@@ -19,15 +19,12 @@ import soldierCard from "@/assets/display/extras/soldier_card.webp";
 import {
   RULEBOOK_CHARACTERS,
   RULEBOOK_CHARACTER_TYPES,
-  RULEBOOK_CHARACTER_ORDER,
   RULEBOOK_NIGHT_SCRIPT,
   RULEBOOK_TEXT,
   type RulebookCharacter,
   type RulebookCharacterId,
   type RulebookCharacterTypeId,
-  type RulebookGroupId,
   type RulebookSectionBlock,
-  type RulebookTeam,
 } from "@/lib/rulebookContent";
 
 export const RULEBOOK_TOP_ID = "rulebook-top";
@@ -51,7 +48,7 @@ const CHARACTER_TYPE_IMAGES: Record<RulebookCharacterTypeId, string> = {
   soldier: soldierCard,
 };
 
-const TEAM_FACTION_CLASS: Record<RulebookTeam, string> = {
+const TEAM_FACTION_CLASS: Record<RoleTeam, string> = {
   villagers: "faction-good",
   evilBeing: "faction-evil",
   solo: "faction-independent",
@@ -107,25 +104,25 @@ function renderTextBlock(value: string): string {
     .join("");
 }
 
-function roleImage(characterId: RulebookCharacterId, options: RulebookRenderOptions = {}): string | undefined {
-  const role = ROLES[characterId as RoleId];
-  if (role) {
-    return resolveRulebookRoleImage(
-      role.id,
-      options.skinPackId ?? "default",
-      options.skinPreviewOverrides?.[characterId] ?? "device",
-    ).src;
-  }
-  return undefined;
+function roleImage(characterId: RulebookCharacterId, options: RulebookRenderOptions): string {
+  return resolveRulebookRoleImage(
+    characterId,
+    options.skinPackId ?? "default",
+    options.skinPreviewOverrides?.[characterId] ?? "device",
+  ).src;
 }
 
-function roleAlt(character: RulebookCharacter, lang: Language): string {
-  return character.name[lang];
-}
-
-function characterIdsForGroup(groupId: RulebookGroupId, beginnerMode = false): RulebookCharacterId[] {
-  return RULEBOOK_CHARACTER_ORDER.filter((characterId) => RULEBOOK_CHARACTERS[characterId].group === groupId
-    && (!beginnerMode || BEGINNER_CHARACTER_IDS.has(characterId)));
+function characterListsForGroup(groupId: RoleGroup, beginnerMode = false): {
+  heading?: keyof typeof RULEBOOK_TEXT.evilSubgroups;
+  ids: RulebookCharacterId[];
+}[] {
+  const ids = ROLE_DISPLAY_ORDER.filter((roleId) => getRoleGroup(roleId) === groupId
+    && (!beginnerMode || BEGINNER_ROLE_SET.has(roleId)));
+  if (groupId !== "evil") return ids.length ? [{ ids }] : [];
+  return ([
+    { heading: "werewolves", ids: ids.filter(isWerewolfRole) },
+    { heading: "allies", ids: ids.filter((roleId) => !isWerewolfRole(roleId)) },
+  ] as const).filter((list) => list.ids.length > 0);
 }
 
 function renderSectionBlocks(blocks: readonly RulebookSectionBlock[]): string {
@@ -193,7 +190,7 @@ function renderNightScript(lang: Language, beginnerMode = false): string {
       <h3 id="rulebook-${phase}">${renderInline(label)}</h3>
       <ul class="rulebook-night-script-list">
         ${RULEBOOK_NIGHT_SCRIPT[phase]
-          .filter((line) => !beginnerMode || line.refs.some((ref) => ref === "general" || BEGINNER_CHARACTER_IDS.has(ref)))
+          .filter((line) => !beginnerMode || line.refs.some((ref) => ref === "general" || BEGINNER_ROLE_SET.has(ref)))
           .map((line) => `<li id="${escapeAttribute(line.id)}">${renderInline(line.text[lang])}</li>`)
           .join("")}
       </ul>
@@ -204,38 +201,30 @@ function renderNightScript(lang: Language, beginnerMode = false): string {
 function renderCharacterIndex(lang: Language, options: RulebookRenderOptions = {}): string {
   const groups = RULEBOOK_TEXT.groups
     .map((group) => {
-      const characterIds = characterIdsForGroup(group.id, options.beginnerMode);
-      if (characterIds.length === 0) return "";
+      const lists = characterListsForGroup(group.id, options.beginnerMode);
+      if (!lists.length) return "";
 
       const renderLinks = (ids: RulebookCharacterId[]) => ids
         .map((characterId) => {
-          const character = RULEBOOK_CHARACTERS[characterId];
           const image = roleImage(characterId, options);
-          const imageHtml = image
-            ? `<img src="${escapeAttribute(image)}" alt="${escapeAttribute(roleAlt(character, lang))}" loading="lazy" draggable="false" />`
-            : "";
+          const name = getRoleLabel(characterId, lang);
 
           return `
-            <a class="rulebook-index-link ${TEAM_FACTION_CLASS[character.team]}" href="#${escapeAttribute(characterId)}" draggable="false">
-              ${imageHtml}
+            <a class="rulebook-index-link ${TEAM_FACTION_CLASS[getRoleTeam(characterId)]}" href="#${escapeAttribute(characterId)}" draggable="false">
+              <img src="${escapeAttribute(image)}" alt="${escapeAttribute(name)}" loading="lazy" draggable="false" />
               <span class="rulebook-index-id">${escapeHtml(characterId)}</span>
-              <strong>${renderInline(character.name[lang])}</strong>
+              <strong>${renderInline(name)}</strong>
             </a>
           `;
         })
         .join("");
 
-      const links = group.id === "evil"
-        ? ([
-            ["werewolves", characterIds.filter((id) => id in ROLES && WEREWOLF_ROLES.includes(id as RoleId))],
-            ["allies", characterIds.filter((id) => !(id in ROLES && WEREWOLF_ROLES.includes(id as RoleId)))],
-          ] as const).map(([subgroup, ids]) => ids.length > 0 ? `
+      const links = lists.map(({ heading, ids }) => heading ? `
             <div class="rulebook-evil-subgroup">
-              <h4>${renderInline(RULEBOOK_TEXT.evilSubgroups[subgroup][lang])}</h4>
-              <div class="rulebook-index-grid">${renderLinks([...ids])}</div>
+              <h4>${renderInline(RULEBOOK_TEXT.evilSubgroups[heading][lang])}</h4>
+              <div class="rulebook-index-grid">${renderLinks(ids)}</div>
             </div>
-          ` : "").join("")
-        : `<div class="rulebook-index-grid">${renderLinks(characterIds)}</div>`;
+          ` : `<div class="rulebook-index-grid">${renderLinks(ids)}</div>`).join("");
 
       return `
         <section class="rulebook-index-group">
@@ -263,18 +252,13 @@ function renderCharacterIndex(lang: Language, options: RulebookRenderOptions = {
 function renderCharacterTables(lang: Language, options: RulebookRenderOptions = {}): string {
   return RULEBOOK_TEXT.groups
     .map((group) => {
-      const characters = characterIdsForGroup(group.id, options.beginnerMode).map((characterId) => RULEBOOK_CHARACTERS[characterId]);
-      if (characters.length === 0) return "";
+      const lists = characterListsForGroup(group.id, options.beginnerMode);
+      if (!lists.length) return "";
 
-      const rows = group.id === "evil"
-        ? ([
-            ["werewolves", characters.filter((character) => character.id in ROLES && WEREWOLF_ROLES.includes(character.id as RoleId))],
-            ["allies", characters.filter((character) => !(character.id in ROLES && WEREWOLF_ROLES.includes(character.id as RoleId)))],
-          ] as const).map(([subgroup, subgroupCharacters]) => subgroupCharacters.length > 0 ? `
-            <h3 class="rulebook-evil-subgroup-heading">${renderInline(RULEBOOK_TEXT.evilSubgroups[subgroup][lang])}</h3>
-            <div class="character-table">${subgroupCharacters.map((character) => renderCharacterRow(character, lang, options)).join("")}</div>
-          ` : "").join("")
-        : `<div class="character-table">${characters.map((character) => renderCharacterRow(character, lang, options)).join("")}</div>`;
+      const rows = lists.map(({ heading, ids }) => `
+        ${heading ? `<h3 class="rulebook-evil-subgroup-heading">${renderInline(RULEBOOK_TEXT.evilSubgroups[heading][lang])}</h3>` : ""}
+        <div class="character-table">${ids.map((id) => renderCharacterRow(id, lang, options)).join("")}</div>
+      `).join("");
 
       return `
         <section class="rulebook-character-group">
@@ -286,11 +270,11 @@ function renderCharacterTables(lang: Language, options: RulebookRenderOptions = 
     .join("");
 }
 
-function renderCharacterRow(character: RulebookCharacter, lang: Language, options: RulebookRenderOptions = {}): string {
-  const image = roleImage(character.id, options);
-  const imageHtml = image
-    ? `<img src="${escapeAttribute(image)}" alt="${escapeAttribute(roleAlt(character, lang))}" loading="lazy" draggable="false" data-rulebook-role-image="${escapeAttribute(character.id)}" />${renderSkinPreviewSelect(character.id, lang, options)}`
-    : "";
+function renderCharacterRow(id: RulebookCharacterId, lang: Language, options: RulebookRenderOptions): string {
+  const character: RulebookCharacter = RULEBOOK_CHARACTERS[id];
+  const image = roleImage(id, options);
+  const name = getRoleLabel(id, lang);
+  const team = getRoleTeam(id);
   const detailsHtml = character.details
     .map((detail) => {
       const title = detail.title[lang];
@@ -307,13 +291,16 @@ function renderCharacterRow(character: RulebookCharacter, lang: Language, option
     : "";
 
   return `
-    <article class="role-row ${TEAM_FACTION_CLASS[character.team]}" id="${escapeAttribute(character.id)}">
-      <div class="role-image-cell">${imageHtml}</div>
+    <article class="role-row ${TEAM_FACTION_CLASS[team]}" id="${escapeAttribute(id)}">
+      <div class="role-image-cell">
+        <img src="${escapeAttribute(image)}" alt="${escapeAttribute(name)}" loading="lazy" draggable="false" data-rulebook-role-image="${escapeAttribute(id)}" />
+        ${renderSkinPreviewSelect(id, lang, options)}
+      </div>
       <div class="role-text-cell">
         <h3 class="role-title">
-          <code>${escapeHtml(character.id)}</code>
-          ${renderInline(character.name[lang])}
-          <span class="role-badge">${renderInline(RULEBOOK_TEXT.teamLabels[character.team][lang])}</span>
+          <code>${escapeHtml(id)}</code>
+          ${renderInline(name)}
+          <span class="role-badge">${renderInline(ROLE_TEAM_LABELS[team][lang])}</span>
         </h3>
         <div class="role-description">
           ${renderParagraphs(character.mainDescription[lang])}
@@ -321,13 +308,13 @@ function renderCharacterRow(character: RulebookCharacter, lang: Language, option
           ${objectiveHtml}
         </div>
       </div>
-      ${renderCharacterMeta(character, lang)}
+      ${renderCharacterMeta(id, character, lang)}
     </article>
   `;
 }
 
-function renderCharacterMeta(character: RulebookCharacter, lang: Language): string {
-  const lore = renderCharacterLore(character, lang);
+function renderCharacterMeta(id: RulebookCharacterId, character: RulebookCharacter, lang: Language): string {
+  const lore = renderCharacterLore(id, character, lang);
   const origin = renderCharacterOrigin(character, lang);
   if (!lore && !origin) return "";
   return `<div class="role-meta">${lore}${origin}</div>`;
@@ -359,7 +346,7 @@ function renderCharacterOrigin(character: RulebookCharacter, lang: Language): st
   return `<span class="role-origin">${renderInline(RULEBOOK_TEXT.basedOnLabel[lang])}: ${inspirations.join(" / ")}</span>`;
 }
 
-function renderCharacterLore(character: RulebookCharacter, lang: Language): string {
+function renderCharacterLore(id: RulebookCharacterId, character: RulebookCharacter, lang: Language): string {
   const passages = character.lore?.flatMap((passage) => {
     const text = passage.text[lang] ?? passage.text.en;
     if (!text?.trim()) return [];
@@ -370,23 +357,21 @@ function renderCharacterLore(character: RulebookCharacter, lang: Language): stri
     return [`<p>${sentence}</p>`];
   }) ?? [];
   if (passages.length === 0) return "";
-  return `<details class="role-lore" data-character-lore="${escapeAttribute(character.id)}">
+  return `<details class="role-lore" data-character-lore="${escapeAttribute(id)}">
     <summary>${renderInline(RULEBOOK_TEXT.loreLabel[lang])}<span aria-hidden="true" class="lore-chevron">⌄</span></summary>
     <div class="role-lore-body">${passages.join("")}</div>
   </details>`;
 }
 
-function renderSkinPreviewSelect(characterId: RulebookCharacterId, lang: Language, options: RulebookRenderOptions): string {
-  if (!(characterId in ROLES)) return "";
-  const roleId = characterId as RoleId;
+function renderSkinPreviewSelect(roleId: RulebookCharacterId, lang: Language, options: RulebookRenderOptions): string {
   const skinOptions = getRulebookSkinOptions(roleId, lang, options.skinPackId ?? "default");
   if (skinOptions.length === 0) return "";
-  const value = options.skinPreviewOverrides?.[characterId] ?? "device";
+  const value = options.skinPreviewOverrides?.[roleId] ?? "device";
 
   return `
     <label class="rulebook-skin-preview">
       <span>${renderInline(getTranslation(lang).ui.rulebookUi.skinPreviewLabel)}</span>
-      <select data-rulebook-skin-select="${escapeAttribute(characterId)}">
+      <select data-rulebook-skin-select="${escapeAttribute(roleId)}">
         ${skinOptions.map((skinOption) => `
           <option value="${escapeAttribute(skinOption.value)}" data-preview-image="${escapeAttribute(resolveRulebookRoleImage(roleId, options.skinPackId ?? "default", skinOption.value).src)}"${skinOption.value === value ? " selected" : ""}>
             ${renderInline(skinOption.label)}
@@ -412,19 +397,16 @@ function renderFullRulebook(lang: Language, options: RulebookRenderOptions = {})
 }
 
 function renderCharacterRulebook(lang: Language, characterId: RulebookCharacterId, options: RulebookRenderOptions = {}): string {
-  const character = RULEBOOK_CHARACTERS[characterId];
-  if (!character) {
+  if (!isRoleId(characterId)) {
     return `<p>${getTranslation(lang).ui.rulebookUi.fallbackMessage}</p>`;
   }
 
   return `
-    <div class="character-table character-table-single">${renderCharacterRow(character, lang, options)}</div>
+    <div class="character-table character-table-single">${renderCharacterRow(characterId, lang, options)}</div>
   `;
 }
 
-export function isRulebookCharacterId(value: string): value is RulebookCharacterId {
-  return value in RULEBOOK_CHARACTERS;
-}
+export const isRulebookCharacterId = isRoleId;
 
 export function getRulebookHtml(
   lang: Language,

@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { ActionSelectionPrompt } from "./ActionSelectionPrompt";
 
-export function GMPlayerActionApprovalPanel({ title, description, targetName, selectionLabel, acceptLabel, denyLabel, closeLabel, resolved, onAccept, onDeny, onClose }: {
+export function GMPlayerActionApprovalPanel({ title, description, targetName, selectionLabel, acceptLabel, denyLabel, closeLabel, resolved, pending, retryLabel, onAccept, onDeny, onClose }: {
   title: string;
   description: string;
   targetName: string;
@@ -10,6 +10,8 @@ export function GMPlayerActionApprovalPanel({ title, description, targetName, se
   denyLabel: string;
   closeLabel: string;
   resolved: boolean;
+  pending?: boolean;
+  retryLabel?: string;
   onAccept: () => void;
   onDeny: () => void;
   onClose: () => void;
@@ -23,11 +25,13 @@ export function GMPlayerActionApprovalPanel({ title, description, targetName, se
     <div className="mt-4 flex justify-end gap-2">
       {resolved ? <Button type="button" variant="secondary" onClick={onClose} className="font-display">
         {closeLabel}
+      </Button> : retryLabel ? <Button type="button" disabled={pending} onClick={onAccept} className="font-display">
+        {retryLabel}
       </Button> : <>
-        <Button type="button" variant="secondary" onClick={onDeny} className="font-display">
+        <Button type="button" variant="secondary" disabled={pending} onClick={onDeny} className="font-display">
           {denyLabel}
         </Button>
-        <Button type="button" variant="destructive" onClick={onAccept} className="font-display">
+        <Button type="button" variant="destructive" disabled={pending} onClick={onAccept} className="font-display">
           {acceptLabel}
         </Button>
       </>}

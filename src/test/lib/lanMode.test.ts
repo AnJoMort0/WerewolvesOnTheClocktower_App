@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { prepareLanStorage, unlockLanHost } from "@/lib/lanMode";
+import { prepareLanStorage, setLanSnapshotBackupBlocked, unlockLanHost } from "@/lib/lanMode";
 
 const fetchMock = vi.fn();
 beforeEach(() => {
@@ -11,7 +11,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(() => {
-  vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals();
+  vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks();
   delete window.__WOTCT_LAN__;
 });
 
@@ -47,5 +47,48 @@ describe("LAN host recovery", () => {
     fetchMock.mockRejectedValueOnce(new Error("Connection lost"));
     expect(await unlockLanHost("123456")).toBe(false);
     expect(window.__WOTCT_LAN__!.host).toBe(false);
+  });
+
+  it("retains a damaged GM snapshot locally without replacing the server's recovery copy", async () => {
+    const key = "wotct_gm_snapshot_room";
+    localStorage.setItem(key, "damaged local snapshot");
+    localStorage.setItem("wotct_runtime_room", "runtime");
+    history.replaceState(null, "", "/gm/room");
+    setLanSnapshotBackupBlocked(key, true);
+    try {
+      await prepareLanStorage();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ wotct_runtime_room: "runtime" });
+      expect(localStorage.getItem(key)).toBe("damaged local snapshot");
+    } finally {
+      setLanSnapshotBackupBlocked(key, false);
+    }
+  });
+
+  it("rejects a malformed backup before restoring any game state", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({
+      wotct_gm_snapshot_room: "snapshot",
+      wotct_runtime_room: { invalid: true },
+    }) });
+
+    await prepareLanStorage();
+    expect(localStorage.getItem("wotct_gm_snapshot_room")).toBeNull();
+    expect(localStorage.getItem("wotct_runtime_room")).toBeNull();
+  });
+
+  it("retries an unchanged backup after a request times out", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    history.replaceState(null, "", "/gm/room");
+    localStorage.setItem("wotct_gm_snapshot_room", "current");
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({}) });
+    fetchMock.mockImplementationOnce((_url, request: RequestInit) => new Promise((_resolve, reject) => {
+      request.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+    }));
+
+    await prepareLanStorage();
+    await vi.advanceTimersByTimeAsync(14_000);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[2][1].body).toBe(fetchMock.mock.calls[1][1].body);
   });
 });

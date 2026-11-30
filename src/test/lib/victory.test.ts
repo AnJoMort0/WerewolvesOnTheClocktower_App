@@ -10,6 +10,11 @@ const player = (
 ): VictoryPlayer => ({ id, role, alive, effects });
 
 describe("detectAutomaticVictory", () => {
+  it("uses the same normalized effects for all victory checks in one evaluation", () => {
+    const lover: VictoryPlayer = { ...player("lover", "v01"), effects: ["namorado"].values() };
+    expect(playerWinsVictoryGroup(lover, "village")).toBe(false);
+  });
+
   it("allows living Villager Werewolves when the last Evil Werewolf is eliminated", () => {
     const goodWolf = { ...player("good", "v01", true, ["villager_aligned"]), characterRole: "m01" as const };
     expect(detectAutomaticVictory([goodWolf, player("villager", "v02")])).toBe("village");

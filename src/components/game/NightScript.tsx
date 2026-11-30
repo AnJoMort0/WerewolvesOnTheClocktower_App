@@ -29,7 +29,7 @@ const EMPTY_COMPLETED_LINE_KEYS = new Set<string>();
 
 export type ScriptActionLine = {
   key: string;
-  requires: RoleId[];
+  requires: readonly RoleId[];
   sourcePlayerId?: string | null;
   participantIds: string[];
   progressOrder: number | null;
@@ -1382,7 +1382,7 @@ export const NightScript = ({
         || _permanentlyDeadPlayerIds.has(boneCollectorPlayerId)
         || _playerEffects[boneCollectorPlayerId]?.has("cursed")) return;
       const copiedAbilityRole = boneCollectorAbilityRole ?? boneCollectorCopiedRole;
-      const addLine = (line: ScriptLine | undefined, key: string) => {
+      const addLine = (line: (typeof localizedScripts.normalNight)[number] | undefined, key: string) => {
         if (!line || !filterLine(line, boneCollectorPlayerId, copiedAbilityRole)) return;
         items.push({
           line,

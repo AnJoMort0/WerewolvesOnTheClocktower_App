@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { getPlayerSession } from "@/lib/playerSession";
+import { createRandomId } from "@/lib/randomId";
 import { withLanRequestTimeout } from "./requestTimeout";
 
 export type GameTransport = Pick<SupabaseClient<Database>, "from" | "rpc" | "channel" | "removeChannel">;
@@ -32,7 +33,7 @@ function decodeWireEvent(value: unknown): WireEvent | null {
 
 /** The game's existing database/broadcast interface, implemented over a same-origin LAN server. */
 export function createLanClient(): GameTransport {
-  const clientId = Array.from(crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, "0")).join("");
+  const clientId = createRandomId();
   const channels = new Set<LanChannel>();
   let source: EventSource | null = null;
   let ready = false;

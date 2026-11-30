@@ -23,11 +23,12 @@ import werewolfIcon from "@/assets/display/icons/werewolf.webp";
 import soloIcon from "@/assets/display/icons/solo.webp";
 import { clearPlayerSession, getPlayerSession, touchPlayerSession } from "@/lib/playerSession";
 import { unlockTimerAlarm } from "@/lib/timerAlarm";
-import { parseTimerState, type TimerState } from "@/lib/timerState";
+import { formatTimerCountdown, parseTimerState, type TimerState } from "@/lib/timerState";
 import { useProjectedRoomTimer } from "@/hooks/useProjectedRoomTimer";
 import { parsePlayerCharacter, shouldShowActorBadge } from "@/lib/actor";
 import { parsePlayerCharacterMetadata } from "@/lib/playerCharacter";
 import { createPlayerActionRequest, normalizePlayerActionState, upsertPowerUses, type PlayerActionKind, type PlayerActionState } from "@/lib/playerActions";
+import { submitRoomPlayerAction } from "@/lib/playerActionClient";
 import { resolveRoleImage } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
 import { usePlayerPhoneActions } from "@/hooks/usePhoneActions";
@@ -83,12 +84,18 @@ function phaseOrder(phase: RoomPhaseInfo): number {
 }
 type PlayerDeviceActionMode = "v10" | "v18" | "v23";
 
-const PlayerView = () => {
+function PlayerView() {
   const { playerId } = useParams<{ playerId: string }>();
+  return <PlayerSessionView key={playerId} playerId={playerId} />;
+}
+
+function PlayerSessionView({ playerId }: { playerId?: string }) {
   const navigate = useNavigate();
   const { skinPackId } = useSkinPack();
   const [player, setPlayer] = useState<CurrentPlayer | null>(null);
   const [removed, setRemoved] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const retryLoad = useRef<() => void>(() => undefined);
   const phone = usePlayerPhoneActions(player?.room_id, playerId);
   const [roomStatus, setRoomStatus] = useState<string>("lobby");
   const [hidden, setHidden] = useState<boolean>(() => {
@@ -179,10 +186,27 @@ const PlayerView = () => {
 
   const applyRoomPlayerActionState = useCallback((value: unknown) => {
     const normalized = normalizePlayerActionState(value);
-    setPlayerActionState({
-      ...normalized,
-      requests: normalized.requests.filter((request) => !resolvedPlayerActionRequestIdsRef.current.has(request.id)),
+    setPlayerActionState((previous) => {
+      if (value && (normalized.revision ?? 0) < (previous.revision ?? 0)) return previous;
+      return {
+        ...normalized,
+        requests: normalized.requests.filter((request) => !resolvedPlayerActionRequestIdsRef.current.has(request.id)),
+      };
     });
+  }, []);
+
+  const applyGameOver = useCallback((result: {
+    kind: WinKind;
+    outcome: "victory" | "defeat";
+    gameLog?: unknown;
+  } | null) => {
+    const key = result ? `${result.kind}:${result.outcome}` : null;
+    if (key === gameOverEventRef.current) return;
+    gameOverEventRef.current = key;
+    setGameOver(result ? { kind: result.kind, outcome: result.outcome } : null);
+    setGameLogSnapshot(normalizeGameLogSnapshot(result?.gameLog));
+    setGameOverDismissed(false);
+    if (!result) setGameLogOpen(false);
   }, []);
 
   useEffect(() => {
@@ -298,7 +322,11 @@ const PlayerView = () => {
     let cancelled = false;
     let refreshing = false;
     const fetchPlayer = async () => {
-      if (cancelled || refreshing || !navigator.onLine) return;
+      if (cancelled || refreshing) return;
+      if (!navigator.onLine) {
+        setLoadFailed(true);
+        return;
+      }
       refreshing = true;
       try {
         const { data, error } = await supabase
@@ -307,11 +335,16 @@ const PlayerView = () => {
           .eq("id", playerId)
           .maybeSingle();
 
-        if (cancelled || error) return;
+        if (cancelled) return;
+        if (error) {
+          setLoadFailed(true);
+          return;
+        }
         if (!data) {
           setRemoved(true);
           return;
         }
+        setLoadFailed(false);
         setPlayer((previous) => {
           if (previous && previous.character !== data.character) setCharacterKey((key) => key + 1);
           return data as CurrentPlayer;
@@ -340,22 +373,12 @@ const PlayerView = () => {
             setPhaseInfo(null);
             setTimerState(null);
           } else applyPhaseAndTimer(durable.phase_state, durable.timer_state, true);
-          if (durable.game_over_state?.kind) {
-            const outcome = durable.game_over_state.perPlayer?.[playerId] ?? "defeat";
-            gameOverEventRef.current = `${durable.game_over_state.kind}:${outcome}`;
-            setGameOver({
-              kind: durable.game_over_state.kind,
-              outcome,
-            });
-            setGameLogSnapshot(normalizeGameLogSnapshot(durable.game_over_state.gameLog));
-            setGameOverDismissed(false);
-          } else {
-            gameOverEventRef.current = null;
-            setGameOver(null);
-            setGameOverDismissed(false);
-            setGameLogOpen(false);
-            setGameLogSnapshot(null);
-          }
+          const result = durable.game_over_state;
+          applyGameOver(result?.kind ? {
+            kind: result.kind,
+            outcome: result.perPlayer?.[playerId] ?? "defeat",
+            gameLog: result.gameLog,
+          } : null);
         }
 
         const { data: allPlayers } = await supabase
@@ -364,6 +387,8 @@ const PlayerView = () => {
           .eq("room_id", data.room_id)
           .order("created_at");
         if (!cancelled && allPlayers) setRoomPlayers(allPlayers as RoomPlayer[]);
+      } catch {
+        if (!cancelled) setLoadFailed(true);
       } finally {
         refreshing = false;
       }
@@ -371,6 +396,7 @@ const PlayerView = () => {
     const recover = () => {
       if (document.visibilityState !== "hidden") void fetchPlayer();
     };
+    retryLoad.current = recover;
     window.addEventListener("focus", recover);
     window.addEventListener("online", recover);
     document.addEventListener("visibilitychange", recover);
@@ -416,7 +442,8 @@ const PlayerView = () => {
       )
       .subscribe((status) => { if (status === "SUBSCRIBED") recover(); });
 
-    const roomId = player?.room_id ?? getPlayerSession()?.roomId ?? null;
+    const storedPlayer = getPlayerSession();
+    const roomId = player?.room_id ?? (storedPlayer && storedPlayer.playerId === playerId ? storedPlayer.roomId : null);
     let roomChannel: ReturnType<typeof supabase.channel> | null = null;
     let playersChannel: ReturnType<typeof supabase.channel> | null = null;
     let fortuneTellerChannel: ReturnType<typeof supabase.channel> | null = null;
@@ -443,22 +470,11 @@ const PlayerView = () => {
               perPlayer?: Record<string, "victory" | "defeat">;
               gameLog?: unknown;
             } | null;
-            if (durableGameOver?.kind) {
-              const outcome = durableGameOver.perPlayer?.[playerId] ?? "defeat";
-              const eventKey = `${durableGameOver.kind}:${outcome}`;
-              if (gameOverEventRef.current !== eventKey) {
-                gameOverEventRef.current = eventKey;
-                setGameOver({ kind: durableGameOver.kind, outcome });
-                setGameLogSnapshot(normalizeGameLogSnapshot(durableGameOver.gameLog));
-                setGameOverDismissed(false);
-              }
-            } else {
-              gameOverEventRef.current = null;
-              setGameOver(null);
-              setGameOverDismissed(false);
-              setGameLogOpen(false);
-              setGameLogSnapshot(null);
-            }
+            applyGameOver(durableGameOver?.kind ? {
+              kind: durableGameOver.kind,
+              outcome: durableGameOver.perPlayer?.[playerId] ?? "defeat",
+              gameLog: durableGameOver.gameLog,
+            } : null);
           }
         )
         .subscribe();
@@ -519,19 +535,23 @@ const PlayerView = () => {
           if (d.show && result?.role && ROLES[result.role as RoleId]) {
             const def = ROLES[result.role as RoleId];
             const checkboxes = Array.isArray(result.charges) && result.charges.length > 0 ? result.charges : undefined;
-            setLamplighterCards([{ image: def.image, label: def.label, roleId: result.role as RoleId, checkboxes }]);
+            setLamplighterCards([{ image: def.image, label: getRoleLabel(result.role as RoleId, language), roleId: result.role as RoleId, checkboxes }]);
             setLamplighterReveal(true);
           } else if (!d.show || result) { setLamplighterReveal(false); }
         }).subscribe();
+      let werewolfSeerRevision = 0;
       const lvCh = supabase.channel(`werewolf-seer-reveal-${roomId}`)
         .on("broadcast", { event: "lv-reveal" }, async (payload) => {
           const d = payload.payload;
           const legacyViewer = parsePlayerCharacter(playerRef.current?.character).displayRole === "m02";
           const result = d.byPlayerId?.[playerId] ?? (legacyViewer ? d : null);
+          if (d.show && !result) return;
+          const revision = ++werewolfSeerRevision;
           if (d.show && result?.victimId && result.role && ROLES[result.role as RoleId]) {
             const def = ROLES[result.role as RoleId];
             const { data: vp } = await supabase.from("players").select("name").eq("id", result.victimId).single();
-            setLvCards([{ name: vp?.name, image: def.image, label: def.label, roleId: result.role as RoleId }]);
+            if (cancelled || revision !== werewolfSeerRevision) return;
+            setLvCards([{ name: vp?.name, image: def.image, label: getRoleLabel(result.role as RoleId, language), roleId: result.role as RoleId }]);
             setLvReveal(true);
           } else if (!d.show || result) { setLvReveal(false); }
         }).subscribe();
@@ -578,10 +598,7 @@ const PlayerView = () => {
           let outcome: "victory" | "defeat" = "defeat";
           if (playerId && d.perPlayer?.[playerId]) outcome = d.perPlayer[playerId];
           else if (myRole && d.perRole && d.perRole[myRole]) outcome = d.perRole[myRole];
-          gameOverEventRef.current = `${d.kind}:${outcome}`;
-          setGameOver({ kind: d.kind, outcome });
-          setGameLogSnapshot(normalizeGameLogSnapshot(d.gameLog));
-          setGameOverDismissed(false);
+          applyGameOver({ kind: d.kind, outcome, gameLog: d.gameLog });
         }).subscribe();
 
       const playerActionCh = supabase.channel(`player-actions-${roomId}`)
@@ -592,14 +609,17 @@ const PlayerView = () => {
             actorPlayerId?: string;
             role?: RoleId;
             uses?: number;
+            revision?: number;
           };
           if (resolution.actorPlayerId !== playerId) return;
           if (typeof resolution.requestId === "string") {
             resolvedPlayerActionRequestIdsRef.current.add(resolution.requestId);
           }
           setPlayerActionState((current) => {
+            if (resolution.revision !== undefined && resolution.revision < (current.revision ?? 0)) return current;
             let next: PlayerActionState = {
               ...current,
+              ...(resolution.revision === undefined ? {} : { revision: resolution.revision }),
               requests: current.requests.filter((request) => (
                 request.id !== resolution.requestId
                 && !(request.kind === resolution.kind && request.actorPlayerId === playerId)
@@ -647,7 +667,7 @@ const PlayerView = () => {
       if (playersChannel) supabase.removeChannel(playersChannel);
       if (fortuneTellerChannel) supabase.removeChannel(fortuneTellerChannel);
     };
-  }, [applyPhaseAndTimer, applyRoomPlayerActionState, clearFakePlayerActionPending, playerId, navigate, player?.room_id]);
+  }, [applyGameOver, applyPhaseAndTimer, applyRoomPlayerActionState, clearFakePlayerActionPending, language, playerId, player?.room_id]);
 
   // Persist hidden state across reloads
   useEffect(() => {
@@ -677,13 +697,11 @@ const PlayerView = () => {
     ?? parsedCharacter.displayRole;
   const roleDef = displayRole ? ROLES[displayRole] ?? null : null;
   const isActorCopying = shouldShowActorBadge(player?.character);
-  const ownerRoleDef = characterMetadata.ownerRole ? ROLES[characterMetadata.ownerRole] : null;
-  const objectiveRoleDef = characterMetadata.objectiveRole
-    ? ROLES[characterMetadata.objectiveRole]
-    : (isMimeCopying || isBoneCollectorCopying) ? null : ownerRoleDef;
+  const ownerRoleId = characterMetadata.ownerRole;
+  const objectiveRoleId = characterMetadata.objectiveRole ?? ((isMimeCopying || isBoneCollectorCopying) ? null : ownerRoleId);
   const canUseFlexibleSkin = !!displayRole && (parsedCharacter.baseRole === displayRole || isMimeCopying || isBoneCollectorCopying);
-  const displayedRoleImage = roleDef
-    ? resolveRoleImage(roleDef.id, {
+  const displayedRoleImage = displayRole
+    ? resolveRoleImage(displayRole, {
       skinPackId,
       flexible: canUseFlexibleSkin
         ? {
@@ -711,8 +729,8 @@ const PlayerView = () => {
     if ((isMimeCopying || isBoneCollectorCopying) && indicators.length === 0) {
       indicators.push({ id: "copier-villager", image: villagerIcon, label: t("objectiveVillage", language) });
     }
-    if (objectiveRoleDef && indicators.length === 0) {
-      const ownerRole = objectiveRoleDef.id;
+    if (objectiveRoleId && indicators.length === 0) {
+      const ownerRole = objectiveRoleId;
       if (ownerRole === "s01") {
         indicators.push({ id: "owner", image: soloIcon, label: t("objectiveLovers", language) });
       } else if (ownerRole === "s02") {
@@ -821,12 +839,12 @@ const PlayerView = () => {
     let cancelled = false;
 
     const refreshPlayerActionState = async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("rooms")
         .select("player_action_state")
         .eq("id", currentRoomId)
         .single();
-      if (cancelled) return;
+      if (cancelled || error || !data) return;
       applyRoomPlayerActionState((data as { player_action_state?: PlayerActionState | null } | null)?.player_action_state);
     };
 
@@ -877,7 +895,7 @@ const PlayerView = () => {
       request.kind === kind && request.actorPlayerId === playerId
     ));
     if (hasPending) {
-      setPlayerActionState(latestState);
+      applyRoomPlayerActionState(latestState);
       closeMode();
       setAssassinationMessage(null);
       return;
@@ -885,33 +903,23 @@ const PlayerView = () => {
 
     const latestUses = latestState.powerUses[role]?.[playerId] ?? currentUses;
     if (!hasUnlimitedUses && latestUses >= maxUses) {
-      setPlayerActionState(latestState);
+      applyRoomPlayerActionState(latestState);
       closeMode();
       showFakePlayerActionPending(kind);
       return;
     }
 
-    const nextState: PlayerActionState = {
-      ...latestState,
-      requests: [
-        ...latestState.requests,
-        { ...createPlayerActionRequest(kind, playerId, targetPlayerId), ...(mirroredRequestId ? { id: mirroredRequestId } : {}) },
-      ],
-    };
-    const { error: updateError } = await supabase
-      .from("rooms")
-      .update({ player_action_state: nextState })
-      .eq("id", currentRoomId);
-
-    if (updateError) {
+    const request = createPlayerActionRequest(kind, playerId, targetPlayerId);
+    const result = await submitRoomPlayerAction(currentRoomId, mirroredRequestId ? { ...request, id: mirroredRequestId } : request);
+    if (!result) {
       setAssassinationMessage(t("assassinationRequestError", language));
       return;
     }
 
-    setPlayerActionState(nextState);
+    applyRoomPlayerActionState(result.state);
     closeMode();
     setAssassinationMessage(null);
-  }, [currentRoomId, getMirroredRequestId, language, playerId, showFakePlayerActionPending]);
+  }, [applyRoomPlayerActionState, currentRoomId, getMirroredRequestId, language, playerId, showFakePlayerActionPending]);
 
   const sendAssassinationRequest = useCallback(async () => {
     if (!assassinationTargetId || !isParanoidPower || assassinationTargetId === playerId) return;
@@ -1010,8 +1018,11 @@ const PlayerView = () => {
 
   if (!player) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="text-muted-foreground font-display">{t("loading", language)}</div>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-4 text-center">
+        <p className="text-muted-foreground font-display" role="status">
+          {t(loadFailed ? "roomLoadError" : "loading", language)}
+        </p>
+        {loadFailed && <Button variant="secondary" onClick={() => retryLoad.current()}>{t("retry", language)}</Button>}
       </div>
     );
   }
@@ -1213,7 +1224,7 @@ const PlayerView = () => {
                 {projectedTimer && (
                   <>
                     <div className={`font-display text-4xl tracking-wider mt-1 ${projectedTimer.timeLeft <= 30 ? "text-destructive animate-pulse" : "text-foreground"}`}>
-                      {String(Math.floor(projectedTimer.timeLeft / 60)).padStart(2, "0")}:{String(projectedTimer.timeLeft % 60).padStart(2, "0")}
+                      {formatTimerCountdown(projectedTimer.timeLeft)}
                     </div>
                     {projectedTimer.timerDone && (
                       <p className="font-display text-yellow-400 text-xs">
@@ -1412,15 +1423,15 @@ const PlayerView = () => {
                   className="space-y-4"
                 >
                   <div className={`space-y-4 rounded-lg border border-border bg-card p-6 shadow-md paper-texture ${isDead ? "grayscale opacity-60" : ""}`}>
-                    {roleDef ? (
+                    {roleDef && displayRole ? (
                       <button
                         type="button"
-                        onClick={() => openRulebook(roleDef.id)}
+                        onClick={() => openRulebook(displayRole)}
                         className="relative mx-auto block h-48 w-48 overflow-hidden rounded-lg border-2 border-primary/40 shadow-md"
                       >
                         <img
                           src={displayedRoleImage ?? roleDef.image}
-                          alt={roleDef.label}
+                          alt={getRoleLabel(displayRole, language)}
                           className={`w-full h-full object-cover ${isDead ? "grayscale" : ""}`}
                         />
                         {isActorCopying && !isDogActorCopying && (
@@ -1459,14 +1470,14 @@ const PlayerView = () => {
                             className="absolute bottom-2 right-2 h-14 w-14 cursor-pointer rounded-md border-2 border-amber-300 object-cover shadow-lg"
                           />
                         )}
-                        {ownerRoleDef && !isDogActorCopying && (
+                        {ownerRoleId && !isDogActorCopying && (
                           <img
-                            src={getSkinImage(ownerRoleDef.id)}
-                            alt={getRoleLabel(ownerRoleDef.id, language)}
-                            title={getRoleLabel(ownerRoleDef.id, language)}
+                            src={getSkinImage(ownerRoleId)}
+                            alt={getRoleLabel(ownerRoleId, language)}
+                            title={getRoleLabel(ownerRoleId, language)}
                             onClick={(event) => {
                               event.stopPropagation();
-                              openRulebook(ownerRoleDef.id);
+                              openRulebook(ownerRoleId);
                             }}
                             className="absolute bottom-2 left-2 h-14 w-14 rounded-md border-2 border-amber-400 object-cover shadow-lg"
                           />
@@ -1506,7 +1517,7 @@ const PlayerView = () => {
                       {t("yourRole", language)}
                     </p>
                     <h2 className="font-display text-3xl font-bold text-gradient-blood">
-                      {roleDef ? getRoleLabel(roleDef.id, language) : player.character}
+                      {displayRole ? getRoleLabel(displayRole, language) : player.character}
                     </h2>
                     {objectiveIndicators.length > 0 && (
                       <div className="flex justify-center gap-2">

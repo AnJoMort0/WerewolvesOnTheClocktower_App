@@ -209,7 +209,8 @@ export default function CharacterGeneratorPage() {
             </div>
           </header>
 
-          <section className="grid gap-3 rounded-lg border border-border/60 bg-card/60 p-3 md:grid-cols-[minmax(140px,180px)_1fr_1fr_auto] md:items-end">
+          <form noValidate onSubmit={(event) => { event.preventDefault(); generate(); }}
+            className="grid gap-3 rounded-lg border border-border/60 bg-card/60 p-3 md:grid-cols-[minmax(140px,180px)_1fr_1fr_auto] md:items-end">
             <div className="space-y-2">
               <Label htmlFor="character-count" className="font-display text-xs uppercase tracking-widest text-muted-foreground">
                 {text.players}
@@ -221,9 +222,6 @@ export default function CharacterGeneratorPage() {
                 step={1}
                 value={playerCount}
                 onChange={(event) => setPlayerCount(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") generate();
-                }}
                 className="h-10 bg-secondary"
               />
             </div>
@@ -248,11 +246,11 @@ export default function CharacterGeneratorPage() {
               <span>{getTranslation(language).ui.beginnerMode}</span>
             </label>
 
-            <Button type="button" onClick={generate} className="h-10 font-display tracking-wider">
+            <Button type="submit" className="h-10 font-display tracking-wider">
               <Shuffle className="mr-2 h-4 w-4" />
               {roleIds.length > 0 ? text.regenerate : text.generate}
             </Button>
-          </section>
+          </form>
 
           <section className="flex flex-wrap items-center justify-between gap-2">
             <p className={`text-sm ${status === text.invalid ? "text-destructive" : "text-muted-foreground"}`}>

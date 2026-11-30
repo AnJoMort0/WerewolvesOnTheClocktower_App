@@ -14,12 +14,10 @@ import { getRoomDisplayStorageKey, readRoomDisplaySnapshot, type RoomDisplaySnap
 import { normalizeStatusEffectSet } from "@/lib/effects";
 import type { StatusEffect } from "@/lib/effects";
 import type { RoleId } from "@/lib/roles";
-import { parseTimerState } from "@/lib/timerState";
+import { formatTimerCountdown, parseTimerState } from "@/lib/timerState";
 import { useProjectedRoomTimer } from "@/hooks/useProjectedRoomTimer";
-
-function formatTimer(seconds: number) {
-  return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
-}
+import { getLanConfig } from "@/lib/lanMode";
+import { buildJoinUrl, getDefaultJoinBaseUrl } from "@/lib/joinUrl";
 
 export default function RoomDisplay() {
   const { roomId = "" } = useParams<{ roomId: string }>();
@@ -82,7 +80,8 @@ export default function RoomDisplay() {
   }
 
   const phaseLabel = snapshot.phase === "night" ? copy.night : snapshot.phase === "day" ? copy.day : copy.tribunal;
-  const joinUrl = `${window.location.origin}/join/${snapshot.roomCode}`;
+  const joinUrl = snapshot.joinUrl ?? buildJoinUrl(snapshot.roomCode,
+    getLanConfig()?.joinBaseUrl || getDefaultJoinBaseUrl(window.location.origin, import.meta.env.VITE_PUBLIC_APP_URL));
 
   return (
     <LanguageContext.Provider value={language}>
@@ -128,7 +127,7 @@ export default function RoomDisplay() {
             </div>
             {visibleTimer && (
               <p className={`mt-1 font-display text-4xl tracking-wider ${visibleTimer.timeLeft <= 30 ? "text-destructive" : "text-foreground"}`}>
-                {formatTimer(visibleTimer.timeLeft)}
+                {formatTimerCountdown(visibleTimer.timeLeft)}
               </p>
             )}
             <PlayerCircle

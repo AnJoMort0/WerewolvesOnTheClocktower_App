@@ -123,11 +123,11 @@ const Index = () => {
           className="space-y-6"
         >
           <div className="space-y-2 text-left">
-            <label className="font-display text-xs tracking-widest uppercase text-muted-foreground">
+            <label htmlFor="home-language" className="font-display text-xs tracking-widest uppercase text-muted-foreground">
               {t("language", language)}
             </label>
             <Select value={language} onValueChange={(v) => setLanguage(v as Language)}>
-              <SelectTrigger className="h-12 bg-secondary border-border">
+              <SelectTrigger id="home-language" className="h-12 bg-secondary border-border">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -205,17 +205,17 @@ const Index = () => {
             <div className="flex-1 h-px bg-border" />
           </div>
 
-          <div className="flex gap-3">
+          <form className="flex gap-3" onSubmit={(event) => { event.preventDefault(); joinRoom(); }}>
             <Input
+              aria-label={t("roomCode", language)}
               placeholder={t("roomCode", language)}
               value={joinCode}
               onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-              onKeyDown={(e) => e.key === "Enter" && joinRoom()}
               maxLength={6}
               className="h-14 text-center text-xl font-display tracking-[0.3em] bg-secondary border-border placeholder:text-muted-foreground/50 placeholder:tracking-normal placeholder:text-base"
             />
             <Button
-              onClick={joinRoom}
+              type="submit"
               disabled={joinCode.trim().length < 4}
               variant="secondary"
               className="h-14 px-6"
@@ -234,7 +234,7 @@ const Index = () => {
             >
               <QrCode className="h-5 w-5" />
             </Button>
-          </div>
+          </form>
         </motion.div>
       </motion.div>
       <RoomQrScannerModal open={qrScannerOpen} language={language} onClose={() => setQrScannerOpen(false)}

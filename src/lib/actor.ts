@@ -1,4 +1,4 @@
-import { ROLES, type RoleId } from "@/lib/roles";
+import { isRoleId, type RoleId } from "@/lib/roles";
 import { applyDrunkardReplacement, decodeDrunkardCharacter } from "@/lib/drunkard";
 import { stripPlayerCharacterMetadata } from "@/lib/playerCharacter";
 
@@ -79,8 +79,8 @@ export function parsePlayerCharacter(character: string | null | undefined): {
     }
   }
   if (character.startsWith(ACTOR_CHARACTER_PREFIX)) {
-    const copiedRole = character.slice(ACTOR_CHARACTER_PREFIX.length) as RoleId;
-    if (copiedRole !== "a04" && ROLES[copiedRole]) {
+    const copiedRole = character.slice(ACTOR_CHARACTER_PREFIX.length);
+    if (copiedRole !== "a04" && isRoleId(copiedRole)) {
       return { baseRole: "a04", displayRole: copiedRole, actorCopiedRole: copiedRole, drunkardReplacementRole: null };
     }
   }
@@ -88,9 +88,8 @@ export function parsePlayerCharacter(character: string | null | undefined): {
   if (drunkardReplacementRole) {
     return { baseRole: "a01", displayRole: drunkardReplacementRole, actorCopiedRole: null, drunkardReplacementRole };
   }
-  const role = character as RoleId;
-  if (!ROLES[role]) return { baseRole: null, displayRole: null, actorCopiedRole: null, drunkardReplacementRole: null };
-  return { baseRole: role, displayRole: role, actorCopiedRole: null, drunkardReplacementRole: null };
+  if (!isRoleId(character)) return { baseRole: null, displayRole: null, actorCopiedRole: null, drunkardReplacementRole: null };
+  return { baseRole: character, displayRole: character, actorCopiedRole: null, drunkardReplacementRole: null };
 }
 
 export function shouldShowActorBadge(character: string | null | undefined): boolean {

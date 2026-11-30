@@ -5,6 +5,7 @@ import { GMPhoneActionModal } from "@/components/game/GMPhoneActionModal";
 import { GMPlayerActionModal } from "@/components/game/GMPlayerActionModal";
 import { getTranslation } from "@/lib/i18n";
 import type { PhoneSession, PhoneView } from "@/lib/phoneActions";
+import { GameModalMinimizeContext } from "@/lib/gameModalMinimize";
 
 const session: PhoneSession = { id: "retaliation", mode: PHONE_MODE.COLOSSUS_RETALIATION, sourcePlayerId: "actor", lineKey: "line", participantIds: ["actor"], votes: {}, sequences: {} };
 const view: PhoneView = { ...session, players: [
@@ -13,6 +14,22 @@ const view: PhoneView = { ...session, players: [
 ] };
 
 describe("usable GM action mirrors", () => {
+  it("restores the unconfirmed target after minimizing and reopening", () => {
+    const onSend = vi.fn();
+    const modal = (minimized: boolean) => <GameModalMinimizeContext.Provider value={{ minimized, onMinimize: vi.fn() }}>
+      <GMPhoneActionModal session={session} view={view} language="en" onClose={vi.fn()}
+        onSend={onSend} onResolveHunt={vi.fn()} onResolveColossus={vi.fn()} onResolvePriest={vi.fn()} />
+    </GameModalMinimizeContext.Provider>;
+    const { rerender } = render(modal(false));
+    fireEvent.click(screen.getByRole("button", { name: "Target" }));
+    rerender(modal(true));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(onSend).not.toHaveBeenCalled();
+    rerender(modal(false));
+    fireEvent.click(screen.getByRole("button", { name: getTranslation("en").ui.actions.confirm }));
+    expect(onSend).toHaveBeenCalledExactlyOnceWith("confirm", "target");
+  });
+
   it("allows selection and requires a separate, explicit Colossus approval", () => {
     const onSend = vi.fn(), onResolveColossus = vi.fn(), onResolveHunt = vi.fn();
     const props = { language: "en" as const, onSend, onResolveColossus, onResolveHunt, onResolvePriest: vi.fn(), onClose: vi.fn() };

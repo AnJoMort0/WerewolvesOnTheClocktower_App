@@ -1,5 +1,6 @@
 import { forwardRef, useState, useEffect, useCallback, useImperativeHandle } from "react";
 import { motion } from "framer-motion";
+import { formatTimerCountdown } from "@/lib/timerState";
 import { Sun, Scale, Play, Pause, RotateCcw, Settings, Moon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -84,8 +85,6 @@ export const DayTribunalPanel = forwardRef<DayTribunalPanelHandle, DayTribunalPa
     },
   }), [isRunning, onTimerAction, resetTimer]);
 
-  const mins = Math.floor(timeLeft / 60);
-  const secs = timeLeft % 60;
   const votesNeeded = Math.ceil(alivePlayers / 2);
 
   const handleSaveDuration = () => {
@@ -128,7 +127,7 @@ export const DayTribunalPanel = forwardRef<DayTribunalPanelHandle, DayTribunalPa
       {/* Timer */}
       <div className="bg-card/50 border border-border/30 rounded-lg p-4 text-center space-y-3">
         <div className={`font-display text-5xl tracking-wider ${timeLeft <= 30 ? "text-destructive animate-pulse" : "text-foreground"}`}>
-          {String(mins).padStart(2, "0")}:{String(secs).padStart(2, "0")}
+          {formatTimerCountdown(timeLeft)}
         </div>
 
         <div className="flex items-center justify-center gap-2 flex-wrap">

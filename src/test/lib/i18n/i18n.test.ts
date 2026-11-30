@@ -1,35 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { getToast, getTranslation, SUPPORTED_LANGUAGES } from "@/lib/i18n";
+import { getTranslation, SUPPORTED_LANGUAGES, type Language } from "@/lib/i18n";
 
 const languageCodes = SUPPORTED_LANGUAGES.map(({ code }) => code);
 
+function collectCopy(value: unknown, path: string): [string, string][] {
+  if (typeof value === "string") return [[path, value]];
+  if (value && typeof value === "object") {
+    return Object.entries(value).flatMap(([key, child]) => collectCopy(child, `${path}.${key}`));
+  }
+  throw new Error(`Expected display text at ${path}`);
+}
+
+function requiredCopy(language: Language) {
+  const { roleLabels, ui } = getTranslation(language);
+  return collectCopy({ roleLabels, ui }, language);
+}
+
 describe("i18n keys", () => {
-  it.each(languageCodes)("has no blank %s toast messages", (language) => {
-    for (const [key, value] of Object.entries(getTranslation(language).ui.toasts)) {
-      expect(value, key).toBeTypeOf("string");
-      expect(value.trim(), key).not.toBe("");
-    }
-  });
-
-  it.each(languageCodes)("resolves the poisoned-werewolves warning in %s", (language) => {
-    expect(getToast("warnWolvesPoisoned", language).trim()).not.toBe("");
-  });
-
-  it.each(languageCodes)("has no blank grouped UI copy in %s", (language) => {
-    const ui = getTranslation(language).ui;
-    const groupedValues = [
-      ui.characterGenerator.title,
-      ui.characterGenerator.ready,
-      ui.gameLog.title,
-      ui.gameLog.gypsyPoisonStolen,
-      ui.roomDisplay.title,
-      ui.skinPacks.notice.title,
-      ui.skinPacks.packs.default,
-      ui.rulebookUi.fallbackMessage,
-      ui.nightScript.dogHousemaidDistance,
-      ui.gmRoom.gameLog,
-    ];
-
-    groupedValues.forEach((value) => expect(value.trim()).not.toBe(""));
+  it.each(languageCodes)("covers the same nonblank playable role and interface copy in %s", (language) => {
+    const entries = requiredCopy(language);
+    const keys = (copy: [string, string][]) => copy.map(([path]) => path.slice(3)).sort();
+    expect(keys(entries)).toEqual(keys(requiredCopy("en")));
+    for (const [path, copy] of entries) expect(copy.trim(), path).not.toBe("");
   });
 });

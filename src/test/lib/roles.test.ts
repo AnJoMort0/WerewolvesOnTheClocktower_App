@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { assignRoles, canRandomlyAssignRole, EXTRA_DEATH_ROLES, INFO_ROLES, LIMITED_USE_ROLES, MIME_COPY_ROLES, NO_UNCONDITIONAL_SCRIPT_ROLES, ROLES, TRAVELLER_ROLES, WEREWOLF_ROLES, type RoleId } from "@/lib/roles";
-import { BEGINNER_ROLE_SET } from "@/lib/beginnerMode";
+import { BEGINNER_ROLE_SET, ALL_ROLE_IDS, assignRoles, canRandomlyAssignRole, EXTRA_DEATH_ROLES, INFO_ROLES, LIMITED_USE_ROLES, MIME_COPY_ROLES, NO_UNCONDITIONAL_SCRIPT_ROLES, ROLES, TRAVELLER_ROLES, WEREWOLF_ROLES, type RoleId } from "@/lib/roles";
 
 const SPECIAL_WEREWOLVES: RoleId[] = ["m01", "m02", "m03", "m06", "m07", "m08", "s02"];
 const IMPLEMENTED_NEW_ROLES: RoleId[] = ["v24", "v25", "m06", "m07", "l05", "l06"];
@@ -116,9 +115,10 @@ describe("random assignment eligibility", () => {
       expect(roles.filter((id) => id === "l04")).toHaveLength(3);
       expect(roles).toContain("l01");
       for (const id of ["l02", "l05", "l06"] as const) expect(roles).toContain(id);
-      for (const role of Object.values(ROLES)) {
-        if (role.category === "l" || role.category === "t" || WEREWOLF_ROLES.includes(role.id) || (!advanced && role.category === "a")) continue;
-        if (canRandomlyAssignRole(role.id, roles, 100)) expect(roles).toContain(role.id);
+      for (const id of ALL_ROLE_IDS) {
+        const { category } = ROLES[id];
+        if (category === "l" || category === "t" || WEREWOLF_ROLES.includes(id) || (!advanced && category === "a")) continue;
+        if (canRandomlyAssignRole(id, roles, 100)) expect(roles).toContain(id);
       }
     }
   });
