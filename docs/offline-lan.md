@@ -8,7 +8,7 @@ The entire game can run on one computer and the phones connected to its local ne
 
 If available, download **WerewolvesOnTheClocktower-LAN-Windows-x64.zip** from the project's [GitHub releases](https://github.com/AnJoMort0/WerewolvesOnTheClocktower_App/releases), right-click it, choose **Extract All**, and double-click **Start LAN Game.cmd** in the extracted folder. Node is bundled; the host needs no installation or internet after downloading the ZIP. The package targets Windows computers capable of running x64 applications.
 
-If no prepared release is available, use GitHub's **Code → Download ZIP**, extract the whole folder into Documents, and double-click the same launcher with internet connected. It checks the bundled runtime, its cached runtime, then installed Node, accepting Node 20 or 22. If none works, it downloads the version pinned in `.nvmrc` from the official Node.js site, verifies its SHA-256 against the official download list, and extracts it into `.build/runtime` in a source download. No administrator rights or system-wide installation is needed. The first source launch also runs dependency installation and builds the app. Keep the window open until the browser appears; subsequent launches reuse those files offline.
+If no prepared release is available, use GitHub's **Code → Download ZIP**, extract the whole folder into Documents, and double-click the same launcher with internet connected. It checks the bundled runtime, its cached runtime, then installed Node. It accepts the pinned version in `.nvmrc` or a newer patch in the same major release. If none works, it downloads the version pinned in `.nvmrc` from the official Node.js site, verifies its SHA-256 against the official download list, and extracts it into `.build/runtime` in a source download. No administrator rights or system-wide installation is needed. The first source launch also runs dependency installation and builds the app. Keep the window open until the browser appears; subsequent launches reuse those files offline.
 
 Windows x64 and ARM64 source downloads are supported. A source folder containing a prepared `.build/lan-kit` uses that kit automatically. A prepared release does not install dependencies or rebuild. An interrupted first setup can be retried by launching again while online. The launcher changes PowerShell's execution policy only for its own process.
 
@@ -18,7 +18,7 @@ For player-friendly game instructions, see the [main guide](README.md). The sect
 
 Preparation needs internet to download the development dependencies. It can happen on a different computer from the eventual game host.
 
-1. On a Windows computer, install Node.js **22** from the [official Node.js download page](https://nodejs.org/en/download), using the official Windows installer or extracted Windows ZIP. Keep its bundled `LICENSE` file alongside `node.exe`.
+1. On a Windows computer, install the exact Node.js version in [`.nvmrc`](../.nvmrc) from the [official Node.js download page](https://nodejs.org/en/download). Use the official Windows installer or extracted Windows ZIP. Keep its bundled `LICENSE` file alongside `node.exe`.
 2. Download or clone this repository, then open a terminal in its folder.
 3. Run:
 
@@ -58,7 +58,7 @@ The PIN changes each time the server starts. After a restart, a remote GM needs 
 
 ## Use the repository without making a package
 
-With Node.js 20 or 22 installed, prepare the app once:
+With the project Node runtime installed, prepare the app once.
 
 ```sh
 npm ci
@@ -120,7 +120,7 @@ Do not edit `games.json` during play. It contains hidden cards, tokens and priva
 | Problem | What to check |
 | --- | --- |
 | Launcher says the app has not been prepared | Run `npm ci` and `npm run lan:prepare` with internet, or copy/extract the whole prepared kit. |
-| Windows says Node is missing | Use the Windows portable kit, or install Node 22. Do not copy only the launcher. |
+| Windows says Node is missing | Use the Windows portable kit or install the version in `.nvmrc`. Do not copy only the launcher. |
 | Phone cannot open the page | Same network, correct IP and port, server window still open, firewall allows inbound traffic. Disable VPN temporarily if it routes LAN traffic away. |
 | The GM computer works but every phone fails | Check router **AP/client isolation** or guest Wi-Fi isolation. Use a private Wi-Fi network that permits devices to talk to each other. |
 | QR uses a VPN or virtual-adapter address | Restart using `--ip` with the host's Wi-Fi/Ethernet address. LAN ignores hosted URL overrides so stale cloud settings cannot redirect players. |
@@ -143,7 +143,7 @@ The server caps rooms at 100 players and incoming JSON bodies at 4 MB; those are
 - The server embeds LAN configuration in the HTML before the built app's module script, so a missing network configuration request cannot accidentally fall back to the cloud. `src/integrations/supabase/client.ts` chooses the local transport when that configuration exists; otherwise the hosted Supabase client behaves as before. LAN builds need no Supabase credentials.
 - `src/integrations/lan/client.ts` implements the database/broadcast subset used by this app. Each browser tab has one shared EventSource stream, with channel filtering in the client. Fetch POSTs send commands; reconnection triggers the existing subscription recovery hooks. The approach uses standard [server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events).
 - Mutations in the LAN adapter execute once even if callers discard their query builder, after synchronous filters have been chained. This ensures the existing fire-and-forget phase, timer, readiness and action-state writes are saved locally. Unchanged updates emit no database event, preventing phase/state feedback loops.
-- Concurrent phone day requests merge into the latest server state; players cannot replace another player's request or change GM charge counts. Role legality, poison effects, first-night protection, copying, and GM approval continue to be decided by the existing game code.
+- Concurrent day requests and GM decisions update the latest saved queue one request at a time. Stable request and mutation IDs let retries use the server's recorded result. Player submissions cannot replace another player's request or change GM charge counts. Role legality, poison effects, first-night protection and copying are decided by the existing GM game code.
 - Fonts are bundled using pinned Fontsource packages. Assets and rulebook content are included in the Vite build. LAN API routes bypass the service-worker cache, and LAN does not register a new service worker.
 - Run `npm test`, `npm run typecheck`, `npm run lint`, and `npm run lan:package` when changing this mode. Integration tests are in `src/test/server`; browser-adapter tests are in `src/test/integrations`.
-- After building, `npm run test:lan-browser` runs the real UI in isolated headless Edge browser contexts, blocks external app requests, and checks creation, joining, assignment, private Monkey reveals, recovery, timers and game over. It uses installed Windows Edge by default; set `LAN_BROWSER` to an Edge/Chrome/Chromium executable elsewhere. The optional test uses Node's built-in WebSocket, so use Node 22. Its temporary server/profile/data are removed afterward.
+- After building, `npm run test:lan-browser` runs the real UI in isolated headless Edge browser contexts, blocks external app requests, and checks creation, joining, assignment, private Monkey reveals, recovery, timers and game over. It uses installed Windows Edge by default; set `LAN_BROWSER` to an Edge/Chrome/Chromium executable elsewhere. The optional test uses the project Node runtime's built-in WebSocket. Its temporary server/profile/data are removed afterward.

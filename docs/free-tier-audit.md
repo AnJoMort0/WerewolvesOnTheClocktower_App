@@ -278,3 +278,11 @@ The small patches make a supervised rehearsal more reasonable, but I still would
 ### Verification
 
 All 265 tests across 36 files passed, including the simulated fifty-phone traffic/cleanup checks, dropped-response retry tests, reconnect/error/deletion handling, and neutral/selected artwork tests. TypeScript and the production build passed. Lint retains the two existing Fast Refresh warnings. This does not replace a representative physical-phone rehearsal or measurement of dashboard usage.
+
+## 11. Repository modernisation follow-up
+
+Current timers use durable deadlines and revisioned transitions in both hosted and LAN modes. Clients project the countdown locally. The disposable hosted smoke test observed zero requests and zero room mutations during a 3.2-second interval of timer ticks. The earlier per-second broadcast estimates describe the older timer path.
+
+The daytime queue now uses atomic submit, resolve and sync operations, with matching LAN and SQL contracts. The GM coalesces state refreshes, ignores stale revisions, and pauses charge synchronization while applying a decision. This uses the existing room subscription and keeps a bounded receipt history in each room. The historical hosted heartbeat design and the separate proposal for server-enforced player and GM privacy remain open.
+
+See the [repository cleanup audit](repository-cleanup-audit.md) for the verification results and remaining multi-player phase-transition and crash-recovery limits. Rehearse with representative physical devices before using these synthetic counts to estimate live capacity.
