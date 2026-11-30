@@ -126,6 +126,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      commit_gm_checkpoint: {
+        Args: { p_room_id: string; p_command: Json }
+        Returns: Json
+      }
+      read_gm_checkpoint: {
+        Args: { p_room_id: string }
+        Returns: Json
+      }
       cleanup_old_rooms: {
         Args: {
           retention?: string

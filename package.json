@@ -26,6 +26,7 @@
     "test": "vitest run --config config/vitest.config.ts",
     "test:timer-local": "node scripts/test-local-timer-rpc.mjs",
     "test:player-actions-local": "node scripts/test-local-timer-rpc.mjs player-actions",
+    "test:gm-checkpoint-local": "node scripts/test-local-timer-rpc.mjs checkpoint",
     "test:watch": "vitest --config config/vitest.config.ts",
     "test:lan-browser": "node src/test/e2e/lan.smoke.mjs",
     "test:hosted-timer-local": "node src/test/e2e/hosted-timer.smoke.mjs",

@@ -9,11 +9,12 @@ import { resolveRoomPlayerAction, submitRoomPlayerAction, syncRoomPlayerActions 
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff" };
 const ROOM_FIELDS = new Set(["code", "language", "status", "phase_state", "timer_state", "timer_defaults", "game_over_state", "player_action_state"]);
 const PLAYER_FIELDS = new Set(["name", "room_id", "seat_position", "character", "is_alive", "is_ready", "last_seen_at", "is_traveller", "traveller_state", "traveller_role", "traveller_alignment"]);
-const SNAPSHOT_KEY = /^wotct_(gm_snapshot_|phone_|runtime_)/;
+const SNAPSHOT_KEY = /^wotct_(phone_|runtime_)/;
 const TOPICS = ["phone-", "player-action-modes-", "player-sync-", "fortune-teller-reveal-", "little-girl-reveal-", "lamplighter-reveal-", "werewolf-seer-reveal-", "spider-reveal-", "spy-reveal-", "mime-reveal-", "room-phase-", "room-timer-", "game-over-", "player-actions-"];
 const DEFAULT_TIMER_SECONDS = { day: 300, tribunal: 180 };
 const failure = (message, code = "LAN_ERROR", status = 400) => Object.assign(new Error(message), { code, status });
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const loopback = address => ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(address);
 
 export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Math.floor(100000 + Math.random() * 900000)), localHostAccess = true }) {
@@ -21,7 +22,7 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
   dataDir = resolve(dataDir);
   mkdirSync(dataDir, { recursive: true });
   const databaseFile = resolve(dataDir, "games.json");
-  let state = { version: 1, rooms: [], players: [], snapshots: {}, broadcasts: {} };
+  let state = { version: 1, rooms: [], players: [], snapshots: {}, broadcasts: {}, gmCheckpoints: {} };
   if (existsSync(databaseFile)) {
     state = JSON.parse(readFileSync(databaseFile, "utf8"));
     if (state.version !== 1 || !Array.isArray(state.rooms) || !Array.isArray(state.players) || !state.snapshots || !state.broadcasts) {
@@ -34,6 +35,7 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
       traveller_alignment: null,
       ...player,
     }));
+    state.gmCheckpoints ??= {};
   }
   const sessions = new Map();
   const streams = new Set();
@@ -305,21 +307,27 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
 
   function transitionRoomTimer(session, args) {
     hostOnly(session);
-    const { p_room_id: roomId, p_action: action, p_expected_revision: expectedRevision,
+    const room = roomFor(args?.p_room_id);
+    const planned = planRoomTimer(room, args);
+    if (planned.room !== room) updateRoom(room, planned.room);
+    return { data: planned.result, error: null };
+  }
+
+  function planRoomTimer(room, args) {
+    const { p_action: action, p_expected_revision: expectedRevision,
       p_mutation_id: mutationId, p_phase: phase, p_phase_number: phaseNumber,
       p_beginner_mode: beginnerMode, p_duration_seconds: durationSeconds } = args ?? {};
     if (!["set_phase", "start", "pause", "reset", "set_duration", "complete"].includes(action)
       || typeof mutationId !== "string" || mutationId.length < 1 || mutationId.length > 100
       || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0) throw failure("TIMER_INVALID_COMMAND");
-    const room = roomFor(roomId);
     const current = room.timer_state;
     if (current && (current.version !== 2 || !Number.isSafeInteger(current.revision))) throw failure("TIMER_STATE_UNSUPPORTED");
     const revision = current?.revision ?? 0;
     const now = Date.now();
-    const result = (changed, phaseState, timerState, defaults) => ({ data: {
+    const result = (changed, phaseState, timerState, defaults) => ({
       phaseState, timerState, timerDefaults: defaults, serverNowMs: now, changed,
-    }, error: null });
-    if (current?.lastMutationId === mutationId) return result(false, room.phase_state, current, room.timer_defaults);
+    });
+    if (current?.lastMutationId === mutationId) return { room, result: result(false, room.phase_state, current, room.timer_defaults) };
     if (expectedRevision !== revision) throw failure("TIMER_STALE_REVISION", "TIMER_STALE_REVISION", 409);
 
     let phaseState = room.phase_state;
@@ -379,11 +387,110 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
 
     const changed = !equal(phaseState, room.phase_state) || !equal(timerState, room.timer_state)
       || !equal(defaults, room.timer_defaults);
-    if (changed) {
-      updateRoom(room, { ...room, phase_state: phaseState, timer_state: timerState, timer_defaults: defaults,
-        last_activity_at: new Date(now).toISOString() });
+    return {
+      room: changed ? { ...room, phase_state: phaseState, timer_state: timerState, timer_defaults: defaults,
+        last_activity_at: new Date(now).toISOString() } : room,
+      result: result(changed, phaseState, timerState, defaults),
+    };
+  }
+
+  function readGMCheckpoint(room) {
+    return {
+      revision: 0, commandId: null, checkpoint: null,
+      ...state.gmCheckpoints[room.id],
+      phaseState: room.phase_state, timerState: room.timer_state, timerDefaults: room.timer_defaults,
+      playerActionState: room.player_action_state,
+    };
+  }
+
+  function commitGMCheckpoint(room, command) {
+    if (!isObject(command)) throw failure("GM_CHECKPOINT_INVALID_COMMAND");
+    const { id, expectedRevision, checkpoint, phase, decision, players = [], roomStatus, gameOver } = command;
+    if (typeof id !== "string" || !id.trim() || id.trim().length > 100
+      || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0
+      || !isObject(checkpoint) || checkpoint.version !== 2 || !isObject(checkpoint.state)
+      || Buffer.byteLength(JSON.stringify(checkpoint)) > 750000
+      || !Array.isArray(players) || players.length > 100
+      || (roomStatus !== undefined && !["lobby", "playing", "finished"].includes(roomStatus))
+      || (gameOver !== undefined && (roomStatus !== "finished" || !isObject(gameOver)))) {
+      throw failure("GM_CHECKPOINT_INVALID_COMMAND");
     }
-    return result(changed, phaseState, timerState, defaults);
+    const saved = state.gmCheckpoints[room.id];
+    const revision = saved?.revision ?? 0;
+    if (saved?.commandId === id) {
+      const { phaseState, timerState, timerDefaults, playerActionState } = readGMCheckpoint(room);
+      return { status: "duplicate", revision, commandId: id, phaseState, timerState, timerDefaults, playerActionState };
+    }
+    const stale = { status: "stale", revision };
+    if (revision !== expectedRevision) return stale;
+
+    let nextRoom = room;
+    let timer;
+    let action;
+    if (phase !== undefined) {
+      if (!isObject(phase) || !Number.isSafeInteger(phase.expectedTimerRevision) || phase.expectedTimerRevision < 0) {
+        throw failure("GM_CHECKPOINT_INVALID_PHASE");
+      }
+      if ((room.timer_state?.revision ?? 0) !== phase.expectedTimerRevision) return stale;
+      timer = planRoomTimer(room, { p_action: "set_phase", p_mutation_id: id,
+        p_expected_revision: phase.expectedTimerRevision, p_phase: phase.phase,
+        p_phase_number: phase.number, p_beginner_mode: phase.beginnerMode });
+      nextRoom = timer.room;
+    }
+    if (decision !== undefined) {
+      if (!isObject(decision) || (decision.uses !== undefined
+        && (!Number.isSafeInteger(decision.uses) || decision.uses < 0 || decision.uses > 999999999))) {
+        throw failure("GM_CHECKPOINT_INVALID_DECISION");
+      }
+      action = resolveRoomPlayerAction(room.player_action_state, {
+        p_request_id: decision.requestId, p_mutation_id: id, p_accepted: decision.accepted, p_power_uses: decision.uses,
+      });
+      if (action.status !== "resolved") return stale;
+      nextRoom = { ...nextRoom, player_action_state: action.state };
+    }
+    const changes = new Map();
+    for (const patch of players) {
+      if (!isObject(patch) || typeof patch.id !== "string" || changes.has(patch.id)
+        || Object.keys(patch).some(key => !["id", "is_alive", "character", "traveller_state"].includes(key))
+        || (!("is_alive" in patch) && !("character" in patch) && !("traveller_state" in patch))
+        || ("traveller_state" in patch && !["placed", "exiled"].includes(patch.traveller_state))
+        || ("is_alive" in patch && typeof patch.is_alive !== "boolean")
+        || ("character" in patch && patch.character !== null && (typeof patch.character !== "string" || patch.character.length > 4096))) {
+        throw failure("GM_CHECKPOINT_INVALID_PLAYER");
+      }
+      const previous = state.players.find(player => player.id === patch.id && player.room_id === room.id);
+      if (!previous) throw failure("GM_CHECKPOINT_PLAYER_NOT_FOUND");
+      if (patch.traveller_state && !previous.is_traveller) throw failure("GM_CHECKPOINT_INVALID_PLAYER");
+      changes.set(patch.id, { previous, next: { ...previous, ...patch } });
+    }
+    if (roomStatus === "lobby") {
+      const now = new Date().toISOString();
+      for (const previous of state.players.filter(player => player.room_id === room.id)) {
+        changes.set(previous.id, { previous, next: { ...previous, character: null, is_alive: true,
+          is_ready: false, is_traveller: false, traveller_state: null, traveller_role: null,
+          traveller_alignment: null, last_seen_at: now } });
+      }
+      nextRoom = { ...nextRoom, status: roomStatus, phase_state: null, timer_state: null,
+        player_action_state: null, game_over_state: null };
+    } else if (roomStatus !== undefined) nextRoom = { ...nextRoom, status: roomStatus,
+      ...(gameOver !== undefined && { game_over_state: gameOver }) };
+    const hasRoomChanges = nextRoom !== room;
+    if (hasRoomChanges) nextRoom = { ...nextRoom, last_activity_at: new Date().toISOString() };
+    save({
+      ...state,
+      rooms: hasRoomChanges ? state.rooms.map(row => row.id === room.id ? nextRoom : row) : state.rooms,
+      players: changes.size ? state.players.map(row => changes.get(row.id)?.next ?? row) : state.players,
+      gmCheckpoints: { ...state.gmCheckpoints, [room.id]: { revision: revision + 1, commandId: id, checkpoint } },
+      broadcasts: equal(room.phase_state, nextRoom.phase_state)
+        ? state.broadcasts : withoutRevealBroadcasts(state.broadcasts, room.id),
+    });
+    for (const { next, previous } of changes.values()) {
+      if (!equal(next, previous)) change("players", "UPDATE", next, previous);
+    }
+    if (hasRoomChanges) change("rooms", "UPDATE", nextRoom, room);
+    return { status: "saved", revision: revision + 1, commandId: id,
+      ...(timer && { phaseState: nextRoom.phase_state, timerState: nextRoom.timer_state, timerDefaults: nextRoom.timer_defaults }),
+      ...(action && { playerActionState: nextRoom.player_action_state }) };
   }
 
   function withoutRevealBroadcasts(broadcasts, roomId) {
@@ -398,6 +505,7 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
       rooms: state.rooms.filter(room => !ids.has(room.id)),
       players: state.players.filter(player => !ids.has(player.room_id)),
       snapshots: Object.fromEntries(Object.entries(state.snapshots).filter(([key]) => !ids.has(key.split("_").at(-1)))),
+      gmCheckpoints: Object.fromEntries(Object.entries(state.gmCheckpoints).filter(([id]) => !ids.has(id))),
       broadcasts: Object.fromEntries(Object.entries(state.broadcasts).filter(([, message]) => !ids.has(message.roomId))),
     });
     for (const player of players) change("players", "DELETE", player, player);
@@ -489,6 +597,11 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
               break;
             }
             hostOnly(session);
+            if (body.name === "read_gm_checkpoint" || body.name === "commit_gm_checkpoint") {
+              const room = roomFor(body.args?.p_room_id);
+              result.data = body.name === "read_gm_checkpoint" ? readGMCheckpoint(room) : commitGMCheckpoint(room, body.args.p_command);
+              break;
+            }
             if (body.name !== "cleanup_old_rooms") throw failure("Unknown procedure.");
             const match = String(body.args?.retention ?? "24 hours").match(/^(\d+)\s+(hour|day)s?$/);
             if (!match) throw failure("Use a retention in hours or days.");

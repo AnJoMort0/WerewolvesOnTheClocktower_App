@@ -400,27 +400,52 @@ describe("offline LAN server", () => {
     await expect.poll(() => messages.length).toBe(1);
   });
 
-  it("commits a room-scoped death batch once and leaves the roster as it was if the save fails", async () => {
+  it("commits approval, phase, roster and checkpoint once and recovers them after restart", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const gm = await device(true), phone = await device();
     const game = await room(gm), other = await room(gm, "OTHER");
     const alice = await player(phone, game.id, "Alice"), bob = await player(phone, game.id, "Bob");
     const outsider = await player(phone, other.id, "Outside");
-    const write = {
-      table: "players", operation: "update", values: { is_alive: false }, columns: "id,is_alive",
-      filters: [["room_id", game.id], ["is_alive", true], ["id", [alice.id, bob.id, outsider.id], "in"]],
+    const rpc = (name: string, args: object = {}, sender = gm) =>
+      sender.request("rpc", { name, args: { p_room_id: game.id, ...args } });
+    const submitted = await rpc("submit_room_player_action", {
+      p_request: { id: "request", kind: "v10-assassinate", actorPlayerId: alice.id, targetPlayerId: bob.id },
+    }, phone);
+    expect(submitted.data.status).toBe("submitted");
+    const command = {
+      id: "command", expectedRevision: 0,
+      checkpoint: { version: 2, state: { nightNumber: 2, resolvedTarget: bob.id } },
+      players: [{ id: alice.id, character: "a05" }, { id: bob.id, is_alive: false, character: "v10" }],
+      decision: { requestId: "request", accepted: true, uses: 1 },
+      phase: { phase: "night", number: 2, beginnerMode: false, expectedTimerRevision: 0 },
     };
-    expect((await phone.query(write)).status).toBe(403);
+    const commit = (p_command = command) => rpc("commit_gm_checkpoint", { p_command });
+    expect((await commit({ ...command, players: [...command.players, { id: outsider.id, character: "v01" }] })).status).toBe(400);
     const temporaryFile = `${lan.databaseFile}.tmp`;
     mkdirSync(temporaryFile);
     try {
-      expect((await gm.query(write)).status).toBe(503);
-      expect((await gm.query({ table: "players", filters: [["room_id", game.id]], columns: "is_alive" })).data)
-        .toEqual([{ is_alive: true }, { is_alive: true }]);
+      expect((await commit()).status).toBe(503);
+      expect((await rpc("read_gm_checkpoint")).data).toMatchObject({
+        revision: 0, checkpoint: null, phaseState: null,
+        playerActionState: { requests: [expect.objectContaining({ id: "request" })], powerUses: {} },
+      });
+      expect((await gm.query({ table: "players", filters: [["id", bob.id]], cardinality: "single" })).data.is_alive).toBe(true);
     } finally { rmdirSync(temporaryFile); }
-    expect((await gm.query(write)).data).toEqual([{ id: alice.id, is_alive: false }, { id: bob.id, is_alive: false }]);
-    expect((await gm.query(write)).data).toEqual([]);
-    expect((await gm.query({ table: "players", filters: [["id", outsider.id]], cardinality: "single" })).data.is_alive).toBe(true);
+    expect((await commit()).data).toMatchObject({ status: "saved", revision: 1, timerState: { phaseNumber: 2 } });
+    expect((await commit()).data).toMatchObject({ status: "duplicate", revision: 1,
+      playerActionState: { requests: [], powerUses: { v10: { [alice.id]: 1 } } } });
+    expect((await commit({ ...command, id: "old-tab" })).data).toEqual({ status: "stale", revision: 1 });
+    expect((await commit({ ...command, id: "old-timer", expectedRevision: 1 })).data).toEqual({ status: "stale", revision: 1 });
+    expect((await gm.query({ table: "players", filters: [["id", bob.id]], cardinality: "single" })).data)
+      .toMatchObject({ is_alive: false, character: "v10" });
+    expect((await gm.query({ table: "players", filters: [["id", alice.id]], cardinality: "single" })).data.character).toBe("a05");
+    await lan.close();
+    await start();
+    const replacementGM = await device(true);
+    expect((await rpc("read_gm_checkpoint", {}, replacementGM)).data).toMatchObject({
+      revision: 1, checkpoint: command.checkpoint, phaseState: { number: 2 }, timerState: { phaseNumber: 2 },
+    });
+    expect((await replacementGM.query({ table: "players", filters: [["id", bob.id]], cardinality: "single" })).data.is_alive).toBe(false);
   });
 
   it("persists rooms, phone state and GM backups across a server restart and restores player permissions from their token", async () => {
@@ -428,7 +453,7 @@ describe("offline LAN server", () => {
     const game = await room(gm), alice = await player(phone, game.id, "Alice");
     const topic = `phone-${game.id}-${alice.id}`;
     await gm.request("broadcast", { topic, event: "state", payload: { revision: 10, session: { mode: PHONE_MODE.WEREWOLF_HUNT } } });
-    await gm.request("snapshots", { [`wotct_gm_snapshot_${game.id}`]: JSON.stringify({ version: 1, nightNumber: 2 }), wotct_current_player_session: "never back this up" });
+    await gm.request("snapshots", { [`wotct_runtime_${game.id}`]: JSON.stringify({ version: 1 }), wotct_current_player_session: "never back this up" });
     await lan.close();
     await start();
     const restoredPhone = await device(), restoredGM = await device(true);
@@ -436,7 +461,7 @@ describe("offline LAN server", () => {
     expect((await restoredPhone.query({ table: "players", operation: "update", filters: [["id", alice.id]], values: { is_ready: true }, player: credentials })).error).toBeNull();
     expect((await restoredPhone.request("replay", { topic, player: credentials })).data.payload.revision).toBe(10);
     const snapshots = await fetch(`${base}/api/lan/snapshots`, { headers: { Cookie: restoredGM.cookie } }).then(response => response.json());
-    expect(Object.keys(snapshots)).toEqual([`wotct_gm_snapshot_${game.id}`]);
+    expect(Object.keys(snapshots)).toEqual([`wotct_runtime_${game.id}`]);
     expect(JSON.parse(readFileSync(lan.databaseFile, "utf8")).players).toHaveLength(1);
   });
 

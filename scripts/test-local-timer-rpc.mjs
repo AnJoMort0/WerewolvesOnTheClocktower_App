@@ -9,8 +9,8 @@ const projectId = config.match(/^project_id\s*=\s*"([a-zA-Z0-9_-]+)"/m)?.[1];
 if (!projectId) throw new Error("No valid local Supabase project_id in supabase/config.toml");
 
 const suite = process.argv[2] ?? "timer";
-const sqlFiles = { timer: "timer_rpc.sql", "player-actions": "player_actions_rpc.sql" };
-if (!Object.hasOwn(sqlFiles, suite)) throw new Error("Choose the timer or player-actions SQL suite.");
+const sqlFiles = { timer: "timer_rpc.sql", "player-actions": "player_actions_rpc.sql", checkpoint: "gm_checkpoint.sql" };
+if (!Object.hasOwn(sqlFiles, suite)) throw new Error("Choose the timer, player-actions, or checkpoint SQL suite.");
 const sql = readFileSync(resolve(root, "supabase/tests", sqlFiles[suite]), "utf8");
 const result = spawnSync("docker", [
   "exec", "-i", `supabase_db_${projectId}`,
