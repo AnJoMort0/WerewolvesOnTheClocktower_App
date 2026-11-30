@@ -1,18 +1,16 @@
 ﻿// Optional real-browser smoke test. Node built-ins + an installed Chromium browser; no cloud access.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { request } from "node:http";
-import { CDP } from "./helpers/browser.mjs";
+import { closeBrowser, openBrowser, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
 import { createLanServer } from "../../../server/lan/server.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const browserPath = process.env.LAN_BROWSER ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
-if (!existsSync(browserPath)) throw new Error("Set LAN_BROWSER to an installed Edge/Chrome/Chromium executable.");
+const browserPath = requireBrowser();
 if (!existsSync(resolve(root, ".build/app/index.html"))) throw new Error("Run npm run lan:prepare first.");
 const temporary = mkdtempSync(resolve(tmpdir(), "wotct-lan-browser-"));
 let lan, browser, cdp, base;
@@ -39,15 +37,7 @@ try {
   lan = createLanServer({ distDir: resolve(root, ".build/app"), dataDir: resolve(temporary, "data"), joinBaseUrl: () => base });
   await new Promise(done => lan.server.listen(0, "127.0.0.1", done));
   base = `http://127.0.0.1:${lan.server.address().port}`;
-  browser = spawn(browserPath, ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--disable-component-update", "--disable-extensions", "--remote-debugging-port=0", `--user-data-dir=${resolve(temporary, "profile")}`], { windowsHide: true, stdio: "ignore" });
-  const activePort = resolve(temporary, "profile/DevToolsActivePort");
-  for (let attempt = 0; attempt < 100 && !existsSync(activePort); attempt++) await delay(100);
-  assert.ok(existsSync(activePort), "Browser did not start");
-  const debugPort = readFileSync(activePort, "utf8").split("\n")[0];
-  const version = await fetch(`http://127.0.0.1:${debugPort}/json/version`).then(response => response.json());
-  const socket = new WebSocket(version.webSocketDebuggerUrl);
-  await new Promise((done, reject) => { socket.addEventListener("open", done, { once: true }); socket.addEventListener("error", reject, { once: true }); });
-  cdp = new CDP(socket, { base, errors, externalRequests });
+  ({ browser, cdp } = await openBrowser(browserPath, temporary, { base, errors, externalRequests }));
 
   const gm = await cdp.page(base);
   await cdp.evaluate(gm, "localStorage.setItem('preferred_language', 'en')");
@@ -178,6 +168,15 @@ try {
   await cdp.wait(phones[0], "!!document.querySelector('[data-testid=monkey-revealed-card]')");
   await cdp.wait(gm, "!!document.querySelector('[data-testid=monkey-revealed-card]')");
   assert.ok(!(await cdp.evaluate(phones[1], "!!document.querySelector('[data-testid=monkey-revealed-card]')")), "Private reveal reached the wrong screen");
+  assert.ok(await cdp.evaluate(gm, `(() => {
+    const overlay = [...document.querySelectorAll('[data-modal-backdrop]')].at(-1);
+    if (!overlay) return false;
+    const { left, top, right, bottom } = overlay.getBoundingClientRect();
+    const style = getComputedStyle(overlay);
+    return Number(style.opacity) === 1 && style.backgroundColor.startsWith('rgb(')
+      && left === 0 && top === 0 && right >= innerWidth && bottom >= innerHeight
+      && document.elementFromPoint(1, 1) === overlay;
+  })()`), "The shared GM reveal must cover the room with an opaque, interactive backdrop");
   await cdp.click(phones[0], "Close");
   await cdp.wait(gm, "!document.querySelector('[data-testid=monkey-revealed-card]')");
   await cdp.click(phones[0], "Reopen");
@@ -337,16 +336,7 @@ try {
   assert.deepEqual(externalRequests, [], `External requests attempted: ${externalRequests.join("\n")}`);
   console.log("PASS: no browser exceptions or external HTTP requests while cloud/internet requests were blocked.");
 } finally {
-  if (cdp) { await cdp.call("Browser.close").catch(() => {}); cdp.socket.close(); }
-  if (browser && browser.exitCode === null) {
-    browser.kill();
-    await new Promise(done => browser.once("exit", done));
-  }
+  await closeBrowser(cdp, browser);
   if (lan) await lan.close();
-  // Only remove this test's verified temporary directory after its browser/server have stopped.
-  if (!temporary.startsWith(resolve(tmpdir(), "wotct-lan-browser-"))) throw new Error("Unexpected test directory");
-  for (let attempt = 0; attempt < 10; attempt++) {
-    try { rmSync(temporary, { recursive: true, force: true }); break; }
-    catch (error) { if (attempt === 9) throw error; await delay(200); }
-  }
+  await removeBrowserRunDirectory(temporary, "wotct-lan-browser-");
 }

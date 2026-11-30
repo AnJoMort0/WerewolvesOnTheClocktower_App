@@ -1,17 +1,15 @@
 // Real touch gesture against the built app; run after npm run build.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { createLanServer } from "../../../server/lan/server.mjs";
-import { CDP } from "./helpers/browser.mjs";
+import { closeBrowser, openBrowser, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const browserPath = process.env.LAN_BROWSER ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
-if (!existsSync(browserPath)) throw new Error("Set LAN_BROWSER to an installed Edge/Chrome/Chromium executable.");
+const browserPath = requireBrowser();
 if (!existsSync(resolve(root, ".build/app/index.html"))) throw new Error("Run npm run build first.");
 
 const temporary = mkdtempSync(resolve(tmpdir(), "wotct-touch-drag-"));
@@ -20,15 +18,7 @@ try {
   lan = createLanServer({ distDir: resolve(root, ".build/app"), dataDir: resolve(temporary, "data"), joinBaseUrl: () => base });
   await new Promise(done => lan.server.listen(0, "127.0.0.1", done));
   base = `http://127.0.0.1:${lan.server.address().port}`;
-  browser = spawn(browserPath, ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--disable-component-update", "--disable-extensions", "--remote-debugging-port=0", `--user-data-dir=${resolve(temporary, "profile")}`], { windowsHide: true, stdio: "ignore" });
-  const activePort = resolve(temporary, "profile/DevToolsActivePort");
-  for (let attempt = 0; attempt < 100 && !existsSync(activePort); attempt++) await delay(100);
-  assert.ok(existsSync(activePort), "Browser did not start");
-  const debugPort = readFileSync(activePort, "utf8").split("\n")[0];
-  const version = await fetch(`http://127.0.0.1:${debugPort}/json/version`).then(response => response.json());
-  const socket = new WebSocket(version.webSocketDebuggerUrl);
-  await new Promise((done, reject) => { socket.addEventListener("open", done, { once: true }); socket.addEventListener("error", reject, { once: true }); });
-  cdp = new CDP(socket, { base });
+  ({ browser, cdp } = await openBrowser(browserPath, temporary, { base }));
 
   const { browserContextId } = await cdp.call("Target.createBrowserContext");
   const { targetId } = await cdp.call("Target.createTarget", { url: "about:blank", browserContextId });
@@ -79,8 +69,7 @@ try {
   assert.deepEqual(await cdp.evaluate(sessionId, "window.touchDragEvents"), ["touch:IMG", "tap"]);
   console.log("Touch hold, image drag and drop worked; source context menu was suppressed.");
 } finally {
-  cdp?.socket.close();
-  browser?.kill();
+  await closeBrowser(cdp, browser);
   await lan?.close();
-  rmSync(temporary, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  await removeBrowserRunDirectory(temporary, "wotct-touch-drag-");
 }

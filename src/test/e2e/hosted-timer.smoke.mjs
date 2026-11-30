@@ -1,24 +1,17 @@
 // Real browser against the local Supabase API. Never accepts a remote API URL.
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, resolve, sep } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
-import { CDP } from "./helpers/browser.mjs";
+import { closeBrowser, openBrowser, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
+import { readLocalSupabase } from "./helpers/localSupabase.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const browserPath = process.env.LAN_BROWSER ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
-if (!existsSync(browserPath)) throw new Error("Set LAN_BROWSER to an installed Chromium browser.");
-const status = JSON.parse(execFileSync(process.execPath,
-  [resolve(root, "node_modules/supabase/dist/supabase.js"), "status", "-o", "json"],
-  { cwd: root, encoding: "utf8" }));
-const api = status.API_URL;
-const key = status.ANON_KEY || status.PUBLISHABLE_KEY;
-if (!/^http:\/\/127\.0\.0\.1:54321\/?$/.test(api) || !key) {
-  throw new Error("Local Supabase API or publishable key is unavailable; refusing remote access.");
-}
+const browserPath = requireBrowser();
+const { api, key } = readLocalSupabase(root);
 const base = "http://127.0.0.1:4187";
 const temporary = mkdtempSync(resolve(tmpdir(), "wotct-hosted-timer-"));
 let vite, browser, cdp, roomId;
@@ -67,18 +60,7 @@ try {
     await delay(100);
   }
   assert.ok(ready, "Local Vite server did not start");
-  browser = spawn(browserPath, ["--headless=new", "--disable-gpu", "--no-first-run",
-    "--disable-background-networking", "--disable-component-update", "--disable-extensions",
-    "--remote-debugging-port=0", `--user-data-dir=${resolve(temporary, "profile")}`],
-  { windowsHide: true, stdio: "ignore" });
-  const activePort = resolve(temporary, "profile/DevToolsActivePort");
-  for (let attempt = 0; attempt < 100 && !existsSync(activePort); attempt++) await delay(100);
-  assert.ok(existsSync(activePort), "Browser did not start");
-  const debugPort = readFileSync(activePort, "utf8").split("\n")[0];
-  const version = await fetch(`http://127.0.0.1:${debugPort}/json/version`).then(response => response.json());
-  const socket = new WebSocket(version.webSocketDebuggerUrl);
-  await new Promise((done, reject) => { socket.addEventListener("open", done, { once: true }); socket.addEventListener("error", reject, { once: true }); });
-  cdp = new CDP(socket, { base, allowedOrigins: [api], errors, externalRequests,
+  ({ browser, cdp } = await openBrowser(browserPath, temporary, { base, allowedOrigins: [api], errors, externalRequests,
     interceptRequest: (message, client) => {
       if (failNextPhaseRequest && !message.params.responseStatusCode
         && message.params.request.url.includes("/rpc/transition_room_timer")
@@ -97,8 +79,8 @@ try {
       }
       return false;
     },
-  });
-  socket.addEventListener("message", ({ data }) => {
+  }));
+  cdp.socket.addEventListener("message", ({ data }) => {
     const message = JSON.parse(data);
     if (message.method === "Network.requestWillBeSent" && message.params.request.url.startsWith(api)) {
       apiRequests.push({ sessionId: message.sessionId, url: message.params.request.url, method: message.params.request.method,
@@ -141,6 +123,13 @@ try {
   assert.ok(created?.code);
   console.log("Created a temporary room using the hosted client and local Supabase.");
 
+  const rosterSubscriptionIsReady = () => roomFrames.some(({ sessionId, payload }) => sessionId === gm
+    && payload.includes(`realtime:room-${roomId}-players`)
+    && payload.includes("Subscribed to PostgreSQL"));
+  const rosterDeadline = Date.now() + 15_000;
+  while (!rosterSubscriptionIsReady() && Date.now() < rosterDeadline) await delay(100);
+  assert.ok(rosterSubscriptionIsReady(), "The GM roster was never subscribed to PostgreSQL");
+
   const phones = [];
   for (const name of ["Timer Phone A", "Timer Phone B"]) {
     const phone = await cdp.page(`${base}/join/${created.code}`);
@@ -160,7 +149,8 @@ try {
       console.error("Roster diagnostic:", {
         databasePlayers: (await rest(`players?room_id=eq.${roomId}&select=id`)).length,
         gmPlayerReads: apiRequests.filter(item => item.sessionId === gm && item.url.includes("/rest/v1/players")).length,
-        gmRoomFrames: roomFrames.filter(item => item.sessionId === gm).slice(-5).map(item => item.payload.slice(0, 200)),
+        rosterSubscriptionReady: rosterSubscriptionIsReady(),
+        rosterEventCount: roomFrames.filter(item => item.sessionId === gm && item.payload.includes('"postgres_changes"')).length,
       });
       throw error;
     }
@@ -304,10 +294,7 @@ try {
   assert.deepEqual(errors, [], `Browser exceptions: ${errors.join("\n")}`);
   console.log("PASS: local hosted Supabase browser timer flow; no production requests.");
 } finally {
-  if (cdp) { await cdp.call("Browser.close").catch(() => {}); cdp.socket.close(); }
-  if (browser && browser.exitCode === null) {
-    browser.kill(); await new Promise(done => browser.once("exit", done));
-  }
+  await closeBrowser(cdp, browser);
   if (vite && vite.exitCode === null) {
     vite.kill(); await new Promise(done => vite.once("exit", done));
   }
@@ -319,8 +306,5 @@ try {
         "-q", "-c", `DELETE FROM public.rooms WHERE id = '${roomId}'::uuid`], { cwd: root, stdio: "ignore" });
     }
   }
-  if (resolve(temporary).startsWith(resolve(tmpdir()) + sep)
-    && basename(temporary).startsWith("wotct-hosted-timer-")) {
-    rmSync(temporary, { recursive: true, force: true });
-  }
+  await removeBrowserRunDirectory(temporary, "wotct-hosted-timer-");
 }

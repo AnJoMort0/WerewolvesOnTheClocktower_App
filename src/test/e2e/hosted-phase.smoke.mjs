@@ -1,24 +1,17 @@
 // Player phase recovery against local Supabase only; no deployed project access.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, resolve, sep } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
-import { CDP } from "./helpers/browser.mjs";
+import { closeBrowser, openBrowser, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
+import { readLocalSupabase } from "./helpers/localSupabase.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const browserPath = process.env.LAN_BROWSER ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
-if (!existsSync(browserPath)) throw new Error("Set LAN_BROWSER to an installed Chromium browser.");
-const status = JSON.parse(execFileSync(process.execPath,
-  [resolve(root, "node_modules/supabase/dist/supabase.js"), "status", "-o", "json"],
-  { cwd: root, encoding: "utf8" }));
-const api = status.API_URL;
-const key = status.ANON_KEY || status.PUBLISHABLE_KEY;
-if (!/^http:\/\/127\.0\.0\.1:54321\/?$/.test(api) || !key) {
-  throw new Error("Only the local Supabase API is allowed.");
-}
+const browserPath = requireBrowser();
+const { api, key } = readLocalSupabase(root);
 const base = "http://127.0.0.1:4188";
 const temporary = mkdtempSync(resolve(tmpdir(), "wotct-hosted-phase-"));
 let vite, browser, cdp;
@@ -62,18 +55,7 @@ try {
     await delay(100);
   }
   assert.ok(ready, "Local Vite server did not start");
-  browser = spawn(browserPath, ["--headless=new", "--disable-gpu", "--no-first-run",
-    "--disable-background-networking", "--disable-component-update", "--disable-extensions",
-    "--remote-debugging-port=0", `--user-data-dir=${resolve(temporary, "profile")}`],
-  { windowsHide: true, stdio: "ignore" });
-  const activePort = resolve(temporary, "profile/DevToolsActivePort");
-  for (let attempt = 0; attempt < 100 && !existsSync(activePort); attempt++) await delay(100);
-  assert.ok(existsSync(activePort), "Browser did not start");
-  const debugPort = readFileSync(activePort, "utf8").split("\n")[0];
-  const version = await fetch(`http://127.0.0.1:${debugPort}/json/version`).then(response => response.json());
-  const socket = new WebSocket(version.webSocketDebuggerUrl);
-  await new Promise((done, reject) => { socket.addEventListener("open", done, { once: true }); socket.addEventListener("error", reject, { once: true }); });
-  cdp = new CDP(socket, { base, allowedOrigins: [api], errors, externalRequests });
+  ({ browser, cdp } = await openBrowser(browserPath, temporary, { base, allowedOrigins: [api], errors, externalRequests }));
 
   // Newly created room: a valid phase with no timer still has a phase panel.
   const fresh = await makeRoom({ phase: "night", number: 1, beginnerMode: false }, null);
@@ -110,10 +92,7 @@ try {
   assert.deepEqual(errors, [], `Browser exceptions: ${errors.join("\n")}`);
   console.log("PASS: existing hosted room kept its phase with null, invalid, legacy and mismatched timers; absent phase stayed absent.");
 } finally {
-  if (cdp) { await cdp.call("Browser.close").catch(() => {}); cdp.socket.close(); }
-  if (browser && browser.exitCode === null) {
-    browser.kill(); await new Promise(done => browser.once("exit", done));
-  }
+  await closeBrowser(cdp, browser);
   if (vite && vite.exitCode === null) {
     vite.kill(); await new Promise(done => vite.once("exit", done));
   }
@@ -124,8 +103,5 @@ try {
         "-q", "-c", `DELETE FROM public.rooms WHERE id = '${id}'::uuid`], { cwd: root, stdio: "ignore" });
     }
   }
-  if (resolve(temporary).startsWith(resolve(tmpdir()) + sep)
-    && basename(temporary).startsWith("wotct-hosted-phase-")) {
-    rmSync(temporary, { recursive: true, force: true });
-  }
+  await removeBrowserRunDirectory(temporary, "wotct-hosted-phase-");
 }
