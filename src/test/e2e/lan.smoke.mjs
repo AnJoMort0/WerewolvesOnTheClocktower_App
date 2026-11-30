@@ -6,7 +6,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { request } from "node:http";
-import { closeBrowser, openBrowser, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
+import { closeBrowser, deliverFixtureRoles, openBrowser, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
 import { createLanServer } from "../../../server/lan/server.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -15,7 +15,8 @@ if (!existsSync(resolve(root, ".build/app/index.html"))) throw new Error("Run np
 const temporary = mkdtempSync(resolve(tmpdir(), "wotct-lan-browser-"));
 let lan, browser, cdp, base;
 const errors = [], externalRequests = [];
-
+let blockRosterWrite = false;
+let rosterWrites = 0;
 
 async function query(body) {
   // Seeding uses a fresh socket; Node fetch otherwise reuses a dead pooled socket across restart.
@@ -37,7 +38,20 @@ try {
   lan = createLanServer({ distDir: resolve(root, ".build/app"), dataDir: resolve(temporary, "data"), joinBaseUrl: () => base });
   await new Promise(done => lan.server.listen(0, "127.0.0.1", done));
   base = `http://127.0.0.1:${lan.server.address().port}`;
-  ({ browser, cdp } = await openBrowser(browserPath, temporary, { base, errors, externalRequests }));
+  ({ browser, cdp } = await openBrowser(browserPath, temporary, { base, errors, externalRequests,
+    interceptRequest: (message, client) => {
+      const { request: posted, requestId } = message.params;
+      if (!posted.url.endsWith("/api/lan/query") || posted.method !== "POST") return false;
+      const query = JSON.parse(posted.postData || "{}");
+      if (query.table !== "players" || query.operation !== "update" || !query.filters?.some(filter => filter[2] === "in")) return false;
+      rosterWrites++;
+      if (!blockRosterWrite) return false;
+      blockRosterWrite = false;
+      void client.call("Fetch.failRequest", { requestId, errorReason: "Aborted" }, message.sessionId)
+        .catch(error => errors.push(error.message));
+      return true;
+    },
+  }));
 
   const gm = await cdp.page(base);
   await cdp.evaluate(gm, "localStorage.setItem('preferred_language', 'en')");
@@ -77,14 +91,7 @@ try {
   // Use a deterministic lot for the role-specific smoke test after exercising random assignment.
   const roles = ["v26", "m01", "m02", "m08", "v05", "v08", "v10", "e02"];
   const assignments = Object.fromEntries(roster.map((player, index) => [player.id, roles[index]]));
-  await cdp.evaluate(gm, `(() => {
-    const key = 'wotct_gm_snapshot_${roomId}';
-    const snapshot = JSON.parse(localStorage.getItem(key));
-    snapshot.roleAssignments = ${JSON.stringify(assignments)};
-    localStorage.setItem(key, JSON.stringify(snapshot));
-  })()`);
-  await cdp.call("Page.reload", {}, gm);
-  await cdp.click(gm, "Send Roles to Players");
+  await deliverFixtureRoles(cdp, gm, roomId, assignments);
   await cdp.wait(phones[0], "document.body.innerText.includes('Monkey Tamer')");
   await cdp.wait(phones[1], "document.body.innerText.includes('Werewolf')");
   roster = await query({ table: "players", filters: [["room_id", roomId]] });
@@ -299,10 +306,22 @@ try {
     row.click();
   })()`);
   await cdp.click(gm, "Execute");
-  await cdp.wait(gm, `JSON.parse(localStorage.getItem('wotct_gm_snapshot_${roomId}') || '{}').playerStatuses?.[${JSON.stringify(roster.find(player => player.name === "Monkey").id)}] === 'dead-this-night'`);
-  await cdp.click(gm, "Next Night");
-  await cdp.wait(phones[0], "document.body.innerText.includes('Night 2')");
   const monkeyId = roster.find(player => player.name === "Monkey").id;
+  const redX = `JSON.parse(localStorage.getItem('wotct_gm_snapshot_${roomId}') || '{}').playerStatuses?.[${JSON.stringify(monkeyId)}] === 'dead-this-night'`;
+  await cdp.wait(gm, redX);
+  const writesBefore = rosterWrites;
+  blockRosterWrite = true;
+  await cdp.click(gm, "Next Night");
+  await cdp.wait(gm, "document.body.innerText.includes('The room could not be updated.')");
+  assert.ok(await cdp.evaluate(gm, redX), "The uncommitted transition replaced the GM's red X");
+  assert.equal((await query({ table: "rooms", filters: [["id", roomId]], cardinality: "single" })).phase_state.phase, "tribunal");
+  await cdp.evaluate(gm, `(() => {
+    const next = [...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Next Night');
+    next.click();
+    next.click();
+  })()`);
+  await cdp.wait(phones[0], "document.body.innerText.includes('Night 2')");
+  assert.equal(rosterWrites - writesBefore, 2, "Expected one failed roster write and one retry despite a duplicate click");
   const deathDeadline = Date.now() + 5000;
   let deadMonkey;
   do {

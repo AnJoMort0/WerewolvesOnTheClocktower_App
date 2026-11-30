@@ -1,18 +1,17 @@
 // Real browser against the local Supabase API. Never accepts a remote API URL.
 import assert from "node:assert/strict";
-import { spawn, execFileSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { closeBrowser, openBrowser, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
-import { readLocalSupabase } from "./helpers/localSupabase.mjs";
+import { localHostedEnvironment, stopLocalHostedApp } from "./helpers/localSupabase.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const browserPath = requireBrowser();
-const { api, key } = readLocalSupabase(root);
-const base = "http://127.0.0.1:4187";
+const { api, base, rest, start } = localHostedEnvironment(root, 4187);
 const temporary = mkdtempSync(resolve(tmpdir(), "wotct-hosted-timer-"));
 let vite, browser, cdp, roomId;
 const errors = [], externalRequests = [], apiRequests = [], roomFrames = [], rpcResponses = [];
@@ -22,16 +21,6 @@ let droppedTransitionResponse = false;
 let failNextPhaseRequest = false;
 let failedPhaseRequest = false;
 
-async function rest(path, init = {}) {
-  const response = await fetch(`${api}/rest/v1/${path}`, {
-    ...init,
-    headers: { apikey: key, Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json", Prefer: "return=representation", ...init.headers },
-  });
-  if (!response.ok) throw new Error(`Local REST ${response.status}: ${await response.text()}`);
-  const text = await response.text();
-  return text ? JSON.parse(text) : null;
-}
 const room = async () => (await rest(`rooms?id=eq.${roomId}&select=*`))[0];
 const waitRoom = async (predicate) => {
   const end = Date.now() + 10000;
@@ -48,18 +37,7 @@ const countdown = async (session) => cdp.evaluate(session,
 const seconds = (value) => value ? Number(value.slice(0, 2)) * 60 + Number(value.slice(3)) : NaN;
 
 try {
-  vite = spawn(process.execPath, [resolve(root, "node_modules/vite/bin/vite.js"),
-    "--config", "config/vite.config.ts", "--host", "127.0.0.1", "--port", "4187", "--strictPort"], {
-    cwd: root, windowsHide: true, stdio: "ignore",
-    env: { ...process.env, VITE_SUPABASE_URL: api, VITE_SUPABASE_PUBLISHABLE_KEY: key,
-      VITE_PUBLIC_APP_URL: base },
-  });
-  let ready = false;
-  for (let attempt = 0; attempt < 100; attempt++) {
-    try { ready = (await fetch(base)).ok; if (ready) break; } catch { /* wait for Vite */ }
-    await delay(100);
-  }
-  assert.ok(ready, "Local Vite server did not start");
+  vite = await start();
   ({ browser, cdp } = await openBrowser(browserPath, temporary, { base, allowedOrigins: [api], errors, externalRequests,
     interceptRequest: (message, client) => {
       if (failNextPhaseRequest && !message.params.responseStatusCode
@@ -278,12 +256,23 @@ try {
   await cdp.wait(phones[1], "document.body.innerText.includes('00:00')");
   assert.equal((await room()).timer_state.revision, expiryRevision, "Expiry caused a database write");
   console.log("Both phones displayed expiry without an expiry write.");
+  const executed = roster.find(player => player.name === "Timer Phone A");
+  assert.ok(executed);
+  await cdp.evaluate(gm, `(() => {
+    const row = [...document.querySelectorAll('div.bg-card.border.rounded-lg.p-2')]
+      .find(element => element.textContent?.includes('Timer Phone A'));
+    if (!row) throw new Error('Fixture player is missing from the GM roster');
+    row.click();
+  })()`);
+  await cdp.click(gm, "Execute");
+  await cdp.wait(gm, `JSON.parse(localStorage.getItem('wotct_gm_snapshot_${roomId}') || '{}').playerStatuses?.[${JSON.stringify(executed.id)}] === 'dead-this-night'`);
   const phaseCallsBefore = apiRequests.filter(item => item.url.includes("transition_room_timer")).length;
   failNextPhaseRequest = true;
   await cdp.click(gm, "Next Night");
   for (let attempt = 0; attempt < 50 && !failedPhaseRequest; attempt++) await delay(100);
   assert.equal(failedPhaseRequest, true, "Failed phase RPC was not intercepted");
   saved = await waitRoom(value => value.phase_state?.phase === "night" && value.phase_state.number === 2);
+  assert.equal((await rest(`players?id=eq.${executed.id}&select=is_alive`))[0]?.is_alive, false);
   assert.equal(apiRequests.filter(item => item.url.includes("transition_room_timer")).slice(phaseCallsBefore)
     .filter(item => JSON.parse(item.body || "{}").p_action === "set_phase").length, 2,
   "Failed phase transition used more than one bounded retry");
@@ -295,9 +284,7 @@ try {
   console.log("PASS: local hosted Supabase browser timer flow; no production requests.");
 } finally {
   await closeBrowser(cdp, browser);
-  if (vite && vite.exitCode === null) {
-    vite.kill(); await new Promise(done => vite.once("exit", done));
-  }
+  await stopLocalHostedApp(vite);
   if (roomId) {
     // Local container only. A UUID supplied by this test is safe to interpolate.
     const projectId = /project_id\s*=\s*"([a-z0-9_-]+)"/.exec(readFileSync(resolve(root, "supabase/config.toml"), "utf8"))?.[1];

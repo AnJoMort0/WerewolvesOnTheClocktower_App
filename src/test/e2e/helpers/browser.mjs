@@ -5,6 +5,19 @@ import { tmpdir } from "node:os";
 import { basename, dirname, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
+/** Load a deterministic assignment through the GM's normal recovery and delivery flow. */
+export async function deliverFixtureRoles(cdp, gm, roomId, assignments) {
+  await cdp.evaluate(gm, `(() => {
+    const key = ${JSON.stringify(`wotct_gm_snapshot_${roomId}`)};
+    const snapshot = JSON.parse(localStorage.getItem(key));
+    if (!snapshot) throw new Error("The GM fixture snapshot is missing.");
+    snapshot.roleAssignments = ${JSON.stringify(assignments)};
+    localStorage.setItem(key, JSON.stringify(snapshot));
+  })()`);
+  await cdp.call("Page.reload", {}, gm);
+  await cdp.click(gm, "Send Roles to Players");
+}
+
 export function requireBrowser() {
   const path = process.env.LAN_BROWSER ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
   if (!existsSync(path)) throw new Error("Set LAN_BROWSER to an installed Edge, Chrome, or Chromium executable.");

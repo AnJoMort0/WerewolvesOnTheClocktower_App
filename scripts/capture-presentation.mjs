@@ -6,7 +6,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import sharp from "sharp";
-import { closeBrowser, openBrowser, removeBrowserRunDirectory, requireBrowser } from "../src/test/e2e/helpers/browser.mjs";
+import { closeBrowser, deliverFixtureRoles, openBrowser, removeBrowserRunDirectory, requireBrowser } from "../src/test/e2e/helpers/browser.mjs";
 import { createLanServer } from "../server/lan/server.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -69,14 +69,7 @@ try {
   await cdp.click(gm, "Confirm & Assign Roles");
   await cdp.wait(gm, "document.body.innerText.includes('Send Roles to Players')");
   const assignments = Object.fromEntries(roster.map((player, index) => [player.id, roles[index]]));
-  await cdp.evaluate(gm, `(() => {
-    const key = 'wotct_gm_snapshot_${roomId}';
-    const snapshot = JSON.parse(localStorage.getItem(key));
-    snapshot.roleAssignments = ${JSON.stringify(assignments)};
-    localStorage.setItem(key, JSON.stringify(snapshot));
-  })()`);
-  await cdp.call("Page.reload", {}, gm);
-  await cdp.click(gm, "Send Roles to Players");
+  await deliverFixtureRoles(cdp, gm, roomId, assignments);
   await cdp.wait(phones[0], "document.body.innerText.includes('Evil Witch')");
   await cdp.wait(gm, "!document.body.innerText.includes('Roles sent to all players!')");
   await capture(phones[0], "player-card");
