@@ -1,20 +1,18 @@
 // Capture the real offline app using an isolated demonstration room and browser.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import sharp from "sharp";
-import { CDP } from "../src/test/e2e/helpers/browser.mjs";
+import { closeBrowser, openBrowser, removeBrowserRunDirectory, requireBrowser } from "../src/test/e2e/helpers/browser.mjs";
 import { createLanServer } from "../server/lan/server.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const output = resolve(root, "docs/images");
 const temporary = mkdtempSync(resolve(tmpdir(), "wotct-presentation-"));
-const browserPath = process.env.LAN_BROWSER ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
-if (!existsSync(browserPath)) throw new Error("Set LAN_BROWSER to an installed Chromium browser.");
+const browserPath = requireBrowser();
 if (!existsSync(resolve(root, ".build/app/index.html"))) throw new Error("Run npm run lan:prepare first.");
 const names = ["Alice", "Bruno", "Camille", "Diana", "Elio", "Félix", "Grace", "Hugo", "Isla"];
 const roles = ["e02", "e04", "e01", "v08", "v04", "s01", "v02", "e03", "m02"];
@@ -43,15 +41,7 @@ try {
   lan = createLanServer({ distDir: resolve(root, ".build/app"), dataDir: resolve(temporary, "data"), joinBaseUrl: () => base });
   await new Promise(done => lan.server.listen(0, "127.0.0.1", done));
   base = `http://127.0.0.1:${lan.server.address().port}`;
-  browser = spawn(browserPath, ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--disable-component-update", "--disable-extensions", "--remote-debugging-port=0", `--user-data-dir=${resolve(temporary, "profile")}`], { windowsHide: true, stdio: "ignore" });
-  const activePort = resolve(temporary, "profile/DevToolsActivePort");
-  for (let attempt = 0; attempt < 100 && !existsSync(activePort); attempt++) await delay(100);
-  assert.ok(existsSync(activePort), "Browser did not start");
-  const debugPort = readFileSync(activePort, "utf8").split("\n")[0];
-  const version = await fetch(`http://127.0.0.1:${debugPort}/json/version`).then(response => response.json());
-  const socket = new WebSocket(version.webSocketDebuggerUrl);
-  await new Promise((done, reject) => { socket.addEventListener("open", done, { once: true }); socket.addEventListener("error", reject, { once: true }); });
-  cdp = new CDP(socket, { base, errors, externalRequests });
+  ({ browser, cdp } = await openBrowser(browserPath, temporary, { base, errors, externalRequests }));
   const gm = await cdp.page(base);
   await viewport(gm, 1440, 1100);
   await cdp.evaluate(gm, "localStorage.setItem('preferred_language', 'en'); localStorage.setItem('preferred_skin_pack', 'default')");
@@ -106,12 +96,7 @@ try {
   assert.deepEqual(errors, [], "Browser exceptions");
   assert.deepEqual(externalRequests, [], "External requests");
 } finally {
-  if (cdp) { await cdp.call("Browser.close").catch(() => {}); cdp.socket.close(); }
-  if (browser && browser.exitCode === null) { browser.kill(); await new Promise(done => browser.once("exit", done)); }
+  await closeBrowser(cdp, browser);
   if (lan) await lan.close();
-  if (!temporary.startsWith(resolve(tmpdir(), "wotct-presentation-"))) throw new Error("Unexpected capture directory");
-  for (let attempt = 0; attempt < 10; attempt++) {
-    try { rmSync(temporary, { recursive: true, force: true }); break; }
-    catch (error) { if (attempt === 9) throw error; await delay(200); }
-  }
+  await removeBrowserRunDirectory(temporary, "wotct-presentation-");
 }
