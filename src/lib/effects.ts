@@ -1,4 +1,4 @@
-export const STATUS_EFFECTS = [
+const STATUS_EFFECTS = [
   "soldier",
   "vote_against",
   "vote_double",
