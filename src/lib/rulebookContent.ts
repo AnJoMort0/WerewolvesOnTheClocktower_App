@@ -15,14 +15,13 @@ import type { NightScriptPhase } from "@/lib/nightScript";
      WEB_IMMUNE_ROLES, or INFO_ROLES only when its rules require that behavior.
      New roles are manually selectable as soon as they are registered. Add them
      to an assignment pool only when they are ready for automatic random games.
-  4. Add display names to roleLabels in src/lib/i18n/{pt,fr,en}.ts.
-  5. Add the card's rules and lore to RULEBOOK_CHARACTERS under its playable
+  4. Add the localized names, rules and lore to RULEBOOK_CHARACTERS under its playable
      id. Add the id to ROLE_DISPLAY_ORDER in rolePresentation.ts and set a
      printed team override there if its category's default does not apply.
-  6. If the character wakes at night, add its printed/analog instructions to
+  5. If the character wakes at night, add its printed/analog instructions to
      RULEBOOK_NIGHT_SCRIPT. When implementing the in-app behavior, add a matching
      step to nightScript.ts and its wording to all three translation files.
-  7. Add role-specific state or interactions in the relevant game modules and
+  6. Add role-specific state or interactions in the relevant game modules and
      cover them with focused tests. Run: npm test, npm run typecheck, npm run lint,
      and npm run build.
 
@@ -95,6 +94,7 @@ export type RulebookNightScriptLine = {
     text: LocalizedText;
 };
 export type RulebookCharacter = {
+    name: LocalizedText;
     /** Story passages, separate from mechanics. Missing translations fall back to English. */
     lore?: Array<{
         text: Partial<LocalizedText>;
@@ -742,6 +742,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // e01 | Werewolf
     "e01": {
+        name: { pt: "Lobisomem", fr: "Loup-garou", en: "Werewolf" },
         mainDescription: {
             pt: [
                 `<red>Cada noite</red>, o Lobisomem escolhe com os outros Lobisomens quem vão assassinar.`,
@@ -773,6 +774,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // e02 | Evil Witch
     "e02": {
+        name: { pt: "Bruxa Malvada", fr: "Méchante Sorcière", en: "Evil Witch" },
         mainDescription: {
             pt: [
                 `A Bruxa Malvada <red>NÃO</red> ACORDA COM OS LOBISOMENS.`,
@@ -835,6 +837,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // e03 | Shaman
     "e03": {
+        name: { pt: "Chaman", fr: "Chaman", en: "Shaman" },
         mainDescription: {
             pt: [
                 `<red>Cada noite</red>, o Chaman é avisado sobre os jogadores <red>assassinados</red> e pode escolher salvá-los.`,
@@ -882,6 +885,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // e04 | Fortune Teller
     "e04": {
+        name: { pt: "Vidente", fr: "Voyante", en: "Fortune Teller" },
         mainDescription: {
             pt: [
                 `<red>Cada vez que um jogador é morto</red>, a Vidente descobre qual era o seu poder <red>(será informada na próxima noite)</red>.`,
@@ -928,6 +932,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v01 | Little Girl
     "v01": {
+        name: { pt: "Menina", fr: "Petite Fille", en: "Little Girl" },
         mainDescription: {
             pt: [
                 `<red>Cada noite</red>, a Menina é avisada sobre os jogadores <red>assassinados</red> e vê como eles morreram.`,
@@ -981,6 +986,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v02 | Bear Tamer
     "v02": {
+        name: { pt: "Domador do Urso", fr: "Maître de l'Ours", en: "Bear Tamer" },
         mainDescription: {
             pt: [
                 `<red>A cada noite</red>, se um dos vizinhos do Domador do Urso for uma Criatura Malvada, o Urso rosna.`,
@@ -1025,6 +1031,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v03 | Raven Tamer
     "v03": {
+        name: { pt: "Domador do Corvo", fr: "Maître du Corbeau", en: "Raven Tamer" },
         mainDescription: {
             pt: [
                 `<red>A cada noite</red>, é revelado silenciosamente ao Domador do Corvo quantas Criaturas Malvadas vivas estão em jogo.`,
@@ -1069,6 +1076,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v28 | Swan Tamer
     "v28": {
+        name: { pt: "Domador dos Cisnes", fr: "Maître des Cygnes", en: "Swan Tamer" },
         mainDescription: {
             pt: [
                 `<red>A cada noite</red>, o Domador dos Cisnes descobre quantos pares de Criaturas Malvadas vizinhas existem na Aldeia.`
@@ -1111,6 +1119,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v04 | Fox Tamer
     "v04": {
+        name: { pt: "Domador da Raposa", fr: "Maître du Renard", en: "Fox Tamer" },
         mainDescription: {
             pt: [
                 `<red>A cada noite</red>, o Domador da Raposa escolhe um jogador e o Narrador revela-lhe se entre ele e os 2 vizinhos há uma Criatura Malvada (👍) ou não (👎).`,
@@ -1158,6 +1167,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v05 | Bunny Tamer
     "v05": {
+        name: { pt: "Domador dos Coelhos", fr: "Maître des Lapins", en: "Bunny Tamer" },
         mainDescription: {
             pt: [
                 `<red>A cada noite</red>, se o Domador dos Coelhos ou um dos seus vizinhos foi atacado pelos Lobisomens ou envenenado pela Bruxa Malvada, os coelhos assustam-se.`,
@@ -1202,6 +1212,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v26 | Monkey Tamer
     "v26": {
+        name: { pt: "Domador do Macaco", fr: "Maître du Singe", en: "Monkey Tamer" },
         mainDescription: {
             pt: [
                 `<red>A cada noite</red>, o Domador do Macaco acorda e vê o personagem de um jogador à sua escolha. <red>A partir da segunda noite</red>, se a <red>personagem revelada for uma Criatura Malvada</red>, perde o seu poder.`
@@ -1231,6 +1242,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v06 | Puppeteer
     "v06": {
+        name: { pt: "Marionetista", fr: "Marionnettiste", en: "Puppeteer" },
         mainDescription: {
             pt: [
                 `O Marionetista faz de conta que é um Lobisomem.`, `<red>Acorda ao mesmo tempo que os Lobisomens</red> e vota com eles.`,
@@ -1277,6 +1289,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v07 | Rusted Knight
     "v07": {
+        name: { pt: "Cavaleiro Enferrujado", fr: "Chevalier Rouillé", en: "Rusted Knight" },
         mainDescription: {
             pt: [
                 `<red>Quando o Cavaleiro Enferrujado morre</red>, o Lobisomem mais próximo é assassinado <red>durante o próximo dia</red>. O assassinato é anunciado no início do Tribunal.`,
@@ -1321,6 +1334,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v08 | Hunter
     "v08": {
+        name: { pt: "Caçador", fr: "Chasseur", en: "Hunter" },
         mainDescription: {
             pt: [
                 `<red>Uma vez morto</red>, o Caçador será acordado na próxima noite para escolher <red>um</red> jogador que deverá assassinar.`,
@@ -1373,6 +1387,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v08b | Little Red Riding Hood
     "v08b": {
+        name: { pt: "Capuchinho Vermelho", fr: "Petit Chaperon Rouge", en: "Little Red Riding Hood" },
         mainDescription: {
             pt: [
                 `O Capuchinho Vermelho é imune aos <red>assassinatos dos Lobisomens</red> enquanto o <red>Caçador estiver vivo</red>.`,
@@ -1421,6 +1436,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v09 | Captain
     "v09": {
+        name: { pt: "Capitão", fr: "Capitaine", en: "Captain" },
         mainDescription: {
             pt: [
                 `<red>Cada noite</red>, o Capitão escolhe um jogador que será um Soldado durante essa noite e dia. O Soldado será tocado pelo Narrador.`,
@@ -1468,6 +1484,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v27 | Colossus
     "v27": {
+        name: { pt: "Colosso", fr: "Colosse", en: "Colossus" },
         mainDescription: {
             pt: [
                 `<red>Se o Colosso for assassinado pelos Lobisomens</red>, acorda e assassina <red>um</red> jogador que agiu essa noite.`,
@@ -1510,6 +1527,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v10 | Paranoid
     "v10": {
+        name: { pt: "Paranoico", fr: "Paranoïaque", en: "Paranoid" },
         mainDescription: {
             pt: [
                 `<red>Duas vezes</red> no jogo, <red>durante o dia</red>, o Paranoico pode dizer <red>discretamente</red> ao Narrador para <red>assassinar</red> uma pessoa cuja morte será anunciada no início do Tribunal.`,
@@ -1554,6 +1572,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v11 | Village Elder
     "v11": {
+        name: { pt: "Chefe da Aldeia", fr: "Ancien du Village", en: "Village Elder" },
         mainDescription: {
             pt: [
                 `<red>A cada noite</red>, o Chefe da Aldeia escolhe um jogador que terá automaticamente 2 votos a mais contra ele se for a Tribunal nesse dia.`,
@@ -1596,6 +1615,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v12 | Gypsy
     "v12": {
+        name: { pt: "Cigana", fr: "Gitane", en: "Gypsy" },
         mainDescription: {
             pt: [
                 `<red>A cada noite</red>, a Cigana escolhe um jogador e o Narrador revela-lhe se esse jogador ou um dos seus 2 vizinhos está envenenado.`,
@@ -1641,6 +1661,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v13 | Judge
     "v13": {
+        name: { pt: "Juiz", fr: "Juge", en: "Judge" },
         mainDescription: {
             pt: [
                 `<red>Duas vezes durante todo o jogo</red>, o Juiz pode-se revelar e anular uma execução durante o Tribunal.`,
@@ -1691,6 +1712,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v14 | Accuser
     "v14": {
+        name: { pt: "Acusador", fr: "Accusateur", en: "Accuser" },
         mainDescription: {
             pt: [
                 `<red>Duas vezes durante todo o jogo</red>, o Acusador pode-se revelar e forçar uma execução durante o Tribunal.`,
@@ -1736,6 +1758,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v15 | Pyromaniac
     "v15": {
+        name: { pt: "Piromaníaco", fr: "Pyromane", en: "Pyromaniac" },
         mainDescription: {
             pt: [
                 `Quando um jogador é chamado ao Tribunal, mas <red>não é executado</red>, o Piromaníaco <red>pode escolher</red> na <red>noite seguinte</red> incendiar a casa desse jogador (👍/👎).`,
@@ -1788,6 +1811,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v16 | Sleepwalker
     "v16": {
+        name: { pt: "Sonâmbulo", fr: "Somnambule", en: "Sleepwalker" },
         mainDescription: {
             pt: [
                 `<red>Cada início de noite</red>, o Sonâmbulo escolhe um jogador para visitar.`,
@@ -1838,6 +1862,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v17 | Saviour
     "v17": {
+        name: { pt: "Salvador", fr: "Sauveur", en: "Saviour" },
         mainDescription: {
             pt: [
                 `<red>Cada noite</red>, o Salvador escolhe um jogador que será imune <red>durante essa noite</red>.`,
@@ -1885,6 +1910,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v18 | Angel
     "v18": {
+        name: { pt: "Anjo", fr: "Ange", en: "Angel" },
         mainDescription: {
             pt: [
                 `O Anjo pode ressuscitar <red>dois</red> Fantasmas <red>durante todo o jogo</red>.`,
@@ -1933,6 +1959,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v19 | Prophet
     "v19": {
+        name: { pt: "Profeta", fr: "Prophète", en: "Prophet" },
         mainDescription: {
             pt: [
                 `<red>Cada fim de noite</red>, o Profeta aponta para um jogador que acha que morreu durante essa noite.`,
@@ -1983,6 +2010,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v20 | Housemaid
     "v20": {
+        name: { pt: "Empregada", fr: "Domestique", en: "Housemaid" },
         mainDescription: {
             pt: [
                 `<red>Cada noite</red>, é revelada à Empregada a distância até à pessoa envenenada.`,
@@ -2030,6 +2058,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v21 | Lamplighter
     "v21": {
+        name: { pt: "Faroleiro", fr: "Falotier", en: "Lamplighter" },
         mainDescription: {
             pt: [
                 `<red>Cada noite</red>, é mostrado ao Faroleiro um personagem em jogo com um poder com usos limitados e é-lhe revelado quantos usos esse personagem ainda tem.`,
@@ -2070,6 +2099,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v29 | Private Investigator
     "v29": {
+        name: { pt: "Detetive Privado", fr: "Détective Privé", en: "Private Investigator" },
         mainDescription: {
             pt: [`<red>A cada noite</red>, o Detetive Privado escolhe três jogadores vizinhos e descobre quantos deles agiram nessa noite.`],
             fr: [`<red>Chaque nuit</red>, le Détective Privé choisit trois joueurs voisins et apprend combien d'entre eux ont agi cette nuit-là.`],
@@ -2100,6 +2130,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v22 | Boy
     "v22": {
+        name: { pt: "Pedro", fr: "Enfant", en: "Boy" },
         mainDescription: {
             pt: [
                 `Cada vez que o Pedro leva um jogador a Tribunal, é-lhe revelado na <red>noite seguinte</red> se esse jogador era um Lobisomem ou não.`,
@@ -2148,6 +2179,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v23 | Spider Tamer
     "v23": {
+        name: { pt: "Domador da Aranha", fr: "Maître de l'Araignée", en: "Spider Tamer" },
         mainDescription: {
             pt: [
                 `<red>Na primeira noite</red>, o Domador da Aranha escolhe um jogador no qual tece uma teia de aranha.`,
@@ -2197,6 +2229,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v24 | Vintner
     "v24": {
+        name: { pt: "Vinicultor", fr: "Vigneron", en: "Vintner" },
         mainDescription: {
             pt: [
                 `<red>Cada noite</red>, o Vinicultor <red>escolhe se quer</red> envenenar um jogador durante um dia e uma noite, mas esse jogador também será imune.`,
@@ -2238,6 +2271,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // v25 | Priest
     "v25": {
+        name: { pt: "Padre", fr: "Prêtre", en: "Priest" },
         mainDescription: {
             pt: [
                 `<red>Cada noite</red>, o Padre é chamado e <red>qualquer jogador, vivo ou Fantasma</red>, pode levantar a mão para se confessar.`,
@@ -2284,6 +2318,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // m01 | Big Bad Werewolf
     "m01": {
+        name: { pt: "Lobisomem Mau", fr: "Méchant Loup-garou", en: "Big Bad Werewolf" },
         mainDescription: {
             pt: [
                 `<red>Duas vezes</red> por jogo, o Lobisomem Mau escolhe se quer se mascarar de Avózinha (👍/👎), dando-lhe imunidade durante um dia e uma noite.`,
@@ -2323,6 +2358,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // m02 | Werewolf Seer
     "m02": {
+        name: { pt: "Lobisomem Vidente", fr: "Loup-garou Voyant", en: "Werewolf Seer" },
         mainDescription: {
             pt: [
                 `Após os Lobisomens escolherem a vítima, o Lobisomem Vidente pode <red>escolher</red> NÃO ASSASSINAR esse jogador e, em vez disso, ver a sua personagem.`,
@@ -2354,6 +2390,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // m03 | Vampire Werewolf
     "m03": {
+        name: { pt: "Lobisomem Vampiro", fr: "Loup-garou Vampire", en: "Vampire Werewolf" },
         mainDescription: {
             pt: [
                 `<red>Uma só vez durante todo o jogo</red>, o Lobisomem Vampiro pode transformar a vítima dos Lobisomens em Lobisomem.`,
@@ -2389,6 +2426,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // m04 | Ankou
     "m04": {
+        name: { pt: "Ankou", fr: "Ankou", en: "Ankou" },
         mainDescription: {
             pt: [
                 `O Ankou <red>NÃO</red> ACORDA COM OS LOBISOMENS.`,
@@ -2427,6 +2465,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // m05 | Evil Cupid
     "m05": {
+        name: { pt: "Cupido Malvado", fr: "Méchant Cupidon", en: "Evil Cupid" },
         mainDescription: {
             pt: [
                 `O Cupido Malvado <red>NÃO</red> ACORDA COM OS LOBISOMENS.`,
@@ -2486,6 +2525,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // m06 | (Were)wolf Tamer
     "m06": {
+        name: { pt: "Mestre do Lobo(isomem)", fr: "Maître du Loup(-garou)", en: "(Were)wolf Tamer" },
         mainDescription: {
             pt: [
                 `O Mestre do Lobo(isomem) age como um Lobisomem normal, mas os outros personagens (como o Mestre do Urso) o identificam como sendo um Aldeão e não uma Criatura Malvada.`,
@@ -2511,6 +2551,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // m07 | Mother of Werewolves
     "m07": {
+        name: { pt: "Mãe dos Lobisomens", fr: "Mère des Loups-garous", en: "Mother of Werewolves" },
         mainDescription: {
             pt: [
                 `<red>Na primeira noite</red>, a Mãe dos Lobisomens escolhe um jogador para amaldiçoar. Ela volta a dormir e o jogador amaldiçoado acorda para descobrir que está amaldiçoado.`,
@@ -2545,6 +2586,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // m08 | Werewolf Cub
     "m08": {
+        name: { pt: "Cria de Lobisomem", fr: "Louveteau-Garou", en: "Werewolf Cub" },
         mainDescription: {
             pt: ["Se a Cria de Lobisomem for morta, os Lobisomens podem <red>escolher uma segunda vítima na noite seguinte à sua morte</red>. O Narrador indica discretamente aos Lobisomens que podem escolher uma segunda vítima."],
             fr: ["Si le Louveteau-Garou est tué, les Loups-garous peuvent <red>choisir une deuxième victime la nuit suivant sa mort</red>. Le Narrateur leur indique discrètement qu’ils peuvent choisir une deuxième victime."],
@@ -2563,6 +2605,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // s01 | Cupid
     "s01": {
+        name: { pt: "Cupido", fr: "Cupidon", en: "Cupid" },
         mainDescription: {
             pt: [
                 `<red>O objetivo dos Namorados é de serem os últimos sobreviventes</red>.`,
@@ -2626,6 +2669,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // s02 | White Werewolf
     "s02": {
+        name: { pt: "Lobisomem Branco", fr: "Loup-garou Blanc", en: "White Werewolf" },
         mainDescription: {
             pt: [
                 `O Lobisomem Branco acorda e age como um Lobisomem, mas <red>a cada três noites tem</red> também de assassinar um Lobisomem.`,
@@ -2666,6 +2710,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // f01 | Thief
     "f01": {
+        name: { pt: "Ladrão", fr: "Voleur", en: "Thief" },
         mainDescription: {
             pt: [
                 `<red>Cada noite</red>, o Ladrão escolhe um jogador que não poderá votar no próximo Tribunal.`,
@@ -2721,6 +2766,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // f02 | Spy
     "f02": {
+        name: { pt: "Espião", fr: "Espion", en: "Spy" },
         mainDescription: {
             pt: [
                 `<red>Cada noite</red>, o Espião é chamado e é-lhe mostrada uma carta de um jogador em jogo. Nunca verá a carta de um mesmo jogador duas vezes.`,
@@ -2760,6 +2806,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // a01 | Drunkard
     "a01": {
+        name: { pt: "Bêbado", fr: "Ivrogne", en: "Drunkard" },
         mainDescription: {
             pt: [
                 `<red>Não sabe que é o Bêbado</red>.`,
@@ -2808,6 +2855,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // a02 | Wolf-Dog
     "a02": {
+        name: { pt: "Cão-Lobo", fr: "Chien-Loup", en: "Wolf-Dog" },
         mainDescription: {
             pt: [
                 `<red>Na segunda noite</red>, o Cão-Lobo pode <red>escolher</red> se quer ser um simples Lobisomem (👎) <red>ou</red> ser um Cão (👍) :`,
@@ -2853,6 +2901,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // a03 | Mime
     "a03": {
+        name: { pt: "Mimo", fr: "Mime", en: "Mime" },
         mainDescription: {
             pt: [
                 `<red>A cada noite</red>, o Mimo é chamado e é-lhe mostrada uma carta de um jogador em jogo.`,
@@ -2891,6 +2940,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // a07 | Washerwoman
     "a07": {
+        name: { pt: "Lavadeira", fr: "Lavandière", en: "Washerwoman" },
         mainDescription: {
             pt: [
                 `<red>Cada noite</red>, a Lavadeira escolhe um jogador e descobre o estado da sua roupa. O Narrador indica com os dedos os números correspondentes à lista abaixo. A roupa de um mesmo jogador pode apresentar mais do que uma característica.`
@@ -3024,6 +3074,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // a04 | Actor
     "a04": {
+        name: { pt: "Ator", fr: "Comédien", en: "Actor" },
         mainDescription: {
             pt: [
                 `<red>Na primeira noite</red>, o Ator escolhe um jogador que será o seu Ídolo e que copiará se esse jogador morrer. O poder só lhe é revelado quando o Ídolo morrer.`,
@@ -3071,6 +3122,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // a05 | Grave Robber
     "a05": {
+        name: { pt: "Rouba-Túmulos", fr: "Pilleur de Tombes", en: "Grave Robber" },
         mainDescription: {
             pt: [
                 `<red>A cada noite</red>, são mostradas ao Rouba-Túmulos as vítimas.`,
@@ -3121,6 +3173,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // a06 | Illusionist
     "a06": {
+        name: { pt: "Ilusionista", fr: "Illusionniste", en: "Illusionist" },
         mainDescription: {
             pt: [
                 `O Ilusionista <red>NÃO</red> ACORDA COM OS LOBISOMENS.`,
@@ -3186,6 +3239,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // as01b | Secret Lover
     "as01b": {
+        name: { pt: "Amante Secreto", fr: "Arnacœur", en: "Secret Lover" },
         mainDescription: {
             pt: [
                 `<red>A cada noite</red>, o Amante Secreto aponta para um jogador e o Narrador informa-lhe se é um dos <red>Namorados</red> (👍) ou não (👎).`,
@@ -3243,6 +3297,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // t01 | Lawyer
     "t01": {
+        name: { pt: "Advogada", fr: "Avocate", en: "Lawyer" },
         mainDescription: {
             pt: [`<red>Uma vez por jogo</red>, a Advogada pode anular ou escolher o resultado de uma nomeação, salvando o Acusado ou mandando-o executar.`],
             fr: [`<red>Une fois par partie</red>, l'Avocate peut annuler ou choisir le résultat d'une nomination, en sauvant l'Accusé ou en le faisant exécuter.`],
@@ -3275,6 +3330,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // t02 | Gambler
     "t02": {
+        name: { pt: "Apostador", fr: "Parieur", en: "Gambler" },
         mainDescription: {
             pt: [`<red>A cada noite</red>, o Apostador PODE escolher um grupo de jogadores e tentar adivinhar se um deles tem uma personagem específica. Se errar, o Apostador morre.`],
             fr: [`<red>Chaque nuit</red>, le Parieur PEUT choisir un groupe de joueurs et tenter de deviner si l'un d'eux possède un personnage précis. S'il se trompe, le Parieur meurt.`,],
@@ -3298,6 +3354,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // t03 | Gunslinger
     "t03": {
+        name: { pt: "Pistoleiro", fr: "Pistolero", en: "Gunslinger" },
         mainDescription: {
             pt: [`<red>Uma vez por jogo</red>, logo após uma votação do Tribunal, o Pistoleiro pode assassinar um dos jogadores que votou.`],
             fr: [`<red>Une fois par partie</red>, juste après un vote du Tribunal, le Pistolero peut assassiner l'un des joueurs ayant voté.`],
@@ -3330,6 +3387,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // t04 | Devil's Advocate
     "t04": {
+        name: { pt: "Advogado do Diabo", fr: "Avocat du Diable", en: "Devil's Advocate" },
         mainDescription: {
             pt: [
                 `O Advogado do Diabo escolhe um jogador. Durante o <red>dia seguinte</red>, esse jogador fica imune a execução.`,
@@ -3375,6 +3433,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // t05 | Bone Collector
     "t05": {
+        name: { pt: "Colecionador de Ossos", fr: "Collecteur d'Os", en: "Bone Collector" },
         mainDescription: {
             pt: [
                 `<red>Uma vez por jogo</red>, durante o dia, o Colecionador de Ossos pode pedir ao Narrador para ganhar temporariamente o poder de um dos jogadores que morreu mais recentemente, sem saber o papel.`,
@@ -3423,6 +3482,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // t06 | Bureaucrat
     "t06": {
+        name: { pt: "Burocrata", fr: "Bureaucrate", en: "Bureaucrat" },
         mainDescription: {
             pt: [
                 `<red>Duas vezes por jogo, no início do Tribunal,</red> o Burocrata pode pedir <red>publicamente</red> que os votos desse Tribunal sejam anónimos.`,
@@ -3465,6 +3525,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // t07 | Gangster
     "t07": {
+        name: { pt: "Gangster", fr: "Gangster", en: "Gangster" },
         mainDescription: {
             pt: [
                 `<red>Uma vez por dia</red>, no final do dia, antes do Tribunal, o Gangster pode pedir que um dos seus vizinhos seja assassinado.`,
@@ -3510,6 +3571,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // t08 | Harlot
     "t08": {
+        name: { pt: "Cortesã", fr: "Courtisane", en: "Harlot" },
         mainDescription: {
             pt: [
                 `<red>Uma vez por jogo</red>, durante a noite, a Cortesã pode escolher um jogador vivo, que é então acordado.`,
@@ -3542,6 +3604,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // t09 | Archangel
     "t09": {
+        name: { pt: "Arcanjo", fr: "Archange", en: "Archangel" },
         mainDescription: {
             pt: [
                 `<red>Duas vezes por jogo</red> o Arcanjo pode escolher uma personagem (e não um jogador).`,
@@ -3576,6 +3639,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // l01 | Ordinary Townsfolk
     "l01": {
+        name: { pt: "Aldeão Triste", fr: "Villageois Triste", en: "Ordinary Townsfolk" },
         mainDescription: {
             pt: [
                 `O Aldeão Triste não tem poder especial.`,
@@ -3607,6 +3671,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // l02 | Wild Child
     "l02": {
+        name: { pt: "Criança Selvagem", fr: "Enfant Sauvage", en: "Wild Child" },
         mainDescription: {
             pt: [
                 `<red>Na segunda noite</red>, a Criança Selvagem escolhe um jogador como Pai Adotivo.`,
@@ -3645,6 +3710,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // l03 | Sisters
     "l03": {
+        name: { pt: "Irmãs", fr: "Sœurs", en: "Sisters" },
         mainDescription: {
             pt: [
                 `As Irmãs conhecem-se.`,
@@ -3686,6 +3752,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // l04 | Brothers
     "l04": {
+        name: { pt: "Irmãos", fr: "Frères", en: "Brothers" },
         mainDescription: {
             pt: [
                 `Os Irmãos conhecem-se.`, `Enquanto pelo menos dois irmãos sobreviverem à noite, nenhum morre.`,
@@ -3729,6 +3796,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // l05 | Astronomer
     "l05": {
+        name: { pt: "Astrônomo", fr: "Astronome", en: "Astronomer" },
         mainDescription: {
             pt: [
                 `Na noite seguinte à morte do Astrônomo, os Lobisomens não acordam, pois a Lua está triste.`,
@@ -3764,6 +3832,7 @@ export const RULEBOOK_CHARACTERS = {
 
     // l06 | Devout Servant
     "l06": {
+        name: { pt: "Serva Devota", fr: "Servante Dévouée", en: "Devout Servant" },
         mainDescription: {
             pt: [
                 `<red>Cada noite</red>, a Serva Devota é avisada sobre os jogadores <red>assassinados</red> e pode escolher salvar um deles.`,

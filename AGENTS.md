@@ -21,7 +21,7 @@ See `docs/development.md` for architecture, commands and deployment, `docs/offli
 - `src/hooks`: runtime and GM/phone synchronization.
 - `src/lib`: rules, role registry, phone action modes, game mechanics and translations.
 - `src/lib/roles.ts` owns playable traits, prerequisites and Beginner Mode membership. `src/lib/rolePresentation.ts` owns playable rulebook presentation order and teams. `src/lib/phoneActionModes.ts` owns stable phone action identifiers.
-- `src/lib/nightScript.ts` owns digital night order and step metadata. `src/lib/rulebookContent.ts` owns analogue scripts, rulebook prose and the character-adding checklist.
+- `src/lib/nightScript.ts` owns digital night order and step metadata. `src/lib/rulebookContent.ts` owns localized character names, analogue scripts, rulebook prose and the character-adding checklist.
 - `src/lib/playerActions.ts` and `src/lib/playerActionClient.ts` define the day-action contract and its client operations. The LAN server and Supabase migrations have matching persistence behavior, covered independently.
 - `src/lib/gmGameState.ts` defines the versioned GM checkpoint. `useGMGameState` stages resolved mechanics and `useGMCheckpoint` coordinates saves. `gmCheckpointClient.ts` defines the commit and retry contract. The LAN save and Supabase transaction persist the checkpoint with related roster, phase, timer and action changes. See the [privacy and recovery design](docs/privacy-and-gm-recovery-proposal.md).
 - `src/lib/skinPacks.ts` resolves artwork and skin variants. `GameModal`, `GamePanel`, `RevealCardGallery` and `PhoneRevealSelection` are the shared shells for game panels and private reveals.
