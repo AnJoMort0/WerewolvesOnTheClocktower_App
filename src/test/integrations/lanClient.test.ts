@@ -59,6 +59,13 @@ describe("LAN browser transport", () => {
     expect(localStorage.getItem("wotct_current_player_session")).not.toBeNull();
   });
 
+  it("reports a malformed success response as a failed write", async () => {
+    const client = createLanClient();
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ success: true }) });
+    const result = await client.from("players").update({ is_ready: true }).eq("id", "alice");
+    expect(result).toMatchObject({ data: null, error: { code: "LAN_INVALID_RESPONSE" } });
+  });
+
   it("shares one stream, filters private broadcasts and deleted rows, and resubscribes on reconnect", async () => {
     const client = createLanClient();
     const first = vi.fn(), second = vi.fn(), deleted = vi.fn(), status = vi.fn();
@@ -91,6 +98,20 @@ describe("LAN browser transport", () => {
     await client.channel("phone-room-alice").send({ type: "broadcast", event: "request", payload: { type: "confirm" } });
     expect(Stream.instances).toHaveLength(1);
     expect(fetchMock.mock.calls[1][0]).toBe("/api/lan/broadcast");
+    await client.removeChannel(channel);
+  });
+
+  it("keeps a reveal closed when an older replay arrives after its live close", async () => {
+    const client = createLanClient(), reveal = vi.fn();
+    const topic = "mime-reveal-room";
+    const event = (show: boolean) => ({ type: "broadcast", topic, event: "mime-reveal", payload: { show } });
+    let replayResponse: (response: { ok: boolean; json: () => Promise<unknown> }) => void = () => undefined;
+    fetchMock.mockImplementationOnce(() => new Promise(resolve => { replayResponse = resolve; }));
+    const channel = client.channel(topic).on("broadcast", { event: "mime-reveal" }, reveal).subscribe();
+    Stream.instances[0].receive(event(false));
+    replayResponse({ ok: true, json: async () => ({ data: event(true), error: null }) });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(reveal.mock.calls).toEqual([[{ payload: { show: false } }]]);
     await client.removeChannel(channel);
   });
 });

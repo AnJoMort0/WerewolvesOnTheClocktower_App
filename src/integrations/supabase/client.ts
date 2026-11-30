@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { createLanClient } from '@/integrations/lan/client';
+import { createLanClient, type GameTransport } from '@/integrations/lan/client';
 import { getLanConfig } from '@/lib/lanMode';
 import type { Database } from './types';
 
@@ -13,7 +13,7 @@ if (!getLanConfig() && (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY)) {
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
 
-export const supabase = getLanConfig() ? createLanClient() : createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+export const supabase: GameTransport = getLanConfig() ? createLanClient() : createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
     storage: localStorage,
     persistSession: true,
