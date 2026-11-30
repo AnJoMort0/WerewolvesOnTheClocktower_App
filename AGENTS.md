@@ -6,6 +6,8 @@ Applies to this repository. Keep work focused: inspect only the files and docume
 
 This is a private, non-commercial React/TypeScript/Vite hidden-role game companion for one Game Master (GM) and players on phones. The GM manages rooms, roles, night scripts, day/Tribunal phases, timers, actions and private reveals. Preserve the GM-led rules and the narrow player view: players should only be shown information intended for them.
 
+The game accompanies a physical game among trusted participants who agree to play fairly. Gameplay privacy means presenting the correct information during ordinary play, including after reconnecting, changing rooms, or sharing a display. Deliberate inspection or manipulation of the client is outside the project requirements. Any authentication or authorization infrastructure requires a demonstrated need and owner approval. Protect infrastructure credentials, validate backend operations, safeguard persistence and recovery, and keep the design proportionate to a trusted table.
+
 Two multiplayer paths must remain usable:
 - **Hosted:** Cloudflare Pages static frontend + Supabase database/Realtime (`src/integrations/supabase`, migrations).
 - **Fully offline LAN:** local Node server (`server/lan`, `scripts/lan.mjs`) and prepared app, without Supabase or internet during play. `npm run dev:lan` is **not** offline mode.
@@ -21,7 +23,7 @@ See `docs/development.md` for architecture, commands and deployment, `docs/offli
 - `src/lib/roles.ts` owns playable traits, prerequisites and Beginner Mode membership. `src/lib/rolePresentation.ts` owns playable rulebook presentation order and teams. `src/lib/phoneActionModes.ts` owns stable phone action identifiers.
 - `src/lib/nightScript.ts` owns digital night order and step metadata. `src/lib/rulebookContent.ts` owns analogue scripts, rulebook prose and the character-adding checklist.
 - `src/lib/playerActions.ts` and `src/lib/playerActionClient.ts` define the day-action contract and its client operations. The LAN server and Supabase migrations have matching persistence behavior, covered independently.
-- `src/lib/nightRoster.ts` confirms room-scoped deaths at phase boundaries. The GM browser still owns the private checkpoint. See the [privacy and recovery proposal](docs/privacy-and-gm-recovery-proposal.md) before changing that authority.
+- `src/lib/gmGameState.ts` defines the versioned GM checkpoint. `useGMGameState` stages resolved mechanics and `useGMCheckpoint` coordinates saves. `gmCheckpointClient.ts` defines the commit and retry contract. The LAN save and Supabase transaction persist the checkpoint with related roster, phase, timer and action changes. See the [privacy and recovery design](docs/privacy-and-gm-recovery-proposal.md).
 - `src/lib/skinPacks.ts` resolves artwork and skin variants. `GameModal`, `GamePanel`, `RevealCardGallery` and `PhoneRevealSelection` are the shared shells for game panels and private reveals.
 - `src/lib/i18n/{en,pt,fr}.ts`: in-app text and night scripts; preserve English, European Portuguese and French.
 - `src/test`: Vitest tests mirroring source paths; `src/test/e2e`: optional browser smoke tests.

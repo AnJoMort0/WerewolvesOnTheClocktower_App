@@ -120,7 +120,8 @@ The GM can select targets, reveal information, and approve actions from the comp
 - **Before a break:** bookmark or save the GM room's browser address. Keep the same browser profile and game folder.
 - **Resume after stopping:** double-click the launcher again and reopen the saved GM room address. Clicking **Start LAN game** creates a new room.
 - **Reconnect a phone:** return to its game tab or refresh it. If you need to join again, use the same room and the same name to recover the existing player.
-- **Keep saved games:** do not delete the game folder or its hidden `.lan` folder. Local saves and GM browser state support recovery, but a sudden shutdown can lose the latest unsaved changes.
+- **Recover as GM:** reopen the GM room link, or enter the room code on the home screen and choose **Recover as GM**. The room opens at the latest confirmed save. Enter the LAN host PIN first if prompted.
+- **Keep offline saves:** retain the game's hidden `.lan` folder when moving or updating the prepared kit.
 
 ## If something does not work
 

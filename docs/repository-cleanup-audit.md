@@ -48,7 +48,7 @@ The maintenance audits are optional. Use pinned packages in a temporary director
 
 ## Game and privacy decisions
 
-Feasible Generator corrections should honor existing constraints. Scarce-seat priorities, and the audience for the live shared display log, remain owner decisions. Hosted table access, anonymous room joining, and network-level reveal privacy continue to use the existing trusted-group model. The separate access proposal should weigh restricted per-recipient data and durable GM credentials against browser rejoin, an active game's ability to recover, the offline launcher, and Supabase free-tier traffic.
+The owner chose the trusted-group model and GM-controlled disclosure of the shared display log. The Generator keeps selected linked roles and families in feasible corrections. An impossible draft stays available for editing and offers the GM a choice of removing a group or adding enough seats. See the [trusted-group recovery design](privacy-and-gm-recovery-proposal.md) for the final authority and rollout decisions.
 
 ## Final architecture and review groups
 
@@ -168,5 +168,17 @@ The LAN build now uses Vite's explicit `lan` mode and excludes the hosted SDK at
 | Local Supabase | Both SQL suites and both browser suites passed on a disposable project. The SQL tests cover stale requests. The hosted timer smoke verified the roster death and recovery after a phase request failed. The hosted phase smoke initially timed out at browser navigation and passed on a separate rerun. |
 | Windows packaging | The 283-entry archive, SHA-256, exclusions, and packaged `-PrepareOnly` launch passed. |
 | Artwork | The 249 protected originals matched the recorded inventory hash. All 242 display images passed `assets:check`, and Git shows zero changes to either artwork tree. |
+
+## Trusted-group recovery follow-up
+
+The GM checkpoint is saved alongside related changes to the roster, phase, timer or action receipt. The GM computes outcomes in the browser and sends them with a revision and command ID. Postgres shares the existing room lock and LAN replaces its saved game file before sending updates. Reloading or opening the same room on a replacement GM device reads the latest confirmed state. The GM can explicitly show and withdraw the live log on the shared display.
+
+- The pinned duplication scan found seven matches and 82 duplicated lines. These were all in the previously reviewed set. They cover distinct log and confirmation dialogs, night script rendering and test cases, generated Supabase types, and the historical SQL action functions. The GM snapshot and separate night-roster writers were removed.
+- Knip retains the generated Supabase `Constants` export and four types, `Tables`, `TablesInsert`, `Enums` and `CompositeTypes`, and the LAN server's compiler-used `server.d.mts`. It found zero unused dependencies. Dependency-cruiser found zero cycles and one unresolved tooling import, `typescript-eslint` from the ESLint config. The actual lint command resolves that import and passes.
+- No dependency versions changed during recovery work. The preceding full and runtime npm audits each reported zero advisories on the same lockfile. The hosted and LAN builds remain below the default JavaScript chunk warning threshold. The standalone rulebook still reports its 605.35 kB entry chunk, 195.26 kB compressed.
+- Both artwork trees were checked byte for byte against Git. The 249 protected originals retain the inventory hash above and the 242 display copies passed the inventory check. The portable Windows ZIP passed the checksum, contents and packaged launcher checks.
+- All 526 unit tests, strict typechecking and lint passed. The app, LAN and standalone rulebook builds passed. Offline Edge covered interruption and retry during approval and Next Night, a server restart, private phone reveals and shared-display withdrawal. Local Supabase passed all three SQL suites and both hosted Edge suites. The hosted timer suite verified recovery by room code in a fresh GM browser. The touch and standalone rulebook Edge suites passed.
+
+Runtime elapsed time and transient phone presentation continue to use their separate storage. LAN can restore the periodic host backups for those fields. A replacement hosted GM device can recover durable roles, powers, outcomes and progress. It may need the GM to reopen a previously displayed phone card. A crash during the short background save window can lose ordinary edits that have yet to be confirmed. Physical multi-device playtesting remains an owner check.
 
 Physical Android and iPhone testing and production rollout remain owner actions. The [integration guide](premerge-integration.md) contains a checklist.

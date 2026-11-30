@@ -105,15 +105,14 @@ Keep the same IP and port between sessions if you want phones to reuse their bro
 
 ## Saving, restarting, and backups
 
-- Shared rooms, players, assigned cards, alive state, phase/timer state, pending day actions, and the latest GM broadcasts are saved to **`.lan/games.json`** next to the prepared app. The server creates this folder automatically. Writes replace the file through a temporary file; a malformed existing save makes startup fail rather than silently replacing it.
-- The GM's detailed rules state and log continue to use the browser's `localStorage`. In LAN mode, GM snapshots, phone-action snapshots, and game-runtime snapshots are also backed up to the local server every **two seconds** while the GM page is open. Player identity is never copied into these host backups.
-- On launch/page reload, an authorised GM restores server backups for game-storage keys missing from that browser. Existing browser state takes priority. Use the same GM browser for the smoothest recovery. A sudden process/power failure can lose the most recent changes since the last backup; this is recovery support, not transactional saving of every UI action.
-- After stopping and restarting the server, open the **same GM room URL** from browser history to continue; pressing Start LAN game creates a new room. Save/bookmark the GM URL before playing. GM snapshots expire under the application's existing retention policy; this is intended for short-term recovery, not indefinite archives.
+- The server replaces **`.lan/games.json`** through a temporary file. The save contains the rooms, players, latest GM checkpoint, timer, pending day actions and latest GM broadcasts. A malformed save stops startup and leaves the file in place.
+- The GM checkpoint holds hidden assignments, effects, charges, the night script's progress and the game log. Approvals and phase transitions save the checkpoint and related shared updates together. Routine GM changes are grouped into brief background saves. After a sudden failure, recovery resumes from the latest confirmed save.
+- After a restart or on a replacement device, enter the existing LAN GM PIN if prompted. Reopen the **same GM room URL**, or enter the room code on the home screen and select **Recover as GM**. **Start LAN game** creates a new room. Phone-action and runtime presentation snapshots use the existing periodic host backup.
 - Phones reconnect automatically when the server is available again. A refresh can recover the current phase, role and action state. The latest reveal is replayed when its channel reconnects; legacy reveal caches are cleared when the phase changes. If a device was asleep during an action, reopen the action from the GM if necessary.
-- To make a complete manual backup, **stop the server**, then copy `.lan` somewhere safe. Keep the GM browser profile as well. To move a running game's saved data to another prepared host, copy `.lan` into that kit and use the old room URL on the new host address; a freshly authorised GM browser can restore the backed-up snapshots.
+- To make a manual backup, **stop the server** and copy `.lan` somewhere safe. To move a game to another prepared host, copy `.lan` into the kit and use the room code or the room URL on the new host address.
 - To reset everything, stop the server and move `.lan` out of the kit. Starting again creates an empty data folder. The GM's existing old-room cleanup button also works locally and leaves active games alone.
 
-Do not edit `games.json` during play. It contains hidden cards, tokens and private GM data. The backup interval saves only the room currently open in an authorised GM game page; leave that page open for reliable saving.
+Do not edit `games.json` during play. It contains hidden cards, tokens and private GM data.
 
 ## Troubleshooting
 
