@@ -41,8 +41,8 @@ try {
   ({ browser, cdp } = await openBrowser(browserPath, temporary, { base, allowedOrigins: [api], errors, externalRequests,
     interceptRequest: (message, client) => {
       if (failNextPhaseRequest && !message.params.responseStatusCode
-        && message.params.request.url.includes("/rpc/transition_room_timer")
-        && JSON.parse(message.params.request.postData || "{}").p_action === "set_phase") {
+        && message.params.request.url.includes("/rpc/commit_gm_checkpoint")
+        && JSON.parse(message.params.request.postData || "{}").p_command?.phase?.number === 2) {
         failNextPhaseRequest = false;
         failedPhaseRequest = true;
         void client.call("Fetch.failRequest", { requestId: message.params.requestId, errorReason: "Aborted" }, message.sessionId);
@@ -62,13 +62,14 @@ try {
     const message = JSON.parse(data);
     if (message.method === "Network.requestWillBeSent" && message.params.request.url.startsWith(api)) {
       apiRequests.push({ sessionId: message.sessionId, url: message.params.request.url, method: message.params.request.method,
-        body: message.params.request.url.includes("transition_room_timer") ? message.params.request.postData : undefined, at: Date.now() });
-      if (message.params.request.url.includes("transition_room_timer")) {
+        body: message.params.request.url.includes("/rpc/") ? message.params.request.postData : undefined, at: Date.now() });
+      if (/\/rpc\/(transition_room_timer|commit_gm_checkpoint)$/.test(message.params.request.url)) {
+        const body = JSON.parse(message.params.request.postData || "{}");
         rpcRequestIds.set(message.params.requestId, { sessionId: message.sessionId,
-          action: JSON.parse(message.params.request.postData || "{}").p_action });
+          action: body.p_action ?? (body.p_command?.phase?.phase ?? "checkpoint") });
       }
     }
-    if (message.method === "Network.responseReceived" && message.params.response.url.includes("transition_room_timer")) {
+    if (message.method === "Network.responseReceived" && rpcRequestIds.has(message.params.requestId)) {
       rpcResponses.push({ sessionId: message.sessionId, action: rpcRequestIds.get(message.params.requestId)?.action,
         status: message.params.response.status });
     }
@@ -145,9 +146,9 @@ try {
   await cdp.click(gm, "Send Roles to Players");
   await cdp.wait(phones[0], "document.body.innerText.includes('YOUR ROLE')");
   await cdp.click(gm, "End Night 1");
+  let saved = await waitRoom(value => value.phase_state?.phase === "day" && value.timer_state?.status === "paused");
   await cdp.wait(phones[0], "document.body.innerText.includes('Day 1')");
   await cdp.wait(phones[1], "document.body.innerText.includes('Day 1')");
-  let saved = await waitRoom(value => value.phase_state?.phase === "day" && value.timer_state?.status === "paused");
   assert.equal(saved.timer_state.phase, "day");
   console.log("Both phones received the Day phase and its paused timer.");
 
@@ -265,20 +266,39 @@ try {
     row.click();
   })()`);
   await cdp.click(gm, "Execute");
-  await cdp.wait(gm, `JSON.parse(localStorage.getItem('wotct_gm_snapshot_${roomId}') || '{}').playerStatuses?.[${JSON.stringify(executed.id)}] === 'dead-this-night'`);
-  const phaseCallsBefore = apiRequests.filter(item => item.url.includes("transition_room_timer")).length;
+  const readCheckpoint = () => rest("rpc/read_gm_checkpoint", { method: "POST", body: JSON.stringify({ p_room_id: roomId }) });
+  for (let i = 0; i < 40; i++) {
+    if ((await readCheckpoint()).checkpoint?.state?.playerStatuses?.[executed.id] === "dead-this-night") break;
+    await delay(100);
+  }
+  assert.equal((await readCheckpoint()).checkpoint?.state?.playerStatuses?.[executed.id], "dead-this-night");
+  const phaseCallsBefore = apiRequests.length;
   failNextPhaseRequest = true;
   await cdp.click(gm, "Next Night");
   for (let attempt = 0; attempt < 50 && !failedPhaseRequest; attempt++) await delay(100);
   assert.equal(failedPhaseRequest, true, "Failed phase RPC was not intercepted");
   saved = await waitRoom(value => value.phase_state?.phase === "night" && value.phase_state.number === 2);
   assert.equal((await rest(`players?id=eq.${executed.id}&select=is_alive`))[0]?.is_alive, false);
-  assert.equal(apiRequests.filter(item => item.url.includes("transition_room_timer")).slice(phaseCallsBefore)
-    .filter(item => JSON.parse(item.body || "{}").p_action === "set_phase").length, 2,
-  "Failed phase transition used more than one bounded retry");
+  const nightCommands = apiRequests.slice(phaseCallsBefore).filter(item => item.url.includes("commit_gm_checkpoint"))
+    .map(item => JSON.parse(item.body || "{}").p_command).filter(command => command?.phase?.number === 2);
+  assert.equal(nightCommands.length, 2, "Failed phase transition should use one bounded retry");
+  assert.deepEqual(nightCommands[0], nightCommands[1], "Retry changed the planned transition");
   await cdp.wait(phones[0], "document.body.innerText.includes('Night 2')");
   await cdp.wait(gm, "document.body.innerText.includes('Night 2')");
-  console.log("A failed phase RPC did not block Night 2 progression.");
+  const recoveredGM = await cdp.page(base);
+  await cdp.evaluate(recoveredGM, "localStorage.setItem('preferred_language', 'en')");
+  await cdp.call("Page.reload", {}, recoveredGM);
+  await cdp.wait(recoveredGM, `!!document.querySelector('input[aria-label="Room Code" i]')`);
+  await cdp.evaluate(recoveredGM, `(() => {
+    const field = document.querySelector('input[aria-label="Room Code" i]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, ${JSON.stringify(created.code)});
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await cdp.click(recoveredGM, "Recover as GM");
+  await cdp.wait(recoveredGM, `location.pathname === ${JSON.stringify(`/gm/${roomId}`)}`);
+  await cdp.wait(recoveredGM, "document.body.innerText.includes('Night 2')");
+  assert.equal((await readCheckpoint()).checkpoint.state.permanentlyDead.includes(executed.id), true);
+  console.log("A failed phase RPC retried the same turn and a fresh GM browser recovered Night 2.");
   assert.deepEqual(externalRequests, [], "The hosted browser attempted an external request");
   assert.deepEqual(errors, [], `Browser exceptions: ${errors.join("\n")}`);
   console.log("PASS: local hosted Supabase browser timer flow; no production requests.");

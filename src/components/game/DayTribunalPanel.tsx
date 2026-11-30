@@ -17,7 +17,6 @@ interface DayTribunalPanelProps {
   onStartNight: () => void;
   onStartTribunal: () => void;
   gamePhase: "day" | "tribunal";
-  onPhaseChange: (phase: "day" | "tribunal") => void;
   tribunalLines?: string[];
   dayDeadNames?: string[];
   dayDefaultSeconds?: number;
@@ -43,7 +42,6 @@ export const DayTribunalPanel = forwardRef<DayTribunalPanelHandle, DayTribunalPa
   onStartNight,
   onStartTribunal,
   gamePhase,
-  onPhaseChange,
   tribunalLines = [],
   dayDeadNames = [],
   dayDefaultSeconds = 300,
@@ -225,10 +223,7 @@ export const DayTribunalPanel = forwardRef<DayTribunalPanelHandle, DayTribunalPa
       {/* Phase transition buttons — always visible */}
       {gamePhase === "day" && (
         <Button
-          onClick={() => {
-            onStartTribunal();
-            onPhaseChange("tribunal");
-          }}
+          onClick={onStartTribunal}
           className={`w-full h-12 font-display tracking-wider ${timerDone ? "bg-yellow-700 hover:bg-yellow-800" : "bg-yellow-700/50 hover:bg-yellow-700"}`}
         >
           <Scale className="h-4 w-4 mr-2" />

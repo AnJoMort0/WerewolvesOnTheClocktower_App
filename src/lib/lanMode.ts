@@ -30,13 +30,7 @@ export async function unlockLanHost(pin: string) {
   }
 }
 
-const isGameStorageKey = (key: string) => /^wotct_(gm_snapshot_|phone_|runtime_)/.test(key);
-const blockedSnapshotKeys = new Set<string>();
-
-export function setLanSnapshotBackupBlocked(key: string, blocked: boolean) {
-  if (blocked) blockedSnapshotKeys.add(key);
-  else blockedSnapshotKeys.delete(key);
-}
+const isGameStorageKey = (key: string) => /^wotct_(phone_|runtime_)/.test(key);
 
 /** Restore host backups before hooks read localStorage. Player identities stay on their own devices. */
 export async function prepareLanStorage() {
@@ -72,7 +66,7 @@ export async function prepareLanStorage() {
       const snapshots: Record<string, string> = {};
       for (let index = 0; index < localStorage.length; index++) {
         const key = localStorage.key(index);
-        if (!key || !isGameStorageKey(key) || !key.endsWith(`_${roomId}`) || blockedSnapshotKeys.has(key)) continue;
+        if (!key || !isGameStorageKey(key) || !key.endsWith(`_${roomId}`)) continue;
         const value = localStorage.getItem(key);
         if (value !== null) snapshots[key] = value;
       }

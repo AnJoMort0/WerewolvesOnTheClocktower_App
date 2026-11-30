@@ -560,6 +560,9 @@ export const en: Translation = {
       copyText: "Copy text",
       copied: "Copied",
       copiedFallback: "Text copied",
+      seatConflict: "This draft is short by {missing} seat(s). It needs {seats} players to keep the essential roles, werewolves and every selected group.",
+      removeGroup: "Remove {group}",
+      addSeats: "Keep the draft and increase to {seats} players",
       empty: "Generated characters appear here.",
       invalid: "Enter at least 8 players.",
       ready: "{count} messages ready.",
@@ -709,6 +712,12 @@ export const en: Translation = {
     gmRoom: {
       gameLog: "Game log",
       roomDisplay: "Room display",
+      shareLiveLog: "Show live log on room display",
+      hideLiveLog: "Hide live log on room display",
+      confirmShareLiveLog: "Show the full log on the room display? It includes hidden roles and private events.",
+      checkpointIncompatible: "This room has no compatible GM checkpoint. Start a new room to play.",
+      checkpointStale: "The room changed on another screen. Reload the latest saved game before continuing.",
+      recoverGM: "Recover as GM",
     },
   },
 };

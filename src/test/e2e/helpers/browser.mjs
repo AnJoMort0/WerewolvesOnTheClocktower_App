@@ -7,15 +7,28 @@ import { setTimeout as delay } from "node:timers/promises";
 
 /** Load a deterministic assignment through the GM's normal recovery and delivery flow. */
 export async function deliverFixtureRoles(cdp, gm, roomId, assignments) {
-  await cdp.evaluate(gm, `(() => {
-    const key = ${JSON.stringify(`wotct_gm_snapshot_${roomId}`)};
-    const snapshot = JSON.parse(localStorage.getItem(key));
-    if (!snapshot) throw new Error("The GM fixture snapshot is missing.");
-    snapshot.roleAssignments = ${JSON.stringify(assignments)};
-    localStorage.setItem(key, JSON.stringify(snapshot));
+  const read = readLanCheckpoint(roomId);
+  await cdp.wait(gm, `(${read}).then(saved => saved?.checkpoint?.state?.rolesAssigned === true)`);
+  await cdp.evaluate(gm, `(async () => {
+    const saved = await (${read});
+    const checkpoint = saved.checkpoint;
+    checkpoint.state.roleAssignments = ${JSON.stringify(assignments)};
+    const response = await fetch("/api/lan/rpc", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "commit_gm_checkpoint", args: { p_room_id: ${JSON.stringify(roomId)},
+        p_command: { id: "fixture-roles", expectedRevision: saved.revision, checkpoint } } }),
+    });
+    if ((await response.json()).data?.status !== "saved") throw new Error("Could not save fixture roles.");
   })()`);
   await cdp.call("Page.reload", {}, gm);
   await cdp.click(gm, "Send Roles to Players");
+}
+
+export function readLanCheckpoint(roomId) {
+  return `fetch("/api/lan/rpc", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "read_gm_checkpoint", args: { p_room_id: ${JSON.stringify(roomId)} } }),
+  }).then(response => response.json()).then(result => result.data)`;
 }
 
 export function requireBrowser() {
@@ -146,12 +159,15 @@ class CDP {
     throw new Error(`UI timeout: ${expression}\n${await this.evaluate(session, "document.body.innerText")}${browserError ? `\nBrowser error: ${browserError}` : ""}`);
   }
   async click(session, text) {
-    const expression = `[...document.querySelectorAll('button')].find(button => !button.disabled && button.textContent.trim() === ${JSON.stringify(text)})`;
+    const expression = `[...document.querySelectorAll('button')].find(button => !button.disabled
+      && !button.closest('[aria-busy="true"]') && button.textContent.trim() === ${JSON.stringify(text)})`;
     await this.wait(session, `!!(${expression})`);
     await this.evaluate(session, `${expression}.click()`);
   }
-  async page(url) {
-    const { browserContextId } = await this.call("Target.createBrowserContext");
+  async page(url, sharedWith) {
+    const browserContextId = sharedWith
+      ? (await this.call("Target.getTargetInfo", {}, sharedWith)).targetInfo.browserContextId
+      : (await this.call("Target.createBrowserContext")).browserContextId;
     const { targetId } = await this.call("Target.createTarget", { url: "about:blank", browserContextId });
     const { sessionId } = await this.call("Target.attachToTarget", { targetId, flatten: true });
     await this.call("Runtime.enable", {}, sessionId);

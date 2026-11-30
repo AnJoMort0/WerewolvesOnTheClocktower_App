@@ -36,17 +36,18 @@ function restorePhoneSession(value: unknown, world: PhoneWorld) {
   return reconcilePhoneSession(value as PhoneSession, world);
 }
 
-export function useGMPhoneActions({ roomId, contextKey, enabled, world, onAction, onComplete }: {
+export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptCommand, world, onAction, onComplete }: {
   roomId?: string;
   contextKey: string;
   enabled: boolean;
+  canAcceptCommand?: () => boolean;
   world: PhoneWorld;
   onAction: (action: PhoneAction) => void;
   onComplete?: (session: PhoneSession) => void;
 }) {
   const [session, setSession] = useState<PhoneSession | null>(null);
-  const current = useRef({ session, world, onAction, onComplete, enabled, contextKey });
-  current.current = { ...current.current, world, onAction, onComplete, enabled, contextKey };
+  const current = useRef({ session, world, onAction, onComplete, enabled, canAcceptCommand, contextKey });
+  current.current = { ...current.current, world, onAction, onComplete, enabled, canAcceptCommand, contextKey };
   const channels = useRef(new Map<string, Channel>());
   const acknowledgments = useRef(new Map<string, string>());
   const publishedViews = useRef(new Map<string, string>());
@@ -143,7 +144,8 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, world, onAction
       channels.current.set(playerId, channel);
       channel.on("broadcast", { event: "request" }, ({ payload }) => {
         if (payload?.type === "sync") { publish(playerId, true); return; }
-        if (!current.current.enabled || !payload || typeof payload.id !== "string") return;
+        // The phone retries its pending command. Leave it unacknowledged while the GM has a write in flight.
+        if (!current.current.enabled || current.current.canAcceptCommand?.() === false || !payload || typeof payload.id !== "string") return;
         const retry = acknowledgments.current.get(playerId) === payload.id;
         const result = applyPhoneCommand(current.current.session, playerId, payload as PhoneCommand, current.current.world);
         acknowledgments.current.set(playerId, payload.id);

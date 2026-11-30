@@ -560,6 +560,9 @@ export const pt: Translation = {
       copyText: "Copiar texto",
       copied: "Copiado",
       copiedFallback: "Texto copiado",
+      seatConflict: "Faltam {missing} lugar(es). São precisos {seats} jogadores para manter os papéis essenciais, os lobisomens e todos os grupos escolhidos.",
+      removeGroup: "Retirar {group}",
+      addSeats: "Manter a seleção e aumentar para {seats} jogadores",
       empty: "As personagens geradas aparecem aqui.",
       invalid: "Insere pelo menos 8 jogadores.",
       ready: "{count} mensagens prontas.",
@@ -709,6 +712,12 @@ export const pt: Translation = {
     gmRoom: {
       gameLog: "Registo do jogo",
       roomDisplay: "Ecrã da sala",
+      shareLiveLog: "Mostrar o registo no ecrã da sala",
+      hideLiveLog: "Ocultar o registo no ecrã da sala",
+      confirmShareLiveLog: "Mostrar o registo completo no ecrã da sala? Inclui papéis ocultos e acontecimentos privados.",
+      checkpointIncompatible: "Esta sala não tem uma gravação do mestre compatível. Cria uma nova sala para jogar.",
+      checkpointStale: "A sala mudou noutro ecrã. Recarrega o último jogo guardado antes de continuar.",
+      recoverGM: "Recuperar como mestre",
     },
   },
 };

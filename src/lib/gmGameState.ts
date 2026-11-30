@@ -1,0 +1,164 @@
+import { EMPTY_ACTOR_POWER_STATE } from "@/lib/actor";
+import type { DogWolfStates } from "@/lib/dogWolf";
+import { normalizeStatusEffect, type PlayerStatus, type StatusEffect } from "@/lib/effects";
+import { isRoleId, type RoleId } from "@/lib/roles";
+import { normalizeGameLogEvents, type GameLogEvent } from "@/lib/gameLog";
+import type { AutomaticWinKind } from "@/lib/victory";
+import type { Json } from "@/integrations/supabase/types";
+
+export function createGMGameState() {
+  return {
+    roleAssignments: ({}) as Record<string, RoleId>,
+    rolesAssigned: false,
+    pendingChanges: false,
+    advancedEnabled: false,
+    beginnerMode: false,
+    nightNumber: 1,
+    playerStatuses: ({}) as Record<string, PlayerStatus>,
+    permanentlyDead: new Set<string>(),
+    poisonTargetsBySource: ({}) as Record<string, string>,
+    illusionTargetsBySource: ({}) as Record<string, string>,
+    shamanCharges: 0,
+    lastNightDeadPlayerIds: ([]) as string[],
+    foxDisabled: false,
+    nightTargetedPlayerIds: new Set<string>(),
+    rustedKnightLinkedDeath: (null) as string | null,
+    tetanusSourcePlayerIds: ({}) as Record<string, string>,
+    gameCyclePhase: ("night") as "night" | "day" | "tribunal",
+    dayPhase: ("day") as "day" | "tribunal",
+    killSources: ({}) as Record<string, string>,
+    savedLoverSuicideIds: ([]) as string[],
+    killSourcePlayerIds: ({}) as Record<string, string>,
+    fortuneTellerFakeMap: (null) as Record<string, string> | null,
+    witchDeathNight: (null) as number | null,
+    playerEffects: ({}) as Record<string, Set<StatusEffect>>,
+    clothesPersistentCharredPlayerIds: new Set<string>(),
+    clothesBaselineKey: "",
+    paranoidCharges: 0,
+    angelCharges: 0,
+    bigBadWolfCharges: 0,
+    cupidCharges: 0,
+    werewolfSeerUsed: false,
+    vampireWolfUsed: false,
+    dayKilledPlayerIds: ([]) as string[],
+    paranoidKillName: (null) as string | null,
+    prophecyDeadAtNight: ({}) as Record<string, number>,
+    judgeCharges: 0,
+    accuserCharges: 0,
+    saviourLastTarget: (null) as string | null,
+    villageElderLastTarget: (null) as string | null,
+    vampireVictimKeepsPower: true,
+    spiderDayChangeUsed: false,
+    motherCurseChangeUsed: false,
+    packHuntTargets: ([]) as string[],
+    alignmentOverrides: ({}) as Record<string, RoleId>,
+    travellerUses: ({}) as Record<string, number>,
+    cubSecondHunt: false,
+    astronomerBlocksWerewolvesTonight: false,
+    monkeyDisabled: false,
+    declinedAutomaticVictory: (null) as { kind: AutomaticWinKind; signature: string } | null,
+    completedScriptLineKeys: new Set<string>(),
+    completedScriptLineActors: ({}) as Record<string, string[]>,
+    usedNightPowerKeys: new Set<string>(),
+    trackedActedTonightPlayerIds: new Set<string>(),
+    trackedAlertPlayerIds: new Set<string>(),
+    colossusUsedPlayerIds: new Set<string>(),
+    colossusNightSeed: Math.random(),
+    usedTravellerPowerIds: new Set<string>(),
+    bureaucratUsesByPlayer: ({}) as Record<string, number>,
+    werewolfDeathFlags: ({}) as Record<string, boolean>,
+    scriptActionLineKeys: new Set<string>(),
+    gameLogEvents: ([]) as GameLogEvent[],
+    actorIdolUses: 0,
+    actorCopiedRole: (null) as RoleId | null,
+    actorCopyNoticeNight: (null) as number | null,
+    actorPowerState: { ...EMPTY_ACTOR_POWER_STATE },
+    mimeCopiedRole: (null) as RoleId | null,
+    mimeMechanicalRole: (null) as RoleId | null,
+    mimeCornerRole: (null) as RoleId | null,
+    mimePowerState: { ...EMPTY_ACTOR_POWER_STATE },
+    mimeDayImmunityTargetIds: ([]) as string[],
+    mimeWitchPoison: (null) as { targetPlayerId: string; nightNumber: number } | null,
+    boneCollectorCopiedRole: (null) as RoleId | null,
+    boneCollectorCopiedPlayerId: (null) as string | null,
+    boneCollectorCopyExpiresAfterNight: (null) as number | null,
+    boneCollectorPowerState: { ...EMPTY_ACTOR_POWER_STATE },
+    drunkardReplacementRole: (null) as RoleId | null,
+    drunkardPowerState: { ...EMPTY_ACTOR_POWER_STATE },
+    dogWolfStates: ({}) as DogWolfStates,
+    sourcedEffectTargets: ({}) as Record<string, Partial<Record<StatusEffect, string>>>,
+    spiderCaughtBySource: ({}) as Record<string, string[]>,
+  };
+}
+
+export type GMGameState = ReturnType<typeof createGMGameState>;
+
+const GM_CHECKPOINT_VERSION = 2;
+const SET_FIELDS = [
+  "permanentlyDead", "nightTargetedPlayerIds", "clothesPersistentCharredPlayerIds", "completedScriptLineKeys",
+  "usedNightPowerKeys", "trackedActedTonightPlayerIds", "trackedAlertPlayerIds", "colossusUsedPlayerIds",
+  "usedTravellerPowerIds", "scriptActionLineKeys",
+] as const satisfies readonly (keyof GMGameState)[];
+
+type SetField = typeof SET_FIELDS[number];
+type SerializedState = Omit<GMGameState, SetField | "playerEffects">
+  & Record<SetField, string[]> & { playerEffects: Record<string, StatusEffect[]> };
+
+export function encodeGMCheckpoint(state: GMGameState): Json {
+  const serialized: SerializedState = {
+    ...state,
+    permanentlyDead: [...state.permanentlyDead],
+    nightTargetedPlayerIds: [...state.nightTargetedPlayerIds],
+    clothesPersistentCharredPlayerIds: [...state.clothesPersistentCharredPlayerIds],
+    completedScriptLineKeys: [...state.completedScriptLineKeys],
+    usedNightPowerKeys: [...state.usedNightPowerKeys],
+    trackedActedTonightPlayerIds: [...state.trackedActedTonightPlayerIds],
+    trackedAlertPlayerIds: [...state.trackedAlertPlayerIds],
+    colossusUsedPlayerIds: [...state.colossusUsedPlayerIds],
+    usedTravellerPowerIds: [...state.usedTravellerPowerIds],
+    scriptActionLineKeys: [...state.scriptActionLineKeys],
+    playerEffects: Object.fromEntries(Object.entries(state.playerEffects).map(([id, effects]) => [id, [...effects]])),
+  };
+  return { version: GM_CHECKPOINT_VERSION, state: serialized };
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+const isStringList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every(item => typeof item === "string");
+
+/** Every field is required in version 2. Reject older formats at the boundary. */
+export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
+  if (!isRecord(checkpoint) || checkpoint.version !== GM_CHECKPOINT_VERSION || !isRecord(checkpoint.state)) return null;
+  const wire = checkpoint.state;
+  const defaults = createGMGameState();
+  for (const [key, sample] of Object.entries(defaults)) {
+    const value = wire[key];
+    if (value === undefined) return null;
+    if (sample instanceof Set) {
+      if (!isStringList(value)) return null;
+      continue;
+    }
+    if (Array.isArray(sample) && !Array.isArray(value)) return null;
+    if (isRecord(sample) && !isRecord(value)) return null;
+    if (sample !== null && typeof sample !== "object" && typeof value !== typeof sample) return null;
+    if (typeof sample === "number" && !Number.isFinite(value)) return null;
+  }
+  if (!isRecord(wire.roleAssignments) || Object.values(wire.roleAssignments).some(role => !isRoleId(role))
+    || !isRecord(wire.alignmentOverrides) || Object.values(wire.alignmentOverrides).some(role => !isRoleId(role))
+    || !isRecord(wire.playerStatuses) || Object.values(wire.playerStatuses).some(status =>
+      status !== "alive" && status !== "dead" && status !== "dead-this-night" && status !== "poisoned")
+    || !isRecord(wire.playerEffects) || Object.values(wire.playerEffects).some(effects =>
+      !isStringList(effects) || effects.some(effect => normalizeStatusEffect(effect) !== effect))
+    || !["night", "day", "tribunal"].some(phase => phase === wire.gameCyclePhase)
+    || (wire.dayPhase !== "day" && wire.dayPhase !== "tribunal")
+    || typeof wire.nightNumber !== "number" || !Number.isSafeInteger(wire.nightNumber) || wire.nightNumber < 1
+    || [wire.actorCopiedRole, wire.mimeCopiedRole, wire.mimeMechanicalRole, wire.mimeCornerRole,
+      wire.boneCollectorCopiedRole, wire.drunkardReplacementRole].some(role => role !== null && !isRoleId(role))) return null;
+
+  const serialized = wire as SerializedState;
+  const sets = Object.fromEntries(SET_FIELDS.map(key => [key, new Set(serialized[key])])) as Pick<GMGameState, SetField>;
+  return { ...serialized, ...sets, gameLogEvents: normalizeGameLogEvents(serialized.gameLogEvents),
+    playerEffects: Object.fromEntries(Object.entries(serialized.playerEffects).map(([id, effects]) => [id, new Set(effects)])),
+  };
+}

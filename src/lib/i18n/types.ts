@@ -140,6 +140,9 @@ interface CharacterGeneratorStrings {
   copyText: string;
   copied: string;
   copiedFallback: string;
+  seatConflict: string;
+  removeGroup: string;
+  addSeats: string;
   empty: string;
   invalid: string;
   ready: string;                  // Supports {count}
@@ -253,6 +256,12 @@ interface NightScriptUiStrings {
 interface GMRoomStrings {
   gameLog: string;
   roomDisplay: string;
+  shareLiveLog: string;
+  hideLiveLog: string;
+  confirmShareLiveLog: string;
+  checkpointIncompatible: string;
+  checkpointStale: string;
+  recoverGM: string;
 }
 
 interface TravellerUiStrings {

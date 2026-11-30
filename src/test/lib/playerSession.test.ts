@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  cleanupObsoleteGameStorage,
   getPlayerSession,
   savePlayerSession,
   touchPlayerSession,
@@ -14,7 +13,7 @@ describe("playerSession", () => {
     vi.restoreAllMocks();
   });
 
-  it("stores only one current player session and removes legacy per-room keys", () => {
+  it("stores the current session while leaving unrelated keys alone", () => {
     window.localStorage.setItem("player_id_OLDROOM", "old-player");
     window.localStorage.setItem("player_token_old-player", "old-token");
 
@@ -31,8 +30,8 @@ describe("playerSession", () => {
       roomId: "room-1",
       roomCode: "ABCD",
     });
-    expect(window.localStorage.getItem("player_id_OLDROOM")).toBeNull();
-    expect(window.localStorage.getItem("player_token_old-player")).toBeNull();
+    expect(window.localStorage.getItem("player_id_OLDROOM")).toBe("old-player");
+    expect(window.localStorage.getItem("player_token_old-player")).toBe("old-token");
   });
 
   it("expires a session after 24 hours", () => {
@@ -41,6 +40,7 @@ describe("playerSession", () => {
       playerToken: "token-1",
       roomId: "room-1",
       roomCode: "ABCD",
+      version: 2,
       touchedAt: Date.now() - (24 * 60 * 60 * 1000) - 1,
     }));
 
@@ -48,19 +48,20 @@ describe("playerSession", () => {
     expect(window.localStorage.getItem(SESSION_KEY)).toBeNull();
   });
 
-  it("upgrades a saved session without a room code when rejoining the same room", () => {
+  it("rejects an obsolete session without a room code", () => {
     window.localStorage.setItem(SESSION_KEY, JSON.stringify({
       playerId: "player-1", playerToken: "token-1", roomId: "room-1", touchedAt: Date.now(),
     }));
 
-    expect(getPlayerSession({ roomId: "room-1", roomCode: "abcd" })).toMatchObject({ roomCode: "ABCD" });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(getPlayerSession({ roomId: "room-1", roomCode: "abcd" })).toBeNull();
     expect(getPlayerSession({ roomId: "room-2" })).toBeNull();
   });
 
   it("rejects a malformed saved token without printing the stored session", () => {
     const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
     window.localStorage.setItem(SESSION_KEY, JSON.stringify({
-      playerId: "player-1", playerToken: ["private"], roomId: "room-1", touchedAt: Date.now(),
+      version: 2, roomCode: "ABCD", playerId: "player-1", playerToken: ["private"], roomId: "room-1", touchedAt: Date.now(),
     }));
 
     expect(getPlayerSession()).toBeNull();
@@ -82,13 +83,11 @@ describe("playerSession", () => {
     expect(JSON.parse(window.localStorage.getItem(SESSION_KEY) || "{}").touchedAt).toBe(200);
   });
 
-  it("removes obsolete GM tokens during new-game cleanup", () => {
-    window.localStorage.setItem("gm_token_old-room", "unused");
+  it("does not reuse a current identity in another room", () => {
+    savePlayerSession({ playerId: "player-1", playerToken: "token-1", roomId: "room-1", roomCode: "ABCD" });
     window.localStorage.setItem("preferred_language", "fr");
-
-    cleanupObsoleteGameStorage();
-
-    expect(window.localStorage.getItem("gm_token_old-room")).toBeNull();
+    expect(getPlayerSession({ roomId: "room-2" })).toBeNull();
+    expect(getPlayerSession({ roomCode: "ZXCV" })).toBeNull();
     expect(window.localStorage.getItem("preferred_language")).toBe("fr");
   });
 });

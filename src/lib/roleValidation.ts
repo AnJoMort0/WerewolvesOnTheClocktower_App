@@ -33,6 +33,23 @@ function countRoles(roleIds: readonly RoleId[]): Map<RoleId, number> {
   return counts;
 }
 
+export function getRoleSeatConflict(roleIds: readonly RoleId[]) {
+  const selected = new Set(roleIds);
+  const groups: RoleId[][] = [
+    ...LINKED_ROLES.flatMap(role => {
+      const prerequisite = ROLES[role].requires;
+      return selected.has(role) && prerequisite ? [[role, prerequisite]] : [];
+    }),
+    ...FAMILY_ROLES.filter(role => selected.has(role)).map(role => Array.from({ length: getRoleMaximumCount(role) }, () => role)),
+  ];
+  const required = ESSENTIAL_ROLES.length + groups.reduce((total, group) => total + group.length, 0);
+  const shortfall = required + getExpectedWerewolfCount(roleIds.length) - roleIds.length;
+  if (shortfall <= 0) return null;
+  let seats = roleIds.length + shortfall;
+  while (seats < required + getExpectedWerewolfCount(seats)) seats += 1;
+  return { shortfall, seats, groups };
+}
+
 export function getDuplicateUniqueRoles(roleIds: readonly RoleId[]): Set<RoleId> {
   return new Set([...countRoles(roleIds)]
     .filter(([roleId, count]) => count > getRoleMaximumCount(roleId))
@@ -129,6 +146,7 @@ function removeExcessCopies(roleIds: readonly RoleId[]): RoleId[] {
 }
 
 export function autoFixRoleSelection(roleIds: readonly RoleId[]): RoleId[] {
+  if (getRoleSeatConflict(roleIds)) return [...roleIds];
   let next = removeExcessCopies(roleIds);
   for (const roleId of ESSENTIAL_ROLES) {
     if (!next.includes(roleId)) replaceRole(next, roleId);

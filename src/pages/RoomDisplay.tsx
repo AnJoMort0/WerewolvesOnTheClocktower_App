@@ -13,7 +13,7 @@ import { LanguageContext, coerceLanguage, getTranslation } from "@/lib/i18n";
 import { getRoomDisplayStorageKey, readRoomDisplaySnapshot, type RoomDisplaySnapshot } from "@/lib/roomDisplay";
 import { normalizeStatusEffectSet } from "@/lib/effects";
 import type { StatusEffect } from "@/lib/effects";
-import type { RoleId } from "@/lib/roles";
+import { isRoleId } from "@/lib/roles";
 import { formatTimerCountdown, parseTimerState } from "@/lib/timerState";
 import { useProjectedRoomTimer } from "@/hooks/useProjectedRoomTimer";
 import { getLanConfig } from "@/lib/lanMode";
@@ -21,6 +21,10 @@ import { buildJoinUrl, getDefaultJoinBaseUrl } from "@/lib/joinUrl";
 
 export default function RoomDisplay() {
   const { roomId = "" } = useParams<{ roomId: string }>();
+  return <RoomDisplaySession key={roomId} roomId={roomId} />;
+}
+
+function RoomDisplaySession({ roomId }: { roomId: string }) {
   const [snapshot, setSnapshot] = useState<RoomDisplaySnapshot | null>(() => readRoomDisplaySnapshot(roomId));
   const [gameLogOpen, setGameLogOpen] = useState(false);
   const [rulebookOpen, setRulebookOpen] = useState(false);
@@ -58,9 +62,11 @@ export default function RoomDisplay() {
   const copy = ui.roomDisplay;
   const actions = ui.actions;
   const permanentlyDead = useMemo(() => new Set(snapshot?.permanentlyDead ?? []), [snapshot?.permanentlyDead]);
+  const liveLog = snapshot?.liveLog;
   const playerEffects = useMemo(() => Object.fromEntries(
-    Object.entries(snapshot?.playerEffects ?? {}).map(([playerId, effects]) => [playerId, normalizeStatusEffectSet(effects)]),
-  ) as Record<string, Set<StatusEffect>>, [snapshot?.playerEffects]);
+    Object.entries(liveLog?.playerEffects ?? {}).map(([playerId, effects]) => [playerId, normalizeStatusEffectSet(effects)]),
+  ) as Record<string, Set<StatusEffect>>, [liveLog]);
+  useEffect(() => { if (!liveLog) setGameLogOpen(false); }, [liveLog]);
   const totalSlots = Math.max(snapshot?.players.filter((player) => player.seat_position !== null).length ?? 0, 1);
   const visibleTimer = useProjectedRoomTimer(parseTimerState(snapshot?.timerState),
     snapshot ? { phase: snapshot.phase, number: snapshot.phaseNumber } : null);
@@ -89,9 +95,9 @@ export default function RoomDisplay() {
         <div className="relative z-10 flex min-h-24 shrink-0 flex-wrap items-center justify-end gap-3 px-3 py-2 sm:px-5">
           <div className="flex flex-wrap items-center justify-end gap-3">
             <div className="flex items-center gap-1 rounded-md border border-border bg-card/40 p-1">
-              <Button type="button" size="icon" variant="secondary" onClick={() => setGameLogOpen(true)} title={copy.log} aria-label={copy.log}>
+              {liveLog && <Button type="button" size="icon" variant="secondary" onClick={() => setGameLogOpen(true)} title={copy.log} aria-label={copy.log}>
                 <ScrollText className="h-4 w-4" />
-              </Button>
+              </Button>}
               <SkinPackSelectButton language={language} />
               <Button type="button" size="icon" variant="secondary" onClick={() => setRulebookOpen(true)} title={copy.rulebook} aria-label={copy.rulebook}>
                 <BookOpen className="h-4 w-4" />
@@ -134,12 +140,10 @@ export default function RoomDisplay() {
               players={snapshot.players}
               totalSlots={totalSlots}
               onDropPlayer={() => undefined}
-              playerStatuses={snapshot.playerStatuses}
               permanentlyDead={permanentlyDead}
-              playerEffects={playerEffects}
               publicRoleAssignments={Object.fromEntries(snapshot.players.flatMap((player) => (
-                player.is_traveller && player.traveller_role
-                  ? [[player.id, player.traveller_role as RoleId]]
+                player.is_traveller && isRoleId(player.traveller_role)
+                  ? [[player.id, player.traveller_role]]
                   : []
               )))}
               hideSensitiveInfo
@@ -147,21 +151,21 @@ export default function RoomDisplay() {
           </section>
         </main>
 
-        <GameLogModal
+        {liveLog && <GameLogModal
           open={gameLogOpen}
           onOpenChange={setGameLogOpen}
           language={language}
-          events={snapshot.gameLogEvents}
-          players={snapshot.players}
-          roleAssignments={snapshot.roleAssignments}
-          playerStatuses={snapshot.playerStatuses}
+          events={liveLog.events}
+          players={liveLog.players}
+          roleAssignments={liveLog.roleAssignments}
+          playerStatuses={liveLog.playerStatuses}
           permanentlyDead={permanentlyDead}
           playerEffects={playerEffects}
-          poisonedPlayerId={snapshot.poisonedPlayerId}
-          poisonedPlayerIds={new Set(snapshot.poisonedPlayerIds ?? (snapshot.poisonedPlayerId ? [snapshot.poisonedPlayerId] : []))}
-          illusionPlayerId={snapshot.illusionPlayerId}
-          illusionPlayerIds={new Set(snapshot.illusionPlayerIds ?? (snapshot.illusionPlayerId ? [snapshot.illusionPlayerId] : []))}
-        />
+          poisonedPlayerId={liveLog.poisonedPlayerId}
+          poisonedPlayerIds={new Set(liveLog.poisonedPlayerIds)}
+          illusionPlayerId={liveLog.illusionPlayerId}
+          illusionPlayerIds={new Set(liveLog.illusionPlayerIds)}
+        />}
         <RulebookModal open={rulebookOpen} onOpenChange={setRulebookOpen} language={language} beginnerMode={snapshot.beginnerMode ?? false} />
         <GameOverModal
           open={!!snapshot.gameOver && snapshot.gameOver.id !== dismissedGameOverId}

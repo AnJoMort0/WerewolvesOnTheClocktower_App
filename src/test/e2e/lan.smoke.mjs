@@ -6,7 +6,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { request } from "node:http";
-import { closeBrowser, deliverFixtureRoles, openBrowser, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
+import { closeBrowser, deliverFixtureRoles, openBrowser, readLanCheckpoint, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
 import { createLanServer } from "../../../server/lan/server.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -15,8 +15,9 @@ if (!existsSync(resolve(root, ".build/app/index.html"))) throw new Error("Run np
 const temporary = mkdtempSync(resolve(tmpdir(), "wotct-lan-browser-"));
 let lan, browser, cdp, base;
 const errors = [], externalRequests = [];
-let blockRosterWrite = false;
+let blockedRosterWrites = 0;
 let rosterWrites = 0;
+let blockedApprovalWrites = 0;
 
 async function query(body) {
   // Seeding uses a fresh socket; Node fetch otherwise reuses a dead pooled socket across restart.
@@ -41,12 +42,19 @@ try {
   ({ browser, cdp } = await openBrowser(browserPath, temporary, { base, errors, externalRequests,
     interceptRequest: (message, client) => {
       const { request: posted, requestId } = message.params;
-      if (!posted.url.endsWith("/api/lan/query") || posted.method !== "POST") return false;
-      const query = JSON.parse(posted.postData || "{}");
-      if (query.table !== "players" || query.operation !== "update" || !query.filters?.some(filter => filter[2] === "in")) return false;
-      rosterWrites++;
-      if (!blockRosterWrite) return false;
-      blockRosterWrite = false;
+      if (!posted.url.endsWith("/api/lan/rpc") || posted.method !== "POST") return false;
+      const body = JSON.parse(posted.postData || "{}");
+      const command = body.args?.p_command;
+      if (body.name !== "commit_gm_checkpoint") return false;
+      if (command?.decision?.requestId === "browser-approval") {
+        if (!blockedApprovalWrites) return false;
+        blockedApprovalWrites -= 1;
+      } else {
+        if (command?.phase?.number !== 2 || !command.players?.some(player => player.is_alive === false)) return false;
+        rosterWrites++;
+        if (!blockedRosterWrites) return false;
+        blockedRosterWrites -= 1;
+      }
       void client.call("Fetch.failRequest", { requestId, errorReason: "Aborted" }, message.sessionId)
         .catch(error => errors.push(error.message));
       return true;
@@ -60,11 +68,11 @@ try {
   await cdp.wait(gm, "location.pathname.startsWith('/gm/') && document.body.innerText.includes('players in the room')");
   await cdp.wait(gm, "!!document.querySelector('#beginner-toggle')");
   const roomId = await cdp.evaluate(gm, "location.pathname.split('/').pop()");
-  await cdp.wait(gm, `!!localStorage.getItem('wotct_gm_snapshot_${roomId}')`);
+  const readCheckpoint = readLanCheckpoint(roomId);
   await cdp.evaluate(gm, "document.querySelector('#beginner-toggle').click()");
   const game = await query({ table: "rooms", filters: [["id", roomId]], cardinality: "single" });
   await cdp.wait(gm, "document.querySelector('#beginner-toggle')?.getAttribute('aria-checked') === 'true'");
-  await cdp.wait(gm, `JSON.parse(localStorage.getItem('wotct_gm_snapshot_${roomId}') || '{}').beginnerMode === true`);
+  await cdp.wait(gm, `(${readCheckpoint}).then(saved => saved?.checkpoint?.state?.beginnerMode === true)`);
   console.log("Created LAN room through the home screen.");
 
   const phones = [];
@@ -85,7 +93,8 @@ try {
   for (const [seat, player] of roster.entries()) await query({ table: "players", operation: "update", filters: [["id", player.id]], values: { seat_position: seat } });
   await cdp.click(gm, "Confirm & Assign Roles");
   await cdp.wait(gm, "document.body.innerText.includes('Send Roles to Players')");
-  const beginnerRoles = await cdp.evaluate(gm, `Object.values(JSON.parse(localStorage.getItem('wotct_gm_snapshot_${roomId}')).roleAssignments)`);
+  await cdp.wait(gm, `(${readCheckpoint}).then(saved => saved?.checkpoint?.state?.rolesAssigned === true)`);
+  const beginnerRoles = await cdp.evaluate(gm, `(${readCheckpoint}).then(saved => Object.values(saved.checkpoint.state.roleAssignments))`);
   assert.ok(beginnerRoles.every(role => ["e01", "e02", "e03", "e04", "v01", "v02", "v03", "v06", "v07", "v08", "v10", "v11", "v13", "v14", "v17", "v18", "m01", "m02", "m04", "s01", "s02", "f01", "f02", "l01", "l02", "l04", "l05", "l06"].includes(role)));
   assert.equal((await query({ table: "rooms", filters: [["id", roomId]], cardinality: "single" })).phase_state.beginnerMode, true);
   // Use a deterministic lot for the role-specific smoke test after exercising random assignment.
@@ -94,6 +103,24 @@ try {
   await deliverFixtureRoles(cdp, gm, roomId, assignments);
   await cdp.wait(phones[0], "document.body.innerText.includes('Monkey Tamer')");
   await cdp.wait(phones[1], "document.body.innerText.includes('Werewolf')");
+  const display = await cdp.page(`${base}/display/${roomId}`, gm);
+  await cdp.wait(display, `document.body.innerText.includes(${JSON.stringify(game.code)})`);
+  assert.equal(await cdp.evaluate(display, `document.querySelector('[aria-label="Game log"]') === null
+    && !document.body.innerText.includes('Monkey Tamer')`), true);
+  await cdp.evaluate(gm, `window.confirm = message => {
+    window.testLogConfirmation = message;
+    return true;
+  }; document.querySelector('[aria-label="Show live log on room display"]').click()`);
+  await cdp.wait(display, `!!document.querySelector('[aria-label="Game log"]')`);
+  assert.ok(await cdp.evaluate(gm, "window.testLogConfirmation"));
+  await cdp.evaluate(display, `document.querySelector('[aria-label="Game log"]').click()`);
+  await cdp.wait(display, `!!document.querySelector('[role="dialog"]')`);
+  await cdp.evaluate(gm, `document.querySelector('[aria-label="Hide live log on room display"]').click()`);
+  await cdp.wait(display, `!document.querySelector('[role="dialog"], [aria-label="Game log"]')`);
+  await cdp.call("Page.navigate", { url: `${base}/display/other-room` }, display);
+  await cdp.wait(display, `!document.body.innerText.includes(${JSON.stringify(game.code)})
+    && !document.querySelector('[aria-label="Game log"]')`);
+  console.log("Shared display kept roles hidden, disclosed and withdrew the live log, and isolated rooms.");
   roster = await query({ table: "players", filters: [["room_id", roomId]] });
   assert.ok(roster.filter(player => ["Monkey", "Wolf"].includes(player.name)).every(player => player.is_ready));
   await cdp.evaluate(phones[0], "document.querySelector('button[aria-label=Rulebook]').click()");
@@ -192,7 +219,7 @@ try {
 
   await delay(2500);
   const snapshots = await fetch(`${base}/api/lan/snapshots`).then(response => response.json());
-  assert.ok(snapshots[`wotct_gm_snapshot_${roomId}`]);
+  assert.ok((await cdp.evaluate(gm, readCheckpoint)).checkpoint);
   assert.ok(snapshots[`wotct_phone_${roomId}`]);
   await cdp.call("Page.reload", {}, phones[0]);
   await cdp.wait(phones[0], "!!document.querySelector('[data-testid=monkey-revealed-card]')");
@@ -271,9 +298,9 @@ try {
     source.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer }));
     target.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer }));
   })()`);
-  await cdp.wait(gm, `JSON.parse(localStorage.getItem('wotct_gm_snapshot_${roomId}')).gameLogEvents.some(event =>
+  await cdp.wait(gm, `(${readCheckpoint}).then(saved => saved?.checkpoint?.state?.gameLogEvents.some(event =>
     event.action === 'kill' && event.source === 't07' && event.actor?.id === ${JSON.stringify(traveller.id)}
-    && event.target?.id === ${JSON.stringify(cub.id)})`);
+    && event.target?.id === ${JSON.stringify(cub.id)}))`);
   await cdp.click(gm, "Start Tribunal");
   await cdp.wait(phones[0], "document.body.innerText.includes('Tribunal')");
   updated = await query({ table: "rooms", filters: [["id", roomId]], cardinality: "single" });
@@ -307,10 +334,10 @@ try {
   })()`);
   await cdp.click(gm, "Execute");
   const monkeyId = roster.find(player => player.name === "Monkey").id;
-  const redX = `JSON.parse(localStorage.getItem('wotct_gm_snapshot_${roomId}') || '{}').playerStatuses?.[${JSON.stringify(monkeyId)}] === 'dead-this-night'`;
+  const redX = `(${readCheckpoint}).then(saved => saved?.checkpoint?.state?.playerStatuses?.[${JSON.stringify(monkeyId)}] === 'dead-this-night')`;
   await cdp.wait(gm, redX);
   const writesBefore = rosterWrites;
-  blockRosterWrite = true;
+  blockedRosterWrites = 2;
   await cdp.click(gm, "Next Night");
   await cdp.wait(gm, "document.body.innerText.includes('The room could not be updated.')");
   assert.ok(await cdp.evaluate(gm, redX), "The uncommitted transition replaced the GM's red X");
@@ -321,7 +348,7 @@ try {
     next.click();
   })()`);
   await cdp.wait(phones[0], "document.body.innerText.includes('Night 2')");
-  assert.equal(rosterWrites - writesBefore, 2, "Expected one failed roster write and one retry despite a duplicate click");
+  assert.equal(rosterWrites - writesBefore, 3, "Expected two failed attempts with one command id and one successful retry click");
   const deathDeadline = Date.now() + 5000;
   let deadMonkey;
   do {
@@ -336,12 +363,34 @@ try {
   await cdp.wait(gm, "document.body.innerText.includes('Night 2')");
   await cdp.wait(gm, "document.querySelectorAll('[data-phone-mode=werewolf-hunt]').length === 2");
   console.log("Voting threshold, Tribunal execution, permanent death and refreshed Night 2 state worked offline.");
+  await cdp.click(gm, "End Night 2");
+  await cdp.wait(phones[1], "document.body.innerText.includes('Day 2')");
+  const assassinId = roster[6].id;
+  const targetId = roster[4].id;
+  const approval = await fetch(`${base}/api/lan/rpc`, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "submit_room_player_action", args: { p_room_id: roomId, p_request: {
+      id: "browser-approval", kind: "v10-assassinate", actorPlayerId: assassinId, targetPlayerId: targetId,
+    } } }),
+  }).then(response => response.json());
+  assert.equal(approval.error, null);
+  blockedApprovalWrites = 2;
+  await cdp.click(gm, "Accept");
+  await cdp.wait(gm, "document.body.innerText.includes('The room could not be updated.')");
+  assert.equal(blockedApprovalWrites, 0);
+  const failedApproval = await query({ table: "rooms", filters: [["id", roomId]], cardinality: "single" });
+  assert.equal(failedApproval.player_action_state.requests[0].id, "browser-approval");
+  assert.equal(failedApproval.player_action_state.powerUses.v10?.[assassinId] ?? 0, 0);
+  await cdp.click(gm, "Accept");
+  const approved = `(${readCheckpoint}).then(saved => saved?.playerActionState?.powerUses?.v10?.[${JSON.stringify(assassinId)}] === 1
+    && saved.checkpoint.state.playerStatuses[${JSON.stringify(targetId)}] === 'dead-this-night')`;
+  await cdp.wait(gm, approved);
+  console.log("Interrupted approval preserved the request and charge. Retrying saved the charge and effect together.");
   await cdp.evaluate(gm, "document.querySelector('button[aria-label=\"End Game Manually\"]').click()");
   await cdp.click(gm, "Village Victory");
   await cdp.click(gm, "Yes, end it");
   await cdp.wait(phones[0], "document.body.innerText.includes('Victory!')");
   await cdp.wait(phones[1], "document.body.innerText.includes('Defeat')");
-  // The outcome broadcast and room write use separate requests; wait for both.
+  // Both phones have presented their outcomes. Check the durable result separately.
   let finishedRoom;
   const savedDeadline = Date.now() + 5000;
   do {
@@ -350,6 +399,7 @@ try {
     await delay(100);
   } while (Date.now() < savedDeadline);
   assert.equal(finishedRoom.status, "finished");
+  assert.equal((await cdp.evaluate(gm, readCheckpoint)).checkpoint.state.gameLogEvents.at(-1).action, "game_over");
   console.log("Phase changes, running timers, saved game over and player-specific outcomes worked offline.");
   assert.deepEqual(errors, [], `Browser exceptions: ${errors.join("\n")}`);
   assert.deepEqual(externalRequests, [], `External requests attempted: ${externalRequests.join("\n")}`);

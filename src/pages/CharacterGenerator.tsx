@@ -11,7 +11,7 @@ import { LanguageContext, coerceLanguage, format, getRoleLabel, getToast, getTra
 import { copyText } from "@/lib/clipboard";
 import { RULEBOOK_NIGHT_SCRIPT, type RulebookNightPhase } from "@/lib/rulebookContent";
 import { assignRoles, type RoleId } from "@/lib/roles";
-import { autoFixRoleSelection, validateRoleSelection } from "@/lib/roleValidation";
+import { autoFixRoleSelection, getRoleSeatConflict, validateRoleSelection } from "@/lib/roleValidation";
 import { getActiveSeasonalRoleIds, resolveRoleImage, type SkinPackId } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
 import { placeColossusLines } from "@/lib/colossus";
@@ -92,6 +92,7 @@ export default function CharacterGeneratorPage() {
 
   const payloads = useMemo(() => roleIds.map((roleId) => richPayload(roleId, language, skinPackId, beginnerMode)), [roleIds, language, skinPackId, beginnerMode]);
   const warnings = useMemo(() => roleIds.length > 0 ? validateRoleSelection(roleIds, language) : [], [roleIds, language]);
+  const seatConflict = roleIds.length > 0 ? getRoleSeatConflict(roleIds) : null;
   const activeRoles = useMemo(() => new Set(roleIds), [roleIds]);
   const scriptLines = useMemo(() => {
     const lines = RULEBOOK_NIGHT_SCRIPT[phase].filter((line) => {
@@ -282,6 +283,24 @@ export default function CharacterGeneratorPage() {
                   {text.autoFix}
                 </Button>
               </div>
+              {seatConflict && (
+                <div className="mt-3 space-y-2">
+                  <p className="text-sm">{format(text.seatConflict, { seats: seatConflict.seats, missing: seatConflict.shortfall })}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {seatConflict.groups.map(group => {
+                      const labels = [...new Set(group)].map(role => getRoleLabel(role, language)).join(" + ");
+                      return <Button key={group[0]} type="button" size="sm" variant="outline" onClick={() => {
+                        setRoleIds(current => autoFixRoleSelection(current.map(role => group.includes(role) ? "l01" : role)));
+                      }}>{format(text.removeGroup, { group: labels })}</Button>;
+                    })}
+                    <Button type="button" size="sm" variant="secondary" onClick={() => {
+                      setPlayerCount(String(seatConflict.seats));
+                      setRoleIds(current => autoFixRoleSelection([...current,
+                        ...Array.from({ length: seatConflict.seats - current.length }, (): RoleId => "l01")]));
+                    }}>{format(text.addSeats, { seats: seatConflict.seats })}</Button>
+                  </div>
+                </div>
+              )}
             </section>
           )}
 

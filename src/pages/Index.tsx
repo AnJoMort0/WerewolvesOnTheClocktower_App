@@ -10,7 +10,6 @@ import { SkinPackSelectButton } from "@/components/game/SkinPackSelector";
 import villagerIcon from "@/assets/display/icons/villager.webp";
 import { SUPPORTED_LANGUAGES, coerceLanguage, getToast, getTranslation, t, type Language } from "@/lib/i18n";
 import { toast } from "sonner";
-import { cleanupObsoleteGameStorage } from "@/lib/playerSession";
 import { usePwaInstallPrompt } from "@/lib/pwaInstall";
 import { getLanConfig, lanText, unlockLanHost, prepareLanStorage } from "@/lib/lanMode";
 import { RoomQrScannerModal } from "@/components/RoomQrScannerModal";
@@ -47,7 +46,6 @@ const Index = () => {
 
   const createRoom = async () => {
     if (loading) return;
-    cleanupObsoleteGameStorage();
     setLoading(true);
     localStorage.setItem("preferred_language", language);
 
@@ -85,6 +83,20 @@ const Index = () => {
   const joinRoom = () => {
     if (joinCode.trim().length >= 4) {
       navigate(`/join/${joinCode.trim().toUpperCase()}`);
+    }
+  };
+  const recoverGM = async () => {
+    if (loading || (lan && !lanHost) || joinCode.trim().length < 4) return;
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.from("rooms").select("id").eq("code", joinCode.trim().toUpperCase()).maybeSingle();
+      if (error) throw error;
+      if (data) navigate(`/gm/${data.id}`);
+      else toast.error(t("roomNotFound", language));
+    } catch {
+      toast.error(t("roomLoadError", language));
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -235,6 +247,10 @@ const Index = () => {
               <QrCode className="h-5 w-5" />
             </Button>
           </form>
+          {(!lan || lanHost) && <Button type="button" variant="ghost" className="w-full -mt-2"
+            disabled={loading || joinCode.trim().length < 4} onClick={() => void recoverGM()}>
+            {getTranslation(language).ui.gmRoom.recoverGM}
+          </Button>}
         </motion.div>
       </motion.div>
       <RoomQrScannerModal open={qrScannerOpen} language={language} onClose={() => setQrScannerOpen(false)}
