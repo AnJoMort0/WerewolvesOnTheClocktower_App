@@ -1,4 +1,5 @@
 import { RoleSelector } from "@/components/game/RoleSelector";
+import { isSoloObjective } from "@/lib/alignment";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -726,7 +727,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
         indicators.push({ id: effect, image: werewolfIcon, label: t("objectiveWerewolf", language) });
       }
     }
-    if ((isMimeCopying || isBoneCollectorCopying) && indicators.length === 0) {
+    if ((isMimeCopying || isBoneCollectorCopying) && indicators.length === 0 && !isSoloObjective(objectiveRoleId)) {
       indicators.push({ id: "copier-villager", image: villagerIcon, label: t("objectiveVillage", language) });
     }
     if (objectiveRoleId && indicators.length === 0) {

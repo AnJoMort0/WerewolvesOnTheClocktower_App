@@ -4,9 +4,24 @@ import { PlayerCircle } from "@/components/game/PlayerCircle";
 import { EMPTY_ACTOR_POWER_STATE } from "@/lib/actor";
 import { getEffectLabel, getRoleLabel } from "@/lib/i18n";
 import { ROLES } from "@/lib/roles";
-import { resolveRoleImage } from "@/lib/skinPacks";
+import { resolveRoleImage, SKIN_PACK_ORDER } from "@/lib/skinPacks";
 
 describe("PlayerCircle drag and power controls", () => {
+  it.each(SKIN_PACK_ORDER)("keeps poison separate from affiliation and private in the %s skin", (skinPackId) => {
+    const props = { isGM: true, isPlaying: true, totalSlots: 1, onDropPlayer: vi.fn(),
+      players: [{ id: "bear", name: "Bear", seat_position: 0, character: "v02", is_alive: true }],
+      roleAssignments: { bear: "v02" as const }, skinPackId };
+    const { getByAltText, rerender, container } = render(<PlayerCircle {...props} />);
+    const card = () => getByAltText(getRoleLabel("v02", "pt")).parentElement;
+    expect(card()).toHaveClass("border-green-500/80");
+    expect(card()).not.toHaveClass("outline-dashed");
+    rerender(<PlayerCircle {...props} poisonedPlayerIds={new Set(["bear"])} />);
+    expect(card()).toHaveClass("border-green-500/80", "outline-dashed", "outline-2", "outline-offset-2");
+    rerender(<PlayerCircle {...props} objectiveRoleAssignments={{ bear: "e02" }} poisonedPlayerIds={new Set(["bear"])} />);
+    expect(card()).toHaveClass("border-rose-500/90", "outline-dashed");
+    rerender(<PlayerCircle {...props} poisonedPlayerIds={new Set(["bear"])} hideSensitiveInfo />);
+    expect(container.querySelector(".outline-dashed")).toBeNull();
+  });
   it("shows two public Bureaucrat uses only on the GM circle", () => {
     const onBureaucratUseToggle = vi.fn();
     const props = { isGM: true, isPlaying: true, totalSlots: 1, onDropPlayer: vi.fn(),

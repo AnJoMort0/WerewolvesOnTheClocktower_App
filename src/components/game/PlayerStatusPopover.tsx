@@ -9,6 +9,9 @@ import illusionIcon from "@/assets/display/icons/illusion.webp";
 import ghostResurrectIcon from "@/assets/display/icons/ghost_resurrect.webp";
 import ghostExecutedIcon from "@/assets/display/icons/ghost_executed.webp";
 import ghostExiledIcon from "@/assets/display/icons/ghost_exiled.webp";
+import soloIcon from "@/assets/display/icons/solo.webp";
+import { isSoloObjective, type AlignmentObjective } from "@/lib/alignment";
+import type { RoleId } from "@/lib/roles";
 
 interface PlayerStatusPopoverProps {
   children: React.ReactNode;
@@ -34,6 +37,9 @@ interface PlayerStatusPopoverProps {
   /** When true, hide the poison option (Evil Witch is perma-dead) */
   poisonDisabled?: boolean;
   onStopCopying?: () => void;
+  alignmentOptions?: readonly AlignmentObjective[];
+  alignmentOverride?: RoleId;
+  onSetAlignment?: (objective: AlignmentObjective | null) => void;
 }
 
 export const PlayerStatusPopover = ({
@@ -59,6 +65,9 @@ export const PlayerStatusPopover = ({
   availableEffects = [],
   poisonDisabled = false,
   onStopCopying,
+  alignmentOptions = [],
+  alignmentOverride,
+  onSetAlignment,
 }: PlayerStatusPopoverProps) => {
   const t = useT();
   const lang = useLanguage();
@@ -104,6 +113,10 @@ export const PlayerStatusPopover = ({
       onClick: () => onToggleEffect?.(effect),
       className: "text-blue-400 hover:text-blue-300",
     });
+  }
+  if (isSoloObjective(alignmentOverride) && onSetAlignment) {
+    removers.push({ key: "alignment", icon: soloIcon, label: t("removeAlignmentChange"),
+      onClick: () => onSetAlignment(null), className: "text-blue-400 hover:text-blue-300" });
   }
 
   const showAliveActions = !isPermanentlyDead && status !== "dead-this-night";
@@ -181,6 +194,16 @@ export const PlayerStatusPopover = ({
         )}
 
         {/* Available effects to add */}
+        {alignmentOptions.map(objective => (
+          <Button key={`alignment-${objective}`} size="sm" variant="ghost"
+            className="justify-start gap-2 text-muted-foreground hover:text-blue-300"
+            aria-pressed={alignmentOverride === objective}
+            onClick={() => onSetAlignment?.(objective)}>
+            <img src={objective === "e02" ? STATUS_EFFECT_ICONS.evil_being
+              : objective === "v01" ? STATUS_EFFECT_ICONS.villager_aligned : soloIcon} alt="" className="h-4 w-4" />
+            {objective === "e02" ? t("turnEvil") : objective === "v01" ? t("turnVillager") : `${t("turnSolo")} - ${objective}`}
+          </Button>
+        ))}
         {availableEffects
           .filter((eff) => !activeEffects.has(eff))
           .map((effect) => (

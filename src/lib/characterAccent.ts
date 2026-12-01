@@ -1,5 +1,6 @@
 import { EVIL_ROLES, WEREWOLF_ROLES, type RoleId } from "@/lib/roles";
 import type { StatusEffect } from "@/lib/effects";
+import { isSoloObjective } from "@/lib/alignment";
 
 export type CharacterAffiliation = "villager" | "evil" | "independent" | "unknown";
 
@@ -16,7 +17,9 @@ export function getCharacterAffiliation(
   objectiveRoleId: RoleId | null | undefined,
   effects: ReadonlySet<StatusEffect>,
   nightNumber: number,
+  alignmentOverride?: RoleId,
 ): CharacterAffiliation {
+  if (isSoloObjective(alignmentOverride)) return "independent";
   if (effects.has("villager_aligned")) return "villager";
   if (!baseRoleId) return "unknown";
   const objective = objectiveRoleId ?? baseRoleId;

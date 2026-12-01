@@ -5,6 +5,7 @@ import type { GMGameState } from "@/lib/gmGameState";
 import { encodePlayerCharacterMetadata, OBJECTIVE_EFFECT_IDS, type ObjectiveEffectId } from "@/lib/playerCharacter";
 import { isProphecyRetentionActive } from "@/lib/prophecy";
 import { EVIL_ROLES, isWerewolfRole, type RoleId } from "@/lib/roles";
+import { isSoloObjective, projectAlignmentEffects } from "@/lib/alignment";
 
 type Player = {
   id: string;
@@ -12,8 +13,6 @@ type Player = {
   is_traveller: boolean;
   traveller_alignment: "villager" | "evil" | null;
 };
-
-const SOLO_OBJECTIVES: readonly RoleId[] = ["s01", "s02", "as01b"];
 
 /** Compute the phone projection from the same state being committed. */
 export function projectGMCharacters(game: GMGameState, roster: readonly Player[]): Record<string, string> {
@@ -40,7 +39,7 @@ export function projectGMCharacters(game: GMGameState, roster: readonly Player[]
   if (actorId && actorCopiedRole === "a01") objectiveSources[actorId] = "a01";
   if (mimeId) objectiveSources[mimeId] = "a03";
   if (boneCollectorId) objectiveSources[boneCollectorId] = "t05";
-  const objectives = { ...getDogWolfObjectiveRoleAssignments(objectiveSources, dogWolfStates), ...alignmentOverrides };
+  const objectives = { ...getDogWolfObjectiveRoleAssignments({ ...objectiveSources, ...alignmentOverrides }, dogWolfStates), ...alignmentOverrides };
   const knownWolves = roster.filter(player => player.seat_position !== null &&
     ((abilities[player.id] && isWerewolfRole(abilities[player.id])) || playerEffects[player.id]?.has("werewolf_turned")))
     .map(player => player.id);
@@ -51,6 +50,7 @@ export function projectGMCharacters(game: GMGameState, roster: readonly Player[]
     const travellerIsEvil = !!(player?.is_traveller && player.traveller_alignment === "evil");
     const dog = dogWolfStates[id];
     const ownerId = dog?.ownerPlayerId;
+    const alignmentOverride = alignmentOverrides[id] ?? (ownerId && !dog?.objectiveRoleOverride ? alignmentOverrides[ownerId] : undefined);
     const dogPower = abilities[id] && abilities[id] !== "a02" ? abilities[id] : null;
     const ownerRole = ownerId ? dogPower ?? effective[ownerId] : dog && dogPower;
     const objective = objectives[id] ?? null;
@@ -66,8 +66,8 @@ export function projectGMCharacters(game: GMGameState, roster: readonly Player[]
       advancedEnabled,
       ownerRole: (id === mimeId ? mimeCornerRole : null) ?? ownerRole ?? null,
       ownerPlayerId: ownerId,
-      objectiveRole: alignmentOverrides[id] || ownerId || (objective && SOLO_OBJECTIVES.includes(objective)) ? objective : null,
-      objectiveEffects: [...effects],
+      objectiveRole: alignmentOverrides[id] || ownerId || isSoloObjective(objective) ? objective : null,
+      objectiveEffects: [...projectAlignmentEffects(effects, alignmentOverride)].filter((effect): effect is ObjectiveEffectId => OBJECTIVE_EFFECT_IDS.some(id => id === effect)),
       knownWerewolfPlayerIds: alignmentOverrides[id] === "e02" || (!alignmentOverrides[id] && travellerIsEvil) ? knownWolves : undefined,
       mimeCopiedRole: id === mimeId ? mimeCopiedRole : null,
       boneCollectorCopiedRole: id === boneCollectorId ? boneCollectorCopiedRole : null,

@@ -10,6 +10,12 @@ const player = (
 ): VictoryPlayer => ({ id, role, alive, effects });
 
 describe("detectAutomaticVictory", () => {
+  it.each(["s01", "s02", "as01b"] as const)("keeps an explicit %s objective out of faction victories despite retained Werewolf powers", role => {
+    const converted = { ...player("converted", role, true, ["werewolf_turned"]), soloObjectiveOverride: true };
+    expect(playerWinsVictoryGroup(converted, "werewolves")).toBe(false);
+    expect(playerWinsVictoryGroup(converted, "village")).toBe(false);
+    expect(playerWinsVictoryGroup(converted, role === "s01" ? "lovers" : role === "s02" ? "whiteWolf" : "secretLover")).toBe(true);
+  });
   it("uses the same normalized effects for all victory checks in one evaluation", () => {
     const lover: VictoryPlayer = { ...player("lover", "v01"), effects: ["namorado"].values() };
     expect(playerWinsVictoryGroup(lover, "village")).toBe(false);

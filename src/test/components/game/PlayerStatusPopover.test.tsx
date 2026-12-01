@@ -2,8 +2,29 @@ import { useState } from "react";
 import { fireEvent, render, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { PlayerStatusPopover } from "@/components/game/PlayerStatusPopover";
+import { LanguageContext, t } from "@/lib/i18n";
 
 describe("PlayerStatusPopover", () => {
+  it.each(["en", "pt", "fr"] as const)("offers translated alignment actions and Solo reset in %s", async language => {
+    const onSetAlignment = vi.fn();
+    const { getByRole, queryByRole } = render(<LanguageContext.Provider value={language}>
+      <PlayerStatusPopover status="alive" open onSetPoisoned={vi.fn()} onSetDead={vi.fn()} onSetAlive={vi.fn()}
+        alignmentOptions={["e02", "v01", "s01"]} alignmentOverride="s01" onSetAlignment={onSetAlignment}>
+        <button type="button">Player</button>
+      </PlayerStatusPopover>
+    </LanguageContext.Provider>);
+    fireEvent.click(await waitFor(() => getByRole("button", { name: t("turnEvil", language) })));
+    expect(onSetAlignment).toHaveBeenLastCalledWith("e02");
+    fireEvent.click(getByRole("button", { name: t("turnVillager", language) }));
+    expect(onSetAlignment).toHaveBeenLastCalledWith("v01");
+    const solo = getByRole("button", { name: `${t("turnSolo", language)} - s01` });
+    expect(solo).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(solo);
+    expect(onSetAlignment).toHaveBeenLastCalledWith("s01");
+    expect(queryByRole("button", { name: `${t("turnSolo", language)} - s02` })).toBeNull();
+    fireEvent.click(getByRole("button", { name: t("removeAlignmentChange", language) }));
+    expect(onSetAlignment).toHaveBeenLastCalledWith(null);
+  });
   it("does not preselect the first status action when opened", async () => {
     const Harness = () => {
       const [open, setOpen] = useState(false);

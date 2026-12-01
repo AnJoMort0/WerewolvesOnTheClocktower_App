@@ -481,6 +481,10 @@ export interface UIStrings {
   disconnected: string;
   addPlayerPlaceholder: string;
   actionPoison: string;
+  turnEvil: string;
+  turnVillager: string;
+  turnSolo: string;
+  removeAlignmentChange: string;
   actionKill: string;
   actionExecute: string;
   actionIllusion: string;

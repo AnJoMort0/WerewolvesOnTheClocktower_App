@@ -2,6 +2,7 @@ import { isWerewolfRole, type RoleId } from "@/lib/roles";
 import type { WinKind } from "@/lib/i18n";
 import { normalizeStatusEffectSet, type StatusEffect } from "@/lib/effects";
 import { hasEvilObjective } from "@/lib/gameRules";
+import { isSoloObjective } from "@/lib/alignment";
 
 export type AutomaticWinKind = Exclude<WinKind, "tie">;
 
@@ -10,6 +11,7 @@ export type VictoryPlayer = {
   role: RoleId;
   characterRole?: RoleId;
   soloMustBeLast?: boolean;
+  soloObjectiveOverride?: boolean;
   alive: boolean;
   effects?: Iterable<string>;
 };
@@ -21,7 +23,8 @@ const evaluateEffects = (player: VictoryPlayer): EvaluatedPlayer => ({
   effects: normalizeStatusEffectSet(player.effects),
 });
 
-const isEvil = (player: EvaluatedPlayer) => hasEvilObjective(player.role, player.effects);
+const isEvil = (player: EvaluatedPlayer) => !(player.soloObjectiveOverride && isSoloObjective(player.role))
+  && hasEvilObjective(player.role, player.effects);
 
 const isWerewolf = (player: EvaluatedPlayer) =>
   isWerewolfRole(player.characterRole ?? player.role) || player.effects.has("werewolf_turned");
@@ -109,7 +112,7 @@ export function getVictoryStateSignature(players: VictoryPlayer[], phaseKey: str
       const relevantEffectLabels = relevantEffects
         .filter((effect) => effects.has(effect))
         .join(",");
-      return `${player.id}:${player.role}:${player.alive ? "1" : "0"}:${relevantEffectLabels}`;
+      return `${player.id}:${player.role}:${player.alive ? "1" : "0"}:${relevantEffectLabels}${player.soloObjectiveOverride ? ":solo" : ""}`;
     })
     .join("|");
   return `${phaseKey}|${playerState}`;

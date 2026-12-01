@@ -5,6 +5,7 @@ import { PHONE_MODE, type PhoneMode } from "@/lib/phoneActionModes";
 import { clothingNumbers, wrongClothingNumbers, type ClothingEffect } from "@/lib/washerwoman";
 import { ROLE_DRAG_ACTIONS } from "@/lib/roleActions";
 import { getLivingSeatGroup } from "@/lib/gameRules";
+import { hasSameAlignment } from "@/lib/harlot";
 
 const ROLE_ACTION_PHONE_MODES = {
   [PHONE_MODE.HARLOT_CONVERT]: { roleId: "t08", dragAction: "role-t08", canIgnore: true },
@@ -498,10 +499,10 @@ export function applyPhoneCommand(session: PhoneSession | null, actorId: string,
     const completed = {
       ...next,
       ...(session.mode === PHONE_MODE.HARLOT_CONVERT ? { alignmentChanged:
-        actor?.objectiveRole === "s01" || target?.objectiveRole === "s01"
-          || actor?.objectiveRole === "s02" || target?.objectiveRole === "s02"
-          || actor?.objectiveRole === "as01b" || target?.objectiveRole === "as01b"
-          || actor?.evil !== target?.evil } : {}),
+        actor && target ? !hasSameAlignment(
+          { id: actor.id, objectiveRole: actor.objectiveRole ?? "v01", evil: !!actor.evil },
+          { id: target.id, objectiveRole: target.objectiveRole ?? "v01", evil: !!target.evil },
+        ) : false } : {}),
       pendingTargetPlayerId: targetIds[0],
       pendingTargetPlayerIds: targetIds,
       participantIds: session.mode === PHONE_MODE.MOTHER_OF_WEREWOLVES_CURSE

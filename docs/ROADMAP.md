@@ -18,8 +18,8 @@ This file is intentionally human-owned. Codex can add items, reorganize items, o
 
 ## Fixes
 
-* [ ] When Harlot is in game, add a "Turn Evil"/"Turn Villager"/"Turn Solo" status effect, similar to the Sister's, or flexible characters that have that option, so that it's easier for GM to make manual fixes, etc, this will be applied with the Harlot power
-* [ ] Distinguishing the "good" character overline and the "poisoned" overline is a little hard, they should be two more distinct visual effects
+* [x] When Harlot is in game, add a "Turn Evil"/"Turn Villager"/"Turn Solo" status effect, similar to the Sister's, or flexible characters that have that option, so that it's easier for GM to make manual fixes, etc, this will be applied with the Harlot power — manual controls and power resolution share the existing alignment overrides/effects and checkpoint; Solo options follow characters in play, and healthy Solo Harlots pass on their objective. Verified with regression tests, LAN browser reload/projection checks, and checkpoint SQL against fresh local migrations. Hosted timer smoke remains blocked loading the GM room against the older local backend; physical-device confirmation remains pending.
+* [x] Distinguishing the "good" character overline and the "poisoned" overline is a little hard, they should be two more distinct visual effects — poison now uses a separate dashed outline alongside solid alignment borders; verified with component tests and built LAN browser checks across three skins at 390px and 1280px. Physical-device confirmation remains pending.
 
 ## Balance Changes
 

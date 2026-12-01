@@ -9,7 +9,7 @@ import { resolveRoleImage } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
 import { PlayerStatusPopover } from "./PlayerStatusPopover";
 import type { PlayerStatus, StatusEffect } from "@/lib/effects";
-import { STATUS_EFFECT_ICONS } from "@/lib/effectPresentation";
+import { POISON_STATUS_CLASS, STATUS_EFFECT_ICONS } from "@/lib/effectPresentation";
 import poisonedIcon from "@/assets/display/icons/poisoned.webp";
 import illusionIcon from "@/assets/display/icons/illusion.webp";
 import immunityIcon from "@/assets/display/icons/immunity_full.webp";
@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import type { ActorPowerState } from "@/lib/actor";
 import type { DogWolfStates } from "@/lib/dogWolf";
 import { ROLE_DRAG_ACTIONS as SHARED_ROLE_DRAG_ACTIONS } from "@/lib/roleActions";
+import type { AlignmentObjective } from "@/lib/alignment";
 
 type Player = {
   id: string;
@@ -101,6 +102,9 @@ interface PlayerCircleProps {
   playerEffects?: Record<string, Set<StatusEffect>>;
   availableEffects?: (playerId: string) => StatusEffect[];
   onToggleEffect?: (playerId: string, effect: StatusEffect) => void;
+  alignmentOptions?: readonly AlignmentObjective[];
+  alignmentOverrides?: Record<string, RoleId>;
+  onSetAlignment?: (playerId: string, objective: AlignmentObjective | null) => void;
   onStopCopying?: (playerId: string) => void;
   onExecute?: (playerId: string) => void;
   onExile?: (playerId: string) => void;
@@ -183,6 +187,9 @@ export const PlayerCircle = ({
   playerEffects: _playerEffects = {},
   availableEffects: _availableEffects,
   onToggleEffect: _onToggleEffect,
+  alignmentOptions,
+  alignmentOverrides,
+  onSetAlignment,
   onStopCopying,
   onExecute: _onExecute,
   onExile: _onExile,
@@ -266,7 +273,6 @@ export const PlayerCircle = ({
     if (getDefaultObjectiveEffects(playerId).length > 0) return ""; // handled by glow
     if (effects.has("werewolf_turned")) return ""; // handled by glow
     if (effects.has("evil_being")) return ""; // handled by glow
-    if (poisonedPlayerIds.has(playerId)) return "ring-2 ring-green-500";
     if (illusionPlayerIds.has(playerId)) return "ring-2 ring-purple-500";
     return "";
   };
@@ -277,7 +283,6 @@ export const PlayerCircle = ({
     const effects = _playerEffects[playerId] || new Set<StatusEffect>();
     if (effects.has("burned")) return "border-orange-500";
     if (illusionPlayerIds.has(playerId)) return "border-purple-500";
-    if (poisonedPlayerIds.has(playerId)) return "border-green-500";
     if (status === "dead-this-night") return "border-destructive";
     return getAccent(playerId).border;
   };
@@ -286,8 +291,11 @@ export const PlayerCircle = ({
     if (hideSensitiveInfo) return CHARACTER_ACCENT.unknown;
     const baseRoleId = baseRoleAssignments?.[playerId] ?? roleAssignments?.[playerId];
     const objectiveRoleId = objectiveRoleAssignments?.[playerId] ?? baseRoleId;
+    const dog = dogWolfStates[playerId];
+    const alignmentOverride = alignmentOverrides?.[playerId]
+      ?? (dog?.ownerPlayerId && !dog.objectiveRoleOverride ? alignmentOverrides?.[dog.ownerPlayerId] : undefined);
     return CHARACTER_ACCENT[getCharacterAffiliation(baseRoleId, objectiveRoleId,
-      _playerEffects[playerId] ?? new Set<StatusEffect>(), nightNumber)];
+      _playerEffects[playerId] ?? new Set<StatusEffect>(), nightNumber, alignmentOverride)];
   };
 
   const getGlowStyle = (playerId: string): React.CSSProperties => {
@@ -477,6 +485,12 @@ export const PlayerCircle = ({
             poisonDisabled={isWitchPermaDead}
             activeEffects={effects}
             availableEffects={availableEffectsForPlayer}
+            alignmentOptions={alignmentOptions}
+            alignmentOverride={alignmentOverrides?.[seated.id]}
+            onSetAlignment={onSetAlignment ? objective => {
+              onSetAlignment(seated.id, objective);
+              setOpenPopoverId(null);
+            } : undefined}
             onSetPoisoned={() => {
               onPlayerStatusChange(seated.id, "poisoned");
               setOpenPopoverId(null);
@@ -554,7 +568,7 @@ export const PlayerCircle = ({
                 <span className="relative block">
                   {roleDef && role ? (
                     <span
-                      className={`block h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg border-2 shadow-md ${getBorderClass(seated.id)}`}
+                      className={`block h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg border-2 shadow-md ${getBorderClass(seated.id)} ${isThisPoisoned ? POISON_STATUS_CLASS : ""}`}
                       style={getGlowStyle(seated.id)}
                     >
                       <img
@@ -564,7 +578,7 @@ export const PlayerCircle = ({
                       />
                     </span>
                   ) : (
-                    <span className={`w-12 h-12 rounded-full bg-card border-2 ${getBorderClass(seated.id)} flex items-center justify-center paper-texture flex-shrink-0`}>
+                    <span className={`w-12 h-12 rounded-full bg-card border-2 ${getBorderClass(seated.id)} ${isThisPoisoned ? POISON_STATUS_CLASS : ""} flex items-center justify-center paper-texture flex-shrink-0`}>
                       <span className="font-display text-sm font-bold">
                         {seated.name.charAt(0).toUpperCase()}
                       </span>
