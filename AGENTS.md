@@ -45,7 +45,9 @@ See `docs/development.md` for architecture, commands and deployment, `docs/offli
 
 ## ROADMAP ownership
 
-`docs/ROADMAP.md` is human-owned. Codex may add notes, reorganize existing material or add entries in ordinary implementation sections when asked. **Never remove existing items or playtest notes without direct owner confirmation.** Only the human owner adds entries to `Human Tests to Do`, `Other changes Outside of the Repo`, and `Future Plans`. Do not silently mark unchecked items completed merely because code or automated tests pass; report evidence and leave owner-controlled playtest decisions intact.
+`docs/ROADMAP.md` is human-owned. Codex may add notes, reorganize existing material or add entries in ordinary implementation sections when asked. **Never remove existing items or playtest notes without direct owner confirmation.** Only the human owner adds entries to `Human Tests to Do`, `Other changes Outside of the Repo`, and `Future Plans`.
+
+The owner authorizes ongoing implementation tracking: update ROADMAP in each implementation handoff and tick implementation checkboxes when their full requirements, including subordinate clauses, are implemented and verified. Leave partial or blocked entries unchecked and add a concise progress/pending note with relevant evidence. Code and automated checks do not complete physical playtests or other owner-controlled validation; leave those unchecked until the owner confirms them. When the owner approves a superseding gameplay decision during development, revise affected ROADMAP requirements and their completion state to match it, and keep the gameplay audit and implementation plan consistent. Reopen checked entries if they no longer satisfy the agreed requirement. Do not treat a proposed alternative as an approved decision. Report checkbox and requirement changes in the handoff.
 
 ## Scope, verification and handoff
 

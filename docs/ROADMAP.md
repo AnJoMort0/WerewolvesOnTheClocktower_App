@@ -2,6 +2,8 @@
 
 This file is intentionally human-owned. Codex can add items, reorganize items, or add notes, but only the human owner should remove items after real playtests or direct confirmation. Only human should add things to "Human Tests to Do", "Other changes Outside of the Repo" and "Future Plans".
 
+Codex maintains implementation progress during development: tick an implementation entry only when its full requirement and subordinate clauses are implemented and verified. Leave partial or blocked work unchecked with a concise progress/pending note and evidence. Physical playtests and owner-controlled validation remain unchecked until confirmed by the owner. Revise affected requirements when the owner approves superseding decisions, synchronize the gameplay audit and implementation plan, and reopen completed entries when they no longer meet the agreed requirement. Report these tracking changes at each implementation handoff; proposed alternatives do not change the agreed requirements.
+
 ## Human Tests to Do
 
 * [ ] Touch screen compatibility
@@ -227,7 +229,7 @@ This file is intentionally human-owned. Codex can add items, reorganize items, o
   - The Harlot may need to die to achieve that objective.
   - When inheriting the Lovers' objective, the Harlot supports the relevant couple's victory, similarly to Cupid.
   - The Harlot does not become an additional member of the couple.
-  - Preserve the identity of the specific objective being inherited where multiple Solo objectives or couples exist.
+  - Preserve the identity of the specific objective being inherited where different Solo objectives exist.
 
 - [ ] Verify the poisoned Harlot's behaviour using the same objective representation and alignment-changing mechanisms as the normal Harlot.
 
@@ -245,77 +247,29 @@ This file is intentionally human-owned. Codex can add items, reorganize items, o
 
 ## Additions
 
-### Multiple Cupid Relationships
+### Cupid and the Single Lover Couple
 
-- [ ] Introduce support for multiple independently identifiable Lover couples.
-  - Each couple should have its own relationship identity and originating Cupid power instance.
-  - Use differently coloured heart icons to distinguish couples in the GM interface.
-  - A character belonging to multiple couples should display all relevant hearts.
-  - Do not rely on a single global Lover status to represent every relationship.
+- [ ] Preserve exactly one Lover couple per game.
+  - Every character copying Cupid inherits the existing couple; no copied Cupid creates another pair.
+  - Actor, Dog and Bone Collector use their own independent protective arrow charges for that couple.
+  - Show the couple's members on each applicable Cupid player's device.
+  - Preserve the couple and its objective when a character loses access to copied Cupid power.
 
-- [ ] Allow the Actor to create a new independent couple when copying Cupid.
-  - The Actor should not be limited to supporting the original Cupid's couple.
-  - While the Actor retains Cupid's power, their objective is to support their own couple.
-  - The Actor's couple retains its Solo objective even if the Actor subsequently loses Cupid's power.
-  - The Actor's protective arrows should apply to their own couple.
-  - The Actor should have independent protective arrow charges.
-
-- [ ] Preserve the intended Dog and Cupid interaction.
-  - The Dog should not create an additional couple when supporting Cupid.
-  - The Dog supports its owner's existing couple.
-  - The Dog should have independent protective arrow charges.
-  - The Dog's protective arrows should apply to the owner's couple.
-
-- [ ] Allow a character who is already a Lover to be selected as a Lover by another Cupid power.
-  - Do not exclude existing Lovers from selection, as this could reveal the original couple to the new Cupid.
-  - A character with multiple Lovers can achieve their Lover objective through either eligible relationship.
-  - The objective uses OR rather than AND: the character does not need every Lover to survive.
-  - Only one couple can achieve the Lovers' victory.
-  - Unrelated surviving couples must not jointly achieve a Lovers' victory.
-  - Do not unintentionally reveal existing relationships to characters creating additional couples.
-
-- [ ] Implement the Last Surviving Lover mechanic for overlapping Lover relationships.
-  - A Lover with multiple partners should only suffer a dependent suicide when they lose their last surviving Lover.
-  - Losing one Lover does not cause a character to commit suicide while another of their Lovers remains alive.
-  - For example, if A is in love with both B and C, B's death alone does not cause A to commit suicide while C remains alive.
-  - If both B and C die, A becomes subject to the applicable Lover suicide mechanic.
-  - If A dies, B and C should each be evaluated independently according to whether they have another surviving Lover.
-  - If B and C have no other surviving Lovers, both become subject to the applicable Lover suicide mechanic.
-  - Chained suicides should propagate only where each affected character has lost their last surviving Lover.
-  - Preserve the existing timing of Lover suicides and their interactions with red-X, permanent death, protection and immunity.
-  - Reconcile dependent suicides when a relevant pending death is prevented, saved or reverted.
-  - Do not remove a dependent suicide if its conditions remain satisfied because of another legitimate death.
-  - Ensure that chained relationships resolve consistently without duplicate deaths, repeated log entries or circular resolution problems.
-  - Keep relationship membership independent of whether a particular partner is currently alive.
-
-- [ ] Update the Secret Lover's power to support multiple couples.
-  - The Secret Lover can pursue any Lover from any couple.
-  - Verify identity detection, protection, poisoned behaviour and victory conditions.
-  - Cupid's protective arrows should continue protecting the applicable Lovers' identities according to the rules.
-
-- [ ] Ensure that Cupid and characters supporting a specific couple can survive alongside that couple without preventing its victory.
-  - This includes the Actor while retaining the corresponding Cupid objective.
-  - This includes the Harlot when supporting the relevant Lovers' objective.
-  - Apply the appropriate objective to the Dog when supporting Cupid.
-  - Unrelated characters should still prevent a couple from achieving its victory where required.
-
-- [ ] Implement relationship-specific protection, death interactions and victory evaluation.
-  - Saving a member of one couple should not automatically cancel unrelated deaths belonging to another couple.
-  - Cupid's protective arrows should protect the correct relationship.
-  - Reverting the creation of one relationship should not remove other valid relationships.
-  - Verify interactions when a character belongs to multiple couples.
-  - Apply the agreed Last Surviving Lover mechanic when resolving dependent suicides.
-  - Resolve the outstanding overlapping-relationship protection rules before implementing those specific interactions.
+- [ ] Keep Cupid protection, Lover deaths and Secret Lover replacement consistent for the single couple.
+  - Protective arrows protect both members against all attacks and protect their identities from the Secret Lover.
+  - Applicable immunity can prevent dependent Lover suicide.
+  - Saving or reverting a death cancels only consequences caused exclusively by that death.
+  - Independent legitimate attacks and effects remain.
+  - Reverting a relationship action preserves unrelated legitimate actions.
 
 - [ ] Preserve Lover relationships when a Lover is resurrected.
-  - Resurrect only the selected character.
-  - Do not automatically resurrect their partner.
-  - Do not remove the resurrected character's Lover status.
-  - A resurrected Lover should not immediately die again solely because their partner remains permanently dead.
-  - The resurrected Lover cannot achieve their Lover objective unless an eligible partner is also alive.
-  - The resurrected Lover may attempt to convince the Angel to resurrect their partner.
-  - For overlapping relationships, an eligible surviving Lover from any of their couples may satisfy the applicable relationship requirement.
-  - Preserve the distinction between a new death triggering a dependent suicide and an already-dead Lover remaining dead after their partner's resurrection.
+  - Resurrect only the selected character; retain their Lover status.
+  - An already-dead partner does not immediately retrigger suicide.
+  - The couple cannot win unless both members are alive.
+
+- [ ] Evaluate one effective objective per character, with Solo objectives taking priority over faction objectives and couple objectives before single-survivor objectives.
+  - Cupid and other supporters may, but need not, survive with their own supported objective.
+  - Harlot supports the existing couple or the specific Solo character and partner, without gaining their powers.
 
 ### Contextual GM Status Controls
 
@@ -442,15 +396,15 @@ This file is intentionally human-owned. Codex can add items, reorganize items, o
   - Account for Harlot objective changes.
   - Account for Werewolf conversions.
   - Account for copied powers and their applicable objectives.
-  - Account for multiple and overlapping Lover relationships.
+  - Preserve the sole Lover couple; copied Cupid powers inherit it with independent protective arrow charges.
   - Account for characters supporting another character's Solo objective.
   - Account for Travellers according to their rules.
   - Use permanent death rather than red-X when determining whether a character is officially dead.
   - Ensure that poison never directly changes victory eligibility.
 
 - [ ] Verify that a lone surviving Lover cannot achieve the Lovers' victory without an eligible surviving partner.
-  - Apply the OR-based objective to characters with multiple Lovers.
-  - Ensure that the Last Surviving Lover mechanic does not inadvertently allow multiple couples to achieve a joint victory.
+  - Preserve the sole Lover couple; copied Cupid powers inherit it with independent protective arrow charges.
+  - Preserve the sole Lover couple; copied Cupid powers inherit it with independent protective arrow charges.
   - Distinguish between surviving the death of one Lover and satisfying the actual Lovers' victory condition.
 
 - [ ] Verify that a character supporting the White Werewolf's objective can achieve that objective without surviving themselves.
@@ -513,33 +467,12 @@ This file is intentionally human-owned. Codex can add items, reorganize items, o
 
 ## Decisions and Balance Changes
 
-- [ ] Define protection behaviour when a character belongs to multiple Lover couples.
-  - Determine whether a protective arrow protecting one couple grants general immunity to its members or only protection against consequences associated with that relationship.
-  - Determine how overlapping protection affects dependent suicides under the Last Surviving Lover mechanic.
-  - Determine how the Secret Lover's identity detection behaves when one relationship is protected and another is not.
-  - Preserve the established protection behaviour for ordinary, non-overlapping couples.
+- [ ] Verify the single-couple protection and supporter rules.
+  - Exactly one couple exists; copied Cupid powers inherit it with independent charges.
+  - Supporters may survive but do not need to; they support only their own objective.
+  - Cupid protection covers attacks and applicable suicides; the Secret Lover cannot discover protected Lovers.
 
-- [ ] Clarify the Harlot's inherited Secret Lover objective.
-  - Determine whether the Harlot supports the original Secret Lover achieving their specific objective.
-  - Determine whether the Harlot inherits an independent version of that objective.
-  - Preserve the distinction between supporting an existing Solo objective and becoming a new independent Solo character.
-
-- [ ] Confirm how supporting characters are counted in Solo victory conditions when multiple couples and objective supporters exist.
-  - Cupid and applicable supporters may survive alongside their winning couple.
-  - Only one couple can achieve the Lovers' victory.
-  - Define edge cases involving overlapping couples and supporters associated with different relationships.
-  - Preserve the OR-based Lover objective and the Last Surviving Lover mechanic.
-
-- [ ] Playtest the balance of multiple Cupid-created relationships.
-  - Actor-created couples.
-  - Overlapping Lover relationships.
-  - Last Surviving Lover suicide behaviour.
-  - Independent protective arrow charges.
-  - Dog and Cupid protection.
-  - Secret Lover interactions.
-  - Harlot objective inheritance.
-  - Lover resurrection.
-  - Evaluate whether additional balancing changes are necessary after physical gameplay testing.
+- [ ] Playtest Cupid copies, Secret Lover replacement, Lover resurrection and optional supporter survival with the single couple.
 
 - [ ] Confirm the exact intended behaviour when every character dies simultaneously, including any applicable Solo objectives.
 
@@ -559,7 +492,7 @@ This file is intentionally human-owned. Codex can add items, reorganize items, o
   - Document legitimate resurrection versus reverting erroneous deaths.
   - Document charge restoration on legitimate resurrection and action-specific charge restoration on reversion.
   - Document relationship-specific Lover objectives, protection and death interactions.
-  - Document overlapping Lover relationships and the Last Surviving Lover mechanic.
+  - Preserve the sole Lover couple; copied Cupid powers inherit it with independent protective arrow charges.
   - Document the character-specific night-script behaviour of copied powers.
   - Document the distinction between waking a character and guiding an already-awake character through their independent action.
   - Document contextual GM controls and current-cycle action reversions.
