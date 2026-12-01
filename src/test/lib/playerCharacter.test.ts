@@ -39,6 +39,13 @@ describe("private player character metadata", () => {
     expect(parsePlayerCharacterMetadata("v18|prophecyUntil=-2").prophecyRetainedUntilNight).toBeUndefined();
   });
 
+  it("treats unknown role IDs as unavailable in saved character metadata", () => {
+    const metadata = parsePlayerCharacterMetadata("a02|owner=v99&objectiveRole=toString&dogActorCopy=missing");
+    expect(metadata).toMatchObject({ ownerRole: null, objectiveRole: null, dogActorCopiedRole: null });
+    expect(parsePlayerCharacter("a04:toString").baseRole).toBeNull();
+    expect(parsePlayerCharacter("a01:v99").displayRole).toBeNull();
+  });
+
   it("keeps Actor identity parsing intact when metadata is present", () => {
     const character = encodePlayerCharacterMetadata("a04:a02", {
       ownerRole: "v03",

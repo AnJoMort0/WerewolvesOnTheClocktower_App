@@ -1,0 +1,61 @@
+import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
+
+export type CheckpointPlayerPatch = {
+  id: string;
+  is_alive?: boolean;
+  character?: string | null;
+  traveller_state?: "placed" | "exiled";
+};
+
+export type CheckpointCommand = {
+  id: string;
+  expectedRevision: number;
+  checkpoint: Json;
+  players?: CheckpointPlayerPatch[];
+  phase?: { phase: "night" | "day" | "tribunal"; number: number; beginnerMode: boolean; expectedTimerRevision: number };
+  decision?: { requestId: string; accepted: boolean; uses?: number };
+  roomStatus?: "lobby" | "playing" | "finished";
+  gameOver?: Json;
+};
+
+function envelope(data: Json) {
+  if (!data || typeof data !== "object" || Array.isArray(data)
+    || typeof data.revision !== "number" || !Number.isSafeInteger(data.revision) || data.revision < 0) return null;
+  return {
+    revision: data.revision,
+    commandId: typeof data.commandId === "string" ? data.commandId : null,
+    phaseState: data.phaseState,
+    timerState: data.timerState,
+    timerDefaults: data.timerDefaults,
+    playerActionState: data.playerActionState,
+    checkpoint: data.checkpoint,
+    status: data.status,
+  };
+}
+
+export async function readGMCheckpoint(roomId: string) {
+  const { data, error } = await supabase.rpc("read_gm_checkpoint", { p_room_id: roomId });
+  const response = error ? null : envelope(data);
+  if (!response || response.checkpoint === undefined) throw new Error("Could not read the GM checkpoint.");
+  return response;
+}
+
+export async function commitGMCheckpoint(roomId: string, command: CheckpointCommand) {
+  // Retry the identical resolved plan once. Only compute a new plan after recovering the room.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const response = await Promise.resolve(supabase.rpc("commit_gm_checkpoint", {
+      p_room_id: roomId, p_command: command,
+    })).catch(() => null);
+    const result = response && !response.error ? envelope(response.data) : null;
+    if (result?.status === "stale") return { kind: "stale" } as const;
+    if (result && (result.status === "saved" || result.status === "duplicate") && result.commandId === command.id) {
+      return { kind: "committed", result } as const;
+    }
+  }
+  // A successful response may have been lost. Compare the durable identity.
+  const recovered = await readGMCheckpoint(roomId).catch(() => null);
+  if (!recovered) return { kind: "uncertain" } as const;
+  if (recovered.commandId === command.id) return { kind: "committed", result: recovered } as const;
+  return { kind: recovered.revision === command.expectedRevision ? "failed" : "stale" } as const;
+}

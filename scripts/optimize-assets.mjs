@@ -1,33 +1,32 @@
 import { mkdir, readdir, stat } from "node:fs/promises";
 import path from "node:path";
+import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
-import sharp from "sharp";
-
-// On Windows, Sharp's file cache can keep a source image locked after conversion.
-sharp.cache({ files: 0 });
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const assets = path.join(root, "src/assets");
 const imageExtension = /\.(png|jpe?g)$/i;
 
-export function displayPath(source) {
-  const relative = path.relative(assets, path.resolve(source));
-  const [folder] = relative.split(path.sep);
-  if (folder === "display" || relative.startsWith("..") || path.isAbsolute(relative) || !imageExtension.test(relative)) return null;
+function displayPath(source) {
+  const relative = path.relative(assets, source);
   return path.join(assets, "display", relative.replace(imageExtension, ".webp"));
 }
 
-export async function optimizeAsset(source, { force = false } = {}) {
-  const destination = displayPath(source);
-  if (!destination) return false;
-  const sourceInfo = await stat(source);
-  if (!sourceInfo.isFile()) return false;
-  if (!force) {
-    const displayInfo = await stat(destination).catch((error) => {
-      if (error.code === "ENOENT") return null;
-      throw error;
-    });
-    if (displayInfo && displayInfo.mtimeMs >= sourceInfo.mtimeMs) return false;
+async function displayInfo(destination) {
+  try {
+    const info = await stat(destination);
+    if (!info.isFile()) throw new Error(`Expected a display image file at ${path.relative(root, destination)}`);
+    return info;
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+async function optimizeAsset(sharp, source, destination, existing, force) {
+  if (existing && !force) {
+    const sourceInfo = await stat(source);
+    if (existing.mtimeMs >= sourceInfo.mtimeMs) return false;
   }
   await mkdir(path.dirname(destination), { recursive: true });
   // A 512px edge supports 256px cards at 2x density. Icons need only 128px.
@@ -45,15 +44,40 @@ async function* sourceImages(directory) {
   }
 }
 
-export async function optimizeAssets(options = {}) {
-  let updated = 0;
+async function collectImages() {
+  const images = new Map();
   for await (const source of sourceImages(assets)) {
-    if (await optimizeAsset(source, options)) updated++;
+    const destination = displayPath(source);
+    const key = path.relative(assets, destination).toLowerCase();
+    const existing = images.get(key);
+    if (existing) {
+      throw new Error(`${path.relative(root, existing.source)} and ${path.relative(root, source)} share the display path ${path.relative(root, destination)}`);
+    }
+    images.set(key, { source, destination, existing: await displayInfo(destination) });
   }
-  return updated;
+  return [...images.values()];
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const updated = await optimizeAssets({ force: process.argv.includes("--force") });
+const { values: { check, force } } = parseArgs({ options: { check: { type: "boolean" }, force: { type: "boolean" } } });
+if (check && force) throw new Error("Choose either --check or --force.");
+
+const images = await collectImages();
+if (check) {
+  const missing = images.filter(image => !image.existing);
+  if (missing.length) {
+    for (const { destination } of missing) console.error(`Missing ${path.relative(root, destination)}`);
+    console.error("Run npm run assets:optimize and include the resulting display copies.");
+    process.exitCode = 1;
+  } else {
+    console.log(`Found all ${images.length} display images.`);
+  }
+} else {
+  const { default: sharp } = await import("sharp");
+  // On Windows, Sharp's file cache can keep a source image locked after conversion.
+  sharp.cache({ files: 0 });
+  let updated = 0;
+  for (const { source, destination, existing } of images) {
+    if (await optimizeAsset(sharp, source, destination, existing, force)) updated++;
+  }
   console.log(`${updated} display image${updated === 1 ? "" : "s"} updated.`);
 }

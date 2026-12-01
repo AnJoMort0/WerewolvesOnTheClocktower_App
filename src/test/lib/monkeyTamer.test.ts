@@ -2,7 +2,8 @@ import { PHONE_MODE } from "@/lib/phoneActionModes";
 import { describe, expect, it } from "vitest";
 import { EVIL_ROLES, EXTRA_DEATH_ROLES } from "@/lib/roles";
 import { getScripts } from "@/lib/i18n";
-import { RULEBOOK_CHARACTER_ORDER, RULEBOOK_NIGHT_SCRIPT } from "@/lib/rulebookContent";
+import { RULEBOOK_NIGHT_SCRIPT } from "@/lib/rulebookContent";
+import { ROLE_DISPLAY_ORDER } from "@/lib/rolePresentation";
 import { applyPhoneCommand, getPhoneView, reconcilePhoneSession, shouldExhaustMonkeyPower, type PhonePlayer, type PhoneSession, type PhoneWorld } from "@/lib/phoneActions";
 
 const player = (id: string, role: PhonePlayer["abilityRole"], extra: Partial<PhonePlayer> = {}): PhonePlayer => ({
@@ -92,7 +93,7 @@ describe("Monkey Tamer", () => {
   });
 
   it.each(["pt", "fr", "en"] as const)("registers the card and ordered script in %s", (language) => {
-    expect(RULEBOOK_CHARACTER_ORDER[RULEBOOK_CHARACTER_ORDER.indexOf("v05") + 1]).toBe("v26");
+    expect(ROLE_DISPLAY_ORDER[ROLE_DISPLAY_ORDER.indexOf("v05") + 1]).toBe("v26");
     const lines = getScripts(language).normalNight;
     expect(lines[lines.findIndex((line) => line.requires?.includes("v05")) + 1].requires).toEqual(["v26"]);
     expect(getScripts(language).firstNight.some((line) => line.requires?.includes("v26"))).toBe(true);

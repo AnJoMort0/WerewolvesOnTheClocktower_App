@@ -1,0 +1,48 @@
+import { isRoleId, ROLES, type RoleId } from "@/lib/roles";
+import { getRoleLabel, t, type Language } from "@/lib/i18n";
+import ghostExecutedIcon from "@/assets/display/icons/ghost_executed.webp";
+import villagerIcon from "@/assets/display/icons/villager.webp";
+
+/** Resolve killer card image + label from a kill source string */
+export function resolveKillerCard(
+  source: string | undefined,
+  roleAssignments: Record<string, RoleId>,
+  illusionPlayerId: string | null,
+  lang: Language = "pt",
+): { image: string; label: string; roleId?: RoleId } {
+  if (!source || source === "manual") {
+    return { image: villagerIcon, label: t("revealManual", lang) };
+  }
+  if (source === "executado") {
+    return { image: ghostExecutedIcon, label: t("execution", lang) };
+  }
+  if (illusionPlayerId) {
+    const illusionRole = roleAssignments[illusionPlayerId];
+    const sourceRole = source === "soldier" || source === "soldado" ? "v09"
+      : source === "s01-suicide" ? "s01"
+      : source === "t02-suicide" ? "t02"
+      : source;
+    if (illusionRole === sourceRole) {
+      const role = ROLES["a06"];
+      return { image: role.image, label: getRoleLabel("a06", lang), roleId: "a06" };
+    }
+  }
+  if (source === "soldier" || source === "soldado") {
+    const role = ROLES["v09"];
+    return { image: role.image, label: t("littleGirlSoldier", lang), roleId: "v09" };
+  }
+  if (source === "s01-suicide" || source === "t02-suicide") {
+    const roleId: RoleId = source === "t02-suicide" ? "t02" : "s01";
+    const role = ROLES[roleId];
+    return { image: role.image, label: t("littleGirlSuicide", lang), roleId };
+  }
+  if (source === "e01") {
+    const role = ROLES["e01"];
+    return { image: role.image, label: t("littleGirlWerewolves", lang), roleId: "e01" };
+  }
+  if (source === "v07-poisoned") {
+    return { image: ROLES["v07"].image, label: getRoleLabel("v07", lang), roleId: "v07" };
+  }
+  if (isRoleId(source)) return { image: ROLES[source].image, label: getRoleLabel(source, lang), roleId: source };
+  return { image: villagerIcon, label: t("unknown", lang) };
+}

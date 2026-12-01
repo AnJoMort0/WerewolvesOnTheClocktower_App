@@ -3,7 +3,7 @@ import { ChevronDown, CircleSlash, Clock, Minus, ScrollText, Trophy, X, Zap } fr
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { getEffectLabel, getGameOver, getRoleLabel, getTranslation, getWinLabel, type Language } from "@/lib/i18n";
-import { ROLES, type RoleId } from "@/lib/roles";
+import type { RoleId } from "@/lib/roles";
 import { resolveRoleImage } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
 import type { GameLogEvent, GameLogPlayerSnapshot, GameLogSnapshotPlayer } from "@/lib/gameLog";
@@ -90,13 +90,12 @@ function ParticipantCell({
 }) {
   const { skinPackId } = useSkinPack();
   const displayRole = player?.role ?? role ?? null;
-  const roleDef = displayRole ? ROLES[displayRole] : null;
   const primaryLabel = player?.name ?? label ?? roleLabel(displayRole, language, noRoleLabel);
   const content = (
     <>
       <div className="h-7 w-7 shrink-0 overflow-hidden rounded-sm border border-border/70 bg-muted xl:h-10 xl:w-10">
-        {roleDef ? (
-          <img src={resolveRoleImage(roleDef.id, { skinPackId }).src} alt="" className="h-full w-full object-cover" />
+        {displayRole ? (
+          <img src={resolveRoleImage(displayRole, { skinPackId }).src} alt="" className="h-full w-full object-cover" />
         ) : (
           <img src={villagerIcon} alt="" className="h-full w-full object-cover opacity-40" />
         )}

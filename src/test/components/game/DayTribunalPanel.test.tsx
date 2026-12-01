@@ -13,7 +13,6 @@ const commonProps = {
   alivePlayers: 8,
   onStartNight: vi.fn(),
   onStartTribunal: vi.fn(),
-  onPhaseChange: vi.fn(),
   onTimerAction: vi.fn(),
   dayDefaultSeconds: 300,
   tribunalDefaultSeconds: 180,

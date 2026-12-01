@@ -1,59 +1,21 @@
-import { useState } from "react";
-import { Eye, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { GameModal, GamePanel } from "./GameModal";
-import { RevealCardGallery } from "./RevealCardGallery";
-import { PhoneActionScreen } from "./PhoneActionScreen";
-import { getRoleLabel, getTranslation, type Language } from "@/lib/i18n";
+import { Eye } from "lucide-react";
+import { getRoleLabel, getTranslation } from "@/lib/i18n";
 import { ROLES, type RoleId } from "@/lib/roles";
-import type { PhoneView } from "@/lib/phoneActions";
+import { PhoneRevealSelection, type PhoneRevealSelectionProps } from "./PhoneRevealSelection";
+import { RevealCardGallery } from "./RevealCardGallery";
 
-export function MonkeyRevealModal({ session, language, pending = false, connected = true, embedded = false, onConfirm, onClose, onReopen, onRoleClick }: {
-  session: PhoneView;
-  language: Language;
-  pending?: boolean;
-  connected?: boolean;
-  embedded?: boolean;
-  onConfirm: (playerId: string) => void;
-  onClose?: () => void;
-  onReopen?: () => void;
+export function MonkeyRevealModal({ onRoleClick, ...props }: PhoneRevealSelectionProps & {
   onRoleClick?: (roleId: RoleId) => void;
 }) {
-  const [selected, setSelected] = useState<string | null>(null);
-  const ui = getTranslation(language).ui;
-  const text = ui.monkeyReveal;
-  const actions = ui.actions;
-  const revealed = session.monkeyReveal;
-  const target = session.players.find((p) => p.id === (revealed?.targetPlayerId ?? selected));
-  if (session.visible === false) return onReopen ? (
-    <Button variant="secondary" disabled={pending || !connected} onClick={onReopen}>
-      <Eye className="mr-2 h-4 w-4" />{actions.reopen}
-    </Button>
-  ) : null;
-  const footer = <div className="flex flex-col gap-2">
-    {!revealed && <Button disabled={!target?.selectable || pending || !connected} onClick={() => target && onConfirm(target.id)}>
-      <Eye className="mr-2 h-4 w-4" />{actions.confirm}
-    </Button>}
-    {onClose && <Button variant="secondary" onClick={onClose} disabled={pending || !connected}>
-      <X className="mr-2 h-4 w-4" />{actions.close}
-    </Button>}
-  </div>;
-  const content = revealed ? (
-    <div data-testid="monkey-revealed-card">
-      <RevealCardGallery language={language} onRoleClick={onRoleClick} cards={[{
-        roleId: revealed.roleId, image: ROLES[revealed.roleId].image, label: getRoleLabel(revealed.roleId, language),
+  const revealed = props.session.monkeyReveal;
+  return <PhoneRevealSelection {...props} role="v26" icon={Eye} revealedTargetId={revealed?.targetPlayerId}
+    showMapAfterReveal={false}
+    selectionFeedback={props.session.error && <p role="status" className="text-sm text-muted-foreground">
+      {getTranslation(props.language).ui.monkeyReveal.noCard}
+    </p>}
+    result={revealed && <div data-testid="monkey-revealed-card">
+      <RevealCardGallery language={props.language} onRoleClick={onRoleClick} cards={[{
+        roleId: revealed.roleId, image: ROLES[revealed.roleId].image, label: getRoleLabel(revealed.roleId, props.language),
       }]} />
-    </div>
-  ) : <>
-    <PhoneActionScreen session={session} playerId="monkey-selection" language={language}
-      pending={pending} connected={connected} selectedPlayerId={selected} showHeader={false} unframed
-      onSelectionChange={setSelected} onSend={() => undefined} />
-    {session.error && <p role="status" className="text-sm text-muted-foreground">{text.noCard}</p>}
-  </>;
-  const title = getRoleLabel("v26", language);
-  const subtitle = revealed ? target?.name : undefined;
-  return embedded
-    ? <GamePanel title={title} subtitle={subtitle} footer={footer}>{content}</GamePanel>
-    : <GameModal open onClose={onClose ?? (() => undefined)} title={title} subtitle={subtitle} closeLabel={actions.close}
-      showCloseButton={false} dismissible={!!onClose && !pending && connected} footer={footer}>{content}</GameModal>;
+    </div>} />;
 }

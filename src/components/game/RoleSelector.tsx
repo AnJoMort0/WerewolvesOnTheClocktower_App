@@ -1,7 +1,6 @@
-import { ROLES, ALL_ROLE_IDS, TRAVELLER_ROLES, type RoleId } from "@/lib/roles";
-import { BEGINNER_ROLE_SET } from "@/lib/beginnerMode";
+import { BEGINNER_ROLE_SET, ROLES, ALL_ROLE_IDS, TRAVELLER_ROLES, isRoleId, type RoleId } from "@/lib/roles";
 import { useRoleLabel } from "@/lib/i18n";
-import { RULEBOOK_CHARACTER_ORDER } from "@/lib/rulebookContent";
+import { ROLE_DISPLAY_ORDER } from "@/lib/rolePresentation";
 import { resolveRoleImage } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
 import {
@@ -13,8 +12,8 @@ import {
 } from "@/components/ui/select";
 
 const RULEBOOK_ORDERED_ROLE_IDS = [
-  ...RULEBOOK_CHARACTER_ORDER.filter((id): id is RoleId => id in ROLES),
-  ...ALL_ROLE_IDS.filter((id) => !RULEBOOK_CHARACTER_ORDER.includes(id)),
+  ...ROLE_DISPLAY_ORDER,
+  ...ALL_ROLE_IDS.filter((id) => !ROLE_DISPLAY_ORDER.includes(id)),
 ];
 
 interface RoleSelectorProps {
@@ -38,7 +37,7 @@ export const RoleSelector = ({ value, onChange, advancedEnabled = true, travelle
     ));
 
   return (
-    <Select value={value} onValueChange={(v) => onChange(v as RoleId)}>
+    <Select value={value} onValueChange={(roleId) => { if (isRoleId(roleId)) onChange(roleId); }}>
       <SelectTrigger className={`w-[190px] h-8 text-xs font-display ${accentTextClass ?? ""}`}>
         <SelectValue />
       </SelectTrigger>

@@ -1,5 +1,6 @@
 import type { RulebookSkinPreviewValue } from "@/lib/skinPacks";
-import { RULEBOOK_CHARACTERS, type RulebookCharacterId } from "@/lib/rulebookContent";
+import type { RulebookCharacterId } from "@/lib/rulebookContent";
+import { isRoleId } from "@/lib/roles";
 
 type SkinPreviewOverrides = Partial<Record<RulebookCharacterId, RulebookSkinPreviewValue>>;
 
@@ -12,8 +13,8 @@ export function handleRulebookSkinPreviewChange(
   const select = event.target.closest<HTMLSelectElement>("select[data-rulebook-skin-select]");
   if (!(select instanceof HTMLSelectElement)) return;
 
-  const characterId = select.dataset.rulebookSkinSelect as RulebookCharacterId | undefined;
-  if (!characterId || !(characterId in RULEBOOK_CHARACTERS)) return;
+  const characterId = select.dataset.rulebookSkinSelect;
+  if (!isRoleId(characterId)) return;
 
   const value = select.value as RulebookSkinPreviewValue;
   const previewImage = select.selectedOptions[0]?.dataset.previewImage;

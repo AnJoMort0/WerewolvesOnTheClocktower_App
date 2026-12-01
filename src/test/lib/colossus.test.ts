@@ -4,9 +4,10 @@ import { canColossusRetaliate, isColossusTarget, placeColossusLines, resolveColo
 import { applyPhoneCommand, getPhoneParticipants, getPhoneView, reconcilePhoneSession, type PhonePlayer, type PhoneSession, type PhoneWorld } from "@/lib/phoneActions";
 import { EXTRA_DEATH_ROLES, MIME_COPY_ROLES, NO_UNCONDITIONAL_SCRIPT_ROLES, ROLES } from "@/lib/roles";
 import { getScripts } from "@/lib/i18n";
-import { RULEBOOK_CHARACTER_ORDER, RULEBOOK_NIGHT_SCRIPT } from "@/lib/rulebookContent";
+import { RULEBOOK_NIGHT_SCRIPT } from "@/lib/rulebookContent";
+import { ROLE_DISPLAY_ORDER } from "@/lib/rolePresentation";
 import { getLittleGirlAnswerKind, LITTLE_GIRL_POISONED_ANSWERS } from "@/lib/gameRules";
-import { resolveKillerCard } from "@/components/game/RevealModal";
+import { resolveKillerCard } from "@/lib/killerCard";
 import { getActiveSeasonalRoleIds, resolveRoleImage } from "@/lib/skinPacks";
 
 const player = (id: string, overrides: Partial<PhonePlayer> = {}): PhonePlayer => ({
@@ -85,7 +86,7 @@ describe("Colossus retaliation", () => {
   });
 
   it.each(["en", "fr", "pt"] as const)("registers the ordered card and printed script in %s", (language) => {
-    expect(RULEBOOK_CHARACTER_ORDER[RULEBOOK_CHARACTER_ORDER.indexOf("v09") + 1]).toBe("v27");
+    expect(ROLE_DISPLAY_ORDER[ROLE_DISPLAY_ORDER.indexOf("v09") + 1]).toBe("v27");
     const lines = getScripts(language).normalNight;
     expect(lines.find((line) => line.requires?.includes("v27"))).toMatchObject({ conditionKey: "colossusAttacked", phoneMode: PHONE_MODE.COLOSSUS_RETALIATION });
     const printed = RULEBOOK_NIGHT_SCRIPT.normalNight;

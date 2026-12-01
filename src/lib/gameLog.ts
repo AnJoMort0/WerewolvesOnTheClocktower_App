@@ -4,7 +4,7 @@ import type { WinKind } from "@/lib/i18n";
 
 export type GameLogPhase = "setup" | "night" | "day" | "tribunal" | "game-over";
 
-export type GameLogAction =
+type GameLogAction =
   | "phase"
   | "kill"
   | "execute"

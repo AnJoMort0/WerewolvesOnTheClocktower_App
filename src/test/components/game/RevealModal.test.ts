@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveKillerCard } from "@/components/game/RevealModal";
+import { resolveKillerCard } from "@/lib/killerCard";
 import { ROLES } from "@/lib/roles";
 
 describe("resolveKillerCard", () => {

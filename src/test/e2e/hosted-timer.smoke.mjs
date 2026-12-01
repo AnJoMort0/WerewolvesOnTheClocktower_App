@@ -1,25 +1,17 @@
 // Real browser against the local Supabase API. Never accepts a remote API URL.
 import assert from "node:assert/strict";
-import { spawn, execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, resolve, sep } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
-import { CDP } from "./helpers/browser.mjs";
+import { closeBrowser, openBrowser, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
+import { localHostedEnvironment, stopLocalHostedApp } from "./helpers/localSupabase.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const browserPath = process.env.LAN_BROWSER ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
-if (!existsSync(browserPath)) throw new Error("Set LAN_BROWSER to an installed Chromium browser.");
-const status = JSON.parse(execFileSync(process.execPath,
-  [resolve(root, "node_modules/supabase/dist/supabase.js"), "status", "-o", "json"],
-  { cwd: root, encoding: "utf8" }));
-const api = status.API_URL;
-const key = status.ANON_KEY || status.PUBLISHABLE_KEY;
-if (!/^http:\/\/127\.0\.0\.1:54321\/?$/.test(api) || !key) {
-  throw new Error("Local Supabase API or publishable key is unavailable; refusing remote access.");
-}
-const base = "http://127.0.0.1:4187";
+const browserPath = requireBrowser();
+const { api, base, rest, start } = localHostedEnvironment(root, 4187);
 const temporary = mkdtempSync(resolve(tmpdir(), "wotct-hosted-timer-"));
 let vite, browser, cdp, roomId;
 const errors = [], externalRequests = [], apiRequests = [], roomFrames = [], rpcResponses = [];
@@ -29,16 +21,6 @@ let droppedTransitionResponse = false;
 let failNextPhaseRequest = false;
 let failedPhaseRequest = false;
 
-async function rest(path, init = {}) {
-  const response = await fetch(`${api}/rest/v1/${path}`, {
-    ...init,
-    headers: { apikey: key, Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json", Prefer: "return=representation", ...init.headers },
-  });
-  if (!response.ok) throw new Error(`Local REST ${response.status}: ${await response.text()}`);
-  const text = await response.text();
-  return text ? JSON.parse(text) : null;
-}
 const room = async () => (await rest(`rooms?id=eq.${roomId}&select=*`))[0];
 const waitRoom = async (predicate) => {
   const end = Date.now() + 10000;
@@ -55,34 +37,12 @@ const countdown = async (session) => cdp.evaluate(session,
 const seconds = (value) => value ? Number(value.slice(0, 2)) * 60 + Number(value.slice(3)) : NaN;
 
 try {
-  vite = spawn(process.execPath, [resolve(root, "node_modules/vite/bin/vite.js"),
-    "--config", "config/vite.config.ts", "--host", "127.0.0.1", "--port", "4187", "--strictPort"], {
-    cwd: root, windowsHide: true, stdio: "ignore",
-    env: { ...process.env, VITE_SUPABASE_URL: api, VITE_SUPABASE_PUBLISHABLE_KEY: key,
-      VITE_PUBLIC_APP_URL: base },
-  });
-  let ready = false;
-  for (let attempt = 0; attempt < 100; attempt++) {
-    try { ready = (await fetch(base)).ok; if (ready) break; } catch { /* wait for Vite */ }
-    await delay(100);
-  }
-  assert.ok(ready, "Local Vite server did not start");
-  browser = spawn(browserPath, ["--headless=new", "--disable-gpu", "--no-first-run",
-    "--disable-background-networking", "--disable-component-update", "--disable-extensions",
-    "--remote-debugging-port=0", `--user-data-dir=${resolve(temporary, "profile")}`],
-  { windowsHide: true, stdio: "ignore" });
-  const activePort = resolve(temporary, "profile/DevToolsActivePort");
-  for (let attempt = 0; attempt < 100 && !existsSync(activePort); attempt++) await delay(100);
-  assert.ok(existsSync(activePort), "Browser did not start");
-  const debugPort = readFileSync(activePort, "utf8").split("\n")[0];
-  const version = await fetch(`http://127.0.0.1:${debugPort}/json/version`).then(response => response.json());
-  const socket = new WebSocket(version.webSocketDebuggerUrl);
-  await new Promise((done, reject) => { socket.addEventListener("open", done, { once: true }); socket.addEventListener("error", reject, { once: true }); });
-  cdp = new CDP(socket, { base, allowedOrigins: [api], errors, externalRequests,
+  vite = await start();
+  ({ browser, cdp } = await openBrowser(browserPath, temporary, { base, allowedOrigins: [api], errors, externalRequests,
     interceptRequest: (message, client) => {
       if (failNextPhaseRequest && !message.params.responseStatusCode
-        && message.params.request.url.includes("/rpc/transition_room_timer")
-        && JSON.parse(message.params.request.postData || "{}").p_action === "set_phase") {
+        && message.params.request.url.includes("/rpc/commit_gm_checkpoint")
+        && JSON.parse(message.params.request.postData || "{}").p_command?.phase?.number === 2) {
         failNextPhaseRequest = false;
         failedPhaseRequest = true;
         void client.call("Fetch.failRequest", { requestId: message.params.requestId, errorReason: "Aborted" }, message.sessionId);
@@ -97,18 +57,19 @@ try {
       }
       return false;
     },
-  });
-  socket.addEventListener("message", ({ data }) => {
+  }));
+  cdp.socket.addEventListener("message", ({ data }) => {
     const message = JSON.parse(data);
     if (message.method === "Network.requestWillBeSent" && message.params.request.url.startsWith(api)) {
       apiRequests.push({ sessionId: message.sessionId, url: message.params.request.url, method: message.params.request.method,
-        body: message.params.request.url.includes("transition_room_timer") ? message.params.request.postData : undefined, at: Date.now() });
-      if (message.params.request.url.includes("transition_room_timer")) {
+        body: message.params.request.url.includes("/rpc/") ? message.params.request.postData : undefined, at: Date.now() });
+      if (/\/rpc\/(transition_room_timer|commit_gm_checkpoint)$/.test(message.params.request.url)) {
+        const body = JSON.parse(message.params.request.postData || "{}");
         rpcRequestIds.set(message.params.requestId, { sessionId: message.sessionId,
-          action: JSON.parse(message.params.request.postData || "{}").p_action });
+          action: body.p_action ?? (body.p_command?.phase?.phase ?? "checkpoint") });
       }
     }
-    if (message.method === "Network.responseReceived" && message.params.response.url.includes("transition_room_timer")) {
+    if (message.method === "Network.responseReceived" && rpcRequestIds.has(message.params.requestId)) {
       rpcResponses.push({ sessionId: message.sessionId, action: rpcRequestIds.get(message.params.requestId)?.action,
         status: message.params.response.status });
     }
@@ -141,6 +102,13 @@ try {
   assert.ok(created?.code);
   console.log("Created a temporary room using the hosted client and local Supabase.");
 
+  const rosterSubscriptionIsReady = () => roomFrames.some(({ sessionId, payload }) => sessionId === gm
+    && payload.includes(`realtime:room-${roomId}-players`)
+    && payload.includes("Subscribed to PostgreSQL"));
+  const rosterDeadline = Date.now() + 15_000;
+  while (!rosterSubscriptionIsReady() && Date.now() < rosterDeadline) await delay(100);
+  assert.ok(rosterSubscriptionIsReady(), "The GM roster was never subscribed to PostgreSQL");
+
   const phones = [];
   for (const name of ["Timer Phone A", "Timer Phone B"]) {
     const phone = await cdp.page(`${base}/join/${created.code}`);
@@ -160,7 +128,8 @@ try {
       console.error("Roster diagnostic:", {
         databasePlayers: (await rest(`players?room_id=eq.${roomId}&select=id`)).length,
         gmPlayerReads: apiRequests.filter(item => item.sessionId === gm && item.url.includes("/rest/v1/players")).length,
-        gmRoomFrames: roomFrames.filter(item => item.sessionId === gm).slice(-5).map(item => item.payload.slice(0, 200)),
+        rosterSubscriptionReady: rosterSubscriptionIsReady(),
+        rosterEventCount: roomFrames.filter(item => item.sessionId === gm && item.payload.includes('"postgres_changes"')).length,
       });
       throw error;
     }
@@ -177,9 +146,9 @@ try {
   await cdp.click(gm, "Send Roles to Players");
   await cdp.wait(phones[0], "document.body.innerText.includes('YOUR ROLE')");
   await cdp.click(gm, "End Night 1");
+  let saved = await waitRoom(value => value.phase_state?.phase === "day" && value.timer_state?.status === "paused");
   await cdp.wait(phones[0], "document.body.innerText.includes('Day 1')");
   await cdp.wait(phones[1], "document.body.innerText.includes('Day 1')");
-  let saved = await waitRoom(value => value.phase_state?.phase === "day" && value.timer_state?.status === "paused");
   assert.equal(saved.timer_state.phase, "day");
   console.log("Both phones received the Day phase and its paused timer.");
 
@@ -288,29 +257,54 @@ try {
   await cdp.wait(phones[1], "document.body.innerText.includes('00:00')");
   assert.equal((await room()).timer_state.revision, expiryRevision, "Expiry caused a database write");
   console.log("Both phones displayed expiry without an expiry write.");
-  const phaseCallsBefore = apiRequests.filter(item => item.url.includes("transition_room_timer")).length;
+  const executed = roster.find(player => player.name === "Timer Phone A");
+  assert.ok(executed);
+  await cdp.evaluate(gm, `(() => {
+    const row = [...document.querySelectorAll('div.bg-card.border.rounded-lg.p-2')]
+      .find(element => element.textContent?.includes('Timer Phone A'));
+    if (!row) throw new Error('Fixture player is missing from the GM roster');
+    row.click();
+  })()`);
+  await cdp.click(gm, "Execute");
+  const readCheckpoint = () => rest("rpc/read_gm_checkpoint", { method: "POST", body: JSON.stringify({ p_room_id: roomId }) });
+  for (let i = 0; i < 40; i++) {
+    if ((await readCheckpoint()).checkpoint?.state?.playerStatuses?.[executed.id] === "dead-this-night") break;
+    await delay(100);
+  }
+  assert.equal((await readCheckpoint()).checkpoint?.state?.playerStatuses?.[executed.id], "dead-this-night");
+  const phaseCallsBefore = apiRequests.length;
   failNextPhaseRequest = true;
   await cdp.click(gm, "Next Night");
   for (let attempt = 0; attempt < 50 && !failedPhaseRequest; attempt++) await delay(100);
   assert.equal(failedPhaseRequest, true, "Failed phase RPC was not intercepted");
   saved = await waitRoom(value => value.phase_state?.phase === "night" && value.phase_state.number === 2);
-  assert.equal(apiRequests.filter(item => item.url.includes("transition_room_timer")).slice(phaseCallsBefore)
-    .filter(item => JSON.parse(item.body || "{}").p_action === "set_phase").length, 2,
-  "Failed phase transition used more than one bounded retry");
+  assert.equal((await rest(`players?id=eq.${executed.id}&select=is_alive`))[0]?.is_alive, false);
+  const nightCommands = apiRequests.slice(phaseCallsBefore).filter(item => item.url.includes("commit_gm_checkpoint"))
+    .map(item => JSON.parse(item.body || "{}").p_command).filter(command => command?.phase?.number === 2);
+  assert.equal(nightCommands.length, 2, "Failed phase transition should use one bounded retry");
+  assert.deepEqual(nightCommands[0], nightCommands[1], "Retry changed the planned transition");
   await cdp.wait(phones[0], "document.body.innerText.includes('Night 2')");
   await cdp.wait(gm, "document.body.innerText.includes('Night 2')");
-  console.log("A failed phase RPC did not block Night 2 progression.");
+  const recoveredGM = await cdp.page(base);
+  await cdp.evaluate(recoveredGM, "localStorage.setItem('preferred_language', 'en')");
+  await cdp.call("Page.reload", {}, recoveredGM);
+  await cdp.wait(recoveredGM, `!!document.querySelector('input[aria-label="Room Code" i]')`);
+  await cdp.evaluate(recoveredGM, `(() => {
+    const field = document.querySelector('input[aria-label="Room Code" i]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, ${JSON.stringify(created.code)});
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await cdp.click(recoveredGM, "Recover as GM");
+  await cdp.wait(recoveredGM, `location.pathname === ${JSON.stringify(`/gm/${roomId}`)}`);
+  await cdp.wait(recoveredGM, "document.body.innerText.includes('Night 2')");
+  assert.equal((await readCheckpoint()).checkpoint.state.permanentlyDead.includes(executed.id), true);
+  console.log("A failed phase RPC retried the same turn and a fresh GM browser recovered Night 2.");
   assert.deepEqual(externalRequests, [], "The hosted browser attempted an external request");
   assert.deepEqual(errors, [], `Browser exceptions: ${errors.join("\n")}`);
   console.log("PASS: local hosted Supabase browser timer flow; no production requests.");
 } finally {
-  if (cdp) { await cdp.call("Browser.close").catch(() => {}); cdp.socket.close(); }
-  if (browser && browser.exitCode === null) {
-    browser.kill(); await new Promise(done => browser.once("exit", done));
-  }
-  if (vite && vite.exitCode === null) {
-    vite.kill(); await new Promise(done => vite.once("exit", done));
-  }
+  await closeBrowser(cdp, browser);
+  await stopLocalHostedApp(vite);
   if (roomId) {
     // Local container only. A UUID supplied by this test is safe to interpolate.
     const projectId = /project_id\s*=\s*"([a-z0-9_-]+)"/.exec(readFileSync(resolve(root, "supabase/config.toml"), "utf8"))?.[1];
@@ -319,8 +313,5 @@ try {
         "-q", "-c", `DELETE FROM public.rooms WHERE id = '${roomId}'::uuid`], { cwd: root, stdio: "ignore" });
     }
   }
-  if (resolve(temporary).startsWith(resolve(tmpdir()) + sep)
-    && basename(temporary).startsWith("wotct-hosted-timer-")) {
-    rmSync(temporary, { recursive: true, force: true });
-  }
+  await removeBrowserRunDirectory(temporary, "wotct-hosted-timer-");
 }

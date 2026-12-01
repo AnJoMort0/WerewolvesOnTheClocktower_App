@@ -1,9 +1,9 @@
-import { ROLES, type RoleId } from "@/lib/roles";
+import { isRoleId, type RoleId } from "@/lib/roles";
 
 const DRUNKARD_CHARACTER_PREFIX = "a01:";
 
 // String IDs are intentional: future roles can be listed before their RoleId is implemented.
-export const DRUNKARD_REPLACEMENT_CANDIDATE_IDS: readonly string[] = [
+const DRUNKARD_REPLACEMENT_CANDIDATE_IDS: readonly string[] = [
   "e04",
   "v02",
   "v03",
@@ -15,7 +15,7 @@ export const DRUNKARD_REPLACEMENT_CANDIDATE_IDS: readonly string[] = [
 
 export function getDrunkardReplacementCandidates(excludedRoles: Iterable<RoleId> = []): RoleId[] {
   const excluded = new Set(excludedRoles);
-  const implemented = DRUNKARD_REPLACEMENT_CANDIDATE_IDS.filter((id): id is RoleId => id in ROLES);
+  const implemented = DRUNKARD_REPLACEMENT_CANDIDATE_IDS.filter(isRoleId);
   const notAlreadyInGame = implemented.filter((id) => !excluded.has(id));
   return notAlreadyInGame.length > 0 ? notAlreadyInGame : implemented;
 }
@@ -35,8 +35,8 @@ export function encodeDrunkardCharacter(replacementRole: RoleId): string {
 
 export function decodeDrunkardCharacter(character: string | null | undefined): RoleId | null {
   if (!character?.startsWith(DRUNKARD_CHARACTER_PREFIX)) return null;
-  const replacementRole = character.slice(DRUNKARD_CHARACTER_PREFIX.length) as RoleId;
-  return replacementRole !== "a01" && ROLES[replacementRole] ? replacementRole : null;
+  const replacementRole = character.slice(DRUNKARD_CHARACTER_PREFIX.length);
+  return replacementRole !== "a01" && isRoleId(replacementRole) ? replacementRole : null;
 }
 
 export function applyDrunkardReplacement(

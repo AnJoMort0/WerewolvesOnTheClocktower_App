@@ -126,6 +126,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      commit_gm_checkpoint: {
+        Args: { p_room_id: string; p_command: Json }
+        Returns: Json
+      }
+      read_gm_checkpoint: {
+        Args: { p_room_id: string }
+        Returns: Json
+      }
       cleanup_old_rooms: {
         Args: {
           retention?: string
@@ -135,6 +143,32 @@ export type Database = {
       get_server_time: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      resolve_room_player_action: {
+        Args: {
+          p_room_id: string
+          p_request_id: string
+          p_mutation_id: string
+          p_accepted: boolean
+          p_power_uses?: number
+        }
+        Returns: Json
+      }
+      submit_room_player_action: {
+        Args: {
+          p_room_id: string
+          p_request: Json
+        }
+        Returns: Json
+      }
+      sync_room_player_actions: {
+        Args: {
+          p_room_id: string
+          p_expected_revision: number
+          p_remove_request_ids?: string[]
+          p_power_uses?: Json
+        }
+        Returns: Json
       }
       transition_room_timer: {
         Args: {

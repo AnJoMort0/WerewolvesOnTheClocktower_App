@@ -5,8 +5,13 @@ import { spawnSync } from "node:child_process";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const kit = resolve(root, ".build/lan-kit");
+const pinnedNodeVersion = readFileSync(resolve(root, ".nvmrc"), "utf8").trim();
+if (process.platform === "win32" && process.versions.node !== pinnedNodeVersion) {
+  throw new Error(`Build the portable Windows kit with Node.js ${pinnedNodeVersion} from .nvmrc.`);
+}
 if (existsSync(resolve(kit, ".lan"))) throw new Error("lan-kit contains local game data. Move that used kit to a backup location before preparing a fresh package; no saved games were overwritten.");
 const build = spawnSync(process.execPath, [resolve(root, "scripts/build-lan.mjs")], { cwd: root, stdio: "inherit" });
+if (build.error) throw new Error("Could not prepare the app for packaging.", { cause: build.error });
 if (build.status !== 0) process.exit(build.status ?? 1);
 mkdirSync(resolve(kit, "scripts"), { recursive: true });
 mkdirSync(resolve(kit, "docs"), { recursive: true });
@@ -44,4 +49,4 @@ if (process.platform === "win32") {
   copyFileSync(process.execPath, resolve(kit, "node.exe"));
   copyFileSync(license, resolve(licenses, "node.txt"));
 }
-console.log(`\nOffline game prepared in ${kit}.\n${process.platform === "win32" ? "Copy the whole folder to a Windows computer and double-click Start LAN Game.cmd. Node.js is included." : "Copy the folder to a computer with Node.js 20/22 and run node scripts/lan.mjs."}\nRead docs/offline-lan.md before the first game. Existing LAN game data is never included in this package.`);
+console.log(`\nOffline game prepared in ${kit}.\n${process.platform === "win32" ? "Copy the whole folder to a Windows computer and double-click Start LAN Game.cmd. Node.js is included." : `Use Node.js ${pinnedNodeVersion} and run node scripts/lan.mjs.`}\nRead docs/offline-lan.md before the first game. Existing LAN game data is never included in this package.`);

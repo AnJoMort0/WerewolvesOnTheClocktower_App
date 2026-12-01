@@ -1,19 +1,16 @@
 // Verify the actual Pages artifact, without SPA fallbacks or a game backend.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { setTimeout as delay } from "node:timers/promises";
-import { CDP } from "./helpers/browser.mjs";
+import { closeBrowser, openBrowser, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const dist = resolve(root, ".build/rulebook");
 const prefix = process.env.RULEBOOK_BASE_PATH ?? "/WerewolvesOnTheClocktower_App/";
-const browserPath = process.env.LAN_BROWSER ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
-if (!existsSync(browserPath)) throw new Error("Set LAN_BROWSER to an installed Chromium browser.");
+const browserPath = requireBrowser();
 if (!existsSync(resolve(dist, "index.html"))) throw new Error("Run npm run rulebook:build first.");
 for (const excluded of ["sw.js", "manifest.webmanifest", "server", "docs", "_redirects"]) {
   assert.ok(!existsSync(resolve(dist, excluded)), `Non-rulebook output included: ${excluded}`);
@@ -40,15 +37,7 @@ let browser, cdp;
 try {
   await new Promise(done => server.listen(0, "127.0.0.1", done));
   const base = `http://127.0.0.1:${server.address().port}`;
-  browser = spawn(browserPath, ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--disable-component-update", "--disable-extensions", "--remote-debugging-port=0", `--user-data-dir=${resolve(temporary, "profile")}`], { windowsHide: true, stdio: "ignore" });
-  const activePort = resolve(temporary, "profile/DevToolsActivePort");
-  for (let attempt = 0; attempt < 100 && !existsSync(activePort); attempt++) await delay(100);
-  assert.ok(existsSync(activePort), "Browser did not start");
-  const debugPort = readFileSync(activePort, "utf8").split("\n")[0];
-  const version = await fetch(`http://127.0.0.1:${debugPort}/json/version`).then(response => response.json());
-  const socket = new WebSocket(version.webSocketDebuggerUrl);
-  await new Promise((done, reject) => { socket.addEventListener("open", done, { once: true }); socket.addEventListener("error", reject, { once: true }); });
-  cdp = new CDP(socket, { base, errors, externalRequests });
+  ({ browser, cdp } = await openBrowser(browserPath, temporary, { base, errors, externalRequests }));
   const page = await cdp.page(`${base}${prefix}?lang=en#v27`);
   await cdp.wait(page, "!!document.querySelector('article[lang=en]') && document.getElementById('v27').getBoundingClientRect().top >= 0 && document.getElementById('v27').getBoundingClientRect().top < 32");
   assert.ok((await cdp.evaluate(page, "document.title")).includes("Rulebook"));
@@ -87,12 +76,7 @@ try {
   assert.ok(!requests.some(path => /\/api\/|\/gm\/|\/join|\/play\//.test(path)), "Game backend requested");
   console.log("PASS: Pages subpath, beginner link, character anchors and refresh, three languages, artwork, fonts and lore work without game/backend/external requests.");
 } finally {
-  if (cdp) { await cdp.call("Browser.close").catch(() => {}); cdp.socket.close(); }
-  if (browser && browser.exitCode === null) { browser.kill(); await new Promise(done => browser.once("exit", done)); }
+  await closeBrowser(cdp, browser);
   await new Promise(done => { server.close(done); server.closeAllConnections(); });
-  if (!temporary.startsWith(resolve(tmpdir(), "wotct-rulebook-browser-"))) throw new Error("Unexpected test directory");
-  for (let attempt = 0; attempt < 10; attempt++) {
-    try { rmSync(temporary, { recursive: true, force: true }); break; }
-    catch (error) { if (attempt === 9) throw error; await delay(200); }
-  }
+  await removeBrowserRunDirectory(temporary, "wotct-rulebook-browser-");
 }

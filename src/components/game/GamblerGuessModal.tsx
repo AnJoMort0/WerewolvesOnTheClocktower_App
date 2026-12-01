@@ -7,19 +7,17 @@ import { format, getRoleLabel, getTranslation, type Language } from "@/lib/i18n"
 import { PHONE_ACTION_PRESENTATION } from "@/lib/phoneActionPresentation";
 import { PHONE_MODE } from "@/lib/phoneActionModes";
 import type { PhoneView } from "@/lib/phoneActions";
-import { ROLES, TRAVELLER_ROLES, type RoleId } from "@/lib/roles";
-import { RULEBOOK_CHARACTERS, RULEBOOK_CHARACTER_ORDER, RULEBOOK_TEXT, type RulebookTeam } from "@/lib/rulebookContent";
+import { TRAVELLER_ROLES, type RoleId } from "@/lib/roles";
+import { getRoleGroup, getRoleTeam, ROLE_DISPLAY_ORDER, ROLE_TEAM_LABELS, type RoleTeam } from "@/lib/rolePresentation";
 import { resolveRoleImage } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
 import { getGamblerPathPlayerIds } from "@/lib/gambler";
 
 const MAP_RADIUS_PERCENT = 39;
 
-const GUESSABLE_ROLES = RULEBOOK_CHARACTER_ORDER.filter((id): id is RoleId => (
-  id in ROLES && !TRAVELLER_ROLES.includes(id as RoleId)
-));
+const GUESSABLE_ROLES = ROLE_DISPLAY_ORDER.filter((id) => !TRAVELLER_ROLES.includes(id));
 
-const ROLE_SECTIONS: Array<{ team: "villagers" | "evilBeing" | "flexible" | "solo"; teams: RulebookTeam[] }> = [
+const ROLE_SECTIONS: Array<{ team: "villagers" | "evilBeing" | "flexible" | "solo"; teams: RoleTeam[] }> = [
   { team: "villagers", teams: ["villagers"] },
   { team: "evilBeing", teams: ["evilBeing"] },
   { team: "flexible", teams: ["flexible", "villagersFlex"] },
@@ -66,7 +64,7 @@ export function GamblerGuessModal({ session, language, pending = false, connecte
   const reveal = session.gamblerReveal;
   const ignored = session.ignored === true;
   const visibleRoles = GUESSABLE_ROLES.filter((roleId) => {
-    const group = RULEBOOK_CHARACTERS[roleId].group;
+    const group = getRoleGroup(roleId);
     if (group === "complex") return session.hasAdvancedRolesInGame === true;
     if (group === "lame") return session.hasLameRolesInGame === true;
     return true;
@@ -144,11 +142,11 @@ export function GamblerGuessModal({ session, language, pending = false, connecte
 
   const roleGrid = <div data-testid="gambler-role-grid" className="space-y-5">
     {ROLE_SECTIONS.map((section) => {
-      const roles = visibleRoles.filter((roleId) => section.teams.includes(RULEBOOK_CHARACTERS[roleId].team));
+      const roles = visibleRoles.filter((roleId) => section.teams.includes(getRoleTeam(roleId)));
       if (roles.length === 0) return null;
       return <section key={section.team} className="space-y-2" aria-labelledby={`gambler-${section.team}`}>
         <h3 id={`gambler-${section.team}`} className="sticky top-0 z-10 border-b border-violet-400/30 bg-card/95 py-1 font-display text-sm uppercase tracking-wider text-violet-200">
-          {RULEBOOK_TEXT.teamLabels[section.team][language]}
+          {ROLE_TEAM_LABELS[section.team][language]}
         </h3>
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
           {roles.map((roleId) => {

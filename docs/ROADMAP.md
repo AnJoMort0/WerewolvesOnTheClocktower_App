@@ -18,7 +18,8 @@ This file is intentionally human-owned. Codex can add items, reorganize items, o
 
 ## Fixes
 
-* [ ] 
+* [ ] When Harlot is in game, add a "Turn Evil"/"Turn Villager"/"Turn Solo" status effect, similar to the Sister's, or flexible characters that have that option, so that it's easier for GM to make manual fixes, etc, this will be applied with the Harlot power
+* [ ] Distinguishing the "good" character overline and the "poisoned" overline is a little hard, they should be two more distinct visual effects
 
 ## Balance Changes
 

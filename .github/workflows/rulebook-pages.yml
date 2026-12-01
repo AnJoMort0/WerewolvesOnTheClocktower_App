@@ -27,6 +27,7 @@ jobs:
       - uses: actions/configure-pages@v5
         id: pages
       - run: npm ci
+      - run: npm run assets:check
       - run: npm run rulebook:build
         env:
           RULEBOOK_BASE_PATH: ${{ steps.pages.outputs.base_path }}/

@@ -1,5 +1,5 @@
-export type TimerPhase = "night" | "day" | "tribunal";
-export type ActiveTimerPhase = Exclude<TimerPhase, "night">;
+type TimerPhase = "night" | "day" | "tribunal";
+type ActiveTimerPhase = Exclude<TimerPhase, "night">;
 
 export type TimerState = {
   version: 2;
@@ -89,4 +89,8 @@ export function projectTimerState(state: TimerState | null, currentPhase: TimerP
 /** Keep the newest authoritative state when a delayed event or recovery read arrives. */
 export function acceptTimerRevision(current: TimerState | null, incoming: TimerState): TimerState {
   return !current || incoming.revision > current.revision ? incoming : current;
+}
+
+export function formatTimerCountdown(seconds: number) {
+  return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }

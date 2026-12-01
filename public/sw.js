@@ -1,4 +1,5 @@
-const CACHE_NAME = "werewolves-clocktower-shell-v1";
+const CACHE_PREFIX = "werewolves-clocktower-shell-";
+const CACHE_NAME = `${CACHE_PREFIX}v2`;
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -18,10 +19,15 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
 });
+
+async function cachedResponse(request) {
+  const cache = await caches.open(CACHE_NAME);
+  return (await cache.match(request)) ?? Response.error();
+}
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
@@ -33,17 +39,22 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/api/lan/")) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).catch(() => caches.match("/index.html")));
+    event.respondWith(fetch(request).catch(() => cachedResponse("/index.html")));
     return;
   }
+  if (!APP_SHELL.includes(url.pathname) && !url.pathname.startsWith("/assets/")) return;
 
   event.respondWith(
     fetch(request)
       .then((response) => {
-        const copy = response.clone();
-        event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => undefined));
+        if (response.ok && !response.redirected && response.status !== 206) {
+          const copy = response.clone();
+          event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {
+            // The successful network response is usable when the optional cache is unavailable.
+          }));
+        }
         return response;
       })
-      .catch(() => caches.match(request)),
+      .catch(() => cachedResponse(request)),
   );
 });

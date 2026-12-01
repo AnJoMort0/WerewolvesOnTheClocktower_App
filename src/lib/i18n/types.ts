@@ -1,14 +1,14 @@
 import type { RoleId } from "@/lib/roles";
 import type { StatusEffect } from "@/lib/effects";
-import type { PhoneMode } from "@/lib/phoneActionModes";
+import type { LocalizedNightScripts, ScriptLine } from "@/lib/nightScript";
 
-export type Language = "pt" | "fr" | "en";
-
-export const SUPPORTED_LANGUAGES: { code: Language; label: string; flag: string }[] = [
+export const SUPPORTED_LANGUAGES = [
   { code: "pt", label: "Português", flag: "🇵🇹" },
   { code: "fr", label: "Français", flag: "🇫🇷" },
   { code: "en", label: "English", flag: "🇬🇧" },
-];
+] as const;
+
+export type Language = typeof SUPPORTED_LANGUAGES[number]["code"];
 
 const SUPPORTED_LANGUAGE_CODES = new Set<string>(SUPPORTED_LANGUAGES.map(({ code }) => code));
 
@@ -18,14 +18,6 @@ export function isLanguage(value: unknown): value is Language {
 
 export function coerceLanguage(value: unknown, fallback: Language = "pt"): Language {
   return isLanguage(value) ? value : fallback;
-}
-
-export interface ScriptLine {
-  text: string;
-  /** GM-controlled phone interaction; independent of the translated wording. */
-  phoneMode?: PhoneMode;
-  requires?: RoleId[];
-  conditionKey?: string;
 }
 
 /** All status effect IDs known to the app. */
@@ -94,6 +86,7 @@ export interface ToastStrings {
   okRoomEnded: string;
   okCleanupOldRooms: string;
   errRoomAction: string;
+  errClipboard: string;
   errGraveRobberOnlyGhost: string;
 }
 
@@ -109,7 +102,7 @@ export interface ValidationWarningStrings {
   tooManyLovers: string;
 }
 
-export interface WinLabelStrings {
+interface WinLabelStrings {
   village: string;
   werewolves: string;
   lovers: string;
@@ -132,7 +125,7 @@ export interface GameOverStrings {
   selectTieWinners: string;
 }
 
-export interface CharacterGeneratorStrings {
+interface CharacterGeneratorStrings {
   open: string;
   title: string;
   subtitle: string;
@@ -147,6 +140,9 @@ export interface CharacterGeneratorStrings {
   copyText: string;
   copied: string;
   copiedFallback: string;
+  seatConflict: string;
+  removeGroup: string;
+  addSeats: string;
   empty: string;
   invalid: string;
   ready: string;                  // Supports {count}
@@ -165,8 +161,8 @@ export interface CharacterGeneratorStrings {
   warnings: string;
 }
 
-export type GameLogPhaseKey = "setup" | "night" | "day" | "tribunal" | "game-over";
-export type GameLogActionKey =
+type GameLogPhaseKey = "setup" | "night" | "day" | "tribunal" | "game-over";
+type GameLogActionKey =
   | "phase"
   | "kill"
   | "execute"
@@ -180,7 +176,7 @@ export type GameLogActionKey =
   | "role_action"
   | "game_over";
 
-export interface GameLogStrings {
+interface GameLogStrings {
   title: string;
   runtime: string;
   finalCircle: string;
@@ -210,7 +206,7 @@ export interface GameLogStrings {
   actionLabels: Record<GameLogActionKey, string>;
 }
 
-export interface RoomDisplayStrings {
+interface RoomDisplayStrings {
   title: string;
   waiting: string;
   log: string;
@@ -222,11 +218,11 @@ export interface RoomDisplayStrings {
   tribunal: string;
 }
 
-export type SkinPackLabelKey = "seasonal" | "default" | "thiercelieux";
-export type SeasonalLabelKey = "gaudete" | "laetare" | "advent" | "lent" | "passion" | "pentecost" | "carnival" | "christmas" | "easter" | "mayforth" | "halloween" | "new_years";
-export type FlexibleSkinLabelKey = "good" | "evil" | "solo";
+type SkinPackLabelKey = "seasonal" | "default" | "thiercelieux";
+type SeasonalLabelKey = "gaudete" | "laetare" | "advent" | "lent" | "passion" | "pentecost" | "carnival" | "christmas" | "easter" | "mayforth" | "halloween" | "new_years";
+type FlexibleSkinLabelKey = "good" | "evil" | "solo";
 
-export interface SkinPackStrings {
+interface SkinPackStrings {
   notice: {
     title: string;
     body: string;
@@ -238,7 +234,7 @@ export interface SkinPackStrings {
   flexible: Record<FlexibleSkinLabelKey, string>;
 }
 
-export interface RulebookUiStrings {
+interface RulebookUiStrings {
   fallbackMessage: string;
   objectiveLabel: string;
   skinPreviewLabel: string;
@@ -250,19 +246,22 @@ export interface RulebookUiStrings {
   };
 }
 
-export interface NightScriptUiStrings {
+interface NightScriptUiStrings {
   dogArticle: string;
   dogHousemaidDistance: string;
   boyIllusion: string;
   mimeOnlyLines: Partial<Record<RoleId, ScriptLine>>;
 }
 
-export interface GMRoomStrings {
+interface GMRoomStrings {
   gameLog: string;
   roomDisplay: string;
+  checkpointIncompatible: string;
+  checkpointStale: string;
+  recoverGM: string;
 }
 
-export interface TravellerUiStrings {
+interface TravellerUiStrings {
   joinTitle: string;
   joinDescription: string;
   requestJoin: string;
@@ -466,6 +465,8 @@ export interface UIStrings {
   roomLabel: string;
   yourName: string;
   roomNotFound: string;
+  roomLoadError: string;
+  retry: string;
   gameAlreadyStarted: string;
   copyJoinLink: string;
   resetRoom: string;
@@ -540,11 +541,7 @@ export interface ScriptDynamicStrings {
 
 export interface Translation {
   roleLabels: Record<RoleId, string>;
-  scripts: {
-    firstNight: ScriptLine[];
-    secondNight: ScriptLine[];
-    normalNight: ScriptLine[];
-  };
+  scripts: LocalizedNightScripts;
   scriptDynamic: ScriptDynamicStrings;
   ui: UIStrings;
 }

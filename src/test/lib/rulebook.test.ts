@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { ALL_ROLE_IDS } from "@/lib/roles";
-import { BEGINNER_CHARACTER_IDS } from "@/lib/beginnerMode";
+import { BEGINNER_ROLE_SET, ALL_ROLE_IDS } from "@/lib/roles";
 import { getRoleLabel } from "@/lib/i18n";
 import { getRulebookHtml, RULEBOOK_SUMMARY_ID } from "@/lib/rulebook";
-import { RULEBOOK_CHARACTERS, RULEBOOK_CHARACTER_ORDER, RULEBOOK_NIGHT_SCRIPT, RULEBOOK_TEXT, type RulebookCharacter, type RulebookSectionBlock } from "@/lib/rulebookContent";
+import { RULEBOOK_CHARACTERS, RULEBOOK_NIGHT_SCRIPT, RULEBOOK_TEXT, type RulebookCharacter, type RulebookSectionBlock } from "@/lib/rulebookContent";
+import { ROLE_DISPLAY_ORDER } from "@/lib/rolePresentation";
 
 describe("in-app rulebook rendering", () => {
   it("limits the First Time Game lists and script while preserving direct Traveller cards", () => {
     const html = getRulebookHtml("en", null, { beginnerMode: true });
-    for (const id of BEGINNER_CHARACTER_IDS) expect(html).toContain(`id="${id}"`);
-    for (const id of RULEBOOK_CHARACTER_ORDER.filter((id) => !BEGINNER_CHARACTER_IDS.has(id))) {
+    for (const id of BEGINNER_ROLE_SET) expect(html).toContain(`id="${id}"`);
+    for (const id of ROLE_DISPLAY_ORDER.filter((id) => !BEGINNER_ROLE_SET.has(id))) {
       expect(html).not.toContain(`id="${id}"`);
     }
     expect(html).not.toContain('id="normal-v28"');
@@ -71,10 +71,10 @@ describe("in-app rulebook rendering", () => {
     for (const language of ["en", "pt", "fr"] as const) {
       const html = getRulebookHtml(language, "t06");
       expect(html).toContain('id="t06"');
-      expect(html).toContain(RULEBOOK_CHARACTERS.t06.name[language]);
+      expect(html).toContain(getRoleLabel("t06", language));
       expect(html).not.toContain('id="normal-t06"');
     }
-    expect(RULEBOOK_CHARACTER_ORDER.slice(-4)).toEqual(["t06", "t07", "t08", "t09"]);
+    expect(ROLE_DISPLAY_ORDER.slice(-4)).toEqual(["t06", "t07", "t08", "t09"]);
   });
 
   it("calls the Washerwoman only from the second night", () => {
@@ -95,9 +95,9 @@ describe("in-app rulebook rendering", () => {
   });
 
   it("keeps every playable role represented in the rulebook order", () => {
-    const orderedIds = new Set(RULEBOOK_CHARACTER_ORDER);
+    const orderedIds = new Set(ROLE_DISPLAY_ORDER);
 
-    expect(orderedIds.size).toBe(RULEBOOK_CHARACTER_ORDER.length);
+    expect(orderedIds.size).toBe(ROLE_DISPLAY_ORDER.length);
 
     for (const roleId of ALL_ROLE_IDS) {
       expect(RULEBOOK_CHARACTERS).toHaveProperty(roleId);
@@ -105,16 +105,12 @@ describe("in-app rulebook rendering", () => {
     }
   });
 
-  it("uses the same translated role names as the rest of the game", () => {
-    const mismatches: string[] = [];
+  it.each(["en", "pt", "fr"] as const)("renders the game role labels in the %s rulebook", (language) => {
+    const rulebook = document.createElement("article");
+    rulebook.innerHTML = getRulebookHtml(language);
     for (const roleId of ALL_ROLE_IDS) {
-      for (const language of ["pt", "fr", "en"] as const) {
-        const rulebookName = RULEBOOK_CHARACTERS[roleId].name[language];
-        const gameName = getRoleLabel(roleId, language);
-        if (rulebookName !== gameName) mismatches.push(`${roleId}.${language}: ${rulebookName} != ${gameName}`);
-      }
+      expect(rulebook.querySelector(`#${roleId} .role-title`)).toHaveTextContent(getRoleLabel(roleId, language));
     }
-    expect(mismatches).toEqual([]);
   });
 
   it("shows compact, localized origins for every playable character", () => {

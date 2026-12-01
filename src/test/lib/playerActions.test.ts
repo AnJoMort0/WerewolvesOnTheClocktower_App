@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createPlayerActionRequest,
   getPlayerActionNoticeKey,
+  getPowerUseChanges,
   normalizePlayerActionState,
   removePlayerActionRequest,
   upsertPowerUses,
@@ -49,5 +50,15 @@ describe("player action state", () => {
 
     expect(withUses.powerUses.v10).toEqual({ p1: 2 });
     expect(removePlayerActionRequest(withUses, request.id).requests).toEqual([]);
+  });
+
+  it("sends only changed role uses even when storage returns players in a different order", () => {
+    const stored = { v10: { first: 1, second: 0 }, v18: { ghost: 1 }, v23: { old: 1 } };
+    expect(getPowerUseChanges(stored, {
+      v10: { second: 0, first: 1 },
+      v18: { ghost: 2 },
+      v23: {},
+      t09: {},
+    })).toEqual({ v18: { ghost: 2 }, v23: {} });
   });
 });

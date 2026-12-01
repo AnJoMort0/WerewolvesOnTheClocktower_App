@@ -37,9 +37,3 @@ export const ROLE_DRAG_ACTIONS = {
   t04: "role-t04",
   t05: "role-t05",
 } as const satisfies Partial<Record<RoleId, string>>;
-
-export type SharedRoleDragRole = keyof typeof ROLE_DRAG_ACTIONS;
-
-export function getRoleDragAction(roleId: RoleId): string | undefined {
-  return ROLE_DRAG_ACTIONS[roleId as SharedRoleDragRole];
-}

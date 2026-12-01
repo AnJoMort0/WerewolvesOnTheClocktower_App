@@ -6,11 +6,13 @@ Applies to this repository. Keep work focused: inspect only the files and docume
 
 This is a private, non-commercial React/TypeScript/Vite hidden-role game companion for one Game Master (GM) and players on phones. The GM manages rooms, roles, night scripts, day/Tribunal phases, timers, actions and private reveals. Preserve the GM-led rules and the narrow player view: players should only be shown information intended for them.
 
+The game accompanies a physical game among trusted participants who agree to play fairly. Gameplay privacy means presenting the correct information during ordinary play, including after reconnecting, changing rooms, or sharing a display. Deliberate inspection or manipulation of the client is outside the project requirements. Any authentication or authorization infrastructure requires a demonstrated need and owner approval. Protect infrastructure credentials, validate backend operations, safeguard persistence and recovery, and keep the design proportionate to a trusted table.
+
 Two multiplayer paths must remain usable:
 - **Hosted:** Cloudflare Pages static frontend + Supabase database/Realtime (`src/integrations/supabase`, migrations).
 - **Fully offline LAN:** local Node server (`server/lan`, `scripts/lan.mjs`) and prepared app, without Supabase or internet during play. `npm run dev:lan` is **not** offline mode.
 
-See `docs/development.md` for architecture, commands and deployment; `docs/offline-lan.md` for LAN/recovery; `docs/releasing-lan.md` for releases; and `docs/free-tier-audit.md` when changing network traffic, persistence or permissions. The audit is a dated analysis with a section documenting subsequent fixes: verify current code before assuming an issue is still present.
+See `docs/development.md` for architecture, commands and deployment, `docs/offline-lan.md` for LAN and recovery, and `docs/releasing-lan.md` for releases. Consult `docs/free-tier-audit.md` when changing traffic, persistence or permissions. Treat its findings as dated evidence and verify current behavior. The [cleanup audit](docs/repository-cleanup-audit.md) records reproducible repository checks and remaining limits.
 
 ## Where to work
 
@@ -18,8 +20,11 @@ See `docs/development.md` for architecture, commands and deployment; `docs/offli
 - `src/components/game`: game screens, shared dialogs and reveals.
 - `src/hooks`: runtime and GM/phone synchronization.
 - `src/lib`: rules, role registry, phone action modes, game mechanics and translations.
-- `src/lib/roles.ts`: playable role registration; `src/lib/phoneActionModes.ts`: stable phone action identifiers.
-- `src/lib/rulebookContent.ts`: rulebook/analog scripts, including its character-adding checklist.
+- `src/lib/roles.ts` owns playable traits, prerequisites and Beginner Mode membership. `src/lib/rolePresentation.ts` owns playable rulebook presentation order and teams. `src/lib/phoneActionModes.ts` owns stable phone action identifiers.
+- `src/lib/nightScript.ts` owns digital night order and step metadata. `src/lib/rulebookContent.ts` owns localized character names, analogue scripts, rulebook prose and the character-adding checklist.
+- `src/lib/playerActions.ts` and `src/lib/playerActionClient.ts` define the day-action contract and its client operations. The LAN server and Supabase migrations have matching persistence behavior, covered independently.
+- `src/lib/gmGameState.ts` defines the versioned GM checkpoint. `useGMGameState` stages resolved mechanics and `useGMCheckpoint` coordinates saves. `gmCheckpointClient.ts` defines the commit and retry contract. The LAN save and Supabase transaction persist the checkpoint with related roster, phase, timer and action changes. See the [privacy and recovery design](docs/privacy-and-gm-recovery-proposal.md).
+- `src/lib/skinPacks.ts` resolves artwork and skin variants. `GameModal`, `GamePanel`, `RevealCardGallery` and `PhoneRevealSelection` are the shared shells for game panels and private reveals.
 - `src/lib/i18n/{en,pt,fr}.ts`: in-app text and night scripts; preserve English, European Portuguese and French.
 - `src/test`: Vitest tests mirroring source paths; `src/test/e2e`: optional browser smoke tests.
 
@@ -30,6 +35,12 @@ See `docs/development.md` for architecture, commands and deployment; `docs/offli
 - Keep role identities, alignments, limited-use powers, night order, death/resurrection/poisoning effects and win conditions consistent. Preserve the distinction between analog rulebook text and implemented digital interactions; do not claim an action is automated when it is only narrated.
 - Preserve phone secrecy and GM approval flows. On synchronization changes, test missed events, reconnection/refresh, phone sleep, duplicate actions, concurrent messages and different GM/player screens. Do not add high-frequency polling/broadcasts or assume one backend's behavior proves the other works.
 - Use existing patterns and dependencies where possible; make the smallest maintainable change. Avoid unrelated refactors, new dependencies and speculative abstractions. In UI work, check phone/touch accessibility and keep private reveal dialogs fully opaque.
+- Search for an existing implementation before writing a new one. Extend the authoritative implementation when callers share a responsibility. Use typed variants or composition for presentation, and retain dedicated logic for genuinely distinct mechanics. Remove superseded code and tests when migration is complete, keeping readers for supported saved data.
+- Keep mechanical rules independent of React and transport. Decode or validate required external state at the boundary and reject invalid operations. Treat absent optional data, operational recovery and compatibility separately. Check persistence before reporting success, retain usable state through transient failures, and keep credentials and game secrets out of errors and diagnostics.
+- For changes spanning the roster, phase or GM checkpoint, identify the commit boundary and the recovery source. Preserve command identity on retry and reconcile uncertain writes before repeating an effect.
+- Maintain strict TypeScript and explicit switch handling. Fix the underlying types or narrow external data. Use lint for both browser and Node entry points. Tests should protect observable behavior and distinct backend contracts. Verify an existing test is redundant before removing it.
+- Keep original artwork and full-resolution source images byte-identical unless the owner explicitly requests a change. Normal development, builds and tests consume checked-in display copies. When the owner changes artwork, run `npm run assets:optimize` explicitly and include the display copies. Run `npm run assets:check` to verify the inventory.
+- Verify supported versions, peer requirements and advisory applicability before updating dependencies. Keep the lockfile reproducible and make upgrades independently verifiable. Use the pinned, temporary repository audit tools when a broad cleanup warrants them.
 - No production Supabase writes, migrations pushed to live projects, deployments, published releases, destructive cleanup, git push or merge unless explicitly requested. Never commit secrets, `.env`, saved `.lan` data, or generated `.build` artifacts. Treat `VITE_` variables as public. Do not change original human artwork except when explicitly instructed.
 
 ## ROADMAP ownership
@@ -42,9 +53,11 @@ For a clearly scoped task, implement and verify it without an elaborate planning
 
 Use the least expensive relevant checks, escalating with impact:
 - Focused test: `npm test -- src/test/<matching-path>.test.ts[x]`.
-- Broad code changes: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` as appropriate.
+- Broad code changes use `npm test`, `npm run typecheck`, `npm run lint`, and `npm run build` as appropriate.
 - Rulebook changes: `npm run rulebook:build`; run `npm run test:rulebook-browser` when supported.
 - LAN-sensitive changes: `npm run lan:prepare`, then relevant LAN/browser tests when supported; physical multi-device testing must be reported as **not performed** unless actually performed.
-- Artwork added/changed by the owner: `npm run assets:optimize` and include generated display copies.
+- Hosted persistence changes require `npm run test:timer-local`, `npm run test:player-actions-local`, `npm run test:hosted-timer-local` and `npm run test:hosted-phase-local` as applicable against disposable local Supabase. Treat blocked hosted verification as pending even when LAN passes.
+
+Use `untangle-codebase` for repository-wide cleanup, `prune-tests` for reviewing test value, `modern-web-guidance` for browser behavior and accessibility, `react-best-practices` for component and hook work, and the Supabase skills for hosted data work. Project requirements govern gameplay, privacy and the supported modes.
 
 At completion, briefly report: files changed, actual behavior, tests run with results, tests not run and why, remaining risks, and any human playtests needed. Never claim a test, deployment, physical-device check or bug fix succeeded without evidence.

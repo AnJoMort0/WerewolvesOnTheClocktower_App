@@ -5,11 +5,13 @@ $ProgressPreference = 'SilentlyContinue'
 $launchArguments = $args
 $gameRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 
-function Test-CompatibleNode([string]$Candidate) {
+function Test-CompatibleNode([string]$Candidate, [version]$Minimum) {
   if (-not $Candidate -or -not (Test-Path -LiteralPath $Candidate -PathType Leaf)) { return $false }
   try {
     $version = & $Candidate --version 2>$null
-    return $LASTEXITCODE -eq 0 -and $version -match '^v(20|22)\.'
+    if ($LASTEXITCODE -ne 0 -or $version -notmatch '^v(\d+\.\d+\.\d+)$') { return $false }
+    $installed = [version]$Matches[1]
+    return $installed.Major -eq $Minimum.Major -and $installed -ge $Minimum
   } catch { return $false }
 }
 
@@ -24,7 +26,8 @@ try {
   $versionFile = Join-Path $gameRoot '.nvmrc'
   if (-not (Test-Path -LiteralPath $versionFile)) { throw 'The game package is incomplete. Extract the entire ZIP and try again.' }
   $downloadVersion = (Get-Content -LiteralPath $versionFile -Raw).Trim()
-  if ($downloadVersion -notmatch '^22\.\d+\.\d+$') { throw 'The game specifies an unsupported Node download version.' }
+  if ($downloadVersion -notmatch '^\d+\.\d+\.\d+$') { throw 'The game specifies an invalid Node download version.' }
+  $minimumNode = [version]$downloadVersion
   $architecture = 'x64'
   if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64') { $architecture = 'arm64' }
   elseif (-not [Environment]::Is64BitOperatingSystem) { throw 'This launcher requires 64-bit Windows.' }
@@ -38,7 +41,7 @@ try {
   $candidates = @((Join-Path $gameRoot 'node.exe'), $cachedNode)
   if ($installedNode) { $candidates += $installedNode.Source }
   foreach ($candidate in $candidates) {
-    if (Test-CompatibleNode $candidate) { $nodeExecutable = $candidate; break }
+    if (Test-CompatibleNode $candidate $minimumNode) { $nodeExecutable = $candidate; break }
   }
 
   if (-not $nodeExecutable) {
@@ -61,7 +64,7 @@ try {
     }
     Expand-Archive -LiteralPath $archivePath -DestinationPath $runtimeRoot -Force
     Remove-Item -LiteralPath $archivePath
-    if (-not (Test-CompatibleNode $cachedNode)) { throw 'The downloaded Node.js runtime could not start on this computer.' }
+    if (-not (Test-CompatibleNode $cachedNode $minimumNode)) { throw 'The downloaded Node.js runtime could not start on this computer.' }
     $nodeExecutable = $cachedNode
   }
 
@@ -75,7 +78,7 @@ try {
     Write-Host 'Preparing the game for the first time. Keep internet connected and this window open.'
     $npmExecutable = Join-Path $nodeDirectory 'npm.cmd'
     if (-not (Test-Path -LiteralPath $npmExecutable)) {
-      throw 'This Node installation has no npm. Use the ready-to-play release ZIP or install the official Node.js 22 Windows package.'
+      throw "This Node installation has no npm. Use the ready-to-play release ZIP or install the official Node.js $downloadVersion Windows package."
     }
     & $npmExecutable ci
     if ($LASTEXITCODE -ne 0) { throw 'Game setup did not finish. Check your internet connection and launch again.' }

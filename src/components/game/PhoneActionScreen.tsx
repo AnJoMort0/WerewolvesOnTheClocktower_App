@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
 import { Check, Crosshair, X, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RevealCardGallery } from "./RevealCardGallery";
 import { ActionSelectionPrompt } from "./ActionSelectionPrompt";
 import { format, getRoleLabel, getTranslation, type Language } from "@/lib/i18n";
-import { canIgnoreRoleActionPhoneMode, getFoxTargetPlayerIds, getRoleActionPhoneConfig, isRoleActionPhoneMode, type PhoneCommand, type PhoneView } from "@/lib/phoneActions";
+import { canIgnoreRoleActionPhoneMode, isRoleActionPhoneMode, type PhoneCommand, type PhoneView } from "@/lib/phoneActions";
+import { getLivingSeatGroup } from "@/lib/gameRules";
 import { PHONE_MODE, isAssassinationPhoneMode } from "@/lib/phoneActionModes";
-import { PHONE_ACTION_PRESENTATION } from "@/lib/phoneActionPresentation";
+import { getPhoneActionTitle, PHONE_ACTION_PRESENTATION } from "@/lib/phoneActionPresentation";
 import { ROLES, type RoleId } from "@/lib/roles";
+import { usePhoneSelection } from "@/hooks/usePhoneSelection";
 import werewolfIcon from "@/assets/display/icons/werewolf.webp";
 import evilBeingIcon from "@/assets/display/icons/evil_being.webp";
 import ghostTonightVictimIcon from "@/assets/display/icons/ghost_tonight_victim.webp";
@@ -43,7 +44,7 @@ function getEllipseAngles(count: number, radiusX: number, radiusY: number): numb
   });
 }
 
-export function PhoneActionScreen({ session, playerId, language, pending, connected, onSend, onSelectionChange, onRoleClick, readOnly = false, selectedPlayerId, showHeader = true, showSelectionStatus = true, unframed = false, gmControlled = false, appearance }: {
+export function PhoneActionScreen({ session, playerId, language, pending, connected, onSend, onSelectionChange, onRoleClick, readOnly = false, selectedPlayerId, showHeader = true, showSelectionStatus = true, unframed = false, gmControlled = false, appearance, draftSelection }: {
   session: PhoneView;
   playerId: string;
   language: Language;
@@ -59,20 +60,17 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
   unframed?: boolean;
   gmControlled?: boolean;
   appearance?: { title: string; icon: LucideIcon; border: string; accent: string };
+  draftSelection?: ReturnType<typeof usePhoneSelection>;
 }) {
-  const ui = getTranslation(language).ui;
+  const translation = getTranslation(language);
+  const ui = translation.ui;
   const text = ui.phoneActions;
   const actions = ui.actions;
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  useEffect(() => {
-    setSelectedId(null);
-    setSelectedIds([]);
-  }, [session.id]);
+  const localSelection = usePhoneSelection(session.id);
+  const { selectedId, selectedIds, setSelectedId, setSelectedIds } = draftSelection ?? localSelection;
   const isRoleAction = isRoleActionPhoneMode(session.mode);
   const usesVictimList = session.mode === PHONE_MODE.WEREWOLF_SEER_SAVE
     || session.mode === PHONE_MODE.VAMPIRE_WEREWOLF_TURN;
-  const roleActionConfig = isRoleActionPhoneMode(session.mode) ? getRoleActionPhoneConfig(session.mode) : null;
   const selected = session.foxReveal?.targetPlayerId ?? session.investigatorReveal?.targetPlayerId ?? session.washerwomanReveal?.targetPlayerId ?? session.gypsyReveal?.targetPlayerId ?? session.priestReveal?.targetPlayerId ?? session.pendingTargetPlayerId
     ?? (selectedPlayerId !== undefined ? selectedPlayerId
       : session.mode === PHONE_MODE.WEREWOLF_HUNT && !gmControlled ? session.votes[playerId] : selectedId);
@@ -94,7 +92,8 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
   const highlightsEligibility = session.mode === PHONE_MODE.COLOSSUS_RETALIATION
     || session.mode === PHONE_MODE.PYROMANIAC_BURN;
   const neighborhoodTargetIds = new Set((session.mode === PHONE_MODE.FOX_TAMER_CHECK || session.mode === PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK || session.mode === PHONE_MODE.GYPSY_POISON_CHECK) && selected
-    ? session.foxReveal?.playerIds ?? session.investigatorReveal?.playerIds ?? session.gypsyReveal?.playerIds ?? getFoxTargetPlayerIds(players, selected)
+    ? session.foxReveal?.playerIds ?? session.investigatorReveal?.playerIds ?? session.gypsyReveal?.playerIds
+      ?? getLivingSeatGroup(players, selected, player => player.dead)
     : []);
   const mapHeight = Math.max(MAP_MIN_HEIGHT, players.length * PLAYER_ARC_SPACE);
   const verticalRadius = mapHeight / 2 - PLAYER_EDGE_SPACE;
@@ -103,22 +102,7 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
   const Icon = appearance?.icon ?? presentation.icon;
   const viewingCurseNotice = session.mode === PHONE_MODE.MOTHER_OF_WEREWOLVES_CURSE
     && playerId !== "gm" && playerId !== session.sourcePlayerId;
-  const title = appearance?.title ?? (viewingCurseNotice ? text.curse
-    : session.mode === PHONE_MODE.MONKEY_TAMER_REVEAL ? getTranslation(language).roleLabels.v26
-    : session.mode === PHONE_MODE.FOX_TAMER_CHECK ? getTranslation(language).roleLabels.v04
-    : session.mode === PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK ? getTranslation(language).roleLabels.v29
-    : session.mode === PHONE_MODE.WASHERWOMAN_CHECK ? getTranslation(language).roleLabels.a07
-    : session.mode === PHONE_MODE.GYPSY_POISON_CHECK ? getTranslation(language).roleLabels.v12
-    : session.mode === PHONE_MODE.SPIDER_TAMER_WEB ? getTranslation(language).roleLabels.v23
-    : session.mode === PHONE_MODE.MOTHER_OF_WEREWOLVES_CURSE ? getTranslation(language).roleLabels.m07
-    : session.mode === PHONE_MODE.PRIEST_CONFESSION ? getTranslation(language).roleLabels.v25
-    : session.mode === PHONE_MODE.SLEEPWALKER_VISIT ? getTranslation(language).roleLabels.v16
-    : session.mode === PHONE_MODE.COLOSSUS_RETALIATION ? getTranslation(language).roleLabels.v27
-    : session.mode === PHONE_MODE.SOLDIER_ASSASSINATION ? text.soldier
-    : roleActionConfig ? getRoleLabel(roleActionConfig.roleId, language)
-    : session.mode === PHONE_MODE.WEREWOLF_HUNT ? text.hunt
-    : session.mode === PHONE_MODE.WEREWOLF_ALLIES ? text.allies
-    : session.mode === PHONE_MODE.EVIL_WITCH_POISON ? text.poison : text.shaman);
+  const title = appearance?.title ?? (viewingCurseNotice ? text.curse : getPhoneActionTitle(session.mode, translation));
   const theme = appearance ?? (session.mode === PHONE_MODE.EVIL_WITCH_POISON
     ? { border: "border-emerald-500/50 ring-emerald-500/10", accent: "text-emerald-300" }
     : session.mode === PHONE_MODE.SHAMAN_SAVE

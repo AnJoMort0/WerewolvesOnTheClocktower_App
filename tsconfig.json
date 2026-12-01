@@ -1,7 +1,6 @@
 {
   "compilerOptions": {
     "allowJs": true,
-    "noImplicitAny": false,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "paths": {
@@ -10,7 +9,8 @@
       ]
     },
     "skipLibCheck": true,
-    "strictNullChecks": false
+    "strict": true,
+    "noFallthroughCasesInSwitch": true
   },
   "files": [],
   "references": [

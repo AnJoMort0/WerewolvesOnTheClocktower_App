@@ -18,7 +18,7 @@ dist-ssr
 .lan/
 .lan-runtime/
 supabase/.branches/
-supabase/.temp/start-secrets/
+supabase/.temp/
 lan-kit/
 release/
 *.local

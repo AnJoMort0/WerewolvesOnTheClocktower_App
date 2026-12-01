@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LIMITED_USE_ROLES, MIME_COPY_ROLES, ROLES, TRAVELLER_ROLES } from "@/lib/roles";
-import { getTravellerExileVotes, pickTravellerAlignment, pickTravellerRole } from "@/lib/travellers";
+import { pickTravellerAlignment, pickTravellerRole } from "@/lib/travellers";
 
 describe("Traveller setup rules", () => {
   it("uses every unique Traveller before allowing a duplicate", () => {
@@ -22,8 +22,4 @@ describe("Traveller setup rules", () => {
     expect(LIMITED_USE_ROLES).not.toContain("t06");
   });
 
-  it("requires half of all players rounded up for exile", () => {
-    expect(getTravellerExileVotes(8)).toBe(4);
-    expect(getTravellerExileVotes(9)).toBe(5);
-  });
 });

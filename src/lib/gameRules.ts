@@ -1,4 +1,14 @@
-import { isDetectableWerewolfRole, WEREWOLF_ROLES, type RoleId } from "@/lib/roles";
+import type { StatusEffect } from "@/lib/effects";
+import { EVIL_ROLES, isDetectableWerewolfRole, isRoleId, isWerewolfRole, type RoleId } from "@/lib/roles";
+
+export function hasEvilObjectiveMarker(role: RoleId | null, effects: ReadonlySet<StatusEffect>): boolean {
+  return (role !== null && (isWerewolfRole(role) || EVIL_ROLES.includes(role)))
+    || effects.has("werewolf_turned") || effects.has("evil_being");
+}
+
+export function hasEvilObjective(role: RoleId | null, effects: ReadonlySet<StatusEffect>): boolean {
+  return !effects.has("villager_aligned") && hasEvilObjectiveMarker(role, effects);
+}
 
 export type WhiteWolfPlayerState = {
   id: string;
@@ -9,7 +19,7 @@ export type WhiteWolfPlayerState = {
 
 const isLivingWerewolf = (player: WhiteWolfPlayerState) =>
   player.alive && (
-    (!!player.role && WEREWOLF_ROLES.includes(player.role)) || player.werewolfTurned
+    (!!player.role && isWerewolfRole(player.role)) || player.werewolfTurned
   );
 
 export function hasOtherLivingWerewolf(players: WhiteWolfPlayerState[], whiteWolfId: string): boolean {
@@ -64,12 +74,50 @@ export function getLittleGirlAnswerKind(source: string | undefined): LittleGirlA
   if (source === "a03") return "mime";
   if (source === "a04") return "actor";
   if (source === "s02") return "whiteWerewolf";
-  if (source && isDetectableWerewolfRole(source as RoleId)) return "werewolves";
+  if (isRoleId(source) && isDetectableWerewolfRole(source)) return "werewolves";
   return null;
 }
 
 export function getGuaranteedWrongCount(actual: number): number {
   return actual === 0 ? 1 : actual - 1;
+}
+
+/** Use distinct incorrect roles while possible, then allow repeats. */
+export function getFortuneTellerFalseRoles(
+  deadPlayerIds: readonly string[],
+  roleAssignments: Readonly<Record<string, RoleId>>,
+  random = Math.random,
+): Record<string, RoleId> {
+  const actualRoles = new Set(deadPlayerIds.map((id) => roleAssignments[id]));
+  const candidates = [...new Set(Object.values(roleAssignments))]
+    .filter((role) => role !== "e04" && !actualRoles.has(role));
+  if (candidates.length === 0) return {};
+  const unused = [...candidates];
+  return Object.fromEntries(deadPlayerIds.map((id) => {
+    const pool = unused.length > 0 ? unused : candidates;
+    const index = Math.floor(random() * pool.length);
+    const role = pool[index];
+    if (unused.length > 0) unused.splice(index, 1);
+    return [id, role];
+  }));
+}
+
+/** The selected player and their nearest eligible seats in each direction. */
+export function getLivingSeatGroup<Player extends { id: string; seat_position: number | null }>(
+  players: readonly Player[],
+  playerId: string,
+  isDead: (player: Player) => boolean,
+): string[] {
+  const seated = players.flatMap(player => player.seat_position === null || isDead(player)
+    ? [] : [{ id: player.id, position: player.seat_position }])
+    .sort((left, right) => left.position - right.position);
+  const index = seated.findIndex(player => player.id === playerId);
+  if (index === -1) return [];
+  return [...new Set([
+    seated[(index + seated.length - 1) % seated.length].id,
+    playerId,
+    seated[(index + 1) % seated.length].id,
+  ])];
 }
 
 /** Count each edge between neighboring living Evil Beings around the seating circle. */

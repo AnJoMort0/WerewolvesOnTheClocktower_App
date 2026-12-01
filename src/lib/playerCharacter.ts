@@ -1,4 +1,4 @@
-import { ROLES, type RoleId } from "@/lib/roles";
+import { isRoleId, type RoleId } from "@/lib/roles";
 import { normalizeStatusEffect } from "@/lib/effects";
 
 const METADATA_SEPARATOR = "|";
@@ -14,6 +14,11 @@ const KNOWN_WEREWOLVES_KEY = "knownWerewolves";
 
 export const OBJECTIVE_EFFECT_IDS = ["lover", "evil_being", "werewolf_turned", "villager_aligned"] as const;
 export type ObjectiveEffectId = typeof OBJECTIVE_EFFECT_IDS[number];
+const objectiveEffectsSet = new Set<string>(OBJECTIVE_EFFECT_IDS);
+
+function isObjectiveEffect(effect: unknown): effect is ObjectiveEffectId {
+  return typeof effect === "string" && objectiveEffectsSet.has(effect);
+}
 
 export type PlayerCharacterMetadata = {
   advancedEnabled?: boolean;
@@ -46,23 +51,21 @@ export function parsePlayerCharacterMetadata(character: string | null | undefine
   const rawMetadata = character.slice(character.indexOf(METADATA_SEPARATOR) + 1);
   const params = new URLSearchParams(rawMetadata);
   if (params.has("advanced")) metadata.advancedEnabled = params.get("advanced") === "1";
-  const ownerRole = params.get(OWNER_ROLE_KEY) as RoleId | null;
-  if (ownerRole && ROLES[ownerRole]) metadata.ownerRole = ownerRole;
+  const ownerRole = params.get(OWNER_ROLE_KEY);
+  if (isRoleId(ownerRole)) metadata.ownerRole = ownerRole;
   metadata.ownerPlayerId = params.get(OWNER_PLAYER_KEY);
-  const objectiveRole = params.get(OBJECTIVE_ROLE_KEY) as RoleId | null;
-  if (objectiveRole && ROLES[objectiveRole]) metadata.objectiveRole = objectiveRole;
+  const objectiveRole = params.get(OBJECTIVE_ROLE_KEY);
+  if (isRoleId(objectiveRole)) metadata.objectiveRole = objectiveRole;
   const objectiveEffects = params.get(OBJECTIVE_EFFECTS_KEY)?.split(",") ?? [];
   metadata.objectiveEffects = objectiveEffects
     .map((effect) => normalizeStatusEffect(effect))
-    .filter((effect): effect is ObjectiveEffectId => (
-      !!effect && OBJECTIVE_EFFECT_IDS.includes(effect as ObjectiveEffectId)
-    ));
-  const dogActorCopiedRole = params.get(DOG_ACTOR_COPY_KEY) as RoleId | null;
-  if (dogActorCopiedRole && ROLES[dogActorCopiedRole]) metadata.dogActorCopiedRole = dogActorCopiedRole;
-  const mimeCopiedRole = params.get(MIME_COPY_KEY) as RoleId | null;
-  if (mimeCopiedRole && ROLES[mimeCopiedRole]) metadata.mimeCopiedRole = mimeCopiedRole;
-  const boneCollectorCopiedRole = params.get(BONE_COLLECTOR_COPY_KEY) as RoleId | null;
-  if (boneCollectorCopiedRole && ROLES[boneCollectorCopiedRole]) metadata.boneCollectorCopiedRole = boneCollectorCopiedRole;
+    .filter(isObjectiveEffect);
+  const dogActorCopiedRole = params.get(DOG_ACTOR_COPY_KEY);
+  if (isRoleId(dogActorCopiedRole)) metadata.dogActorCopiedRole = dogActorCopiedRole;
+  const mimeCopiedRole = params.get(MIME_COPY_KEY);
+  if (isRoleId(mimeCopiedRole)) metadata.mimeCopiedRole = mimeCopiedRole;
+  const boneCollectorCopiedRole = params.get(BONE_COLLECTOR_COPY_KEY);
+  if (isRoleId(boneCollectorCopiedRole)) metadata.boneCollectorCopiedRole = boneCollectorCopiedRole;
   const prophecyUntil = Number(params.get(PROPHECY_UNTIL_KEY));
   if (Number.isInteger(prophecyUntil) && prophecyUntil >= 1) metadata.prophecyRetainedUntilNight = prophecyUntil;
   metadata.knownWerewolfPlayerIds = params.get(KNOWN_WEREWOLVES_KEY)?.split(",").filter(Boolean) ?? [];
@@ -85,9 +88,7 @@ export function encodePlayerCharacterMetadata(
   if (typeof prophecyUntil === "number" && Number.isInteger(prophecyUntil) && prophecyUntil >= 1) {
     params.set(PROPHECY_UNTIL_KEY, String(prophecyUntil));
   }
-  const objectiveEffects = metadata.objectiveEffects?.filter(
-    (effect): effect is ObjectiveEffectId => OBJECTIVE_EFFECT_IDS.includes(effect),
-  );
+  const objectiveEffects = metadata.objectiveEffects?.filter(isObjectiveEffect);
   if (objectiveEffects?.length) params.set(OBJECTIVE_EFFECTS_KEY, [...new Set(objectiveEffects)].join(","));
   if (metadata.knownWerewolfPlayerIds?.length) {
     params.set(KNOWN_WEREWOLVES_KEY, [...new Set(metadata.knownWerewolfPlayerIds)].join(","));

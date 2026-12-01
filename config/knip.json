@@ -1,0 +1,26 @@
+{
+  "entry": [
+    "src/main.tsx",
+    "src/rulebook/main.tsx",
+    "src/test/e2e/*.smoke.mjs",
+    "src/test/setup.ts",
+    "scripts/*.mjs",
+    "server/lan/server.mjs",
+    "public/sw.js",
+    "config/*.{ts,js}"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx,mjs}",
+    "scripts/**/*.{mjs,mts}",
+    "server/**/*.{mjs,mts}",
+    "public/*.js",
+    "config/*.{ts,js}"
+  ],
+  "ignoreDependencies": [
+    "@fontsource/cinzel",
+    "@fontsource/crimson-text",
+    "autoprefixer",
+    "postcss",
+    "supabase"
+  ]
+}

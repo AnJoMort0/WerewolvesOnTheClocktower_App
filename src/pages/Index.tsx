@@ -10,7 +10,6 @@ import { SkinPackSelectButton } from "@/components/game/SkinPackSelector";
 import villagerIcon from "@/assets/display/icons/villager.webp";
 import { SUPPORTED_LANGUAGES, coerceLanguage, getToast, getTranslation, t, type Language } from "@/lib/i18n";
 import { toast } from "sonner";
-import { cleanupObsoleteGameStorage } from "@/lib/playerSession";
 import { usePwaInstallPrompt } from "@/lib/pwaInstall";
 import { getLanConfig, lanText, unlockLanHost, prepareLanStorage } from "@/lib/lanMode";
 import { RoomQrScannerModal } from "@/components/RoomQrScannerModal";
@@ -47,7 +46,6 @@ const Index = () => {
 
   const createRoom = async () => {
     if (loading) return;
-    cleanupObsoleteGameStorage();
     setLoading(true);
     localStorage.setItem("preferred_language", language);
 
@@ -87,6 +85,20 @@ const Index = () => {
       navigate(`/join/${joinCode.trim().toUpperCase()}`);
     }
   };
+  const recoverGM = async () => {
+    if (loading || (lan && !lanHost) || joinCode.trim().length < 4) return;
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.from("rooms").select("id").eq("code", joinCode.trim().toUpperCase()).maybeSingle();
+      if (error) throw error;
+      if (data) navigate(`/gm/${data.id}`);
+      else toast.error(t("roomNotFound", language));
+    } catch {
+      toast.error(t("roomLoadError", language));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
@@ -123,11 +135,11 @@ const Index = () => {
           className="space-y-6"
         >
           <div className="space-y-2 text-left">
-            <label className="font-display text-xs tracking-widest uppercase text-muted-foreground">
+            <label htmlFor="home-language" className="font-display text-xs tracking-widest uppercase text-muted-foreground">
               {t("language", language)}
             </label>
             <Select value={language} onValueChange={(v) => setLanguage(v as Language)}>
-              <SelectTrigger className="h-12 bg-secondary border-border">
+              <SelectTrigger id="home-language" className="h-12 bg-secondary border-border">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -205,17 +217,17 @@ const Index = () => {
             <div className="flex-1 h-px bg-border" />
           </div>
 
-          <div className="flex gap-3">
+          <form className="flex gap-3" onSubmit={(event) => { event.preventDefault(); joinRoom(); }}>
             <Input
+              aria-label={t("roomCode", language)}
               placeholder={t("roomCode", language)}
               value={joinCode}
               onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-              onKeyDown={(e) => e.key === "Enter" && joinRoom()}
               maxLength={6}
               className="h-14 text-center text-xl font-display tracking-[0.3em] bg-secondary border-border placeholder:text-muted-foreground/50 placeholder:tracking-normal placeholder:text-base"
             />
             <Button
-              onClick={joinRoom}
+              type="submit"
               disabled={joinCode.trim().length < 4}
               variant="secondary"
               className="h-14 px-6"
@@ -234,7 +246,11 @@ const Index = () => {
             >
               <QrCode className="h-5 w-5" />
             </Button>
-          </div>
+          </form>
+          {(!lan || lanHost) && <Button type="button" variant="ghost" className="w-full -mt-2"
+            disabled={loading || joinCode.trim().length < 4} onClick={() => void recoverGM()}>
+            {getTranslation(language).ui.gmRoom.recoverGM}
+          </Button>}
         </motion.div>
       </motion.div>
       <RoomQrScannerModal open={qrScannerOpen} language={language} onClose={() => setQrScannerOpen(false)}

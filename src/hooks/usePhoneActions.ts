@@ -9,28 +9,50 @@ import { PHONE_MODE, type PhoneMode } from "@/lib/phoneActionModes";
 
 type Channel = ReturnType<typeof supabase.channel>;
 const topic = (roomId: string, playerId: string) => `phone-${roomId}-${playerId}`;
+const REVEAL_CACHE_FIELDS = [
+  [PHONE_MODE.MONKEY_TAMER_REVEAL, "monkeySessions"],
+  [PHONE_MODE.FOX_TAMER_CHECK, "foxSessions"],
+  [PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK, "investigatorSessions"],
+  [PHONE_MODE.WASHERWOMAN_CHECK, "washerwomanSessions"],
+  [PHONE_MODE.GYPSY_POISON_CHECK, "gypsySessions"],
+  [PHONE_MODE.GAMBLER_GUESS, "gamblerSessions"],
+] as const;
+type CachedMode = typeof REVEAL_CACHE_FIELDS[number][0];
+type RevealCache = Map<CachedMode, Record<string, PhoneSession>>;
 
-export function useGMPhoneActions({ roomId, contextKey, enabled, world, onAction, onComplete }: {
+function isCachedMode(mode: PhoneMode): mode is CachedMode {
+  return REVEAL_CACHE_FIELDS.some(([candidate]) => candidate === mode);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+function restorePhoneSession(value: unknown, world: PhoneWorld) {
+  if (!isRecord(value) || typeof value.id !== "string" || typeof value.lineKey !== "string"
+    || !Object.values(PHONE_MODE).some((mode) => mode === value.mode)
+    || !Array.isArray(value.participantIds) || !value.participantIds.every((id) => typeof id === "string")
+    || !isRecord(value.votes) || !isRecord(value.sequences)) return null;
+  return reconcilePhoneSession(value as PhoneSession, world);
+}
+
+export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptCommand, world, onAction, onComplete }: {
   roomId?: string;
   contextKey: string;
   enabled: boolean;
+  canAcceptCommand?: () => boolean;
   world: PhoneWorld;
   onAction: (action: PhoneAction) => void;
   onComplete?: (session: PhoneSession) => void;
 }) {
   const [session, setSession] = useState<PhoneSession | null>(null);
-  const current = useRef({ session, world, onAction, onComplete, enabled, contextKey });
-  current.current = { ...current.current, world, onAction, onComplete, enabled, contextKey };
+  const current = useRef({ session, world, onAction, onComplete, enabled, canAcceptCommand, contextKey });
+  current.current = { ...current.current, world, onAction, onComplete, enabled, canAcceptCommand, contextKey };
   const channels = useRef(new Map<string, Channel>());
   const acknowledgments = useRef(new Map<string, string>());
   const publishedViews = useRef(new Map<string, string>());
   const revision = useRef(Date.now());
-  const monkeySessions = useRef<Record<string, PhoneSession>>({});
-  const foxSessions = useRef<Record<string, PhoneSession>>({});
-  const investigatorSessions = useRef<Record<string, PhoneSession>>({});
-  const washerwomanSessions = useRef<Record<string, PhoneSession>>({});
-  const gypsySessions = useRef<Record<string, PhoneSession>>({});
-  const gamblerSessions = useRef<Record<string, PhoneSession>>({});
+  const revealCache = useRef<RevealCache>(new Map());
   const storageKey = roomId ? `wotct_phone_${roomId}` : null;
 
   const publish = useCallback((playerId?: string, force = false) => {
@@ -55,42 +77,14 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, world, onAction
   // Commit before executing an action, so retried phone messages cannot execute it twice.
   const commit = useCallback((next: PhoneSession | null) => {
     current.current.session = next;
-    if (next?.mode === PHONE_MODE.MONKEY_TAMER_REVEAL) {
-      // Dragging and the script button address the same nightly reveal.
-      for (const [key, entry] of Object.entries(monkeySessions.current)) {
-        if (entry.sourcePlayerId === next.sourcePlayerId) delete monkeySessions.current[key];
+    if (next && isCachedMode(next.mode)) {
+      const sessions = revealCache.current.get(next.mode) ?? {};
+      // The script and manual drag reopen the same result for this source.
+      for (const [key, entry] of Object.entries(sessions)) {
+        if (entry.sourcePlayerId === next.sourcePlayerId) delete sessions[key];
       }
-      monkeySessions.current[next.lineKey] = next;
-    }
-    if (next?.mode === PHONE_MODE.FOX_TAMER_CHECK) {
-      for (const [key, entry] of Object.entries(foxSessions.current)) {
-        if (entry.sourcePlayerId === next.sourcePlayerId) delete foxSessions.current[key];
-      }
-      foxSessions.current[next.lineKey] = next;
-    }
-    if (next?.mode === PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK) {
-      for (const [key, entry] of Object.entries(investigatorSessions.current)) {
-        if (entry.sourcePlayerId === next.sourcePlayerId) delete investigatorSessions.current[key];
-      }
-      investigatorSessions.current[next.lineKey] = next;
-    }
-    if (next?.mode === PHONE_MODE.WASHERWOMAN_CHECK) {
-      for (const [key, entry] of Object.entries(washerwomanSessions.current)) {
-        if (entry.sourcePlayerId === next.sourcePlayerId) delete washerwomanSessions.current[key];
-      }
-      washerwomanSessions.current[next.lineKey] = next;
-    }
-    if (next?.mode === PHONE_MODE.GYPSY_POISON_CHECK) {
-      for (const [key, entry] of Object.entries(gypsySessions.current)) {
-        if (entry.sourcePlayerId === next.sourcePlayerId) delete gypsySessions.current[key];
-      }
-      gypsySessions.current[next.lineKey] = next;
-    }
-    if (next?.mode === PHONE_MODE.GAMBLER_GUESS) {
-      for (const [key, entry] of Object.entries(gamblerSessions.current)) {
-        if (entry.sourcePlayerId === next.sourcePlayerId) delete gamblerSessions.current[key];
-      }
-      gamblerSessions.current[next.lineKey] = next;
+      sessions[next.lineKey] = next;
+      revealCache.current.set(next.mode, sessions);
     }
     setSession(next);
     if (storageKey) {
@@ -98,12 +92,7 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, world, onAction
         window.localStorage.setItem(storageKey, JSON.stringify({
           contextKey: current.current.contextKey,
           session: next,
-          monkeySessions: monkeySessions.current,
-          foxSessions: foxSessions.current,
-          investigatorSessions: investigatorSessions.current,
-          washerwomanSessions: washerwomanSessions.current,
-          gypsySessions: gypsySessions.current,
-          gamblerSessions: gamblerSessions.current,
+          ...Object.fromEntries(REVEAL_CACHE_FIELDS.map(([mode, key]) => [key, revealCache.current.get(mode) ?? {}])),
         }));
       } catch { /* Gameplay still works when browser storage is unavailable. */ }
     }
@@ -112,72 +101,21 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, world, onAction
 
   useEffect(() => {
     let restored: PhoneSession | null = null;
-    monkeySessions.current = {};
-    foxSessions.current = {};
-    investigatorSessions.current = {};
-    washerwomanSessions.current = {};
-    gypsySessions.current = {};
-    gamblerSessions.current = {};
+    revealCache.current.clear();
     if (storageKey && enabled) {
       try {
-        const stored = JSON.parse(window.localStorage.getItem(storageKey) ?? "null");
-        if (stored?.contextKey === contextKey && stored.monkeySessions && typeof stored.monkeySessions === "object") {
-          for (const [key, value] of Object.entries(stored.monkeySessions)) {
-            const entry = value as PhoneSession;
-            if (entry?.mode === PHONE_MODE.MONKEY_TAMER_REVEAL && entry.id && Array.isArray(entry.participantIds) && entry.votes && entry.sequences) {
-              const valid = reconcilePhoneSession(entry, current.current.world);
-              if (valid) monkeySessions.current[key] = valid;
-            }
+        const stored: unknown = JSON.parse(window.localStorage.getItem(storageKey) ?? "null");
+        if (isRecord(stored) && stored.contextKey === contextKey) {
+          for (const [mode, key] of REVEAL_CACHE_FIELDS) {
+            const sessions = stored[key];
+            if (!isRecord(sessions)) continue;
+            const valid = Object.entries(sessions).flatMap(([lineKey, value]) => {
+              const entry = restorePhoneSession(value, current.current.world);
+              return entry?.mode === mode ? [[lineKey, entry] as const] : [];
+            });
+            revealCache.current.set(mode, Object.fromEntries(valid));
           }
-        }
-        if (stored?.contextKey === contextKey && stored.foxSessions && typeof stored.foxSessions === "object") {
-          for (const [key, value] of Object.entries(stored.foxSessions)) {
-            const entry = value as PhoneSession;
-            if (entry?.mode === PHONE_MODE.FOX_TAMER_CHECK && entry.id && Array.isArray(entry.participantIds) && entry.votes && entry.sequences) {
-              const valid = reconcilePhoneSession(entry, current.current.world);
-              if (valid) foxSessions.current[key] = valid;
-            }
-          }
-        }
-        if (stored?.contextKey === contextKey && stored.investigatorSessions && typeof stored.investigatorSessions === "object") {
-          for (const [key, value] of Object.entries(stored.investigatorSessions)) {
-            const entry = value as PhoneSession;
-            if (entry?.mode === PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK && entry.id && Array.isArray(entry.participantIds) && entry.votes && entry.sequences) {
-              const valid = reconcilePhoneSession(entry, current.current.world);
-              if (valid) investigatorSessions.current[key] = valid;
-            }
-          }
-        }
-        if (stored?.contextKey === contextKey && stored.washerwomanSessions && typeof stored.washerwomanSessions === "object") {
-          for (const [key, value] of Object.entries(stored.washerwomanSessions)) {
-            const entry = value as PhoneSession;
-            if (entry?.mode === PHONE_MODE.WASHERWOMAN_CHECK && entry.id && Array.isArray(entry.participantIds) && entry.votes && entry.sequences) {
-              const valid = reconcilePhoneSession(entry, current.current.world);
-              if (valid) washerwomanSessions.current[key] = valid;
-            }
-          }
-        }
-        if (stored?.contextKey === contextKey && stored.gypsySessions && typeof stored.gypsySessions === "object") {
-          for (const [key, value] of Object.entries(stored.gypsySessions)) {
-            const entry = value as PhoneSession;
-            if (entry?.mode === PHONE_MODE.GYPSY_POISON_CHECK && entry.id && Array.isArray(entry.participantIds) && entry.votes && entry.sequences) {
-              const valid = reconcilePhoneSession(entry, current.current.world);
-              if (valid) gypsySessions.current[key] = valid;
-            }
-          }
-        }
-        if (stored?.contextKey === contextKey && stored.gamblerSessions && typeof stored.gamblerSessions === "object") {
-          for (const [key, value] of Object.entries(stored.gamblerSessions)) {
-            const entry = value as PhoneSession;
-            if (entry?.mode === PHONE_MODE.GAMBLER_GUESS && entry.id && Array.isArray(entry.participantIds) && entry.votes && entry.sequences) {
-              const valid = reconcilePhoneSession(entry, current.current.world);
-              if (valid) gamblerSessions.current[key] = valid;
-            }
-          }
-        }
-        if (stored?.contextKey === contextKey && stored.session?.id
-          && Array.isArray(stored.session.participantIds) && stored.session.votes && stored.session.sequences) {
-          restored = reconcilePhoneSession(stored.session, current.current.world);
+          restored = restorePhoneSession(stored.session, current.current.world);
         }
       } catch { /* Ignore obsolete or invalid local snapshots. */ }
     }
@@ -206,7 +144,8 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, world, onAction
       channels.current.set(playerId, channel);
       channel.on("broadcast", { event: "request" }, ({ payload }) => {
         if (payload?.type === "sync") { publish(playerId, true); return; }
-        if (!current.current.enabled || !payload || typeof payload.id !== "string") return;
+        // The phone retries its pending command. Leave it unacknowledged while the GM has a write in flight.
+        if (!current.current.enabled || current.current.canAcceptCommand?.() === false || !payload || typeof payload.id !== "string") return;
         const retry = acknowledgments.current.get(playerId) === payload.id;
         const result = applyPhoneCommand(current.current.session, playerId, payload as PhoneCommand, current.current.world);
         acknowledgments.current.set(playerId, payload.id);
@@ -229,39 +168,9 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, world, onAction
 
   const toggle = useCallback((mode: PhoneMode, lineKey: string, sourcePlayerId: string | null, progressOrder: number | null = null) => {
     if (!current.current.enabled) return false;
-    if (mode === PHONE_MODE.MONKEY_TAMER_REVEAL) {
-      const saved = monkeySessions.current[lineKey] ?? Object.values(monkeySessions.current)
-        .find((entry) => entry.sourcePlayerId === sourcePlayerId);
-      const cached = reconcilePhoneSession(saved ?? null, current.current.world);
-      if (cached) { commit({ ...cached, lineKey, progressOrder, visible: true }); return true; }
-    }
-    if (mode === PHONE_MODE.FOX_TAMER_CHECK) {
-      const saved = foxSessions.current[lineKey] ?? Object.values(foxSessions.current)
-        .find((entry) => entry.sourcePlayerId === sourcePlayerId);
-      const cached = reconcilePhoneSession(saved ?? null, current.current.world);
-      if (cached) { commit({ ...cached, lineKey, progressOrder, visible: true }); return true; }
-    }
-    if (mode === PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK) {
-      const saved = investigatorSessions.current[lineKey] ?? Object.values(investigatorSessions.current)
-        .find((entry) => entry.sourcePlayerId === sourcePlayerId);
-      const cached = reconcilePhoneSession(saved ?? null, current.current.world);
-      if (cached) { commit({ ...cached, lineKey, progressOrder, visible: true }); return true; }
-    }
-    if (mode === PHONE_MODE.WASHERWOMAN_CHECK) {
-      const saved = washerwomanSessions.current[lineKey] ?? Object.values(washerwomanSessions.current)
-        .find((entry) => entry.sourcePlayerId === sourcePlayerId);
-      const cached = reconcilePhoneSession(saved ?? null, current.current.world);
-      if (cached) { commit({ ...cached, lineKey, progressOrder, visible: true }); return true; }
-    }
-    if (mode === PHONE_MODE.GYPSY_POISON_CHECK) {
-      const saved = gypsySessions.current[lineKey] ?? Object.values(gypsySessions.current)
-        .find((entry) => entry.sourcePlayerId === sourcePlayerId);
-      const cached = reconcilePhoneSession(saved ?? null, current.current.world);
-      if (cached) { commit({ ...cached, lineKey, progressOrder, visible: true }); return true; }
-    }
-    if (mode === PHONE_MODE.GAMBLER_GUESS) {
-      const saved = gamblerSessions.current[lineKey] ?? Object.values(gamblerSessions.current)
-        .find((entry) => entry.sourcePlayerId === sourcePlayerId);
+    if (isCachedMode(mode)) {
+      const sessions = revealCache.current.get(mode) ?? {};
+      const saved = sessions[lineKey] ?? Object.values(sessions).find((entry) => entry.sourcePlayerId === sourcePlayerId);
       const cached = reconcilePhoneSession(saved ?? null, current.current.world);
       if (cached) { commit({ ...cached, lineKey, progressOrder, visible: true }); return true; }
     }
@@ -365,9 +274,12 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, world, onAction
     current.current.onComplete?.(revealed);
   }, [commit]);
   const close = useCallback(() => commit(null), [commit]);
-  const reset = useCallback(() => { monkeySessions.current = {}; foxSessions.current = {}; investigatorSessions.current = {}; washerwomanSessions.current = {}; gypsySessions.current = {}; gamblerSessions.current = {}; commit(null); }, [commit]);
-  const monkeySourceIds = Object.values(monkeySessions.current)
-    .filter((entry) => entry.monkeyReveal && entry.sourcePlayerId).map((entry) => entry.sourcePlayerId!);
+  const reset = useCallback(() => {
+    revealCache.current.clear();
+    commit(null);
+  }, [commit]);
+  const monkeySourceIds = Object.values(revealCache.current.get(PHONE_MODE.MONKEY_TAMER_REVEAL) ?? {})
+    .flatMap((entry) => entry.monkeyReveal && entry.sourcePlayerId ? [entry.sourcePlayerId] : []);
   return { session: active, toggle, close, reset, confirmMonkey, confirmFox, confirmInvestigator, confirmWasherwoman, confirmGypsy, sendGM, resolveColossus, resolvePriest, monkeySourceIds, consensus: getHuntConsensus(active), resolveHunt };
 }
 

@@ -3,8 +3,10 @@ import {
   canWhiteWolfTarget,
   countAdjacentEvilPairs,
   getCircularDistances,
+  getFortuneTellerFalseRoles,
   getGuaranteedWrongCount,
   getLittleGirlAnswerKind,
+  getLivingSeatGroup,
   hasOtherLivingWerewolf,
   LITTLE_GIRL_POISONED_ANSWERS,
   shouldTransformEvilPoisonedSister,
@@ -33,6 +35,29 @@ describe("poisoned information rules", () => {
       expect(getGuaranteedWrongCount(actual)).not.toBe(actual);
     }
   });
+
+  it("gives the poisoned Fortune Teller eligible distinct false roles before repeating", () => {
+    const dead = ["first", "second", "third"];
+    const assignments = { first: "v01", second: "v01", third: "v02", diviner: "e04", other: "v02", wolf: "e01", witch: "e02" } as const;
+    expect(getFortuneTellerFalseRoles(dead, assignments, () => 0)).toEqual({
+      first: "e01", second: "e02", third: "e01",
+    });
+    expect(getFortuneTellerFalseRoles(dead, { first: "v01", diviner: "e04" })).toEqual({});
+  });
+});
+
+it("uses nearest living seats in both directions, wrapping and deduplicating the last neighbor", () => {
+  const seats = [
+    { id: "four", seat_position: 3 },
+    { id: "one", seat_position: 0 },
+    { id: "dead", seat_position: 1 },
+    { id: "three", seat_position: 2 },
+    { id: "unseated", seat_position: null },
+  ];
+  expect(getLivingSeatGroup(seats, "three", player => player.id === "dead")).toEqual(["one", "three", "four"]);
+  expect(getLivingSeatGroup(seats, "one", player => player.id === "dead")).toEqual(["four", "one", "three"]);
+  expect(getLivingSeatGroup(seats, "one", player => ["dead", "three"].includes(player.id))).toEqual(["four", "one"]);
+  expect(getLivingSeatGroup(seats, "unseated", () => false)).toEqual([]);
 });
 
 describe("Swan Tamer neighboring pairs", () => {

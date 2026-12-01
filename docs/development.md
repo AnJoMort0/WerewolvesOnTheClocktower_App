@@ -53,6 +53,8 @@ For measured asset/database sizes, Realtime message estimates, free-tier capacit
 
 The normal Vite development/preview servers use Supabase Cloud and require internet. For fully offline games, use `npm run lan` after preparing the app, or the portable Windows launcher. See the [offline LAN guide](offline-lan.md) for detailed instructions.
 
+`npm run lan:prepare` builds with Vite's `lan` mode and uses the local transport without the hosted Supabase SDK. The LAN preparation and hosted build share `.build/app`, so prepare the offline app again after a hosted build when running the local server from source.
+
 ## Repository structure
 
 - `src/pages/Index.tsx`: create a room or enter a room code
@@ -62,7 +64,10 @@ The normal Vite development/preview servers use Supabase Cloud and require inter
 - `src/components/game`: game-specific interface components
 - `src/components/game/GameModal.tsx`: shared reveal dialog shell, heading, scrolling body, and fixed footer
 - `src/components/game/RevealCardGallery.tsx`: shared single-card and multiple-card layout, artwork, role links, copied-card badges, and charge markers
+- `src/components/game/PhoneRevealSelection.tsx`: common phone and GM target picker and reveal controls
 - `src/lib`: roles, localisation, night script, rulebook content, and join URL helpers
+- `src/lib/roles.ts` owns playable roles, eligibility and prerequisites. `src/lib/rolePresentation.ts` owns their rulebook presentation metadata.
+- `src/lib/nightScript.ts` owns digital step order and metadata. Use the named step keys in the three locale files for wording. The analogue script remains in `src/lib/rulebookContent.ts`.
 - `src/test`: automated tests grouped to mirror the application folders, plus shared test setup
 - `scripts`: maintenance scripts, including artwork optimisation
 - `server/lan`: offline room storage, event relay, and static app server
@@ -78,12 +83,14 @@ The normal Vite development/preview servers use Supabase Cloud and require inter
 - `config`: Vite, Vitest, ESLint, Tailwind, PostCSS, and application/tool TypeScript configuration
 - `.build`: ignored generated application, standalone rulebook, portable LAN kit, release ZIP, and downloaded runtime
 
-The root retains npm's manifests, the editor's `tsconfig.json`, shadcn's `components.json`, application `index.html`, environment/version settings, and the double-click launcher. These files serve their tools' standard discovery or the player's launch flow. Original artwork is kept as editable source; optimised display assets are used by the game and rulebook. `node_modules` remains ignored in the location npm requires.
+The root retains npm's manifests, the editor's `tsconfig.json`, shadcn's `components.json`, application `index.html`, environment/version settings, and the double-click launcher. These files serve their tools' standard discovery or the player's launch flow. Original artwork stays available for editing. The game and rulebook import the checked-in display assets. `node_modules` remains ignored in the location npm requires.
+
+Room and player routes scope recovery to the current game. The GM browser resolves mechanics and random outcomes. The versioned GM checkpoint is saved by Supabase or the LAN server. Commands can commit the checkpoint alongside related roster, phase, timer and day-action changes. `src/lib/gmCheckpointClient.ts` describes the save, retry and revision contract. Phones continue reading public phase, assignment and action projections through their existing interfaces. The display has a public seating projection and a log button on the shared display. See the [trusted-group recovery design](privacy-and-gm-recovery-proposal.md).
 
 ## Requirements
 
-- Node.js 20 or 22. `.nvmrc` pins the project to Node 22.
-- npm 10 or newer.
+- Node.js 26 LTS. Use the exact version in `.nvmrc` for the portable kit.
+- npm 11.20.0 or a later npm 11 release. The pinned Node distribution includes npm.
 - Docker Desktop for optional local Supabase migration tests. The Supabase CLI is included in development dependencies.
 
 ## First-time setup
@@ -93,7 +100,7 @@ The root retains npm's manifests, the editor's `tsconfig.json`, shadcn's `compon
 3. Install dependencies:
 
    ```sh
-   npm install
+   npm ci
    ```
 
 4. Copy `.env.example` to `.env` and provide the Supabase values:
@@ -114,19 +121,17 @@ The root retains npm's manifests, the editor's `tsconfig.json`, shadcn's `compon
 Common verification commands:
 
 ```sh
-npm install
+npm ci
 npm test
 npm run build
 ```
 
-Add or update PNG/JPG/JPEG artwork in `src/assets` (typically `roles`, `extras`, or
-`icons`). While `npm run dev` (or `npm run dev:lan`)
-is running, Vite generates the matching WebP file in `src/assets/display` automatically.
-All Vite builds, including the app, rulebook, and LAN preparation, also generate missing or
-outdated display files before compiling. For a manual pass without starting Vite, run
-`npm run assets:optimize` (`-- --force` to regenerate all files). Commit the generated
-`src/assets/display` copies with the originals. The app imports these smaller WebP files;
-the originals remain available for editing. The README uses the optimised copies. The script preserves
+After adding or editing owner-provided PNG/JPG/JPEG artwork under `src/assets`, run
+`npm run assets:optimize`. Use `npm run assets:optimize -- --force` if timestamps do not
+reflect the change. Commit the matching WebP files under `src/assets/display` with the
+originals. Development, tests, and builds for the app, rulebook, and LAN read the checked-in
+copies. `npm run assets:check` reports missing copies and path collisions without writing files.
+The app and README use the optimised copies. The optimiser preserves
 aspect ratios and transparency, avoids enlarging small images, and caps each
 edge at 512 pixels for cards and 128 pixels for icons. No image processing runs in a player's browser.
 
@@ -194,7 +199,7 @@ Generated outputs belong under the ignored `.build` directory: `app`, `rulebook`
 
 ### Build a ZIP locally
 
-On Windows with x64 Node 22 and its bundled `LICENSE` beside `node.exe`:
+On Windows, use the x64 Node version pinned in `.nvmrc` with its bundled `LICENSE` beside `node.exe`.
 
 ```sh
 npm ci
@@ -242,7 +247,7 @@ npm run rulebook:preview
 
 Open the preview URL with `/WerewolvesOnTheClocktower_App/` appended and `?lang=en`. The output is `.build/rulebook`; normal app builds use `.build/app`. On another repository or domain, set `RULEBOOK_BASE_PATH` to its URL path, including leading and trailing slashes, when building and previewing. The Pages workflow handles this automatically. Changes to rulebook wording require editing only the shared content and rebuilding.
 
-After building, `npm run test:rulebook-browser` checks the real artifact under the Pages subpath in headless Edge: character anchors and refresh, three languages, lore, artwork, and fonts, with external app requests blocked. It requires Node 22 and an installed Chromium browser; set `LAN_BROWSER` to its executable if Edge is not at the default Windows location. It shares the browser helper with the LAN smoke test and leaves no test data behind.
+After building, `npm run test:rulebook-browser` checks the real artifact under the Pages subpath in headless Edge: character anchors and refresh, three languages, lore, artwork, and fonts, with external app requests blocked. It requires the project Node runtime and an installed Chromium browser. Set `LAN_BROWSER` to its executable if Edge is not at the default Windows location. It shares the browser helper with the LAN smoke test and leaves no test data behind.
 
 ## Application routes
 
@@ -275,13 +280,17 @@ npm ci
 npx --no-install supabase start
 ```
 
-The CLI applies the committed migrations to the local database when it starts. To replay them from a clean **local** database after editing a migration, run `npx --no-install supabase db reset --local --no-seed`. Then run `npm run test:timer-local` to check the timer RPC contract as the `anon` database role. That test uses the local Docker database container and rolls back its test room. Run the focused timer and LAN tests with:
+The CLI applies the committed migrations to the local database when it starts. To replay them in a disposable **local** database after editing a migration, run `npx --no-install supabase db reset --local --no-seed`. Run `npm run test:timer-local` and `npm run test:player-actions-local` for the timer and atomic player-action contracts as the `anon` database role. These suites use the local Docker database container and roll back their test rooms. Also run `npm run test:hosted-timer-local` and `npm run test:hosted-phase-local` for the real browser against local Supabase. Run the focused unit and LAN tests with:
 
 ```sh
 npm test -- src/test/lib/timerState.test.ts src/test/lib/timerAlarm.test.ts src/test/server/lan.test.ts src/test/integrations/lanClient.test.ts
 ```
 
 Use `npx --no-install supabase migration list --local` to inspect the local migration history. These commands require no production credentials and do not use the linked project. Keep any keys printed by `supabase start` out of commits.
+
+Hosted deployment of the atomic day-action client requires the additive `20261129235126_atomic_room_player_actions.sql` migration first. Its submit, resolve, and sync functions preserve unrelated requests. Reload old game tabs before playing with the rebuilt client so every active participant uses the same request contract. Test the SQL and hosted browser paths locally before coordinating a production rollout.
+
+The [cleanup integration guide](premerge-integration.md) lists rollout order, backup and rollback considerations, saved-game compatibility, and the physical checklist.
 
 ### Reuse the current production backend
 
@@ -357,7 +366,7 @@ Build command: npm run build
 Build output directory: .build/app
 ```
 
-The Vite preset may suggest `dist`; override it with `.build/app`, which is the output configured in `config/vite.config.ts`. Pages installs dependencies from the repository's `package-lock.json`. The repository's `.nvmrc` pins Node to `22.23.1`, which the Pages build image recognizes. If the build log uses a different Node version, set `NODE_VERSION=22.23.1` in the Pages build environment.
+The Vite preset may suggest `dist`; override it with `.build/app`, which is the output configured in `config/vite.config.ts`. Pages installs dependencies from the repository's `package-lock.json`. Cloudflare Pages can read the version from `.nvmrc`. If its build log shows a different runtime, set `NODE_VERSION` to the exact value in that file in the Pages build environment.
 
 This is a static Pages deployment: Pages uploads the build output after the build succeeds. No `wrangler deploy` command, Worker entry point, or Pages Function is needed. If the dashboard asks for a Worker script or a deploy command, return to **Pages → Connect to Git** rather than creating a Worker.
 

@@ -7,7 +7,6 @@ import v02Img from "@/assets/display/roles/v02.webp";
 import v03Img from "@/assets/display/roles/v03.webp";
 import v28Img from "@/assets/display/roles/v28.webp";
 import v29Img from "@/assets/display/roles/v29.webp";
-import { BEGINNER_ROLE_SET } from "@/lib/beginnerMode";
 import v04Img from "@/assets/display/roles/v04.webp";
 import v05Img from "@/assets/display/roles/v05.webp";
 import v26Img from "@/assets/display/roles/v26.webp";
@@ -72,8 +71,6 @@ import t06Img from "@/assets/display/roles/t06.webp";
 export type RoleCategory = "e" | "v" | "m" | "s" | "f" | "a" | "l" | "t";
 
 type RoleDefinition = {
-  id: string;
-  label: string;
   image: string;
   category: RoleCategory;
   requires?: string;
@@ -81,106 +78,121 @@ type RoleDefinition = {
 };
 
 const ROLE_DEFINITIONS = {
-  e01: { id: "e01", label: "Werewolf", image: e01Img, category: "e" },
-  e02: { id: "e02", label: "Evil Witch", image: e02Img, category: "e" },
-  e03: { id: "e03", label: "Shaman", image: e03Img, category: "e" },
-  e04: { id: "e04", label: "Fortune Teller", image: e04Img, category: "e" },
-  v01: { id: "v01", label: "Little Girl", image: v01Img, category: "v" },
-  v02: { id: "v02", label: "Bear Tamer", image: v02Img, category: "v" },
-  v03: { id: "v03", label: "Raven Tamer", image: v03Img, category: "v" },
-  v28: { id: "v28", label: "Swan Tamer", image: v28Img, category: "v" },
-  v29: { id: "v29", label: "Private Investigator", image: v29Img, category: "v" },
-  v04: { id: "v04", label: "Fox Tamer", image: v04Img, category: "v" },
-  v05: { id: "v05", label: "Bunny Tamer", image: v05Img, category: "v" },
-  v26: { id: "v26", label: "Monkey Tamer", image: v26Img, category: "v" },
-  v06: { id: "v06", label: "Puppeteer", image: v06Img, category: "v" },
-  v07: { id: "v07", label: "Rusted Knight", image: v07Img, category: "v" },
-  v08: { id: "v08", label: "Hunter", image: v08Img, category: "v" },
-  v08b: { id: "v08b", label: "Little Red Riding Hood", image: v08bImg, category: "v", requires: "v08" },
-  v09: { id: "v09", label: "Captain", image: v09Img, category: "v" },
-  v27: { id: "v27", label: "Colossus", image: v27Img, category: "v" },
-  v10: { id: "v10", label: "Paranoid", image: v10Img, category: "v" },
-  v11: { id: "v11", label: "Village Elder", image: v11Img, category: "v" },
-  v12: { id: "v12", label: "Gypsy", image: v12Img, category: "v" },
-  v13: { id: "v13", label: "Judge", image: v13Img, category: "v" },
-  v14: { id: "v14", label: "Accuser", image: v14Img, category: "v" },
-  v15: { id: "v15", label: "Pyromaniac", image: v15Img, category: "v" },
-  v16: { id: "v16", label: "Sleepwalker", image: v16Img, category: "v" },
-  v17: { id: "v17", label: "Saviour", image: v17Img, category: "v" },
-  v18: { id: "v18", label: "Angel", image: v18Img, category: "v" },
-  v19: { id: "v19", label: "Prophet", image: v19Img, category: "v" },
-  v20: { id: "v20", label: "Housemaid", image: v20Img, category: "v" },
-  v21: { id: "v21", label: "Lamplighter", image: v21Img, category: "v" },
-  v22: { id: "v22", label: "Boy", image: v22Img, category: "v" },
-  v23: { id: "v23", label: "Spider Tamer", image: v23Img, category: "v" },
-  v24: { id: "v24", label: "Vintner", image: v24Img, category: "v" },
-  v25: { id: "v25", label: "Priest", image: v25Img, category: "v" },
-  m01: { id: "m01", label: "Big Bad Werewolf", image: m01Img, category: "m" },
-  m02: { id: "m02", label: "Werewolf Seer", image: m02Img, category: "m" },
-  m03: { id: "m03", label: "Vampire Werewolf", image: m03Img, category: "m" },
-  m04: { id: "m04", label: "Ankou", image: m04Img, category: "m" },
-  m05: { id: "m05", label: "Evil Cupid", image: m05Img, category: "m" },
-  m06: { id: "m06", label: "(Were)wolf Tamer", image: m06Img, category: "m" },
-  m08: { id: "m08", label: "Werewolf Cub", image: m08Img, category: "m" },
-  m07: { id: "m07", label: "Mother of Werewolves", image: m07Img, category: "m" },
-  s01: { id: "s01", label: "Cupid", image: s01Img, category: "s" },
-  s02: { id: "s02", label: "White Werewolf", image: s02Img, category: "s" },
-  f01: { id: "f01", label: "Thief", image: f01Img, category: "f" },
-  f02: { id: "f02", label: "Spy", image: f02Img, category: "f" },
-  a01: { id: "a01", label: "Drunkard", image: a01Img, category: "a" },
-  a02: { id: "a02", label: "Wolf-Dog", image: a02Img, category: "a" },
-  a03: { id: "a03", label: "Mime", image: a03Img, category: "a" },
-  a04: { id: "a04", label: "Actor", image: a04Img, category: "a" },
-  a05: { id: "a05", label: "Grave Robber", image: a05Img, category: "a" },
-  a06: { id: "a06", label: "Illusionist", image: a06Img, category: "a" },
-  a07: { id: "a07", label: "Washerwoman", image: a07Img, category: "a" },
-  as01b: { id: "as01b", label: "Secret Lover", image: as01bImg, category: "a", requires: "s01" },
-  l01: { id: "l01", label: "Ordinary Townsfolk", image: l01Img, category: "l" },
-  l02: { id: "l02", label: "Wild Child", image: l02Img, category: "l" },
-  l03: { id: "l03", label: "Sisters", image: l03Img, category: "l", groupSize: 2 },
-  l04: { id: "l04", label: "Brothers", image: l04Img, category: "l", groupSize: 3 },
-  l05: { id: "l05", label: "Astronomer", image: l05Img, category: "l" },
-  l06: { id: "l06", label: "Devout Servant", image: l06Img, category: "l" },
-  t01: { id: "t01", label: "Lawyer", image: t01Img, category: "t" },
-  t02: { id: "t02", label: "Gambler", image: t02Img, category: "t" },
-  t03: { id: "t03", label: "Gunslinger", image: t03Img, category: "t" },
-  t04: { id: "t04", label: "Devil's Advocate", image: t04Img, category: "t" },
-  t05: { id: "t05", label: "Bone Collector", image: t05Img, category: "t" },
-  t08: { id: "t08", label: "Harlot", image: t08Img, category: "t" },
-  t09: { id: "t09", label: "Archangel", image: t09Img, category: "t" },
-  t07: { id: "t07", label: "Gangster", image: t07Img, category: "t" },
-  t06: { id: "t06", label: "Bureaucrat", image: t06Img, category: "t" },
+  e01: { image: e01Img, category: "e" },
+  e02: { image: e02Img, category: "e" },
+  e03: { image: e03Img, category: "e" },
+  e04: { image: e04Img, category: "e" },
+  v01: { image: v01Img, category: "v" },
+  v02: { image: v02Img, category: "v" },
+  v03: { image: v03Img, category: "v" },
+  v28: { image: v28Img, category: "v" },
+  v29: { image: v29Img, category: "v" },
+  v04: { image: v04Img, category: "v" },
+  v05: { image: v05Img, category: "v" },
+  v26: { image: v26Img, category: "v" },
+  v06: { image: v06Img, category: "v" },
+  v07: { image: v07Img, category: "v" },
+  v08: { image: v08Img, category: "v" },
+  v08b: { image: v08bImg, category: "v", requires: "v08" },
+  v09: { image: v09Img, category: "v" },
+  v27: { image: v27Img, category: "v" },
+  v10: { image: v10Img, category: "v" },
+  v11: { image: v11Img, category: "v" },
+  v12: { image: v12Img, category: "v" },
+  v13: { image: v13Img, category: "v" },
+  v14: { image: v14Img, category: "v" },
+  v15: { image: v15Img, category: "v" },
+  v16: { image: v16Img, category: "v" },
+  v17: { image: v17Img, category: "v" },
+  v18: { image: v18Img, category: "v" },
+  v19: { image: v19Img, category: "v" },
+  v20: { image: v20Img, category: "v" },
+  v21: { image: v21Img, category: "v" },
+  v22: { image: v22Img, category: "v" },
+  v23: { image: v23Img, category: "v" },
+  v24: { image: v24Img, category: "v" },
+  v25: { image: v25Img, category: "v" },
+  m01: { image: m01Img, category: "m" },
+  m02: { image: m02Img, category: "m" },
+  m03: { image: m03Img, category: "m" },
+  m04: { image: m04Img, category: "m" },
+  m05: { image: m05Img, category: "m" },
+  m06: { image: m06Img, category: "m" },
+  m08: { image: m08Img, category: "m" },
+  m07: { image: m07Img, category: "m" },
+  s01: { image: s01Img, category: "s" },
+  s02: { image: s02Img, category: "s" },
+  f01: { image: f01Img, category: "f" },
+  f02: { image: f02Img, category: "f" },
+  a01: { image: a01Img, category: "a" },
+  a02: { image: a02Img, category: "a" },
+  a03: { image: a03Img, category: "a" },
+  a04: { image: a04Img, category: "a" },
+  a05: { image: a05Img, category: "a" },
+  a06: { image: a06Img, category: "a" },
+  a07: { image: a07Img, category: "a" },
+  as01b: { image: as01bImg, category: "a", requires: "s01" },
+  l01: { image: l01Img, category: "l" },
+  l02: { image: l02Img, category: "l" },
+  l03: { image: l03Img, category: "l", groupSize: 2 },
+  l04: { image: l04Img, category: "l", groupSize: 3 },
+  l05: { image: l05Img, category: "l" },
+  l06: { image: l06Img, category: "l" },
+  t01: { image: t01Img, category: "t" },
+  t02: { image: t02Img, category: "t" },
+  t03: { image: t03Img, category: "t" },
+  t04: { image: t04Img, category: "t" },
+  t05: { image: t05Img, category: "t" },
+  t08: { image: t08Img, category: "t" },
+  t09: { image: t09Img, category: "t" },
+  t07: { image: t07Img, category: "t" },
+  t06: { image: t06Img, category: "t" },
 } as const satisfies Record<string, RoleDefinition>;
 
 /** Playable role IDs are derived from the registry so a new role is declared only once. */
 export type RoleId = keyof typeof ROLE_DEFINITIONS;
 
-export interface RoleDef {
-  id: RoleId;
-  label: string;
-  image: string;
-  category: RoleCategory;
-  requires?: RoleId;
-  groupSize?: number;
-}
+type RoleDef = Omit<RoleDefinition, "requires"> & { requires?: RoleId };
+type RolesWith<Property extends keyof RoleDefinition> = {
+  [Id in RoleId]: Property extends keyof typeof ROLE_DEFINITIONS[Id] ? Id : never;
+}[RoleId];
+
+export type LinkedRoleId = RolesWith<"requires">;
+export type FamilyRoleId = RolesWith<"groupSize">;
 
 export const ROLES: Record<RoleId, RoleDef> = ROLE_DEFINITIONS;
 
 export const ALL_ROLE_IDS: RoleId[] = Object.keys(ROLES) as RoleId[];
 
-export const TRAVELLER_ROLES: RoleId[] = ["t01", "t02", "t03", "t04", "t05", "t06", "t07", "t08", "t09"];
+const ROLE_IDS = new Set<string>(ALL_ROLE_IDS);
 
-export function isUniqueRole(id: RoleId): boolean {
-  return id !== "e01" && id !== "l01" && !TRAVELLER_ROLES.includes(id);
+export function isRoleId(value: unknown): value is RoleId {
+  return typeof value === "string" && ROLE_IDS.has(value);
 }
+
+export const TRAVELLER_ROLES = ALL_ROLE_IDS.filter((id) => ROLES[id].category === "t").sort();
+export const LINKED_ROLES = ALL_ROLE_IDS.filter((id): id is LinkedRoleId => "requires" in ROLE_DEFINITIONS[id]);
+export const FAMILY_ROLES = ALL_ROLE_IDS.filter((id): id is FamilyRoleId => "groupSize" in ROLE_DEFINITIONS[id]);
+
+export function getRoleMaximumCount(id: RoleId): number {
+  return ROLES[id].groupSize ?? (id === "e01" || id === "l01" || ROLES[id].category === "t" ? Infinity : 1);
+}
+
+/** The owner's Beginner Mode selection; the rulebook keeps its own display order. */
+export const BEGINNER_ROLE_SET: ReadonlySet<RoleId> = new Set([
+  "e01", "e02", "e03", "e04",
+  "v01", "v02", "v03", "v06", "v07", "v08", "v10", "v11", "v13", "v14", "v17", "v18",
+  "m01", "m02", "m04", "s01", "s02", "f01", "f02",
+  "l01", "l02", "l04", "l05", "l06",
+]);
 
 export const EVIL_ROLES: RoleId[] = ["e01", "e02", "s02", "a06", "m01", "m02", "m03", "m04", "m05", "m07", "m08"];
 
 export const WEREWOLF_ROLES: RoleId[] = ["e01", "m01", "m02", "m03", "m06", "m07", "m08", "s02"];
 
-export const HIDDEN_WEREWOLF_ROLES: RoleId[] = ["m06"];
+const HIDDEN_WEREWOLF_ROLES: RoleId[] = ["m06"];
 
-export const DETECTABLE_WEREWOLF_ROLES: RoleId[] = WEREWOLF_ROLES.filter(
+const DETECTABLE_WEREWOLF_ROLES: RoleId[] = WEREWOLF_ROLES.filter(
   (roleId) => !HIDDEN_WEREWOLF_ROLES.includes(roleId),
 );
 
@@ -201,7 +213,7 @@ export const MIME_COPY_ROLES: RoleId[] = [
 /** Information characters — randomizer tries to include at least one of these. */
 export const INFO_ROLES: RoleId[] = ["v02", "v03", "v28", "v04", "v05", "v26", "v23", "v06", "v22", "v25"];
 
-const ESSENTIAL_SINGLES: RoleId[] = ["e02", "e03", "e04"];
+export const ESSENTIAL_ROLES: readonly RoleId[] = ["e02", "e03", "e04"];
 const SPECIAL_WEREWOLVES: RoleId[] = ["m01", "m02", "m03", "m06", "m07", "m08", "s02"];
 const VILLAGER_UNIQUE: RoleId[] = [
   "v01", "v02", "v03", "v28", "v29", "v04", "v05", "v26", "v06", "v07", "v08", "v08b", "v09", "v27", "v10", "v11", "v12", "v13", "v14", "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25"
@@ -211,8 +223,8 @@ const OTHER_UNIQUE: RoleId[] = ["m04", "m05", "s01", "f01", "f02"];
 const LAME_SINGLES: RoleId[] = ["l02", "l05", "l06"];
 
 /** Alternate deaths: tetanus, Hunter/Soldier/Colossus revenge, Paranoid assassination,
- * Lovers' suicide, White Wolf's solo kill, and the Servant's sacrifice.
- * Poison and burning suppress powers; they do not directly kill. */
+ * Lovers' suicide, White Wolf's solo kill, the Servant's sacrifice, and the
+ * Pyromaniac's fire when it hits a Werewolf. */
 export const EXTRA_DEATH_ROLES: RoleId[] = ["v07", "v08", "v09", "v27", "v10", "v15", "s01", "s02", "l06"];
 
 /** Keep this shared with the Lamplighter reveal: these powers have finite uses. */
@@ -293,7 +305,7 @@ export function assignRoles(playerCount: number, advancedEnabled: boolean = fals
   const allowedRoles = beginnerMode ? BEGINNER_ROLE_SET : null;
   const roles: RoleId[] = [];
   // Witch, Shaman, and Fortune Teller anchor every automatically generated game.
-  roles.push(...ESSENTIAL_SINGLES);
+  roles.push(...ESSENTIAL_ROLES);
 
   roles.push(...getWerewolfRoles(playerCount, preferredRoles, allowedRoles ?? undefined));
 
@@ -319,11 +331,14 @@ export function assignRoles(playerCount: number, advancedEnabled: boolean = fals
   // odds within an eligible pool; it never moves a filler into the main draw.
   const pool: RoleId[] = [...VILLAGER_UNIQUE, ...OTHER_UNIQUE, ...(advancedEnabled ? ADVANCED_ROLES : [])].filter((id) => !allowedRoles || allowedRoles.has(id));
   const fallbackPool: RoleId[] = ([...LAME_SINGLES, "l03", "l04"] as RoleId[]).filter((id) => !allowedRoles || allowedRoles.has(id));
-  const weight = (id: RoleId) => (ADVANCED_ROLES.includes(id) ? 2 : 1)
-    * (preferredRoles.has(id) ? 1.25 : 1)
+  const weight = (id: RoleId) => {
+    const prerequisite = ROLES[id].requires;
     // Once a parent is present, give its optional linked card a small nudge.
     // Eligibility still controls when it can enter the pool; no slot is reserved.
-    * (ROLES[id].requires && assigned.has(ROLES[id].requires as RoleId) ? 1.15 : 1);
+    return (ADVANCED_ROLES.includes(id) ? 2 : 1)
+      * (preferredRoles.has(id) ? 1.25 : 1)
+      * (prerequisite && assigned.has(prerequisite) ? 1.15 : 1);
+  };
   const eligibleFrom = (candidates: RoleId[]) => candidates.filter((id) => !assigned.has(id)
     && roles.length + (ROLES[id].groupSize ?? 1) <= playerCount
     && canRandomlyAssignRole(id, roles, playerCount));

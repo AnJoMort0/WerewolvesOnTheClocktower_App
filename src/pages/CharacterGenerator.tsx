@@ -7,10 +7,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RoleSelector } from "@/components/game/RoleSelector";
 import { SkinPackSelectButton } from "@/components/game/SkinPackSelector";
-import { LanguageContext, coerceLanguage, format, getRoleLabel, getTranslation, t, type Language } from "@/lib/i18n";
+import { LanguageContext, coerceLanguage, format, getRoleLabel, getToast, getTranslation, t, type Language } from "@/lib/i18n";
+import { copyText } from "@/lib/clipboard";
 import { RULEBOOK_NIGHT_SCRIPT, type RulebookNightPhase } from "@/lib/rulebookContent";
 import { assignRoles, type RoleId } from "@/lib/roles";
-import { autoFixRoleSelection, validateRoleSelection } from "@/lib/roleValidation";
+import { autoFixRoleSelection, getRoleSeatConflict, validateRoleSelection } from "@/lib/roleValidation";
 import { getActiveSeasonalRoleIds, resolveRoleImage, type SkinPackId } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
 import { placeColossusLines } from "@/lib/colossus";
@@ -58,38 +59,18 @@ function richPayload(roleId: RoleId, language: Language, skinPackId: SkinPackId,
   return { html, text };
 }
 
-async function copyText(text: string) {
-  if (navigator.clipboard && window.isSecureContext) {
-    await navigator.clipboard.writeText(text);
-    return;
-  }
-
-  const textarea = document.createElement("textarea");
-  textarea.value = text;
-  textarea.setAttribute("readonly", "");
-  textarea.style.position = "fixed";
-  textarea.style.left = "-9999px";
-  document.body.appendChild(textarea);
-  textarea.select();
-  document.execCommand("copy");
-  textarea.remove();
-}
-
-async function copyRich(html: string, text: string): Promise<boolean> {
+async function copyRich(html: string, text: string): Promise<"rich" | "text" | "failed"> {
   if (navigator.clipboard && window.ClipboardItem && window.isSecureContext) {
-    const htmlBlob = new Blob([html], { type: "text/html" });
-    const textBlob = new Blob([text], { type: "text/plain" });
-    await navigator.clipboard.write([
-      new ClipboardItem({
-        "text/html": htmlBlob,
-        "text/plain": textBlob,
-      }),
-    ]);
-    return true;
+    try {
+      await navigator.clipboard.write([new ClipboardItem({
+        "text/html": new Blob([html], { type: "text/html" }),
+        "text/plain": new Blob([text], { type: "text/plain" }),
+      })]);
+      return "rich";
+    } catch { /* Some browsers grant text writes but restrict HTML. */ }
   }
 
-  await copyText(text);
-  return false;
+  return await copyText(text) ? "text" : "failed";
 }
 
 export default function CharacterGeneratorPage() {
@@ -97,6 +78,7 @@ export default function CharacterGeneratorPage() {
   const [language] = useState<Language>(() => getInitialLanguage(searchParams.get("lang")));
   const { skinPackId } = useSkinPack();
   const text = getTranslation(language).ui.characterGenerator;
+  const copyFailure = getToast("errClipboard", language);
   const [playerCount, setPlayerCount] = useState("10");
   const [advancedEnabled, setAdvancedEnabled] = useState(false);
   const [beginnerMode, setBeginnerMode] = useState(searchParams.get("mode") === "beginner");
@@ -110,6 +92,7 @@ export default function CharacterGeneratorPage() {
 
   const payloads = useMemo(() => roleIds.map((roleId) => richPayload(roleId, language, skinPackId, beginnerMode)), [roleIds, language, skinPackId, beginnerMode]);
   const warnings = useMemo(() => roleIds.length > 0 ? validateRoleSelection(roleIds, language) : [], [roleIds, language]);
+  const seatConflict = roleIds.length > 0 ? getRoleSeatConflict(roleIds) : null;
   const activeRoles = useMemo(() => new Set(roleIds), [roleIds]);
   const scriptLines = useMemo(() => {
     const lines = RULEBOOK_NIGHT_SCRIPT[phase].filter((line) => {
@@ -125,8 +108,23 @@ export default function CharacterGeneratorPage() {
     window.setTimeout(() => setCopiedKey((current) => current === key ? null : current), 1300);
   };
 
+  const copy = async (key: string, plain: string, html?: string) => {
+    if (html !== undefined) {
+      const copied = await copyRich(html, plain);
+      if (copied !== "failed") {
+        markCopied(key, copied === "rich" ? text.copied : text.copiedFallback);
+        return;
+      }
+    } else if (await copyText(plain)) {
+      markCopied(key, text.copied);
+      return;
+    }
+    setCopiedKey(null);
+    setStatus(copyFailure);
+  };
+
   const generate = () => {
-    const count = Number.parseInt(playerCount, 10);
+    const count = Number(playerCount);
     if (!Number.isInteger(count) || count < MIN_PLAYERS) {
       setRoleIds([]);
       setStatus(text.invalid);
@@ -152,15 +150,13 @@ export default function CharacterGeneratorPage() {
 
   const copyAllText = async () => {
     const plain = payloads.map((payload) => payload.text).join("\n\n");
-    await copyText(plain);
-    markCopied("all-text", text.copied);
+    await copy("all-text", plain);
   };
 
   const copyAllRich = async () => {
     const html = `<div>${payloads.map((payload) => payload.html).join("<br><br>")}</div>`;
     const plain = payloads.map((payload) => payload.text).join("\n\n");
-    const rich = await copyRich(html, plain);
-    markCopied("all-rich", rich ? text.copied : text.copiedFallback);
+    await copy("all-rich", plain, html);
   };
 
   const toggleLine = (lineId: string, checked: boolean) => {
@@ -209,7 +205,8 @@ export default function CharacterGeneratorPage() {
             </div>
           </header>
 
-          <section className="grid gap-3 rounded-lg border border-border/60 bg-card/60 p-3 md:grid-cols-[minmax(140px,180px)_1fr_1fr_auto] md:items-end">
+          <form noValidate onSubmit={(event) => { event.preventDefault(); generate(); }}
+            className="grid gap-3 rounded-lg border border-border/60 bg-card/60 p-3 md:grid-cols-[minmax(140px,180px)_1fr_1fr_auto] md:items-end">
             <div className="space-y-2">
               <Label htmlFor="character-count" className="font-display text-xs uppercase tracking-widest text-muted-foreground">
                 {text.players}
@@ -221,9 +218,6 @@ export default function CharacterGeneratorPage() {
                 step={1}
                 value={playerCount}
                 onChange={(event) => setPlayerCount(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") generate();
-                }}
                 className="h-10 bg-secondary"
               />
             </div>
@@ -248,14 +242,14 @@ export default function CharacterGeneratorPage() {
               <span>{getTranslation(language).ui.beginnerMode}</span>
             </label>
 
-            <Button type="button" onClick={generate} className="h-10 font-display tracking-wider">
+            <Button type="submit" className="h-10 font-display tracking-wider">
               <Shuffle className="mr-2 h-4 w-4" />
               {roleIds.length > 0 ? text.regenerate : text.generate}
             </Button>
-          </section>
+          </form>
 
           <section className="flex flex-wrap items-center justify-between gap-2">
-            <p className={`text-sm ${status === text.invalid ? "text-destructive" : "text-muted-foreground"}`}>
+            <p role="status" className={`text-sm ${status === text.invalid || status === copyFailure ? "text-destructive" : "text-muted-foreground"}`}>
               {status || format(text.ready, { count: roleIds.length })}
             </p>
             {roleIds.length > 0 && (
@@ -289,6 +283,24 @@ export default function CharacterGeneratorPage() {
                   {text.autoFix}
                 </Button>
               </div>
+              {seatConflict && (
+                <div className="mt-3 space-y-2">
+                  <p className="text-sm">{format(text.seatConflict, { seats: seatConflict.seats, missing: seatConflict.shortfall })}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {seatConflict.groups.map(group => {
+                      const labels = [...new Set(group)].map(role => getRoleLabel(role, language)).join(" + ");
+                      return <Button key={group[0]} type="button" size="sm" variant="outline" onClick={() => {
+                        setRoleIds(current => autoFixRoleSelection(current.map(role => group.includes(role) ? "l01" : role)));
+                      }}>{format(text.removeGroup, { group: labels })}</Button>;
+                    })}
+                    <Button type="button" size="sm" variant="secondary" onClick={() => {
+                      setPlayerCount(String(seatConflict.seats));
+                      setRoleIds(current => autoFixRoleSelection([...current,
+                        ...Array.from({ length: seatConflict.seats - current.length }, (): RoleId => "l01")]));
+                    }}>{format(text.addSeats, { seats: seatConflict.seats })}</Button>
+                  </div>
+                </div>
+              )}
             </section>
           )}
 
@@ -344,10 +356,7 @@ export default function CharacterGeneratorPage() {
                           type="button"
                           variant="secondary"
                           size="sm"
-                          onClick={async () => {
-                            const rich = await copyRich(payload.html, payload.text);
-                            markCopied(`${keyPrefix}-rich`, rich ? text.copied : text.copiedFallback);
-                          }}
+                          onClick={() => void copy(`${keyPrefix}-rich`, payload.text, payload.html)}
                         >
                           <Images className="mr-2 h-4 w-4" />
                           {copiedKey === `${keyPrefix}-rich` ? text.copied : text.copyRich}
@@ -356,10 +365,7 @@ export default function CharacterGeneratorPage() {
                           type="button"
                           variant="secondary"
                           size="sm"
-                          onClick={async () => {
-                            await copyText(payload.text);
-                            markCopied(`${keyPrefix}-text`, text.copied);
-                          }}
+                          onClick={() => void copy(`${keyPrefix}-text`, payload.text)}
                         >
                           <Copy className="mr-2 h-4 w-4" />
                           {copiedKey === `${keyPrefix}-text` ? text.copied : text.copyText}

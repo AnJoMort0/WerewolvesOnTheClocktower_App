@@ -15,7 +15,7 @@ import { useLanguage, getScripts, getDynamic, getEffectLabel, getRoleLabel, getT
 import { EVIL_ROLES, WEREWOLF_ROLES, type RoleId } from "@/lib/roles";
 import { resolveRoleImage } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
-import { countAdjacentEvilPairs, getCircularDistances, getGuaranteedWrongCount } from "@/lib/gameRules";
+import { countAdjacentEvilPairs, getCircularDistances, getGuaranteedWrongCount, getLivingSeatGroup } from "@/lib/gameRules";
 import poisonedIcon from "@/assets/display/icons/poisoned.webp";
 import cursedIcon from "@/assets/display/icons/cursed.webp";
 import { toast } from "sonner";
@@ -29,7 +29,7 @@ const EMPTY_COMPLETED_LINE_KEYS = new Set<string>();
 
 export type ScriptActionLine = {
   key: string;
-  requires: RoleId[];
+  requires: readonly RoleId[];
   sourcePlayerId?: string | null;
   participantIds: string[];
   progressOrder: number | null;
@@ -787,30 +787,11 @@ export const NightScript = ({
   const bearDynamicText = useMemo(() => {
     const bearPlayerId = Object.entries(roleAssignments).find(([playerId, role]) => role === "v02" && !effectivelyDead.has(playerId))?.[0];
     if (!bearPlayerId) return undefined;
-    const bearPlayer = players.find((p) => p.id === bearPlayerId);
-    if (!bearPlayer || bearPlayer.seat_position === null) return undefined;
-
-    const sorted = players
-      .filter((p) => p.seat_position !== null)
-      .sort((a, b) => a.seat_position! - b.seat_position!);
-    const bearIndex = sorted.findIndex((p) => p.id === bearPlayerId);
-    if (bearIndex === -1) return undefined;
-
-    const findNeighbor = (dir: 1 | -1) => {
-      for (let i = 1; i < sorted.length; i++) {
-        const idx = (bearIndex + dir * i + sorted.length) % sorted.length;
-        const p = sorted[idx];
-        if (!_permanentlyDeadPlayerIds.has(p.id)) return p;
-      }
-      return null;
-    };
-
-    const left = findNeighbor(-1);
-    const right = findNeighbor(1);
-    const neighbors = [left, right].filter(Boolean) as typeof players;
-
-    const hasIllusionNeighbor = neighbors.some((n) => illusionPlayerIds.has(n.id));
-    const hasEvilNeighbor = neighbors.some((n) => countsAsEvilBeing(n.id));
+    const group = getLivingSeatGroup(players, bearPlayerId, player => _permanentlyDeadPlayerIds.has(player.id));
+    if (group.length === 0) return undefined;
+    const neighbors = group.filter(id => id !== bearPlayerId);
+    const hasIllusionNeighbor = neighbors.some(id => illusionPlayerIds.has(id));
+    const hasEvilNeighbor = neighbors.some(countsAsEvilBeing);
     const isBearPoisoned = isPlayerActingPoisoned(bearPlayerId);
     if (isBearPoisoned) return hasEvilNeighbor ? dyn.bearSilent : dyn.bearGrowl;
     if (hasIllusionNeighbor) return dyn.bearConfused;
@@ -842,28 +823,8 @@ export const NightScript = ({
   const bunnyDynamicText = useMemo(() => {
     const bunnyPlayerId = Object.entries(roleAssignments).find(([playerId, role]) => role === "v05" && !effectivelyDead.has(playerId))?.[0];
     if (!bunnyPlayerId) return undefined;
-    const bunnyPlayer = players.find((p) => p.id === bunnyPlayerId);
-    if (!bunnyPlayer || bunnyPlayer.seat_position === null) return undefined;
-
-    const sorted = players
-      .filter((p) => p.seat_position !== null)
-      .sort((a, b) => a.seat_position! - b.seat_position!);
-    const bunnyIndex = sorted.findIndex((p) => p.id === bunnyPlayerId);
-    if (bunnyIndex === -1) return undefined;
-
-    const findNeighbor = (dir: 1 | -1) => {
-      for (let i = 1; i < sorted.length; i++) {
-        const idx = (bunnyIndex + dir * i + sorted.length) % sorted.length;
-        const p = sorted[idx];
-        if (!_permanentlyDeadPlayerIds.has(p.id)) return p;
-      }
-      return null;
-    };
-
-    const left = findNeighbor(-1);
-    const right = findNeighbor(1);
-    const neighbors = [left, right].filter(Boolean) as typeof players;
-    const relevantIds = [bunnyPlayerId, ...neighbors.map((n) => n.id)];
+    const relevantIds = getLivingSeatGroup(players, bunnyPlayerId, player => _permanentlyDeadPlayerIds.has(player.id));
+    if (relevantIds.length === 0) return undefined;
     const wasTargeted = relevantIds.some((id) => _playerEffects[id]?.has("alert"));
     const isBunnyPoisoned = isPlayerActingPoisoned(bunnyPlayerId);
 
@@ -1382,7 +1343,7 @@ export const NightScript = ({
         || _permanentlyDeadPlayerIds.has(boneCollectorPlayerId)
         || _playerEffects[boneCollectorPlayerId]?.has("cursed")) return;
       const copiedAbilityRole = boneCollectorAbilityRole ?? boneCollectorCopiedRole;
-      const addLine = (line: ScriptLine | undefined, key: string) => {
+      const addLine = (line: (typeof localizedScripts.normalNight)[number] | undefined, key: string) => {
         if (!line || !filterLine(line, boneCollectorPlayerId, copiedAbilityRole)) return;
         items.push({
           line,
