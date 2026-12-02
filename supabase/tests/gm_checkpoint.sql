@@ -25,15 +25,27 @@ BEGIN
       'requestId','request','selectedTargetIds',jsonb_build_array(victim),'resolvedTargetIds',jsonb_build_array(victim),
       'randomChoices','[]'::jsonb,'use',jsonb_build_object('field','paranoidCharges','before',0,'after',1),
       'dependencyIds','[]'::jsonb,'logIds',jsonb_build_array('linked-log'),'result',jsonb_build_object('id','result','revision',1,'outcome','successful')))));
+  private_state := jsonb_set(private_state,'{gameplay,completedPhoneActionIds}','[]'::jsonb);
+  private_state := jsonb_set(private_state,'{gameplay,attacks}','{"events":[],"observationBaseline":[],"finalizedIds":[]}'::jsonb);
+  private_state := jsonb_set(private_state,'{gameplay,attacks,events}',jsonb_build_array(
+    jsonb_build_object('id','ward','kind','protection','targetId',victim,'reverted',false,'shields',jsonb_build_array('immunity_onetime'),'changed',jsonb_build_array('immunity_onetime')),
+    jsonb_build_object('id','attempt','kind','attack','attackKind','individual','targetId',victim,'selectedTargetId',victim,
+      'source',jsonb_build_object('kind','player','playerId',actor,'powerId','power','mechanicalRole','v10','label','v10'),
+      'reverted',false,'blocked',false,'intrinsicProtection',false,'bypassProtection',false,
+      'observations',jsonb_build_array(jsonb_build_object('playerId',victim,'effect','clothes_damaged')),
+      'costs',jsonb_build_array(jsonb_build_object('path',jsonb_build_array('paranoidCharges'),'before',0,'after',1)),'logIds','[]'::jsonb)));
   planned := jsonb_build_object(
     'id','operation','expectedRevision',0,
-    'checkpoint',jsonb_build_object('version',3,'state',private_state),
+    'checkpoint',jsonb_build_object('version',4,'state',private_state),
     'players',jsonb_build_array(jsonb_build_object('id',victim,'is_alive',false,'character','v10'),
       jsonb_build_object('id',actor,'character','a05')),
     'phase',jsonb_build_object('phase','night','number',2,'beginnerMode',false,'expectedTimerRevision',0),
     'decision',jsonb_build_object('requestId','request','accepted',true,'uses',1));
 
-  IF public.is_gameplay_checkpoint(jsonb_set(planned->'checkpoint','{version}','2'))
+  IF public.is_gameplay_checkpoint(jsonb_set(planned->'checkpoint','{version}','3'))
+    OR public.is_gameplay_checkpoint(jsonb_set(planned->'checkpoint','{state,gameplay,attacks,events,1,dependencyIds}','["future"]'))
+    OR public.is_gameplay_checkpoint(jsonb_set(planned->'checkpoint','{state,gameplay,attacks,events,1,attackKind}','"not-an-attack"'))
+    OR public.is_gameplay_checkpoint(jsonb_set(planned->'checkpoint','{state,gameplay,attacks,events,1,reverted}','null'))
     OR public.is_gameplay_checkpoint(jsonb_set(planned->'checkpoint','{state,gameplay,actions,0,power,lifeId}','null'))
     OR public.is_gameplay_checkpoint(jsonb_set(planned->'checkpoint','{state,gameplay,actions,0,cycleId}','"other"'))
     OR public.is_gameplay_checkpoint(jsonb_set(planned->'checkpoint','{state,gameplay,actions,0,use,after}','2'))
@@ -85,7 +97,7 @@ BEGIN
   END IF;
   reply := public.commit_gm_checkpoint(r, jsonb_build_object(
     'id','finish','expectedRevision',1,'roomStatus','finished','gameOver',jsonb_build_object('kind','villagers'),
-    'checkpoint',jsonb_build_object('version',3,'state',private_state || '{"lastEvent":"game_over"}'::jsonb)));
+    'checkpoint',jsonb_build_object('version',4,'state',private_state || '{"lastEvent":"game_over"}'::jsonb)));
   IF reply->>'revision' IS DISTINCT FROM '2'
     OR (SELECT status FROM public.rooms WHERE id=r) IS DISTINCT FROM 'finished'
     OR (SELECT game_over_state->>'kind' FROM public.rooms WHERE id=r) IS DISTINCT FROM 'villagers'
@@ -118,8 +130,8 @@ BEGIN
   PERFORM public.submit_room_player_action(r,jsonb_build_object('id','storage-request','kind','v10-assassinate',
     'actorPlayerId',actor,'targetPlayerId',victim));
   planned := jsonb_build_object('id','storage-failure','expectedRevision',0,
-    'checkpoint',jsonb_build_object('version',3,'state',jsonb_build_object('nightNumber',1,'gameplay',
-      jsonb_build_object('cycle',jsonb_build_object('id','cycle','nightNumber',1),'nextOrder',1,'powerInstances','{}'::jsonb,'actions','[]'::jsonb))),
+    'checkpoint',jsonb_build_object('version',4,'state',jsonb_build_object('nightNumber',1,'gameplay',
+      jsonb_build_object('cycle',jsonb_build_object('id','cycle','nightNumber',1),'nextOrder',1,'powerInstances','{}'::jsonb,'actions','[]'::jsonb,'completedPhoneActionIds','[]'::jsonb,'attacks','{"events":[],"observationBaseline":[],"finalizedIds":[]}'::jsonb))),
     'players',jsonb_build_array(jsonb_build_object('id',victim,'is_alive',false)),
     'decision',jsonb_build_object('requestId','storage-request','accepted',true,'uses',1),
     'phase',jsonb_build_object('phase','day','number',1,'beginnerMode',false,'expectedTimerRevision',0));

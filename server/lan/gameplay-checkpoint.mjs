@@ -7,12 +7,13 @@ const power = value => record(value) && identity(value.id) && identity(value.pla
 
 // Independently enforced LAN boundary; mechanics continue to run in the GM.
 export function isGameplayCheckpoint(checkpoint) {
-  if (!record(checkpoint) || checkpoint.version !== 3 || !record(checkpoint.state)) return false;
+  if (!record(checkpoint) || checkpoint.version !== 4 || !record(checkpoint.state)) return false;
   const value = checkpoint.state.gameplay;
   if (!record(value) || !record(value.cycle) || !identity(value.cycle.id) || !positive(value.cycle.nightNumber)
     || value.cycle.nightNumber !== checkpoint.state.nightNumber || !positive(value.nextOrder)
     || !record(value.powerInstances) || !Object.entries(value.powerInstances).every(([id, ref]) => power(ref) && id === ref.playerId)
-    || !Array.isArray(value.actions)) return false;
+    || !Array.isArray(value.actions) || !attackLedger(value.attacks)
+    || !ids(value.completedPhoneActionIds) || new Set(value.completedPhoneActionIds).size !== value.completedPhoneActionIds.length) return false;
   const actionIds = new Set(), requestIds = new Set(), resultIds = new Set();
   let previousOrder = 0;
   for (const action of value.actions) {
@@ -34,4 +35,49 @@ export function isGameplayCheckpoint(checkpoint) {
     previousOrder = action.order;
   }
   return true;
+}
+
+// LAN validates its wire contract independently of browser mechanics/Postgres.
+const shields = ["immunity_full", "immunity_cupid", "immunity_werewolf", "immunity_execution", "immunity_onetime"];
+const kinds = ["group-hunt", "individual", "fire", "tetanus", "suicide", "execution", "manual", "override", "permanent"];
+const observation = v => record(v) && identity(v.playerId)
+  && ["targeted", "clothes_damaged", "clothes_bloodied", "clothes_stained", "clothes_charred", "alert"].includes(v.effect)
+  && (v.requiresSuccess === undefined || typeof v.requiresSuccess === "boolean");
+const source = v => record(v) && ["pack", "player", "manual"].includes(v.kind)
+  && (v.playerId === null || identity(v.playerId)) && identity(v.powerId) && identity(v.mechanicalRole) && identity(v.label);
+function costPath(path) {
+  if (!ids(path)) return false;
+  const [root, owner, store, field] = path;
+  const charge = key => key === "paranoidCharges" || key === "shamanCharges";
+  if (path.length === 1) return charge(root);
+  if (["actorPowerState", "mimePowerState", "boneCollectorPowerState", "drunkardPowerState"].includes(root)) return path.length === 2 && charge(owner);
+  if (root === "dogWolfStates") return path.length === 4 && store === "powerState" && charge(field);
+  return path.length === 2 && (root === "colossusUsedPlayerIds" || root === "usedTravellerPowerIds");
+}
+function attackLedger(value) {
+  if (!record(value) || !Array.isArray(value.events) || !Array.isArray(value.observationBaseline)
+    || !value.observationBaseline.every(observation) || !ids(value.finalizedIds)
+    || new Set(value.finalizedIds).size !== value.finalizedIds.length) return false;
+  const seen = new Set(), attacks = new Set();
+  for (const event of value.events) {
+    if (!record(event) || !identity(event.id) || seen.has(event.id) || typeof event.reverted !== "boolean" || !identity(event.targetId)) return false;
+    seen.add(event.id);
+    if (event.kind === "protection") {
+      if (!ids(event.shields) || !ids(event.changed) || ![...event.shields, ...event.changed].every(shield => shields.includes(shield))) return false;
+      continue;
+    }
+    if (!source(event.source) || !ids(event.logIds) || !Array.isArray(event.costs)
+      || !event.costs.every(cost => record(cost) && costPath(cost.path)
+        && [cost.before, cost.after].every(v => typeof v === "boolean" || Number.isSafeInteger(v) && v >= 0))) return false;
+    if (event.kind === "save") {
+      if (!ids(event.attackIds) || !event.attackIds.every(id => attacks.has(id))) return false;
+    } else if (event.kind === "attack") {
+      if (!kinds.includes(event.attackKind) || !identity(event.selectedTargetId)
+        || [event.blocked, event.intrinsicProtection, event.bypassProtection].some(v => typeof v !== "boolean")
+        || !Array.isArray(event.observations) || !event.observations.every(observation)
+        || (event.dependencyIds !== undefined && (!ids(event.dependencyIds) || !event.dependencyIds.every(id => attacks.has(id))))) return false;
+      attacks.add(event.id);
+    } else return false;
+  }
+  return value.finalizedIds.every(id => attacks.has(id));
 }

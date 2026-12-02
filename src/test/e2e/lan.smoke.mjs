@@ -153,7 +153,7 @@ try {
   await cdp.evaluate(gm, `(() => {
     const source = [...document.querySelectorAll('[draggable=true]')]
       .find(element => element.title?.startsWith('Late Traveller'));
-    const target = document.querySelector('[aria-label="Insert after seat 1"]');
+    const target = document.querySelector('[aria-label="Insert after seat 3"]');
     if (!source || !target) throw new Error('Traveller placement controls are missing');
     const dataTransfer = new DataTransfer();
     source.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer }));
@@ -174,7 +174,7 @@ try {
     await delay(100);
   } while (Date.now() < travellerDeadline);
   assert.equal(traveller?.traveller_state, "placed");
-  assert.equal(traveller?.seat_position, 1);
+  assert.equal(traveller?.seat_position, 3);
   assert.equal(traveller?.traveller_role, "t07");
   const travellerRoleNames = { t07: "Gangster" };
   await cdp.click(phones[1], "Hide Role");
@@ -381,6 +381,8 @@ try {
   const actionReceipt = (await cdp.evaluate(gm, readCheckpoint)).checkpoint.state.gameplay.actions.find(action => action.requestId === "browser-approval");
   assert.equal(actionReceipt.power.playerId, assassinId);
   assert.equal(actionReceipt.power.provenance, "original");
+  const recordedAttack = (await cdp.evaluate(gm, readCheckpoint)).checkpoint.state.gameplay.attacks.events.find(event => event.id === actionReceipt.id);
+  assert.equal(recordedAttack.source.powerId, actionReceipt.power.id, 'Attack and receipt disagree about the original power identity');
   assert.deepEqual(actionReceipt.selectedTargetIds, [targetId]);
   assert.deepEqual(actionReceipt.resolvedTargetIds, [targetId]);
   assert.equal(actionReceipt.use.after, 1);
@@ -401,6 +403,30 @@ try {
   assert.deepEqual(recoveredAction, actionReceipt);
   console.log("Interrupted approval preserved the request and charge. Retrying saved the charge and effect together.");
   console.log("The Paranoid action, power, target, result and linked log identities survived retry and GM refresh.");
+  const openTargetStatus = async () => {
+    await cdp.evaluate(gm, `(() => {
+      const row = [...document.querySelectorAll('div.bg-card.border.rounded-lg.p-2')]
+        .find(element => element.textContent?.includes(${JSON.stringify(roster[4].name)}));
+      if (!row) throw new Error('Attack target row missing');
+      row.click();
+    })()`);
+  };
+  await openTargetStatus();
+  await cdp.click(gm, "Kill");
+  await cdp.wait(gm, `(${readCheckpoint}).then(saved => saved.checkpoint.state.gameplay.attacks.events.some(event =>
+    event.kind === 'attack' && event.targetId === ${JSON.stringify(targetId)} && event.source.label === 'manual'))`);
+  await openTargetStatus();
+  await cdp.wait(gm, `!!document.querySelector('[data-attack-id="${actionReceipt.id}"]:not(:disabled)')`);
+  await cdp.evaluate(gm, `document.querySelector('[data-attack-id="${actionReceipt.id}"]').click()`);
+  await cdp.wait(gm, `(${readCheckpoint}).then(saved => saved.checkpoint.state.paranoidCharges === 0
+    && saved.checkpoint.state.gameplay.attacks.events.find(event => event.id === ${JSON.stringify(actionReceipt.id)})?.reverted)`);
+  const corrected = (await cdp.evaluate(gm, readCheckpoint)).checkpoint.state;
+  assert.equal(corrected.playerStatuses[targetId], 'dead-this-night', 'Reverting Paranoid erased the independent manual attack');
+  assert.equal(corrected.gameLogEvents.some(event => event.actionId === actionReceipt.id), false);
+  await cdp.call('Page.reload', {}, gm);
+  await cdp.wait(gm, "document.body.innerText.toLowerCase().includes('day 2')");
+  assert.equal((await cdp.evaluate(gm, readCheckpoint)).checkpoint.state.paranoidCharges, 0);
+  console.log('Source-specific correction refunded only Paranoid, removed its logs, retained the independent red-X and survived refresh.');
   await cdp.evaluate(gm, "document.querySelector('button[aria-label=\"End Game Manually\"]').click()");
   await cdp.click(gm, "Village Victory");
   await cdp.click(gm, "Yes, end it");

@@ -29,6 +29,8 @@ Status and confidence are separate:
 
 The audit compares implemented mechanics with the English rulebook entries, shared character registry, digital script and applicable PT/FR content. Translation/parity tests were run; this is not a new independent literary review of every translated sentence. Concise or deliberately vague player-facing wording is not itself a defect. Physical votes, raised hands, nominations and spoken announcements remain GM-led unless the application explicitly implements them.
 
+Implementation follow-up, 2 December 2026: Phase 2A now uses a v4 current-cycle attack/protection/save ledger for pending death producers. B01's independent contributions and Little Girl source list, B03's protection priority/replay, pending B04 saves, B16's contextual execution, B19's common fire/Tetanus protection and B25's poisoned other-neighbour shot have implementation/regression evidence in the [Phase 2A handoff](gameplay-implementation-plan.md#2-december-2026--phase-2a-independent-attempts-and-protection). Direct pending source/status writers, fire death loops, generic late immunity reconciliation and phone red-X skipping were removed. Broader observation/source-lifetime work remains partial. Finalized-death/dependency correction (including Knight triggers), copy lifecycles/objectives and stable information results remain pending; no historical finding below is erased or treated as a physical playtest. The old dated source traces remain baseline evidence.
+
 ## Owner decisions recorded during this audit
 
 These answers are authoritative for follow-up work, but have **not** been implemented:

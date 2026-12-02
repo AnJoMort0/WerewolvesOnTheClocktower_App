@@ -8,6 +8,7 @@ import { once } from "node:events";
 import { PHONE_MODE } from "@/lib/phoneActionModes";
 import { createGMGameState, encodeGMCheckpoint } from "@/lib/gmGameState";
 import { finishParanoidAction, planParanoidAction } from "@/lib/gameplayActions";
+import { applyAttack } from "@/lib/attackState";
 import { createLanServer } from "../../../server/lan/server.mjs";
 
 let root: string;
@@ -422,13 +423,26 @@ describe("offline LAN server", () => {
     action.result.outcome = "successful";
     const command = {
       id: "command", expectedRevision: 0,
-      checkpoint: encodeGMCheckpoint(finishParanoidAction(privateState, action, [])),
+      checkpoint: encodeGMCheckpoint(finishParanoidAction(applyAttack(privateState, {
+        id: action.id, attackKind: "individual", source: { kind: "player", playerId: alice.id, powerId: action.power.id, mechanicalRole: "v10", label: "v10" },
+        targetId: bob.id, selectedTargetId: bob.id, blocked: false, intrinsicProtection: false, bypassProtection: false, observations: [],
+      }).state, action, [])),
       players: [{ id: alice.id, character: "a05" }, { id: bob.id, is_alive: false, character: "v10" }],
       decision: { requestId: "request", accepted: true, uses: 1 },
       phase: { phase: "night", number: 2, beginnerMode: false, expectedTimerRevision: 0 },
     };
     const commit = (p_command: unknown = command) => rpc("commit_gm_checkpoint", { p_command });
     expect((await commit({ ...command, checkpoint: { version: 2, state: {} } })).status).toBe(400);
+    expect((await commit({ ...command, checkpoint: { ...(command.checkpoint as object), version: 3 } })).status).toBe(400);
+    for (const change of [
+      (ledger: Record<string, unknown>) => { ledger.events = [{ id: "broken" }]; },
+      (ledger: Record<string, unknown>) => { ledger.events = [{ ...(ledger.events as object[])[0], dependencyIds: ["future"] }]; },
+      (ledger: Record<string, unknown>) => { ledger.events = [...ledger.events as object[], ...ledger.events as object[]]; },
+    ]) {
+      const invalid = structuredClone(command.checkpoint) as { state: { gameplay: { attacks: Record<string, unknown> } } };
+      change(invalid.state.gameplay.attacks);
+      expect((await commit({ ...command, checkpoint: invalid })).status).toBe(400);
+    }
     const invalidIdentity = structuredClone(finishParanoidAction(privateState, action, []));
     invalidIdentity.gameplay.actions[0].power.lifeId = "";
     expect((await commit({ ...command, checkpoint: encodeGMCheckpoint(invalidIdentity) })).status).toBe(400);

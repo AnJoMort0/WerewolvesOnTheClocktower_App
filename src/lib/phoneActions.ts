@@ -221,7 +221,7 @@ export function getPhoneMinimumTargetCount(mode: PhoneMode): number {
 
 export function isWhiteWolfSolo(sourcePlayerId: string | null, world: PhoneWorld): boolean {
   return !!sourcePlayerId && !world.players.some((player) => player.id !== sourcePlayerId
-    && !player.dead && !player.redX && looksLikeWerewolf(player));
+    && !player.dead && looksLikeWerewolf(player));
 }
 
 function countsAsEvilBeing(player: PhonePlayer) {
@@ -322,12 +322,11 @@ export function isPhoneTarget(session: PhoneSession, player: PhonePlayer): boole
       return player.redX && player.id !== session.sourcePlayerId;
     }
     if (session.mode === PHONE_MODE.WHITE_WEREWOLF_ASSASSINATION) {
-      return player.id !== session.sourcePlayerId && !player.dead && !player.redX
+      return player.id !== session.sourcePlayerId && !player.dead
         && (!!session.whiteWolfSolo || looksLikeWerewolf(player));
     }
     if (session.mode === PHONE_MODE.EVIL_CUPID_REPLACE
       && (player.enemy || !!session.sourcePlayerId && player.enemySourceIds?.includes(session.sourcePlayerId))) return false;
-    if ((session.mode === PHONE_MODE.HUNTER_ASSASSINATION || session.mode === PHONE_MODE.SOLDIER_ASSASSINATION) && player.redX) return false;
     if (session.mode === PHONE_MODE.PYROMANIAC_BURN) {
       const sourceIds = player.acquittedSourceIds ?? [];
       return !!player.acquitted && !player.dead

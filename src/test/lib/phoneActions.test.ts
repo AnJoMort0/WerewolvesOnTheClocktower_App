@@ -661,3 +661,12 @@ describe("GM-controlled phone rules", () => {
     expect(getCompletedPhoneActionParticipants(applyPhoneCommand(session, "shaman", command, changed).completedSession!)).toEqual(["shaman"]);
   });
 });
+
+it.each([PHONE_MODE.WEREWOLF_HUNT, PHONE_MODE.HUNTER_ASSASSINATION, PHONE_MODE.SOLDIER_ASSASSINATION,
+  PHONE_MODE.WHITE_WEREWOLF_ASSASSINATION, PHONE_MODE.COLOSSUS_RETALIATION])("%s keeps independent pending victims selectable without exposing their red X", mode => {
+  const source = phonePlayer("source", mode === PHONE_MODE.WHITE_WEREWOLF_ASSASSINATION ? "s02" : mode === PHONE_MODE.COLOSSUS_RETALIATION ? "v27" : "v08");
+  const players = [source, phonePlayer("target", "e01", { redX: true, actedTonight: true })];
+  const session: PhoneSession = { id: "action", lineKey: "line", mode, sourcePlayerId: "source", participantIds: ["source"], votes: {}, sequences: {} };
+  const view = getPhoneView(session, "source", { packBlocked: false, players })!;
+  expect(view.players.find(p => p.id === "target")).toMatchObject({ selectable: true, redX: false });
+});

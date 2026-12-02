@@ -7,7 +7,7 @@ import { CHARACTER_ACCENT, getCharacterAffiliation } from "@/lib/characterAccent
 import { useRoleLabel, useT, useLanguage, getEffectLabel, getToast } from "@/lib/i18n";
 import { resolveRoleImage } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
-import { PlayerStatusPopover } from "./PlayerStatusPopover";
+import { PlayerStatusPopover, type AttackCorrection } from "./PlayerStatusPopover";
 import type { PlayerStatus, StatusEffect } from "@/lib/effects";
 import { POISON_STATUS_CLASS, STATUS_EFFECT_ICONS } from "@/lib/effectPresentation";
 import poisonedIcon from "@/assets/display/icons/poisoned.webp";
@@ -64,6 +64,7 @@ interface PlayerCircleProps {
   playerStatuses?: Record<string, PlayerStatus>;
   permanentlyDead?: Set<string>;
   onPlayerStatusChange?: (playerId: string, status: PlayerStatus, source?: string) => void;
+  attackCorrections?: (playerId: string) => AttackCorrection[];
   isPlaying?: boolean;
   poisonedPlayerId?: string | null;
   poisonedPlayerIds?: Set<string>;
@@ -149,6 +150,7 @@ export const PlayerCircle = ({
   playerStatuses = {},
   permanentlyDead = new Set(),
   onPlayerStatusChange,
+  attackCorrections,
   isPlaying,
   poisonedPlayerId,
   poisonedPlayerIds = poisonedPlayerId ? new Set([poisonedPlayerId]) : new Set(),
@@ -474,6 +476,8 @@ export const PlayerCircle = ({
         const showStatusPopover = seated && !onPlayerClick && !hideSensitiveInfo && isGM && isPlaying && onPlayerStatusChange;
         const wrapStatusControl = (control: React.ReactNode) => seated && showStatusPopover ? (
           <PlayerStatusPopover
+            attackCorrections={attackCorrections?.(seated.id)}
+            onManualOverride={() => onPlayerStatusChange(seated.id, "dead-this-night", "override")}
             status={status}
             isPermanentlyDead={isPermanentlyDead}
             isPoisoned={isThisPoisoned}
@@ -496,11 +500,6 @@ export const PlayerCircle = ({
               setOpenPopoverId(null);
             }}
             onSetDead={() => {
-              if (mechanicalRole === "e02" && isThisPoisoned) {
-                toast.warning(getToast("warnWitchPoisonedImmune", lang));
-                setOpenPopoverId(null);
-                return;
-              }
               onPlayerStatusChange(seated.id, "dead-this-night");
               setOpenPopoverId(null);
             }}

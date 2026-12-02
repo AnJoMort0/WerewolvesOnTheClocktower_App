@@ -1,0 +1,207 @@
+import type { GMGameState } from "@/lib/gmGameState";
+import { createRandomId } from "@/lib/randomId";
+import { MAX_GAME_LOG_EVENTS, type GameLogEvent, type GameLogPlayerSnapshot } from "@/lib/gameLog";
+import { recordProtectionChanges, replayAttacks, type Attack, type AttackCost, type AttackObservation,
+  type AttackSave, type AttackSource } from "@/lib/attackResolution";
+import { isRoleId } from "@/lib/roles";
+
+export function syncAttackProtection(state: GMGameState): GMGameState {
+  const attacks = recordProtectionChanges(state.gameplay.attacks, state.playerEffects);
+  return projectAttackState({ ...state, gameplay: { ...state.gameplay, attacks } });
+}
+
+export function projectAttackState(state: GMGameState): GMGameState {
+  const ledger = state.gameplay.attacks;
+  const result = replayAttacks(ledger);
+  const playerStatuses = { ...state.playerStatuses }, killSources = { ...state.killSources };
+  const killSourcePlayerIds = { ...state.killSourcePlayerIds }, werewolfDeathFlags = { ...state.werewolfDeathFlags };
+  const playerEffects = { ...state.playerEffects };
+  const ids = new Set(ledger.events.filter(e => e.kind !== "protection").map(e => e.targetId));
+  for (const id of ids) {
+    if (state.permanentlyDead.has(id)) continue; // Death-instance correction belongs to 2B.
+    const contributors = result.successful.filter(a => a.targetId === id);
+    playerStatuses[id] = contributors.length ? "dead-this-night" : "alive";
+    const last = contributors[contributors.length - 1];
+    if (last) {
+      killSources[id] = last.source.label;
+      werewolfDeathFlags[id] = contributors.some(a => a.attackKind === "group-hunt");
+      if (last.source.playerId) killSourcePlayerIds[id] = last.source.playerId;
+      else delete killSourcePlayerIds[id];
+    } else {
+      delete killSources[id]; delete killSourcePlayerIds[id]; delete werewolfDeathFlags[id];
+    }
+  }
+  for (const [id, shields] of Object.entries(result.shields)) {
+    playerEffects[id] = new Set(playerEffects[id]);
+    if (shields.has("immunity_onetime")) playerEffects[id].add("immunity_onetime");
+    else playerEffects[id].delete("immunity_onetime");
+  }
+  const active = ledger.events.filter((e): e is Attack => e.kind === "attack" && !e.reverted);
+  const supported = [...ledger.observationBaseline, ...active.flatMap(a => a.observations.filter(o => !o.requiresSuccess
+    || result.outcomes[a.id] === "successful" || result.outcomes[a.id] === "saved"))];
+  const nightTargetedPlayerIds = new Set(state.nightTargetedPlayerIds);
+  for (const observation of ledger.events.flatMap(e => e.kind === "attack" ? e.observations : [])) {
+    if (state.permanentlyDead.has(observation.playerId)) continue;
+    const present = supported.some(o => o.playerId === observation.playerId && o.effect === observation.effect);
+    if (observation.effect === "targeted") {
+      if (present) nightTargetedPlayerIds.add(observation.playerId);
+      else nightTargetedPlayerIds.delete(observation.playerId);
+    } else {
+      const effects = new Set(playerEffects[observation.playerId]);
+      if (present) effects.add(observation.effect); else effects.delete(observation.effect);
+      playerEffects[observation.playerId] = effects;
+    }
+  }
+  // A save is not resurrection. A subsequent attack may mark the same player again.
+  const dayKilledPlayerIds = [...new Set(state.dayKilledPlayerIds)].filter(id => playerStatuses[id] !== "alive");
+  const gameLogEvents = state.gameLogEvents.flatMap(event => {
+    const attack = ledger.events.find(e => e.id === event.actionId);
+    if (!attack) return [event];
+    if (attack.reverted) return [];
+    if (attack.kind === "attack" && attack.dependencyIds?.length
+      && !attack.dependencyIds.some(id => result.outcomes[id] === "successful")) return [];
+    if (attack.kind !== "attack" || !attack.logIds.includes(event.id)) return [event];
+    if (event.action !== "kill" && event.action !== "execute" && event.action !== "role_action") return [event];
+    const outcome = result.outcomes[attack.id];
+    if (outcome === "reverted") return [];
+    return [{ ...event, attackOutcome: outcome, action: outcome === "successful"
+      ? attack.attackKind === "execution" ? "execute" as const : "kill" as const : "role_action" as const }];
+  });
+  return { ...state, playerStatuses, playerEffects, killSources, killSourcePlayerIds, werewolfDeathFlags,
+    nightTargetedPlayerIds, dayKilledPlayerIds, gameLogEvents };
+}
+
+export function applyAttack(state: GMGameState, input: Omit<Attack, "id" | "kind" | "reverted" | "costs" | "logIds"> & { id?: string }): { state: GMGameState; attack: Attack } {
+  let next = syncAttackProtection(state);
+  const attack: Attack = { ...input, id: input.id ?? createRandomId(), kind: "attack", reverted: false, costs: [], logIds: [] };
+  if (next.gameplay.attacks.events.some(e => e.id === attack.id)) return { state, attack };
+  const baseline = [...next.gameplay.attacks.observationBaseline];
+  for (const o of attack.observations) {
+    const alreadyTracked = next.gameplay.attacks.events.some(e => e.kind === "attack" && e.observations.some(p => p.playerId === o.playerId && p.effect === o.effect));
+    const alreadyPresent = o.effect === "targeted" ? state.nightTargetedPlayerIds.has(o.playerId) : state.playerEffects[o.playerId]?.has(o.effect);
+    if (!alreadyTracked && alreadyPresent) baseline.push(o);
+  }
+  next = { ...next, gameplay: { ...next.gameplay, attacks: { ...next.gameplay.attacks, events: [...next.gameplay.attacks.events, attack], observationBaseline: baseline } } };
+  return { state: projectAttackState(next), attack };
+}
+
+export function saveAttacks(state: GMGameState, targetId: string, source: AttackSource, groupOnly = false): GMGameState {
+  const attackIds = replayAttacks(state.gameplay.attacks).successful
+    .filter(a => a.targetId === targetId && a.attackKind !== "tetanus" && (!groupOnly || a.attackKind === "group-hunt")).map(a => a.id);
+  if (!attackIds.length) return state;
+  const save: AttackSave = { id: createRandomId(), kind: "save", source, targetId, attackIds, reverted: false, costs: [], logIds: [] };
+  return projectAttackState({ ...state, gameplay: { ...state.gameplay, attacks: {
+    ...state.gameplay.attacks, events: [...state.gameplay.attacks.events, save],
+  } } });
+}
+
+function resources(state: GMGameState): Array<{ path: string[]; value: number | boolean }> {
+  const values: Array<{ path: string[]; value: number | boolean }> = [
+    { path: ["paranoidCharges"], value: state.paranoidCharges }, { path: ["shamanCharges"], value: state.shamanCharges },
+  ];
+  for (const [key, store] of Object.entries({ actorPowerState: state.actorPowerState, mimePowerState: state.mimePowerState,
+    boneCollectorPowerState: state.boneCollectorPowerState, drunkardPowerState: state.drunkardPowerState })) {
+    for (const field of ["paranoidCharges", "shamanCharges"] as const) values.push({ path: [key, field], value: store[field] });
+  }
+  for (const [id, dog] of Object.entries(state.dogWolfStates)) {
+    for (const field of ["paranoidCharges", "shamanCharges"] as const) values.push({ path: ["dogWolfStates", id, "powerState", field], value: dog.powerState[field] });
+  }
+  for (const id of new Set([...Object.keys(state.roleAssignments), ...state.colossusUsedPlayerIds, ...state.usedTravellerPowerIds])) {
+    values.push({ path: ["colossusUsedPlayerIds", id], value: state.colossusUsedPlayerIds.has(id) });
+    values.push({ path: ["usedTravellerPowerIds", id], value: state.usedTravellerPowerIds.has(id) });
+  }
+  return values;
+}
+
+/** Link costs and logs to the command's attack/save, while all mutations are staged. */
+export function sealAttackCommand(before: GMGameState, state: GMGameState,
+  snapshot: (id: string) => GameLogPlayerSnapshot | null = () => null): GMGameState {
+  if (before.gameplay.cycle.id !== state.gameplay.cycle.id) return syncAttackProtection(state);
+  const added = state.gameplay.attacks.events.filter((e): e is Attack | AttackSave => e.kind !== "protection"
+    && !before.gameplay.attacks.events.some(old => old.id === e.id));
+  if (!added.length) return syncAttackProtection(state);
+  const previousResources = resources(before), currentResources = resources(state);
+  const costs: AttackCost[] = currentResources.flatMap(r => {
+    const prior = previousResources.find(p => p.path.join("/") === r.path.join("/"));
+    const spent = prior && (typeof prior.value === "number" && typeof r.value === "number"
+      ? r.value > prior.value : prior.value === false && r.value === true);
+    return prior && spent ? [{ path: r.path, before: prior.value, after: r.value }] : [];
+  });
+  const linked: GameLogEvent[] = [];
+  const events = state.gameplay.attacks.events.map(event => {
+    const index = added.findIndex(e => e.id === event.id);
+    if (index < 0 || event.kind === "protection") return event;
+    const existing = state.gameLogEvents.filter(log => log.actionId === event.id);
+    if (!existing.length) linked.push({ id: createRandomId(), actionId: event.id, createdAt: Date.now(),
+      phase: state.gameCyclePhase === "day" ? state.dayPhase : state.gameCyclePhase, phaseNumber: state.nightNumber,
+      action: event.kind === "save" ? "resurrect" : "kill", source: event.source.label,
+      actorRole: isRoleId(event.source.label) ? event.source.label : null,
+      actor: event.source.playerId ? snapshot(event.source.playerId) : null, target: snapshot(event.targetId) });
+    const assignedCosts = costs.filter(cost => {
+      const field = cost.path[cost.path.length - 1];
+      const candidates = added.filter(e => field === "shamanCharges" ? e.kind === "save" : field === "paranoidCharges"
+        ? e.kind === "attack" && e.source.mechanicalRole === "v10" : cost.path.includes(e.source.playerId ?? ""));
+      return (candidates[candidates.length - 1] ?? added[added.length - 1]).id === event.id;
+    });
+    return { ...event, costs: assignedCosts,
+      logIds: [...existing, ...linked.filter(log => log.actionId === event.id)].map(log => log.id) };
+  });
+  // Explicit ancillary logs emitted by this same action are corrected with it.
+  const unlinked = state.gameLogEvents.filter(log => !log.actionId && !before.gameLogEvents.some(old => old.id === log.id));
+  const ownerId = added[added.length - 1].id;
+  const gameLogEvents = [...state.gameLogEvents.map(log => unlinked.includes(log) ? { ...log, actionId: ownerId } : log), ...linked].slice(-MAX_GAME_LOG_EVENTS);
+  return syncAttackProtection({ ...state, gameplay: { ...state.gameplay, attacks: { ...state.gameplay.attacks, events } }, gameLogEvents });
+}
+
+/** 2A corrects attempts and saves. A finalized death requires 2B's dependency contract. */
+export function revertAttackEvent(state: GMGameState, eventId: string): GMGameState {
+  const event = state.gameplay.attacks.events.find(e => e.id === eventId);
+  if (!event || event.kind === "protection" || event.reverted) return state;
+  if (state.permanentlyDead.has(event.targetId) || state.gameplay.attacks.finalizedIds.includes(eventId)) throw new Error("Finalized death correction requires GM adjudication.");
+  let next = state;
+  for (const cost of event.costs) {
+    // Losing a copy does not refund its spent use into a different acquired power.
+    const [store] = cost.path;
+    const sourceOwner = event.source.playerId;
+    const role = event.source.mechanicalRole;
+    if ((store === "paranoidCharges" && sourceOwner && state.roleAssignments[sourceOwner] !== "v10")
+      || (store === "shamanCharges" && sourceOwner && state.roleAssignments[sourceOwner] !== "e03")
+      || (store === "actorPowerState" && state.actorCopiedRole !== role)
+      || (store === "mimePowerState" && state.mimeMechanicalRole !== role)
+      || (store === "boneCollectorPowerState" && state.boneCollectorCopiedRole !== role)
+      || (store === "drunkardPowerState" && state.drunkardReplacementRole !== role)) continue;
+    const current = resources(next).find(r => r.path.join("/") === cost.path.join("/"));
+    if (!current || typeof current.value !== typeof cost.after) continue;
+    const value = typeof current.value === "number" && typeof cost.before === "number" && typeof cost.after === "number"
+      ? Math.max(0, current.value - (cost.after - cost.before)) : cost.before;
+    const [key, owner, power, field] = cost.path;
+    if (key === "paranoidCharges" || key === "shamanCharges") next = { ...next, [key]: value };
+    else if (key === "colossusUsedPlayerIds" || key === "usedTravellerPowerIds") {
+      const uses = new Set(next[key]);
+      if (value) uses.add(owner); else uses.delete(owner);
+      next = { ...next, [key]: uses };
+    } else if (key === "dogWolfStates" && power === "powerState" && next.dogWolfStates[owner]) {
+      const dog = next.dogWolfStates[owner];
+      next = { ...next, dogWolfStates: { ...next.dogWolfStates, [owner]: { ...dog, powerState: { ...dog.powerState, [field]: value } } } };
+    } else if (key === "actorPowerState" || key === "mimePowerState" || key === "boneCollectorPowerState" || key === "drunkardPowerState") {
+      next = { ...next, [key]: { ...next[key], [owner]: value } };
+    }
+  }
+  const attacks = { ...next.gameplay.attacks, events: next.gameplay.attacks.events.map(e => e.id === eventId ? { ...e, reverted: true } : e) };
+  // Remove only this command's rows; legitimate saves and independent attacks remain.
+  return projectAttackState({ ...next, gameplay: { ...next.gameplay, attacks },
+    gameLogEvents: next.gameLogEvents.filter(log => log.actionId !== eventId && !event.logIds.includes(log.id)) });
+}
+
+export function makeAttackObservations(targetId: string, source: AttackSource, kind: Attack["attackKind"],
+  clothes: boolean, supporterIds: string[] = []): AttackObservation[] {
+  if (kind === "suicide" || kind === "execution" || kind === "permanent" || kind === "tetanus") return [];
+  const observations: AttackObservation[] = kind === "group-hunt" ? [{ playerId: targetId, effect: "targeted" }] : [];
+  if (!clothes) return observations;
+  observations.push({ playerId: targetId, effect: "clothes_damaged" });
+  observations.push({ playerId: targetId, effect: "clothes_bloodied", requiresSuccess: true });
+  if (source.playerId && kind !== "group-hunt") observations.push({ playerId: source.playerId, effect: "clothes_bloodied" });
+  for (const playerId of supporterIds) observations.push({ playerId, effect: "clothes_bloodied" });
+  return observations;
+}
+

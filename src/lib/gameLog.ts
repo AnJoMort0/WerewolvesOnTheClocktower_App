@@ -32,6 +32,7 @@ export type GameLogPlayerSnapshot = {
 export type GameLogEvent = {
   id: string;
   actionId?: string;
+  attackOutcome?: "successful" | "prevented" | "saved";
   createdAt: number;
   phase: GameLogPhase;
   phaseNumber: number;

@@ -372,6 +372,9 @@ export function GameLogModal({
                                 )}
                                 <span className="text-[11px] font-medium leading-tight text-foreground xl:text-xs">{actionLabel}</span>
                               </div>
+                              {event.attackOutcome && <div className="text-[10px] leading-tight text-muted-foreground xl:text-xs">
+                                {getTranslation(language).ui.attackOutcomes[event.attackOutcome]}
+                              </div>}
                               {event.detail && <div className="text-[10px] leading-tight text-muted-foreground xl:text-xs">{event.detail}</div>}
                               {event.winKind && (
                                 <div className="text-[10px] leading-tight text-muted-foreground xl:text-xs">

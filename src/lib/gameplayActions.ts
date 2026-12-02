@@ -1,6 +1,7 @@
 import { createRandomId } from "@/lib/randomId";
 import type { GMGameState } from "@/lib/gmGameState";
 import { MAX_GAME_LOG_EVENTS, type GameLogEvent } from "@/lib/gameLog";
+import { createAttackLedger, isAttackLedger } from "@/lib/attackResolution";
 
 /** Phase 1 migrates the original Paranoid only. Copies keep their dedicated stores. */
 export type OriginalPowerInstance = {
@@ -35,6 +36,8 @@ export function createGameplayState(nightNumber = 1) {
     nextOrder: 1,
     powerInstances: {} as Record<string, OriginalPowerInstance>,
     actions: [] as GameplayAction[],
+    attacks: createAttackLedger(),
+    completedPhoneActionIds: [] as string[],
   };
 }
 
@@ -43,7 +46,7 @@ export type GameplayState = ReturnType<typeof createGameplayState>;
 /** Night -> day -> Tribunal is one cycle. Logs have a separate retention policy. */
 export function startGameplayCycle(state: GameplayState, nightNumber: number): GameplayState {
   if (state.cycle.nightNumber === nightNumber) return state;
-  return { ...state, cycle: { id: createRandomId(), nightNumber }, nextOrder: 1, actions: [] };
+  return { ...state, cycle: { id: createRandomId(), nightNumber }, nextOrder: 1, actions: [], attacks: createAttackLedger(), completedPhoneActionIds: [] };
 }
 
 export function reconcileOriginalPowerInstances(before: GMGameState, after: GMGameState): GameplayState {
@@ -124,7 +127,8 @@ export function isGameplayState(value: unknown, nightNumber: unknown): value is 
   if (!record(value) || !record(value.cycle) || !identity(value.cycle.id)
     || !positive(value.cycle.nightNumber) || value.cycle.nightNumber !== nightNumber || !positive(value.nextOrder)
     || !record(value.powerInstances) || !Object.entries(value.powerInstances).every(([id, ref]) => power(ref) && id === ref.playerId)
-    || !Array.isArray(value.actions)) return false;
+    || !Array.isArray(value.actions) || !isAttackLedger(value.attacks)
+    || !ids(value.completedPhoneActionIds) || new Set(value.completedPhoneActionIds).size !== value.completedPhoneActionIds.length) return false;
   const actionIds = new Set<string>(), requestIds = new Set<string>(), resultIds = new Set<string>();
   let previousOrder = 0;
   for (const action of value.actions) {

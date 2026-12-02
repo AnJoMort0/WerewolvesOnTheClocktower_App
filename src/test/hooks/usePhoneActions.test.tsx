@@ -617,3 +617,38 @@ describe("phone synchronization across GM and player devices", () => {
     expect(onComplete).toHaveBeenCalledTimes(2);
   });
 });
+
+it("keeps a phone action pending through a failed durable write and acknowledges only its successful retry", async () => {
+  let finish: (saved: boolean) => void = () => undefined;
+  const commitAction = vi.fn(() => new Promise<boolean>(resolve => { finish = resolve; }));
+  const onAction = vi.fn();
+  const gm = renderHook(() => useGMPhoneActions({ roomId: "room", contextKey: "playing:night:2", enabled: true, world, onAction, commitAction }));
+  const witch = renderHook(() => usePlayerPhoneActions("room", "witch"));
+  act(() => gm.result.current.toggle(PHONE_MODE.EVIL_WITCH_POISON, "witch-line", "witch"));
+  act(() => witch.result.current.send("confirm", "victim"));
+  expect(witch.result.current.pending).toBe(true);
+  expect(gm.result.current.session?.completed).not.toBe(true);
+  await act(async () => { finish(false); await Promise.resolve(); });
+  act(() => vi.advanceTimersByTime(2500));
+  expect(commitAction).toHaveBeenCalledTimes(2);
+  expect(commitAction.mock.calls[1]).toEqual(commitAction.mock.calls[0]);
+  await act(async () => { finish(true); await Promise.resolve(); });
+  expect(witch.result.current.pending).toBe(false);
+  expect(gm.result.current.session?.completed).toBe(true);
+  expect(onAction).not.toHaveBeenCalled();
+  act(() => vi.advanceTimersByTime(10000));
+  expect(commitAction).toHaveBeenCalledTimes(2);
+});
+
+it("applies a GM-approved hunt to an already pending victim and waits for its durable outcome", async () => {
+  let finish: (saved: boolean) => void = () => undefined;
+  const commitAction = vi.fn(() => new Promise<boolean>(resolve => { finish = resolve; }));
+  const pendingWorld = { ...world, players: world.players.map(p => p.id === "victim" ? { ...p, redX: true } : p) };
+  const gm = renderHook(() => useGMPhoneActions({ roomId: "room", contextKey: "playing:night:2", enabled: true, world: pendingWorld, onAction: vi.fn(), commitAction }));
+  act(() => gm.result.current.toggle(PHONE_MODE.WEREWOLF_HUNT, "hunt", null));
+  act(() => { gm.result.current.sendGM("confirm", "victim"); gm.result.current.sendGM("confirm", "victim"); });
+  expect(commitAction).toHaveBeenCalledTimes(1);
+  expect(gm.result.current.session?.completed).not.toBe(true);
+  await act(async () => { finish(true); await Promise.resolve(); });
+  expect(gm.result.current.session?.completed).toBe(true);
+});

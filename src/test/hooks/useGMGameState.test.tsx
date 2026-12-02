@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import { applyAttack, syncAttackProtection } from "@/lib/attackState";
 import { useGMGameState } from "@/hooks/useGMGameState";
 import { finishParanoidAction, planParanoidAction } from "@/lib/gameplayActions";
 
@@ -54,4 +55,20 @@ it("keeps the cycle across day/Tribunal and advances it atomically at next night
   act(() => setters.nightNumber(2));
   expect(getState().gameplay.cycle.id).not.toBe(cycle);
   expect(getState().gameplay.actions).toEqual([]);
+});
+
+it("freezes settled attack contributions so a legitimate revival cannot reapply an old red X", () => {
+  const { result } = renderHook(useGMGameState);
+  const { getState, replaceState, setters } = result.current;
+  act(() => {
+    replaceState(applyAttack(getState(), { attackKind: "manual", source: { kind: "manual", playerId: null,
+      powerId: "manual", label: "manual", mechanicalRole: "manual" }, targetId: "victim", selectedTargetId: "victim",
+      blocked: false, intrinsicProtection: false, bypassProtection: false, observations: [] }).state);
+    setters.permanentlyDead(new Set(["victim"]));
+    setters.playerStatuses({ victim: "dead" });
+    setters.permanentlyDead(new Set());
+    setters.playerStatuses({ victim: "alive" });
+    replaceState(syncAttackProtection(getState()));
+  });
+  expect(getState().playerStatuses.victim).toBe("alive");
 });

@@ -13,6 +13,7 @@ import soloIcon from "@/assets/display/icons/solo.webp";
 import { isSoloObjective, type AlignmentObjective } from "@/lib/alignment";
 import type { RoleId } from "@/lib/roles";
 
+export type AttackCorrection = { id: string; label: string; disabled: boolean; onRevert: () => void };
 interface PlayerStatusPopoverProps {
   children: React.ReactNode;
   status: PlayerStatus;
@@ -20,6 +21,8 @@ interface PlayerStatusPopoverProps {
   isPoisoned?: boolean;
   onSetPoisoned: () => void;
   onSetDead: () => void;
+  onManualOverride?: () => void;
+  attackCorrections?: AttackCorrection[];
   onSetAlive: () => void;
   onSetPermaDead?: () => void;
   onSetIllusion?: () => void;
@@ -49,6 +52,8 @@ export const PlayerStatusPopover = ({
   isPoisoned = false,
   onSetPoisoned,
   onSetDead,
+  onManualOverride,
+  attackCorrections = [],
   onSetAlive,
   onSetPermaDead,
   onSetIllusion,
@@ -146,6 +151,9 @@ export const PlayerStatusPopover = ({
               <img src={ghostIcon} alt="" className="h-4 w-4" />
               {t("actionKill")}
             </Button>
+            {onManualOverride && <Button type="button" size="sm" variant="ghost" className="justify-start text-destructive" onClick={onManualOverride}>
+              {t("manualOverride")}
+            </Button>}
             {onSetExecuted && !isTraveller && (
               <Button size="sm" variant="ghost" className="justify-start gap-2 text-orange-400 hover:text-orange-300" onClick={onSetExecuted}>
                 <img src={ghostExecutedIcon} alt="" className="h-4 w-4" />
@@ -178,6 +186,8 @@ export const PlayerStatusPopover = ({
             {t("actionPermaDeath")}
           </Button>
         )}
+        {status === "dead-this-night" && !isPermanentlyDead && <Button type="button" size="sm" variant="ghost"
+          className="justify-start text-destructive" onClick={onSetDead}>{t("actionKill")}</Button>}
 
         {/* Allow poison toggle on perma-dead too (for dead Witch exception cases) */}
         {(isPermanentlyDead || status === "dead-this-night") && canPoison && !isPoisoned && (
@@ -221,6 +231,11 @@ export const PlayerStatusPopover = ({
             </Button>
           ))}
 
+        {attackCorrections.map(action => <Button type="button" key={action.id} data-attack-id={action.id} size="sm" variant="ghost"
+          className="justify-start min-h-9 text-left whitespace-normal" disabled={action.disabled}
+          title={action.disabled ? t("finalizedCorrectionPending") : undefined} onClick={action.onRevert}>
+          {t("revertAction")} {action.label}
+        </Button>)}
         {/* All removers collected at bottom */}
         {removers.length > 0 && (
           <>

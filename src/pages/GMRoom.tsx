@@ -60,6 +60,7 @@ import { getLanConfig } from "@/lib/lanMode";
 import { createRandomId } from "@/lib/randomId";
 import { copyText } from "@/lib/clipboard";
 import { OpaqueModalBackdropContext } from "@/lib/modalBackdrop";
+import { GameModal } from "@/components/game/GameModal";
 import { GameModalMinimizeContext } from "@/lib/gameModalMinimize";
 import {
   canWhiteWolfTarget,
@@ -79,7 +80,9 @@ import { getRoomDisplayStorageKey, ROOM_DISPLAY_SNAPSHOT_VERSION, type RoomDispl
 import { normalizeStatusEffectSet, type PlayerStatus, type StatusEffect } from "@/lib/effects";
 import { POISON_STATUS_CLASS, STATUS_EFFECT_ICONS } from "@/lib/effectPresentation";
 import { WASHERWOMAN_CLOTHES, type ClothingEffect } from "@/lib/washerwoman";
-import { hasAttackImmunity, resolveProtectedDeaths } from "@/lib/immunity";
+import { resolveGangsterTarget } from "@/lib/gangster";
+import { applyAttack, syncAttackProtection, saveAttacks, sealAttackCommand, revertAttackEvent, makeAttackObservations } from "@/lib/attackState";
+import { replayAttacks, type AttackKind, type AttackSource } from "@/lib/attackResolution";
 import { useGMPhoneActions } from "@/hooks/usePhoneActions";
 import { useGameRuntime } from "@/hooks/useGameRuntime";
 import { formatGameRuntime } from "@/lib/gameRuntime";
@@ -311,7 +314,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     gameCyclePhase,
     dayPhase,
     killSources,
-    savedLoverSuicideIds,
     killSourcePlayerIds,
     fortuneTellerFakeMap,
     playerEffects,
@@ -347,7 +349,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     colossusNightSeed,
     usedTravellerPowerIds,
     bureaucratUsesByPlayer,
-    werewolfDeathFlags,
     scriptActionLineKeys,
     gameLogEvents,
     actorIdolUses,
@@ -1330,7 +1331,12 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     }
   }, [abilityRoleAssignments, gmSnapshotLoaded, hostBloodiedKey, markClothes, sourcedEffectTargets, washerwomanInGame]);
 
+  const attackCommandRef = useRef<(operation: () => void, intentId?: string) => void>(() => undefined);
   const toggleEffect = useCallback((playerId: string, effect: StatusEffect, sourcePlayerId?: string | null) => {
+    if (!planning()) {
+      attackCommandRef.current(() => toggleEffect(playerId, effect, sourcePlayerId), `effect:${playerId}:${effect}:${sourcePlayerId ?? "manual"}`);
+      return;
+    }
     if ((effect === "evil_being" || effect === "villager_aligned") && getState().alignmentOverrides[playerId]) {
       setPlayerAlignment(playerId, getState().playerEffects[playerId]?.has(effect) ? null : effect === "evil_being" ? "e02" : "v01");
       return;
@@ -1466,11 +1472,14 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         if (sourcePlayerId && (playerStatuses[playerId] === "dead" || playerStatuses[playerId] === "dead-this-night" || permanentlyDead.has(playerId))) {
           pendingGameActionLogSourcesRef.current.set(`resurrect:${playerId}`, sourcePlayerId);
         }
-        setPlayerStatuses((statusPrev) => ({ ...statusPrev, [playerId]: "alive" }));
+        const state = getState();
+        const source: AttackSource = { kind: sourcePlayerId ? "player" : "manual", playerId: sourcePlayerId ?? null,
+          powerId: sourcePlayerId ?? "manual", mechanicalRole: "m03", label: "m03" };
+        replaceState(saveAttacks(state, playerId, source, true));
       }
       return newEffects;
     });
-  }, [getState, setPlayerAlignment, activeDogWolfPlayerIds, actorIdolPlayerId, actorIdolUses, actorPlayerId, dogWolfStates, effectiveActorCopiedRole, effectiveRoleAssignments, isPlayerPoisoned, markClothes, permanentlyDead, playerEffects, playerStatuses, room?.language, roomId, setActorCopiedRole, setActorCopyNoticeNight, setActorIdolUses, setActorPowerState, setCupidCharges, setDogWolfOwner, setPlayerEffects, setPlayerStatuses, setSourcedEffectTargets, setVampireWolfUsed]);
+  }, [getState, setPlayerAlignment, activeDogWolfPlayerIds, actorIdolPlayerId, actorIdolUses, actorPlayerId, dogWolfStates, effectiveActorCopiedRole, effectiveRoleAssignments, isPlayerPoisoned, markClothes, permanentlyDead, playerEffects, playerStatuses, room?.language, roomId, setActorCopiedRole, setActorCopyNoticeNight, setActorIdolUses, setActorPowerState, setCupidCharges, setDogWolfOwner, setPlayerEffects, setSourcedEffectTargets, setVampireWolfUsed, planning, replaceState]);
 
   const handleIndependentPowerStateChange = useCallback((playerId: string, next: ActorPowerState) => {
     const storedDogFallbackState = getStoredDogWolfFallbackState(playerId);
@@ -1654,31 +1663,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     });
   }, [abilityRoleAssignments, alignmentOverrides, players, setPlayerEffects]);
 
-  // Auto-kill werewolves (or werewolf_turned players) marked Incendiado (instant red X, source = piromaníaco).
-  // Balance: if the wolf is immune, the fire is shrugged off entirely: remove the burned effect.
-  useEffect(() => {
-    for (const [pid, effs] of Object.entries(playerEffects)) {
-      const isWolf = WEREWOLF_ROLES.includes(objectiveRoleAssignments[pid]) || effs.has("werewolf_turned");
-      if (!effs.has("burned") || !isWolf) continue;
-      if (permanentlyDead.has(pid)) continue;
-      if (playerStatuses[pid] === "dead-this-night" || playerStatuses[pid] === "dead") continue;
-      // Immunities: survive and lose the burned tag.
-      if (effs.has("immunity_full") || effs.has("immunity_cupid") || effs.has("immunity_onetime") || effs.has("immunity_werewolf")) {
-        setPlayerEffects((prev) => {
-          const cur = prev[pid];
-          if (!cur || !cur.has("burned")) return prev;
-          const cleaned = new Set(cur);
-          cleaned.delete("burned");
-          return { ...prev, [pid]: cleaned };
-        });
-        continue;
-      }
-      setPlayerStatuses((prev) => ({ ...prev, [pid]: "dead-this-night" }));
-      setKillSources((prev) => ({ ...prev, [pid]: "v15" }));
-      setNightTargetedPlayerIds((prev) => { const n = new Set(prev); n.add(pid); return n; });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [objectiveRoleAssignments, playerEffects]);
   useEffect(() => {
     if (typeof window === "undefined") return;
     const value = joinBaseOverride.trim();
@@ -1696,11 +1680,37 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     setSyncedTimerState(syncedTimerRef.current);
   }, []);
 
+  const attackTriggersRef = useRef<() => void>(() => undefined);
   const runGameCommand = useCallback(async (operation: () => void,
     changes: Omit<CheckpointCommand, "id" | "expectedRevision" | "checkpoint" | "players"> = {}, intentId?: string) => {
     if (checkpointExecuting.current) return null;
     try {
-      const result = await executeCheckpoint(() => planChanges(operation), changes, intentId);
+      const result = await executeCheckpoint(() => planChanges(() => {
+        const before = getState();
+        operation();
+        attackTriggersRef.current();
+        const next = sealAttackCommand(before, getState(), (id) => {
+          const player = players.find(p => p.id === id);
+          const state = getState();
+          return player ? { id, name: player.name, role: state.roleAssignments[id] ?? null,
+            status: state.playerStatuses[id] ?? "alive", permanentlyDead: state.permanentlyDead.has(id),
+            poisoned: Object.values(state.poisonTargetsBySource).includes(id), illusion: Object.values(state.illusionTargetsBySource).includes(id),
+            effects: [...(state.playerEffects[id] ?? [])] } : null;
+        });
+        replaceState(next);
+        for (const event of next.gameplay.attacks.events) {
+          if (event.kind !== "attack" || before.gameplay.attacks.events.some(old => old.id === event.id)) continue;
+          for (const observation of event.observations) {
+            if (observation.effect !== "targeted") afterCommit(() => suppressedEffectLogAddsRef.current.add(`${observation.playerId}:${observation.effect}`));
+          }
+        }
+        for (const id of new Set([...Object.keys(before.playerStatuses), ...Object.keys(next.playerStatuses)])) {
+          if (before.playerStatuses[id] !== next.playerStatuses[id]
+            && next.gameplay.attacks.events.some(e => e.kind !== "protection" && e.targetId === id)) {
+            afterCommit(() => suppressedStatusLogAddsRef.current.add(id));
+          }
+        }
+      }), changes, intentId);
       if (!result) {
         toast.error(getToast("errRoomAction", coerceLanguage(room?.language)));
         return null;
@@ -1722,7 +1732,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       toast.error(getToast("errRoomAction", coerceLanguage(room?.language)));
       return null;
     }
-  }, [checkpointExecuting, executeCheckpoint, planChanges, applyDurableTimer, applyPlayerActionState, room?.language]);
+  }, [checkpointExecuting, executeCheckpoint, planChanges, applyDurableTimer, applyPlayerActionState, room?.language, getState, replaceState, players, afterCommit]);
+  attackCommandRef.current = (operation, intentId) => { void runGameCommand(operation, {}, intentId); };
 
   const phaseChange = (phase: "night" | "day" | "tribunal", number: number) => ({
     phase, number, beginnerMode, expectedTimerRevision: syncedTimerRef.current?.revision ?? 0,
@@ -2747,39 +2758,14 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     return null;
   }, [abilityRoleAssignments, players, permanentlyDead, playerStatuses]);
 
-  // Check immunity
-  const hasImmunity = useCallback((playerId: string, source: string): boolean => {
-    return hasAttackImmunity(playerEffects[playerId] ?? new Set(), isWerewolfAttackSource(source));
-  }, [isWerewolfAttackSource, playerEffects]);
-
-  const protectedDeaths = useMemo(() => resolveProtectedDeaths({
-    statuses: playerStatuses,
-    effects: playerEffects,
-    killSources,
-    killSourcePlayerIds,
-    permanentlyDead,
-    abilityRoles: abilityRoleAssignments,
-    isWerewolfAttack: isWerewolfAttackSource,
-  }), [playerStatuses, playerEffects, killSources, killSourcePlayerIds, permanentlyDead, abilityRoleAssignments, isWerewolfAttackSource]);
-
-  useEffect(() => {
-    if (protectedDeaths.savedPlayerIds.length === 0) return;
-    for (const playerId of protectedDeaths.savedPlayerIds) {
-      for (const effect of ["immunity_full", "immunity_cupid", "immunity_onetime", "immunity_werewolf"]) {
-        const sourcePlayerId = pendingGameActionLogSourcesRef.current.get(`effect:${playerId}:${effect}`);
-        if (sourcePlayerId) pendingGameActionLogSourcesRef.current.set(`resurrect:${playerId}`, sourcePlayerId);
-      }
-    }
-    setPlayerStatuses(protectedDeaths.statuses);
-    setPlayerEffects(protectedDeaths.effects);
-    setKillSources(protectedDeaths.killSources);
-    setKillSourcePlayerIds(protectedDeaths.killSourcePlayerIds);
-    setDayKilledPlayerIds((previous) => previous.filter((id) => !protectedDeaths.savedPlayerIds.includes(id)));
-    // A spent shield must not let the same linked suicide fire again on the next render.
-    if (protectedDeaths.savedSuicidePlayerIds.length > 0) {
-      setSavedLoverSuicideIds((previous) => [...new Set([...previous, ...protectedDeaths.savedSuicidePlayerIds])]);
-    }
-  }, [protectedDeaths, setDayKilledPlayerIds, setKillSourcePlayerIds, setKillSources, setPlayerEffects, setPlayerStatuses, setSavedLoverSuicideIds]);
+  // Pending death, compatibility source labels and shield consumption are projections.
+  const attackSource = useCallback((label: string, playerId?: string | null, mechanicalRole?: string): AttackSource => ({
+    kind: label === "e01" && !playerId ? "pack" : playerId ? "player" : "manual",
+    playerId: playerId ?? null, mechanicalRole: mechanicalRole ?? (playerId ? abilityRoleAssignments[playerId] : null) ?? label,
+    // The actual player and copied power remain distinct from its public card.
+    powerId: playerId ? `${playerId}:${roleAssignments[playerId]}:${mechanicalRole ?? abilityRoleAssignments[playerId]}:${getState().gameplay.cycle.id}` : label,
+    label,
+  }), [abilityRoleAssignments, roleAssignments, getState]);
 
   const applyRustedKnightTetanus = useCallback((sourceId: string, targetId: string) => {
     setPlayerEffects(previous => {
@@ -2792,7 +2778,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   }, [setPlayerEffects, setRustedKnightLinkedDeath, setTetanusSourcePlayerIds]);
 
   // Player status management
-  const applyPlayerStatusChange = useCallback((playerId: string, newStatus: PlayerStatus, _source?: string, sourcePlayerId?: string | null) => {
+  const applyPlayerStatusChange = useCallback((playerId: string, newStatus: PlayerStatus, _source?: string, sourcePlayerId?: string | null, attackOptions: { id?: string; powerId?: string; kind?: AttackKind; blocked?: boolean; bypassProtection?: boolean; selectedTargetId?: string; mechanicalRole?: string; dependencyIds?: string[] } = {}) => {
     if (newStatus === "poisoned") {
       const sourceKey = sourcePlayerId ?? "manual";
       setPoisonTargetsBySource((previous) => {
@@ -2811,72 +2797,37 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         return next;
       });
       if (!isPlayerPoisoned(playerId)) {
+        gmSet.gameplay(previous => ({ ...previous, attacks: { ...previous.attacks,
+          observationBaseline: [...previous.attacks.observationBaseline, { playerId, effect: "targeted" }] } }));
         if (sourcePlayerId) pendingGameActionLogSourcesRef.current.set(`poison:${playerId}`, sourcePlayerId);
         setNightTargetedPlayerIds((prev) => { const n = new Set(prev); n.add(playerId); return n; });
       }
       return;
     } else if (newStatus === "dead-this-night") {
+      const state = getState();
+      if (state.permanentlyDead.has(playerId)) return;
       const source = _source || "manual";
-      const isWerewolfTargeting = isWerewolfAttackSource(source, sourcePlayerId);
-      const assassinationAttempt = source !== "executado" && source !== "exile" && !source.includes("suicide");
-      if (assassinationAttempt) {
-        markClothes(playerId, ["clothes_damaged"]);
-        if (sourcePlayerId && !isWerewolfTargeting) markClothes(sourcePlayerId, ["clothes_bloodied"]);
-        if (isWerewolfTargeting) {
-          for (const [actorId, role] of Object.entries(abilityRoleAssignments)) {
-            if (role === "v06" && !permanentlyDead.has(actorId) && !isPlayerActingPoisoned(actorId)
-              && !playerEffects[actorId]?.has("host") && !playerEffects[actorId]?.has("burned")
-              && !playerEffects[actorId]?.has("cursed")) markClothes(actorId, ["clothes_bloodied"]);
-          }
-        }
-      }
-      if (isWerewolfTargeting) {
-        setNightTargetedPlayerIds((prev) => { const next = new Set(prev); next.add(playerId); return next; });
-      }
-
-      // Check immunities
-      if (hasImmunity(playerId, isWerewolfTargeting ? "e01" : source)) {
-        // Immunity_onetime: consume it
-        const effects = playerEffects[playerId] || new Set();
-        if (effects.has("immunity_onetime")) {
-          toggleEffect(playerId, "immunity_onetime");
-          toast.info(format(getToast("infoUsedOnetime", (room?.language as Language) || "pt"), { name: players.find(p => p.id === playerId)?.name || "" }));
-        } else {
-          toast.warning(format(getToast("warnImmune", (room?.language as Language) || "pt"), { name: players.find(p => p.id === playerId)?.name || "" }));
-        }
-        return "prevented" as const;
-      }
-
-      // Check RedHood werewolf immunity
-      if (isWerewolfTargeting) {
-        const redHoodId = Object.entries(effectiveRoleAssignments).find(([, r]) => r === "v08b")?.[0];
-        if (redHoodId === playerId) {
-          const hunterAlive = Object.entries(effectiveRoleAssignments).some(([pid, r]) => r === "v08" && !permanentlyDead.has(pid));
-          const redHoodPoisoned = isPlayerPoisoned(playerId);
-          if (hunterAlive && !redHoodPoisoned) {
-            toast.warning(getToast("warnLittleRedImmune", (room?.language as Language) || "pt"));
-            return "prevented" as const;
-          }
-        }
-      }
-
-      if (abilityRoleAssignments[playerId] === "e02" && isPlayerPoisoned(playerId)) {
-        toast.warning(getToast("warnWitchPoisonedImmune", (room?.language as Language) || "pt"));
-        return "prevented" as const;
-      }
-
-      if (assassinationAttempt) markClothes(playerId, ["clothes_bloodied"]);
-
-      setPlayerStatuses((prev) => ({ ...prev, [playerId]: "dead-this-night" }));
-      setKillSources((prev) => ({ ...prev, [playerId]: source }));
-      // Preserve the attack kind even if a Werewolf copy later changes powers.
-      setWerewolfDeathFlags((prev) => ({ ...prev, [playerId]: isWerewolfTargeting }));
-      setKillSourcePlayerIds((prev) => {
-        const next = { ...prev };
-        if (sourcePlayerId) next[playerId] = sourcePlayerId;
-        else delete next[playerId];
-        return next;
-      });
+      const kind: AttackKind = attackOptions.kind ?? (source === "executado" ? "execution"
+        : source.includes("suicide") || source === "l06" ? "suicide"
+        : source === "e01" ? "group-hunt" : source === "v15" ? "fire" : source === "v07" ? "tetanus"
+        : source === "override" ? "override" : source === "manual" ? "manual" : "individual");
+      const isWerewolfTargeting = kind === "group-hunt";
+      const actualSource = attackSource(source, sourcePlayerId, attackOptions.mechanicalRole);
+      if (attackOptions.powerId) actualSource.powerId = attackOptions.powerId;
+      const hunterAlive = Object.entries(effectiveRoleAssignments).some(([id, role]) => role === "v08" && !state.permanentlyDead.has(id));
+      const intrinsicProtection = (isWerewolfTargeting && effectiveRoleAssignments[playerId] === "v08b" && hunterAlive && !isPlayerPoisoned(playerId))
+        || (kind !== "execution" && abilityRoleAssignments[playerId] === "e02" && isPlayerPoisoned(playerId));
+      const supporterIds = isWerewolfTargeting ? Object.entries(abilityRoleAssignments).filter(([id, role]) => role === "v06"
+        && !state.permanentlyDead.has(id) && !isPlayerActingPoisoned(id) && !["host", "burned", "cursed"].some(e => state.playerEffects[id]?.has(e as StatusEffect))).map(([id]) => id) : [];
+      const { state: resolved, attack } = applyAttack(state, { ...attackOptions, attackKind: kind, source: actualSource,
+        targetId: playerId, selectedTargetId: attackOptions.selectedTargetId ?? playerId,
+        blocked: attackOptions.blocked ?? false, intrinsicProtection, bypassProtection: attackOptions.bypassProtection ?? kind === "override",
+        observations: makeAttackObservations(playerId, actualSource, kind, washerwomanInGame, supporterIds) });
+      replaceState(resolved);
+      const outcome = replayAttacks(resolved.gameplay.attacks).outcomes[attack.id];
+      if (outcome !== "successful") return "prevented" as const;
+      // Repeated attacks on a pending Knight do not create another death trigger.
+      if (state.playerStatuses[playerId] === "dead-this-night") return "successful" as const;
 
       // RustedKnight Enferrujado mechanic: apply Tetanus (deferred death) instead of instant kill
       if (abilityRoleAssignments[playerId] === RUSTED_KNIGHT_ROLE && _source !== "rustedKnight-linked") {
@@ -2900,6 +2851,12 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       }
       return "successful" as const;
     } else if (newStatus === "dead") {
+      if (_source !== "exile" && getState().playerStatuses[playerId] !== "dead-this-night") {
+        const result = applyAttack(getState(), { attackKind: "permanent", source: attackSource("manual"), targetId: playerId,
+          selectedTargetId: playerId, blocked: false, intrinsicProtection: false, bypassProtection: false, observations: [] });
+        replaceState(result.state);
+        if (replayAttacks(result.state.gameplay.attacks).outcomes[result.attack.id] !== "successful") return "prevented" as const;
+      }
       setPlayerStatuses((prev) => ({ ...prev, [playerId]: "dead" }));
       setPermanentlyDead((prev) => { const next = new Set(prev); next.add(playerId); return next; });
       const a05Id = Object.entries(roleAssignments).find(([, role]) => role === "a05")?.[0];
@@ -2929,6 +2886,11 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       }
       writeRoster([{ id: playerId, is_alive: false }]);
     } else if (newStatus === "alive") {
+      const state = getState();
+      if (!state.permanentlyDead.has(playerId)) {
+        replaceState(saveAttacks(state, playerId, attackSource(sourcePlayerId ? abilityRoleAssignments[sourcePlayerId] ?? "manual" : "manual", sourcePlayerId)));
+        return;
+      }
       if (sourcePlayerId && (abilityRoleAssignments[sourcePlayerId] === "v18" || abilityRoleAssignments[sourcePlayerId] === "a05")) {
         markClothes(sourcePlayerId, ["clothes_stained"]);
       }
@@ -2991,69 +2953,77 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         setRustedKnightLinkedDeath(null);
       }
     }
-  }, [setPoisonTargetsBySource, isPlayerPoisoned, setNightTargetedPlayerIds, isWerewolfAttackSource, hasImmunity, abilityRoleAssignments, markClothes, setPlayerStatuses, setKillSources, setWerewolfDeathFlags, setKillSourcePlayerIds, permanentlyDead, isPlayerActingPoisoned, playerEffects, toggleEffect, room?.language, players, effectiveRoleAssignments, playerStatuses, applyRustedKnightTetanus, findClosestWerewolf, setPermanentlyDead, roleAssignments, poisonedPlayerId, writeRoster, setRoleAssignments, setPlayerEffects, setShamanCharges, setParanoidCharges, setAngelCharges, setBigBadWolfCharges, setCupidCharges, setWerewolfSeerUsed, setVampireWolfUsed, setFoxDisabled, setSpiderDayChangeUsed, setMotherCurseChangeUsed, actorIdolPlayerId, effectiveActorCopiedRole, boneCollectorCopiedPlayerId, boneCollectorPlayerId, setDogWolfStates, rustedKnightLinkedDeath, setActorCopiedRole, setActorCopyNoticeNight, setActorPowerState, setBoneCollectorCopiedRole, setBoneCollectorCopiedPlayerId, setBoneCollectorCopyExpiresAfterNight, setBoneCollectorPowerState, setUsedTravellerPowerIds, setRustedKnightLinkedDeath]);
+  }, [setPoisonTargetsBySource, isPlayerPoisoned, setNightTargetedPlayerIds, abilityRoleAssignments, markClothes, setPlayerStatuses, setWerewolfDeathFlags, setKillSourcePlayerIds, permanentlyDead, isPlayerActingPoisoned, playerEffects, room?.language, players, effectiveRoleAssignments, playerStatuses, applyRustedKnightTetanus, findClosestWerewolf, setPermanentlyDead, roleAssignments, poisonedPlayerId, writeRoster, setRoleAssignments, setPlayerEffects, setShamanCharges, setParanoidCharges, setAngelCharges, setBigBadWolfCharges, setCupidCharges, setWerewolfSeerUsed, setVampireWolfUsed, setFoxDisabled, setSpiderDayChangeUsed, setMotherCurseChangeUsed, actorIdolPlayerId, effectiveActorCopiedRole, boneCollectorCopiedPlayerId, boneCollectorPlayerId, setDogWolfStates, rustedKnightLinkedDeath, setActorCopiedRole, setActorCopyNoticeNight, setActorPowerState, setBoneCollectorCopiedRole, setBoneCollectorCopiedPlayerId, setBoneCollectorCopyExpiresAfterNight, setBoneCollectorPowerState, setUsedTravellerPowerIds, setRustedKnightLinkedDeath, attackSource, getState, replaceState, washerwomanInGame, gmSet]);
 
   const handlePlayerStatusChange = useCallback((...args: Parameters<typeof applyPlayerStatusChange>) => {
-    if (planning() || (args[1] !== "dead" && args[1] !== "alive")) return applyPlayerStatusChange(...args);
-    else void runGameCommand(() => applyPlayerStatusChange(...args));
+    if (planning()) return applyPlayerStatusChange(...args);
+    else void runGameCommand(() => applyPlayerStatusChange(...args), {}, `status:${args[0]}:${args[1]}:${args[2] ?? "manual"}`);
   }, [planning, applyPlayerStatusChange, runGameCommand]);
 
-  // A red-X lover immediately causes the other lover to receive a red X unless protected.
-  useEffect(() => {
-    if (protectedDeaths.savedPlayerIds.length > 0) return;
-    const loverIds = Object.entries(playerEffects)
-      .filter(([, effects]) => effects.has("lover"))
-      .map(([playerId]) => playerId);
-    if (!loverIds.some((playerId) => playerStatuses[playerId] === "dead-this-night")) {
-      if (savedLoverSuicideIds.length > 0) setSavedLoverSuicideIds([]);
-      return;
+  attackTriggersRef.current = () => {
+    replaceState(syncAttackProtection(getState()));
+    const state = getState();
+    // Fire's attack and immunity consumption are resolved once in this command.
+    for (const [id, effects] of Object.entries(state.playerEffects)) {
+      const wolf = WEREWOLF_ROLES.includes(objectiveRoleAssignments[id]) || effects.has("werewolf_turned");
+      if (!wolf || !effects.has("burned") || state.permanentlyDead.has(id)) continue;
+      if (state.gameplay.attacks.events.some(e => e.kind === "attack" && e.attackKind === "fire" && e.targetId === id)) continue;
+      const sourceId = Object.entries(state.sourcedEffectTargets).find(([, targets]) => targets.burned === id)?.[0];
+      const result = applyPlayerStatusChange(id, "dead-this-night", "v15", sourceId, { kind: "fire" });
+      if (result === "prevented") setPlayerEffects(previous => {
+        const cleaned = new Set(previous[id]); cleaned.delete("burned"); return { ...previous, [id]: cleaned };
+      });
     }
-
-    const suicideIds = loverIds.filter((playerId) =>
-      !permanentlyDead.has(playerId)
-      && playerStatuses[playerId] !== "dead"
-      && playerStatuses[playerId] !== "dead-this-night"
-      && !savedLoverSuicideIds.includes(playerId)
-      && !hasImmunity(playerId, "s01-suicide")
-    );
-    if (suicideIds.length === 0) return;
-
-    setPlayerStatuses((prev) => {
-      const next = { ...prev };
-      suicideIds.forEach((playerId) => { next[playerId] = "dead-this-night"; });
-      return next;
-    });
-    setKillSources((prev) => {
-      const next = { ...prev };
-      suicideIds.forEach((playerId) => { next[playerId] = "s01-suicide"; });
-      return next;
-    });
-  }, [hasImmunity, permanentlyDead, playerEffects, playerStatuses, protectedDeaths, savedLoverSuicideIds, setKillSources, setPlayerStatuses, setSavedLoverSuicideIds]);
-
-  // Executed handler (during tribunal). Big Bad Wolf is always executable when Red Hood is in game.
-  const handleExecute = useCallback((playerId: string) => {
-    const role = abilityRoleAssignments[playerId];
-    const redHoodInGame = Object.values(abilityRoleAssignments).some((r) => r === "v08b");
-    const bypassImmunity = role === "m01" && redHoodInGame;
-    if (!bypassImmunity && playerEffects[playerId]?.has("immunity_execution")) return;
-    if (!bypassImmunity && hasImmunity(playerId, "executado")) return;
-    setPlayerStatuses((prev) => ({ ...prev, [playerId]: "dead-this-night" }));
-    setKillSources((prev) => ({ ...prev, [playerId]: "executado" }));
-    setDayKilledPlayerIds((prev) => (prev.includes(playerId) ? prev : [...prev, playerId]));
-    toast.info(format(getToast("infoExecuted", (room?.language as Language) || "pt"), { name: players.find(p => p.id === playerId)?.name || "" }));
-    // RustedKnight Enferrujado: any death (including execution) triggers Tetanus on closest werewolf.
-    if (role === RUSTED_KNIGHT_ROLE) {
-      const isRustedKnightPoisoned = isPlayerActingPoisoned(playerId);
-      if (!isRustedKnightPoisoned) {
-        const closestWW = findClosestWerewolf(playerId);
-        if (closestWW) {
-          applyRustedKnightTetanus(playerId, closestWW.id);
-          toast.info(format(getToast("infoKnightExecuted", (room?.language as Language) || "pt"), { name: closestWW.name }));
-        }
+    // Keep the sole pair. Causal death-instance reconciliation follows in 2B.
+    const lovers = Object.entries(getState().playerEffects).filter(([, effects]) => effects.has("lover")).map(([id]) => id);
+    if (lovers.some(id => getState().playerStatuses[id] === "dead-this-night")) {
+      for (const id of lovers) {
+        const current = getState();
+        if (current.permanentlyDead.has(id) || current.playerStatuses[id] === "dead-this-night") continue;
+        const dependencyIds = replayAttacks(current.gameplay.attacks).successful.filter(a => lovers.includes(a.targetId) && a.targetId !== id).map(a => a.id);
+        const existing = current.gameplay.attacks.events.find(e => e.kind === "attack" && e.attackKind === "suicide" && e.source.label === "s01-suicide" && e.targetId === id);
+        if (existing) continue;
+        applyPlayerStatusChange(id, "dead-this-night", "s01-suicide", null, { kind: "suicide", dependencyIds });
       }
     }
-    setListPopoverId(null);
-  }, [abilityRoleAssignments, playerEffects, hasImmunity, setPlayerStatuses, setKillSources, setDayKilledPlayerIds, room?.language, players, isPlayerActingPoisoned, findClosestWerewolf, applyRustedKnightTetanus]);
+  };
+
+  // Physical nomination/vote context is supplied by the GM, never inferred from role presence.
+  const [executionTargetId, setExecutionTargetId] = useState<string | null>(null);
+  const [redHoodNomination, setRedHoodNomination] = useState(false);
+  const executeWithContext = useCallback((playerId: string, nominatedAndVotedByRedHood = false) => {
+    const bypassProtection = abilityRoleAssignments[playerId] === "m01" && nominatedAndVotedByRedHood && Object.values(abilityRoleAssignments).includes("v08");
+    void runGameCommand(() => {
+      applyPlayerStatusChange(playerId, "dead-this-night", "executado", null, { kind: "execution", bypassProtection });
+      setDayKilledPlayerIds(previous => [...new Set([...previous, playerId])]);
+      afterCommit(() => { setExecutionTargetId(null); setListPopoverId(null); });
+    }, {}, `execution:${playerId}:${nominatedAndVotedByRedHood}`);
+  }, [abilityRoleAssignments, runGameCommand, applyPlayerStatusChange, setDayKilledPlayerIds, afterCommit]);
+  const handleExecute = useCallback((playerId: string) => {
+    if (abilityRoleAssignments[playerId] === "m01" && Object.values(abilityRoleAssignments).includes("v08b")) {
+      setRedHoodNomination(false); setExecutionTargetId(playerId);
+    } else executeWithContext(playerId);
+  }, [abilityRoleAssignments, executeWithContext]);
+
+  const revertCurrentAttack = useCallback((id: string) => {
+    void runGameCommand(() => replaceState(revertAttackEvent(getState(), id)), {}, `revert:${id}`);
+  }, [getState, replaceState, runGameCommand]);
+  const attackCorrections = useCallback((playerId: string) => {
+    const state = getState();
+    const ui = getTranslation(coerceLanguage(room?.language)).ui;
+    const outcomes = replayAttacks(state.gameplay.attacks).outcomes;
+    return state.gameplay.attacks.events.flatMap((event, index) => {
+      if (event.kind === "protection" || event.targetId !== playerId || event.reverted) return [];
+      const role = event.source.mechanicalRole;
+      const powerLabel = event.kind === "save" ? ui.attackSave : event.attackKind === "group-hunt" ? t("littleGirlWerewolves", coerceLanguage(room?.language))
+        : event.attackKind === "suicide" ? t("littleGirlSuicide", coerceLanguage(room?.language))
+        : role === "soldier" ? t("littleGirlSoldier", coerceLanguage(room?.language)) : isRoleId(role) ? getRoleLabel(role, coerceLanguage(room?.language)) : ui.actionKill;
+      const actorName = players.find(p => p.id === event.source.playerId)?.name;
+      return [{ id: event.id, label: [`#${index + 1}`, actorName, powerLabel,
+        event.kind === "attack" ? ui.attackOutcomes[outcomes[event.id]] : undefined].filter(Boolean).join(" · "),
+        disabled: state.permanentlyDead.has(playerId) || state.gameplay.attacks.finalizedIds.includes(event.id), onRevert: () => revertCurrentAttack(event.id) }];
+    });
+  }, [getState, players, room?.language, revertCurrentAttack]);
 
   const handleExile = useCallback((playerId: string) => {
     const traveller = players.find(player => player.id === playerId && player.is_traveller);
@@ -3112,7 +3082,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       return;
     }
     const status = playerStatuses[targetPlayerId];
-    if (status === "dead-this-night") {
+    if (status === "dead-this-night" && replayAttacks(getState().gameplay.attacks).successful.some(a => a.targetId === targetPlayerId && a.attackKind !== "tetanus")) {
       handlePlayerStatusChange(targetPlayerId, "alive", undefined, sourcePlayerId);
       if (sourceIsMimeShaman) {
         // The Mime can copy fully spent limited-use powers; do not consume uses.
@@ -3128,7 +3098,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     } else {
       toast.error(getToast("errShamanDragOnlyDead", (room?.language as Language) || "pt"));
     }
-  }, [isPlayerActingPoisoned, independentPowerStates, getStoredDogWolfFallbackState, mimePlayerId, mimeMechanicalRole, shamanCharges, playerStatuses, room?.language, handlePlayerStatusChange, handleIndependentPowerStateChange, setShamanCharges]);
+  }, [isPlayerActingPoisoned, independentPowerStates, getStoredDogWolfFallbackState, mimePlayerId, mimeMechanicalRole, shamanCharges, playerStatuses, room?.language, handlePlayerStatusChange, handleIndependentPowerStateChange, setShamanCharges, getState]);
 
   const settlePermanentDeathEffects = (newlyDead: string[], newEffects: Record<string, Set<StatusEffect>>) => {
     // Track prophecy perma-deaths for +1 night persistence
@@ -3159,9 +3129,10 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   };
 
   const settleEndOfNight = () => {
+    attackTriggersRef.current();
     const lang = coerceLanguage(room?.language);
     const newPermanentlyDead = new Set(permanentlyDead);
-    const newStatuses = { ...protectedDeaths.statuses };
+    const newStatuses = { ...getState().playerStatuses };
     const newlyDead: string[] = [];
     const brothersSaved: string[] = [];
     const burnedWolves: string[] = [];
@@ -3176,6 +3147,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       const someIrmaoPoisoned = irmaoPlayerIds.some(isPlayerPoisoned);
       if (aliveIrmaos.length >= 2 && deadThisNightIrmaos.length > 0 && !someIrmaoPoisoned) {
         for (const pid of deadThisNightIrmaos) {
+          replaceState(saveAttacks(getState(), pid, attackSource("l04")));
           newStatuses[pid] = "alive";
           brothersSaved.push(pid);
         }
@@ -3184,23 +3156,9 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
     // Tetanus is no longer resolved here — moved to startTribunal (red X like Paranoid),
     // so it perma-dies at "Próxima Noite" via the normal dead-this-night → perma flow.
-    const newKillSources: Record<string, string> = { ...protectedDeaths.killSources };
-    const newEffectsForTetanus = { ...protectedDeaths.effects };
+    const newKillSources: Record<string, string> = { ...getState().killSources };
+    const newEffectsForTetanus = { ...getState().playerEffects };
 
-    // Flush the lover chain synchronously too, so a quick End Night click cannot skip it.
-    const loverIds = Object.entries(playerEffects)
-      .filter(([, effects]) => effects.has("lover"))
-      .map(([playerId]) => playerId);
-    if (loverIds.some((playerId) => newStatuses[playerId] === "dead-this-night")) {
-      for (const playerId of loverIds) {
-        if (newPermanentlyDead.has(playerId)) continue;
-        if (newStatuses[playerId] === "dead" || newStatuses[playerId] === "dead-this-night") continue;
-        if (savedLoverSuicideIds.includes(playerId) || protectedDeaths.savedSuicidePlayerIds.includes(playerId)) continue;
-        if (hasAttackImmunity(protectedDeaths.effects[playerId] ?? new Set(), false)) continue;
-        newStatuses[playerId] = "dead-this-night";
-        newKillSources[playerId] = "s01-suicide";
-      }
-    }
     const currentDeadThisNight = Object.entries(newStatuses)
       .filter(([, status]) => status === "dead-this-night")
       .map(([pid]) => pid);
@@ -3245,29 +3203,9 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       }
       newEffects[pid] = cleaned;
     }
-    // Burned werewolf victims die (red X), also covering werewolf_turned victims and respecting immunities.
-    // If immune, the wolf survives and the burned effect is removed.
-    for (const [pid, effects] of Object.entries(newEffects)) {
-      const isWolf = WEREWOLF_ROLES.includes(objectiveRoleAssignments[pid]) || effects.has("werewolf_turned");
-      if (!effects.has("burned") || !isWolf) continue;
-      if (newPermanentlyDead.has(pid)) continue;
-      if (effects.has("immunity_full") || effects.has("immunity_cupid") || effects.has("immunity_onetime") || effects.has("immunity_werewolf")) {
-        const cleaned = new Set(effects);
-        cleaned.delete("burned");
-        newEffects[pid] = cleaned;
-        continue;
-      }
-      if (newStatuses[pid] !== "dead" && newStatuses[pid] !== "dead-this-night") {
-        newPermanentlyDead.add(pid);
-        newStatuses[pid] = "dead";
-        if (!newlyDead.includes(pid)) newlyDead.push(pid);
-        burnedWolves.push(pid);
-      }
-    }
-
     writeRoster(newlyDead.map(id => ({ id, is_alive: false })));
     afterCommit(phone.close);
-    setKillSourcePlayerIds(protectedDeaths.killSourcePlayerIds);
+    setKillSourcePlayerIds(getState().killSourcePlayerIds);
     setKillSources(newKillSources);
     setCubSecondHunt(currentDeadThisNight.some(id => abilityRoleAssignments[id] === "m08"));
     setLastNightDeadPlayerIds(currentDeadThisNight);
@@ -3537,51 +3475,12 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   };
 
   const applyTribunalEffects = () => {
-    // Tetanus resolution: any player still tagged with 'tetanus' gets a red X
-    // (dead-this-night, source 'v07'), like Paranoid. They perma-die at "Próxima Noite".
-    const tetanusTargetIds = Object.entries(playerEffects)
-      .filter(([, effects]) => effects.has("tetanus"))
-      .map(([playerId]) => playerId);
-    setTetanusSourcePlayerIds((prev) => {
-      const next = { ...prev };
-      tetanusTargetIds.forEach((playerId) => delete next[playerId]);
-      return next;
-    });
-    setPlayerStatuses((prevStatuses) => {
-      const nextStatuses = { ...prevStatuses };
-      const nextKillSources = { ...killSources };
-      const nextKillSourcePlayerIds = { ...killSourcePlayerIds };
-      const nextEffects = { ...playerEffects };
-      let any = false;
-      for (const [pid, effs] of Object.entries(playerEffects)) {
-        if (!effs.has("tetanus")) continue;
-        if (permanentlyDead.has(pid)) continue;
-        if (nextStatuses[pid] === "dead" || nextStatuses[pid] === "dead-this-night") continue;
-        // Full immunity blocks tetanus death
-        if (effs.has("immunity_full")) {
-          const cleaned = new Set(effs);
-          cleaned.delete("tetanus");
-          nextEffects[pid] = cleaned;
-          any = true;
-          continue;
-        }
-        nextStatuses[pid] = "dead-this-night";
-        nextKillSources[pid] = "v07";
-        const sourcePlayerId = tetanusSourcePlayerIds[pid];
-        if (sourcePlayerId) nextKillSourcePlayerIds[pid] = sourcePlayerId;
-        else delete nextKillSourcePlayerIds[pid];
-        const cleaned = new Set(effs);
-        cleaned.delete("tetanus");
-        nextEffects[pid] = cleaned;
-        any = true;
-      }
-      if (any) {
-        setKillSources(nextKillSources);
-        setKillSourcePlayerIds(nextKillSourcePlayerIds);
-        setPlayerEffects(nextEffects);
-      }
-      return nextStatuses;
-    });
+    for (const [id, effects] of Object.entries(getState().playerEffects)) {
+      if (!effects.has("tetanus") || getState().permanentlyDead.has(id)) continue;
+      applyPlayerStatusChange(id, "dead-this-night", "v07", tetanusSourcePlayerIds[id], { kind: "tetanus" });
+      setPlayerEffects(previous => { const cleaned = new Set(previous[id]); cleaned.delete("tetanus"); return { ...previous, [id]: cleaned }; });
+      setTetanusSourcePlayerIds(previous => { const next = { ...previous }; delete next[id]; return next; });
+    }
   };
 
   const startNextNight = () => {
@@ -3592,7 +3491,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const settleNextNight = () => {
     // Make day-killed and red-X players permanently dead
     const newPermanentlyDead = new Set(permanentlyDead);
-    const newStatuses = { ...protectedDeaths.statuses };
+    const newStatuses = { ...getState().playerStatuses };
     const newlyDead: string[] = [];
 
     // All red X players (from day kills or remaining) become perma-dead
@@ -3605,8 +3504,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     }
     writeRoster(newlyDead.map(id => ({ id, is_alive: false })));
     afterCommit(phone.close);
-    setKillSources(protectedDeaths.killSources);
-    setKillSourcePlayerIds(protectedDeaths.killSourcePlayerIds);
+    setKillSources(getState().killSources);
+    setKillSourcePlayerIds(getState().killSourcePlayerIds);
     const astronomerDiedDuringDay = newlyDead.some((pid) => (
       abilityRoleAssignments[pid] === "l05" && !isPlayerActingPoisoned(pid)
     ));
@@ -3679,7 +3578,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     // At night start, remove m01's disguise immunity, Vintner/Mime day-long immunity,
     // and tribunal-only voting effects.
     // Saviour immunity is cleared at dawn in endNight.
-    const newEffects = { ...protectedDeaths.effects };
+    const newEffects = { ...getState().playerEffects };
     for (const targets of Object.values(sourcedEffectTargets)) {
       for (const effect of ["devil_advocate_used", "devil_advocate_used_dog"] as const) {
         const targetPlayerId = targets[effect];
@@ -4608,11 +4507,9 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     });
     setTrackedAlertPlayerIds(new Set(nextTracked));
   }, [bunnyInGame, gameCyclePhase, gmSnapshotLoaded, nightTargetedPlayerIds, playerEffects, players, room?.status, setPlayerEffects, setTrackedAlertPlayerIds, trackedAlertPlayerIds]);
-  const colossusAttackedPlayerIds = useMemo(() => players.filter((player) => (
-    abilityRoleAssignments[player.id] === "v27" && playerStatuses[player.id] === "dead-this-night"
-    && !!killSources[player.id] && (werewolfDeathFlags[player.id] ?? isWerewolfAttackSource(killSources[player.id], killSourcePlayerIds[player.id]))
-    && !permanentlyDead.has(player.id)
-  )).map((player) => player.id), [players, abilityRoleAssignments, playerStatuses, killSources, werewolfDeathFlags, isWerewolfAttackSource, killSourcePlayerIds, permanentlyDead]);
+  const colossusAttackedPlayerIds = useMemo(() => replayAttacks(gmGameState.gameplay.attacks).successful
+    .filter(a => a.attackKind === "group-hunt" && abilityRoleAssignments[a.targetId] === "v27" && !permanentlyDead.has(a.targetId))
+    .map(a => a.targetId), [gmGameState.gameplay.attacks, abilityRoleAssignments, permanentlyDead]);
   const colossusReadyPlayerIds = useMemo(() => new Set(players.filter((player) => (
     room?.status === "playing" && gameCyclePhase === "night" && canColossusRetaliate({
       abilityRole: abilityRoleAssignments[player.id], redX: playerStatuses[player.id] === "dead-this-night",
@@ -4674,13 +4571,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         ? isPlayerActingPoisoned(sourcePlayerId)
         : werewolfPackPoisoned;
       if (blocked) {
-        setNightTargetedPlayerIds((previous) => new Set(previous).add(targetPlayerId));
-        markClothes(targetPlayerId, ["clothes_damaged"]);
-        for (const [actorId, role] of Object.entries(abilityRoleAssignments)) {
-          if (role === "v06" && !permanentlyDead.has(actorId) && !isPlayerActingPoisoned(actorId)) {
-            markClothes(actorId, ["clothes_bloodied"]);
-          }
-        }
+        handlePlayerStatusChange(targetPlayerId, "dead-this-night", "e01", sourcePlayerId, { kind: "group-hunt", blocked: true });
         recordGMNightAttempt("e01", sourcePlayerId);
         toast.warning(getToast("warnWolvesPoisoned", (room?.language as Language) || "pt"));
         return;
@@ -4710,7 +4601,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       if (!actionPlan) return;
       const resolvedId = actionPlan.resolvedTargetIds[0];
       applyCaughtIfWebbed();
-      const outcome = handlePlayerStatusChange(resolvedId, "dead-this-night", "v10", originalParanoidId);
+      const outcome = handlePlayerStatusChange(resolvedId, "dead-this-night", "v10", originalParanoidId, { id: actionPlan.id, powerId: actionPlan.power.id, selectedTargetId: targetPlayerId });
       if (!outcome) throw new Error("The Paranoid attack did not resolve.");
       actionPlan.result.outcome = outcome;
       setParanoidKillName(players.find(player => player.id === resolvedId)?.name ?? null);
@@ -4783,8 +4674,10 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     if (actionRole === "t07") {
       if (!sourcePlayerId || sourcePlayerId === targetPlayerId || roleAssignments[sourcePlayerId] !== "t07"
         || permanentlyDead.has(sourcePlayerId) || permanentlyDead.has(targetPlayerId)
-        || playerStatuses[sourcePlayerId] === "dead-this-night" || playerStatuses[targetPlayerId] === "dead-this-night") return;
-      handlePlayerStatusChange(targetPlayerId, "dead-this-night", "t07", sourcePlayerId);
+        || playerStatuses[sourcePlayerId] === "dead-this-night") return;
+      const actualId = resolveGangsterTarget(players, sourcePlayerId, targetPlayerId, isPlayerActingPoisoned(sourcePlayerId));
+      if (!actualId || permanentlyDead.has(actualId)) return;
+      handlePlayerStatusChange(actualId, "dead-this-night", "t07", sourcePlayerId, { kind: "individual", selectedTargetId: targetPlayerId });
       return;
     }
     if (actionRole === "t03") {
@@ -4793,15 +4686,13 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         || permanentlyDead.has(sourcePlayerId)
         || playerStatuses[sourcePlayerId] === "dead-this-night"
         || targetPlayerId === sourcePlayerId
-        || permanentlyDead.has(targetPlayerId)
-        || playerStatuses[targetPlayerId] === "dead-this-night") return;
+        || permanentlyDead.has(targetPlayerId)) return;
       let killId = targetPlayerId;
       if (isPlayerActingPoisoned(sourcePlayerId)) {
         const randomTarget = pickRandomPlayer((player) => (
           player.id !== sourcePlayerId
           && player.id !== targetPlayerId
           && !permanentlyDead.has(player.id)
-          && playerStatuses[player.id] !== "dead-this-night"
         ));
         if (!randomTarget) return;
         killId = randomTarget.id;
@@ -4809,7 +4700,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       recordTravellerPowerEvent("t03", sourcePlayerId, [targetPlayerId], getTranslation((room?.language as Language) || "pt").ui.gameLog.travellerGunslingerShot);
       setUsedTravellerPowerIds((previous) => new Set(previous).add(sourcePlayerId));
       applyCaughtIfWebbed();
-      handlePlayerStatusChange(killId, "dead-this-night", "t03", sourcePlayerId);
+      handlePlayerStatusChange(killId, "dead-this-night", "t03", sourcePlayerId, { selectedTargetId: targetPlayerId });
       return;
     }
     if (actionRole === "t05") {
@@ -4857,7 +4748,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         redX: playerStatuses[player.id] === "dead-this-night", actedTonight: !!playerEffects[player.id]?.has("acted_tonight"), host: !!playerEffects[player.id]?.has("host"),
       })), targetPlayerId, isPlayerActingPoisoned(sourcePlayerId));
       applyCaughtIfWebbed();
-      if (killId) handlePlayerStatusChange(killId, "dead-this-night", publicSourceRole ?? "v27", sourcePlayerId);
+      handlePlayerStatusChange(killId ?? targetPlayerId, "dead-this-night", publicSourceRole ?? "v27", sourcePlayerId, { kind: "individual", mechanicalRole: "v27", selectedTargetId: targetPlayerId, blocked: !killId });
       if (!meta.fromPhone) markScriptRoleAction("v27", sourcePlayerId);
       return;
     }
@@ -4904,7 +4795,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       }
       setNightTargetedPlayerIds((prev) => { const n = new Set(prev); n.add(targetPlayerId); return n; });
     } else if (action === "kill") {
-      handlePlayerStatusChange(targetPlayerId, "dead-this-night", publicSourceRole ?? "e01", sourcePlayerId);
+      handlePlayerStatusChange(targetPlayerId, "dead-this-night", publicSourceRole ?? "e01", sourcePlayerId, { kind: "group-hunt", mechanicalRole: "e01" });
     } else if (action === "shaman") {
       handleShamanDrop(targetPlayerId, sourcePlayerId);
     } else if (action === "illusion") {
@@ -5248,7 +5139,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         if (hunterId && isPlayerActingPoisoned(hunterId)) {
           const random = pickRandomPlayer((p) =>
             !permanentlyDead.has(p.id)
-            && playerStatuses[p.id] !== "dead-this-night"
             && p.id !== hunterId
             && p.id !== targetPlayerId
           );
@@ -5258,7 +5148,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           }
           killId = random.id;
         }
-        handlePlayerStatusChange(killId, "dead-this-night", publicSourceRole ?? "v08", sourcePlayerId);
+        handlePlayerStatusChange(killId, "dead-this-night", publicSourceRole ?? "v08", hunterId, { kind: "individual", mechanicalRole: "v08", selectedTargetId: targetPlayerId });
       }
       else if (roleSource === "s02") {
         const whiteWolfId = sourcePlayerId && abilityRoleAssignments[sourcePlayerId] === "s02" ? sourcePlayerId : getRolePlayerId("s02");
@@ -5268,11 +5158,11 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           role: abilityRoleAssignments[player.id],
           alive: !permanentlyDead.has(player.id)
             && playerStatuses[player.id] !== "dead"
-            && playerStatuses[player.id] !== "dead-this-night",
+,
           werewolfTurned: !!playerEffects[player.id]?.has("werewolf_turned"),
         }));
         if (!canWhiteWolfTarget(whiteWolfPlayers, whiteWolfId, targetPlayerId)) return;
-        handlePlayerStatusChange(targetPlayerId, "dead-this-night", publicSourceRole ?? "s02", sourcePlayerId);
+        handlePlayerStatusChange(targetPlayerId, "dead-this-night", publicSourceRole ?? "s02", whiteWolfId, { kind: "individual", mechanicalRole: "s02" });
       }
       else if (roleSource === "m02" || roleSource === "m03") {
         const sourceId = sourcePlayerId && abilityRoleAssignments[sourcePlayerId] === roleSource ? sourcePlayerId : getRolePlayerId(roleSource as RoleId);
@@ -5292,7 +5182,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
             current.add("werewolf_turned");
             return { ...prev, [targetPlayerId]: current };
           });
-          setPlayerStatuses((prev) => ({ ...prev, [targetPlayerId]: "alive" }));
+          replaceState(saveAttacks(getState(), targetPlayerId, attackSource("m03", sourcePlayerId), true));
           updateIndependentPowerState({ ...independentPowerState, vampireWolfUsed: true });
         } else {
           toggleActionEffect(targetPlayerId, "werewolf_turned");
@@ -5315,7 +5205,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           killId = random.id;
           afterCommit(() => toast.info(format(getToast("infoParanoidPoisoned", (room?.language as Language) || "pt"), { name: random.name })));
         }
-        handlePlayerStatusChange(killId, "dead-this-night", publicSourceRole ?? "v10", sourcePlayerId);
+        handlePlayerStatusChange(killId, "dead-this-night", publicSourceRole ?? "v10", paranoidId, { kind: "individual", mechanicalRole: "v10", selectedTargetId: targetPlayerId });
         if (sourceIsMimeCopying("v10")) {
           // The Mime does not spend limited uses.
         } else if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, paranoidCharges: Math.min(independentPowerState.paranoidCharges + 1, 2) });
@@ -5427,9 +5317,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           return;
         }
         handlePlayerStatusChange(targetPlayerId, "alive", undefined, servantId);
-        setPlayerStatuses((prev) => ({ ...prev, [servantId]: "dead-this-night" }));
-        setKillSources((prev) => ({ ...prev, [servantId]: publicSourceRole ?? "l06" }));
-        setKillSourcePlayerIds((prev) => ({ ...prev, [servantId]: servantId }));
+        handlePlayerStatusChange(servantId, "dead-this-night", publicSourceRole ?? "l06", servantId, { kind: "suicide", mechanicalRole: "l06" });
         afterCommit(() => toast.success(getToast("okDevoutServantResurrected", (room?.language as Language) || "pt")));
       }
       else if (roleSource === "soldier-kill") {
@@ -5438,7 +5326,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           recordGMNightAttempt("v09", sourcePlayerId);
           return;
         }
-        handlePlayerStatusChange(targetPlayerId, "dead-this-night", "soldier", sourcePlayerId);
+        handlePlayerStatusChange(targetPlayerId, "dead-this-night", "soldier", sourcePlayerId, { kind: "individual", mechanicalRole: "soldier" });
       }
       else {
         handlePlayerStatusChange(targetPlayerId, "dead-this-night", publicSourceRole ?? roleSource, sourcePlayerId);
@@ -5450,12 +5338,12 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       && (!dogEvilCupidState || nextDogEnemyCount >= 2)) {
       markScriptRoleAction(actionRole, sourcePlayerId);
     }
-  }, [setPlayerAlignment, mimePlayerId, mimeMechanicalRole, gameCyclePhase, playerEffects, independentPowerStates, getStoredDogWolfFallbackState, roleAssignments, dogWolfStates, recordSpiderCatch, markScriptRoleAction, astronomerBlocksWerewolvesTonight, isPlayerActingPoisoned, werewolfPackPoisoned, packHuntTargets, logCubHunt, setPackHuntTargets, setNightTargetedPlayerIds, markClothes, room?.language, room?.status, abilityRoleAssignments, permanentlyDead, handleIndependentPowerStateChange, travellerUses, players, recordGameEvent, getPlayerLogSnapshot, setTravellerUses, handlePlayerStatusChange, resetUsesForRole, usedTravellerPowerIds, playerStatuses, setUsedTravellerPowerIds, setPlayerEffects, objectiveRoleAssignments, alignmentOverrides, recordTravellerPowerEvent, pickRandomPlayer, beginBoneCollectorCopy, applySourcedEffect, setSourcedEffectTargets, colossusReadyPlayerIds, setColossusUsedPlayerIds, toggleEffect, mimeWitchPoison, nightNumber, poisonTargetsBySource, poisonedPlayerIds, setPoisonTargetsBySource, setMimeWitchPoison, handleShamanDrop, getRolePlayerId, illusionTargetsBySource, handleSetIllusion, dogWolfPlayerIds, activeDogWolfPlayerIds, setDogWolfOwner, setDogWolfStates, actorPlayerId, actorIdolUses, effectiveActorCopiedRole, actorIdolPlayerId, sourcedEffectTargets, afterCommit, saviourLastTarget, setSaviourLastTarget, setMimeDayImmunityTargetIds, villageElderLastTarget, setVillageElderLastTarget, gmSnapshotLoaded, angelCharges, setAngelCharges, setPlayerStatuses, setParanoidKillName, setDayKilledPlayerIds, spiderWebbedDied, spiderDayChangeUsed, setSpiderDayChangeUsed, motherCurseChangeUsed, setMotherCurseChangeUsed, setKillSources, setKillSourcePlayerIds, dayPhase, getState, planning, replaceState]);
+  }, [setPlayerAlignment, mimePlayerId, mimeMechanicalRole, gameCyclePhase, playerEffects, independentPowerStates, getStoredDogWolfFallbackState, roleAssignments, dogWolfStates, recordSpiderCatch, markScriptRoleAction, astronomerBlocksWerewolvesTonight, isPlayerActingPoisoned, werewolfPackPoisoned, packHuntTargets, logCubHunt, setPackHuntTargets, setNightTargetedPlayerIds, markClothes, room?.language, room?.status, abilityRoleAssignments, permanentlyDead, handleIndependentPowerStateChange, travellerUses, players, recordGameEvent, getPlayerLogSnapshot, setTravellerUses, handlePlayerStatusChange, resetUsesForRole, usedTravellerPowerIds, playerStatuses, setUsedTravellerPowerIds, setPlayerEffects, objectiveRoleAssignments, alignmentOverrides, recordTravellerPowerEvent, pickRandomPlayer, beginBoneCollectorCopy, applySourcedEffect, setSourcedEffectTargets, colossusReadyPlayerIds, setColossusUsedPlayerIds, toggleEffect, mimeWitchPoison, nightNumber, poisonTargetsBySource, poisonedPlayerIds, setPoisonTargetsBySource, setMimeWitchPoison, handleShamanDrop, getRolePlayerId, illusionTargetsBySource, handleSetIllusion, dogWolfPlayerIds, activeDogWolfPlayerIds, setDogWolfOwner, setDogWolfStates, actorPlayerId, actorIdolUses, effectiveActorCopiedRole, actorIdolPlayerId, sourcedEffectTargets, afterCommit, saviourLastTarget, setSaviourLastTarget, setMimeDayImmunityTargetIds, villageElderLastTarget, setVillageElderLastTarget, gmSnapshotLoaded, angelCharges, setAngelCharges, setParanoidKillName, setDayKilledPlayerIds, spiderWebbedDied, spiderDayChangeUsed, setSpiderDayChangeUsed, motherCurseChangeUsed, setMotherCurseChangeUsed, dayPhase, getState, planning, replaceState, attackSource]);
 
   const handleDragAction = useCallback((...args: Parameters<typeof applyDragAction>) => {
     const originalParanoid = args[0] === "role-v10" && roleAssignments[args[2] ?? getRolePlayerId("v10") ?? ""] === "v10";
     if (planning() || (args[3]?.fromPhone && !originalParanoid) || args[0] === "role-v26") applyDragAction(...args);
-    else void runGameCommand(() => applyDragAction(...args), {}, originalParanoid ? `paranoid:${args[2] ?? getRolePlayerId("v10")}:${args[1]}` : undefined);
+    else void runGameCommand(() => applyDragAction(...args), {}, originalParanoid ? `paranoid:${args[2] ?? getRolePlayerId("v10")}:${args[1]}` : `drag:${args[0]}:${args[2] ?? "pack"}:${args[1]}`);
   }, [applyDragAction, planning, runGameCommand, roleAssignments, getRolePlayerId]);
 
   const phoneWorld = useMemo<PhoneWorld>(() => ({
@@ -5469,7 +5357,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       return {
         id: player.id, name: player.name, seat_position: player.seat_position,
         dead, redX: playerStatuses[player.id] === "dead-this-night",
-        huntVictim: killSources[player.id] === "e01" || (packHuntTargets.includes(player.id) && !!werewolfDeathFlags[player.id]),
+        huntVictim: replayAttacks(gmGameState.gameplay.attacks).successful.some(a => a.targetId === player.id && a.attackKind === "group-hunt"),
         abilityRole: abilityRoleAssignments[player.id], objectiveRole,
         // Information powers see the card a player was dealt. Copying changes
         // their ability, never the identity shown to another character.
@@ -5497,7 +5385,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         powerless: powerlessPlayerIds.has(player.id),
       };
     }),
-  }), [alignmentOverrides, usedTravellerPowerIds, killSources, werewolfDeathFlags, packHuntTargets, astronomerBlocksWerewolvesTonight, colossusReadyPlayerIds, abilityRoleAssignments, dogWolfStates, foxDisabled, illusionPlayerIds, independentPowerStates, isPlayerActingPoisoned, mimePlayerId, monkeyDisabled, nightNumber, objectiveRoleAssignments, permanentlyDead, playerEffects, playerStatuses, players, poisonedPlayerIds, powerlessPlayerIds, prophecyGhostPlayerIds, roleAssignments, sourcedEffectTargets]);
+  }), [alignmentOverrides, usedTravellerPowerIds, packHuntTargets, astronomerBlocksWerewolvesTonight, colossusReadyPlayerIds, abilityRoleAssignments, dogWolfStates, foxDisabled, illusionPlayerIds, independentPowerStates, isPlayerActingPoisoned, mimePlayerId, monkeyDisabled, nightNumber, objectiveRoleAssignments, permanentlyDead, playerEffects, playerStatuses, players, poisonedPlayerIds, powerlessPlayerIds, prophecyGhostPlayerIds, roleAssignments, sourcedEffectTargets, gmGameState.gameplay.attacks]);
   const applyPhoneAction = useCallback(({ action, targetPlayerId, targetPlayerIds, sourcePlayerId, monkeyReveal, foxReveal, investigatorReveal, washerwomanReveal, gamblerReveal }: PhoneAction) => {
     if (action === PHONE_MODE.WEREWOLF_SEER_SAVE && sourcePlayerId) {
       seerActionRef.current(targetPlayerId, sourcePlayerId);
@@ -5609,6 +5497,15 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     enabled: gmSnapshotLoaded && room?.status === "playing" && gameCyclePhase === "night",
     canAcceptCommand: () => !checkpointExecuting.current,
     world: phoneWorld, onAction: applyPhoneAction, onComplete: completePhoneLine,
+    commitAction: async (action, session) => {
+      const id = `${session.id}:${action.action}:${(action.targetPlayerIds ?? [action.targetPlayerId]).join(":")}`;
+      if (getState().gameplay.completedPhoneActionIds.includes(id)) return true;
+      return !!await runGameCommand(() => {
+        applyPhoneAction(action);
+        completePhoneLine(session);
+        gmSet.gameplay(previous => ({ ...previous, completedPhoneActionIds: [...previous.completedPhoneActionIds, id] }));
+      }, {}, `phone:${id}`);
+    },
   });
   const actionMirrors = useGMPlayerActionMirrors(roomId, gmSnapshotLoaded && room?.status === "playing", (mode) => (
     abilityRoleAssignments[mode.actorPlayerId] === getPlayerActionRole(mode.kind)
@@ -6014,12 +5911,15 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const buildLittleGirlCards = useCallback((viewerPlayerId: string | null): RevealCard[] => {
     const localLang: Language = (room?.language as Language) || "pt";
     const littleGirlPoisoned = isPlayerActingPoisoned(viewerPlayerId ?? "");
-    const redX = Object.entries(playerStatuses)
-      .filter(([, s]) => s === "dead-this-night")
-      .map(([pid]) => pid);
+    const successful = replayAttacks(gmGameState.gameplay.attacks).successful.filter(a => playerStatuses[a.targetId] === "dead-this-night");
     if (littleGirlPoisoned) {
-      return redX.map((pid) => {
-        const actualSrc = killSources[pid];
+      return successful.map((attack) => {
+        const pid = attack.targetId;
+        const actualSrc = attack.source.label;
+        if (attack.source.playerId && illusionPlayerIds.has(attack.source.playerId)) {
+          const card = resolveKillerCard(actualSrc, roleAssignments, attack.source.playerId, localLang);
+          return { ...card, name: players.find(p => p.id === pid)?.name };
+        }
         const actualKind = getLittleGirlAnswerKind(actualSrc);
         const pool = LITTLE_GIRL_POISONED_ANSWERS.filter(({ kind }) => kind !== actualKind);
         const answer = pool[Math.floor(Math.random() * pool.length)];
@@ -6038,10 +5938,11 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         };
       });
     }
-    return redX.map((pid) => {
-      const killerPlayerId = killSourcePlayerIds[pid];
+    return successful.map((attack) => {
+      const pid = attack.targetId;
+      const killerPlayerId = attack.source.playerId;
       const card = resolveKillerCard(
-        killSources[pid],
+        attack.source.label,
         roleAssignments,
         killerPlayerId && illusionPlayerIds.has(killerPlayerId) ? killerPlayerId : null,
         localLang,
@@ -6049,7 +5950,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       const name = players.find((p) => p.id === pid)?.name;
       return { name, image: card.image, label: card.label, roleId: card.roleId };
     });
-  }, [isPlayerActingPoisoned, room, roleAssignments, playerStatuses, killSources, killSourcePlayerIds, illusionPlayerIds, players]);
+  }, [isPlayerActingPoisoned, room, roleAssignments, playerStatuses, illusionPlayerIds, players, gmGameState.gameplay.attacks]);
 
   const defaultLittleGirlCards = useMemo<RevealCard[]>(() => (
     buildLittleGirlCards(getRolePlayerId("v01"))
@@ -6142,7 +6043,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
   // Werewolf Seer reveal: resurrect victim, show their card
   const huntVictims = players.filter(player => playerStatuses[player.id] === "dead-this-night"
-    && (killSources[player.id] === "e01" || (packHuntTargets.includes(player.id) && werewolfDeathFlags[player.id])));
+    && replayAttacks(gmGameState.gameplay.attacks).successful.some(a => a.targetId === player.id && a.attackKind === "group-hunt"));
   const hasHuntVictims = huntVictims.length > 0;
   const handleWerewolfSeerReveal = useCallback((werewolfSeerVictim: typeof players[number], sourcePlayerId: string) => {
     const actualRole = roleAssignments[werewolfSeerVictim.id];
@@ -6163,7 +6064,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       name: werewolfSeerVictim.name,
       role: gmResult?.role ?? actualRole,
     });
-    handlePlayerStatusChange(werewolfSeerVictim.id, "alive", undefined, sourcePlayerId);
+    replaceState(saveAttacks(getState(), werewolfSeerVictim.id, attackSource("m02", sourcePlayerId), true));
     for (const viewerPlayerId of recipients) {
       const powerState = independentPowerStates[viewerPlayerId];
       if (powerState) handleIndependentPowerStateChange(viewerPlayerId, { ...powerState, werewolfSeerUsed: true });
@@ -6176,7 +6077,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       type: "broadcast", event: "lv-reveal",
       payload: { show: true, byPlayerId },
     });
-  }, [getRevealRecipientIds, handleIndependentPowerStateChange, handlePlayerStatusChange, illusionPlayerIds, independentPowerStates, isPlayerActingPoisoned, markScriptRoleAction, recordSpiderCatch, roleAssignments, roomId, setWerewolfSeerUsed]);
+  }, [getRevealRecipientIds, handleIndependentPowerStateChange, illusionPlayerIds, independentPowerStates, isPlayerActingPoisoned, markScriptRoleAction, recordSpiderCatch, roleAssignments, roomId, setWerewolfSeerUsed, attackSource, getState, replaceState]);
 
   seerActionRef.current = (targetId, sourceId) => {
     const victim = huntVictims.find(player => player.id === targetId);
@@ -6749,6 +6650,14 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           onDeny={() => void denyTraveller(travellerRequests[0].id)}
         />
       )}
+      {executionTargetId && !hideScreenMode && <GameModal open onClose={() => setExecutionTargetId(null)}
+        title={t("actionExecute", lang)} closeLabel={getTranslation(lang).ui.actions.close}>
+        <label className="flex items-center gap-3 py-3">
+          <Checkbox checked={redHoodNomination} onCheckedChange={value => setRedHoodNomination(value === true)} />
+          <span>{t("executionRedHoodContext", lang)}</span>
+        </label>
+        <Button type="button" onClick={() => executeWithContext(executionTargetId, redHoodNomination)}>{t("actionExecute", lang)}</Button>
+      </GameModal>}
       <TravellerInviteModal open={travellerInviteOpen} onClose={() => setTravellerInviteOpen(false)} joinUrl={travellerJoinUrl} language={lang} />
       {revealingTraveller?.traveller_role && revealingTraveller.traveller_alignment && !hideScreenMode && (
         <TravellerAlignmentModal
@@ -7012,6 +6921,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                   playerStatuses={playerStatuses}
                   permanentlyDead={permanentlyDead}
                   onPlayerStatusChange={handlePlayerStatusChange}
+                  attackCorrections={attackCorrections}
                   isPlaying={isPlaying}
                   poisonedPlayerId={poisonedPlayerId}
                   poisonedPlayerIds={poisonedPlayerIds}
@@ -7708,6 +7618,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
                       return (
                         <PlayerStatusPopover
+                          attackCorrections={attackCorrections(player.id)}
+                          onManualOverride={() => handlePlayerStatusChange(player.id, "dead-this-night", "override")}
                           key={player.id}
                           status={status}
                           isPermanentlyDead={isPermanentDead}

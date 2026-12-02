@@ -69,3 +69,15 @@ describe("PlayerStatusPopover", () => {
     expect(onSetExiled).toHaveBeenCalledOnce();
   });
 });
+
+it("retains source-specific corrections for prevented actions and distinguishes deliberate Override", async () => {
+  const onRevert = vi.fn(), onManualOverride = vi.fn();
+  const { getByRole } = render(<LanguageContext.Provider value="en"><PlayerStatusPopover status="alive" open
+    onSetPoisoned={vi.fn()} onSetDead={vi.fn()} onSetAlive={vi.fn()} onManualOverride={onManualOverride}
+    attackCorrections={[{ id: "attack", label: "Hunter ? prevented", disabled: false, onRevert }]}>
+    <button type="button">Player</button></PlayerStatusPopover></LanguageContext.Provider>);
+  fireEvent.click(await waitFor(() => getByRole("button", { name: "Revert Hunter ? prevented" })));
+  expect(onRevert).toHaveBeenCalledOnce();
+  fireEvent.click(getByRole("button", { name: "Manual Override (ignore protection)" }));
+  expect(onManualOverride).toHaveBeenCalledOnce();
+});

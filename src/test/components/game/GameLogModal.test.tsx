@@ -100,3 +100,16 @@ describe("GameLogModal", () => {
     document.querySelectorAll("[data-log-row]").forEach((row) => expect(row).toHaveClass("bg-primary/10"));
   });
 });
+
+it("distinguishes prevented, saved and successful attack outcomes in the log", () => {
+  render(<LanguageContext.Provider value="en"><GameLogModal open onOpenChange={vi.fn()} language="en"
+    events={(["prevented", "saved", "successful"] as const).map((attackOutcome, index) => ({
+      id: `attack-${index}`, createdAt: index + 1, phase: "night" as const, phaseNumber: 1,
+      action: "role_action" as const, attackOutcome,
+    }))}
+    players={[]} roleAssignments={{}} playerStatuses={{}} permanentlyDead={new Set()}
+    playerEffects={{}} poisonedPlayerId={null} illusionPlayerId={null} /></LanguageContext.Provider>);
+  expect(screen.getByText("Prevented")).toBeInTheDocument();
+  expect(screen.getByText("Saved")).toBeInTheDocument();
+  expect(screen.getByText("Successful")).toBeInTheDocument();
+});
