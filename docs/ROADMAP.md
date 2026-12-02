@@ -41,6 +41,12 @@ Codex maintains implementation progress during development: tick an implementati
       * Reset: Redo a room with all the same players, I think for it to properly work, it needs to change the room number to, so if possible migrate all players and the GM to a new room id
       * Delete Old Rooms: Litterally delete all saved entries in Supabase
     * [ ] The order of the items also makes no sense, and the buttons have no consistency of style. Here's the new order divided into categories: Stop/Reset/Delete | Display/Hide/Log | Manual Winning | Rulebook/Skins
+  * [ ] GM gameplay screen
+    * [ ] This "Partie en Cours Modifie les rôles ci-dessus et confirme pour envoyer" text and box is useless, just have the button confirm appear when changes are made, also add a little warning icon next to the player list for changed non-confirmed characters for the GM not to forget to confirm the changes before doing another action
+    * [ ] The placement of poison and immunity icons are unconsistent between characters or just between effects, or in relation to the usage power checkboxes. All effects should have the same expected position, in order of priority for what it impacts the character the most to the least, so first good/evil alignement status, curse, alsepp, burn, illusion, poison, immune, etc. Do not follow my list, analyse the game and create a good sense of priority that makes sense, making it consistent for a GM to know exactly where to look for info during a game. The power consumption checkboxes can instead be aligned to the left in the player list to separate them from the status icons.
+    * [ ] Let's remove the red glow from evil beings, there's already the red/green lines to represent them, letting us use the glow for effects instead. So change the poison effect to be radioactive green glow, keep the whole box green aswell in the script line, and also add that green box to the player list. Illusion can also change to be a red-purpleish glow, immunity could be white glow, with stained white or very light coloured variants (full white for full immunity, light pink for cupid, light yellow/beige for execution since the vote related icons are beige, light red or light gray for werewolf, etc), other glows could be used for other impactful effects.
+    * [ ] The winning pop-ups are lame and don't feel rewarding, make them interesting and fun, feel like a proper victory/loss visually too
+  * [ ] Make an overall visual (not pixel) check of all alignements, overlaps, inconsistencies, etc
 
 ## Balance Changes
 
@@ -128,7 +134,7 @@ Codex maintains implementation progress during development: tick an implementati
 
 ### Poison
 
-* [ ] Ensure that poison sources are independently tracked while the poisoned condition remains binary.
+* [x] Ensure that poison sources are independently tracked while the poisoned condition remains binary.
   * A character is either poisoned or not poisoned.
   * Multiple poison sources must not intensify the poisoned condition or cancel each other.
   * Removing one poison source should not remove the poisoned condition if another valid source remains.
@@ -136,7 +142,7 @@ Codex maintains implementation progress during development: tick an implementati
   * Ensure that poison expiry and removal follow the rules of the originating power.
   * Do not introduce a generic Manual Poison action.
 
-* [ ] Verify Gypsy interactions with multiple poison sources.
+* [x] Verify Gypsy interactions with multiple poison sources.
   * When the Gypsy successfully steals poison from a character, all active poison sources affecting that character should be transferred to the Gypsy.
   * The original character should no longer be poisoned.
   * The Gypsy remains subject to a single binary poisoned condition, regardless of how many sources were transferred.
@@ -582,6 +588,10 @@ Codex maintains implementation progress during development: tick an implementati
   * Request owner approval before introducing substantial changes to a character's player-facing explanation or revealing previously undisclosed gameplay interactions.
 
 ### Architecture and Implementation
+
+Progress, 2 December 2026 ? Phase 3A: checkpoint v6 records originating effect applications, expiry, transfers and correction dependencies. Poison is binary over independent sources; Vintner renews rather than toggles and expires both poison and immunity at next night start. Gypsy retains every transferred source's lifetime. Saviour and Collector-Saviour expiry preserves overlapping protection. Permanent burn survives source loss; erroneous acquisition/event correction withdraws only dependent effects, clothing, activity, catches and logs. Repeated Collectors now have player-keyed copies/uses/script/phone projection; Spy, Boy and Advocate histories are source-specific. Poisoned Evil Cupid still acts and replacement reads actual death history. The poison-source and Gypsy implementation entries are ticked with evidence in the [Phase 3A handoff](gameplay-implementation-plan.md#2-december-2026--phase-3a-source-effects-and-expiry).
+
+General charge replenishment, queued Angel revival, Vampire retention, objectives/Cupid support, durable information for other powers and complete contextual controls remain unchecked for Phases 3B?6. Migrated poison/illusion/source-effect toggle and role-inferred expiry writers, poison/visit/burn clothing observers and shared Spy-history writers were removed; their maps are projections. Unmigrated relationship, information and manual usage controls retain their existing authority. No gameplay requirement was rewritten or reopened; concurrent owner UI-planning edits and all physical-playtest checkboxes are preserved. **Stop before Phase 3B.**
 
 Progress, 2 December 2026 — owner-requested storage maintenance follow-up: hosted and LAN persistence now validate a stable checkpoint envelope and transport metadata, while the app owns gameplay versions, roles, statuses and mechanics. New characters, vote/status flags, ordinary charge/state fields and player-targeted phone approvals no longer require copied SQL/LAN allowlists or a migration merely to register them. One local-only migration establishes this boundary; future migrations are for actual database/permission/server-protocol changes. Transaction checks, revisions, approval decisions and retry/recovery remain in place. See the [storage contract](development.md#checkpoint-storage-and-migration-criteria) and [maintenance handoff](gameplay-implementation-plan.md#2-december-2026--storage-maintenance-follow-up). This is separate from Phase 3 and implements no new character or vote rule. No implementation or physical-playtest checkbox changed in this follow-up; existing owner edits are preserved.
 

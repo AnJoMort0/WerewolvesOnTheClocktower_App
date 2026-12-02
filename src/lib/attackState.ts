@@ -1,3 +1,4 @@
+import { projectSourceEffects, isSupportedEffect } from "@/lib/sourceEffects";
 import type { GMGameState } from "@/lib/gmGameState";
 import { createRandomId } from "@/lib/randomId";
 import { MAX_GAME_LOG_EVENTS, type GameLogEvent, type GameLogPlayerSnapshot } from "@/lib/gameLog";
@@ -37,7 +38,7 @@ export function projectAttackState(state: GMGameState): GMGameState {
     else playerEffects[id].delete("immunity_onetime");
   }
   const active = ledger.events.filter((e): e is Attack => e.kind === "attack" && !e.reverted);
-  const supported = [...ledger.observationBaseline, ...active.flatMap(a => a.observations.filter(o => !o.requiresSuccess
+  const supported = [...ledger.observationBaseline, ...state.sourceEffects.applications.filter(a => isSupportedEffect(state, a) && a.cycleId === state.gameplay.cycle.id && state.gameCyclePhase === "night").flatMap(a => a.observations), ...active.flatMap(a => a.observations.filter(o => !o.requiresSuccess
     || result.outcomes[a.id] === "successful" || result.outcomes[a.id] === "saved"))];
   const nightTargetedPlayerIds = new Set(state.nightTargetedPlayerIds);
   for (const observation of ledger.events.flatMap(e => e.kind === "attack" ? e.observations : [])) {
@@ -100,8 +101,11 @@ function resources(state: GMGameState): Array<{ path: string[]; value: number | 
     { path: ["paranoidCharges"], value: state.paranoidCharges }, { path: ["shamanCharges"], value: state.shamanCharges },
   ];
   for (const [key, store] of Object.entries({ actorPowerState: state.actorPowerState, mimePowerState: state.mimePowerState,
-    boneCollectorPowerState: state.boneCollectorPowerState, drunkardPowerState: state.drunkardPowerState })) {
+    drunkardPowerState: state.drunkardPowerState })) {
     for (const field of ["paranoidCharges", "shamanCharges"] as const) values.push({ path: [key, field], value: store[field] });
+  }
+  for (const [id, copy] of Object.entries(state.collectorCopies)) {
+    for (const field of ["paranoidCharges", "shamanCharges"] as const) values.push({ path: ["collectorCopies", id, "powerState", field], value: copy.powerState[field] });
   }
   for (const [id, dog] of Object.entries(state.dogWolfStates)) {
     for (const field of ["paranoidCharges", "shamanCharges"] as const) values.push({ path: ["dogWolfStates", id, "powerState", field], value: dog.powerState[field] });
@@ -161,8 +165,8 @@ export function revertAttackEvent(state: GMGameState, eventId: string, unsupport
   const next = adjustAttackCosts(state, event, -1);
   const attacks = { ...next.gameplay.attacks, events: next.gameplay.attacks.events.map(e => e.id === eventId ? { ...e, reverted: true, ...(e.kind === "attack" ? { unsupported } : {}) } : e) };
   // Remove only this command's rows; legitimate saves and independent attacks remain.
-  return projectAttackState({ ...next, gameplay: { ...next.gameplay, attacks },
-    gameLogEvents: next.gameLogEvents.filter(log => log.actionId !== eventId && !event.logIds.includes(log.id)) });
+  return projectSourceEffects(projectAttackState({ ...next, sourceEffects: { ...next.sourceEffects, applications: next.sourceEffects.applications.map(a => a.actionId === eventId ? { ...a, reverted: true } : a) }, gameplay: { ...next.gameplay, attacks },
+    gameLogEvents: next.gameLogEvents.filter(log => log.actionId !== eventId && !event.logIds.includes(log.id)) }));
 }
 
 export function restoreDependentAttack(state: GMGameState, eventId: string): GMGameState {
@@ -184,7 +188,7 @@ function adjustAttackCosts(state: GMGameState, event: Attack | AttackSave, direc
       || (store === "shamanCharges" && sourceOwner && state.roleAssignments[sourceOwner] !== "e03")
       || (store === "actorPowerState" && state.actorCopiedRole !== role)
       || (store === "mimePowerState" && state.mimeMechanicalRole !== role)
-      || (store === "boneCollectorPowerState" && state.boneCollectorCopiedRole !== role)
+      || (store === "collectorCopies" && state.collectorCopies[cost.path[1]]?.role !== role)
       || (store === "drunkardPowerState" && state.drunkardReplacementRole !== role)) continue;
     const current = resources(next).find(r => r.path.join("/") === cost.path.join("/"));
     if (!current || typeof current.value !== typeof cost.after) continue;
@@ -199,7 +203,10 @@ function adjustAttackCosts(state: GMGameState, event: Attack | AttackSave, direc
     } else if (key === "dogWolfStates" && power === "powerState" && next.dogWolfStates[owner]) {
       const dog = next.dogWolfStates[owner];
       next = { ...next, dogWolfStates: { ...next.dogWolfStates, [owner]: { ...dog, powerState: { ...dog.powerState, [field]: value } } } };
-    } else if (key === "actorPowerState" || key === "mimePowerState" || key === "boneCollectorPowerState" || key === "drunkardPowerState") {
+    } else if (key === "collectorCopies" && next.collectorCopies[owner]) {
+      const copy = next.collectorCopies[owner];
+      next = { ...next, collectorCopies: { ...next.collectorCopies, [owner]: { ...copy, powerState: { ...copy.powerState, [field]: value } } } };
+    } else if (key === "actorPowerState" || key === "mimePowerState" || key === "drunkardPowerState") {
       next = { ...next, [key]: { ...next[key], [owner]: value } };
     }
   }

@@ -1,3 +1,5 @@
+import type { CollectorCopy } from "@/lib/collector";
+import type { SourceEffects } from "@/lib/sourceEffects";
 import { useEffect, useMemo, useCallback, useRef, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { Eye, Moon, Sun } from "lucide-react";
@@ -122,10 +124,8 @@ interface NightScriptProps {
   independentPowerStates?: Record<string, ActorPowerState>;
   onIndependentPowerStateChange?: (playerId: string, state: ActorPowerState) => void;
   drunkardMechanicPlayerIds?: Set<string>;
-  boneCollectorPlayerId?: string | null;
-  boneCollectorCopiedRole?: RoleId | null;
-  boneCollectorAbilityRole?: RoleId | null;
-  boneCollectorHasWebbedPlayer?: boolean;
+  collectorCopies?: Record<string, CollectorCopy>;
+  sourceEffects?: SourceEffects;
 }
 
 type ScriptRenderItem = {
@@ -719,10 +719,8 @@ export const NightScript = ({
   independentPowerStates = {},
   onIndependentPowerStateChange,
   drunkardMechanicPlayerIds: suppliedDrunkardMechanicPlayerIds,
-  boneCollectorPlayerId = null,
-  boneCollectorCopiedRole = null,
-  boneCollectorAbilityRole = null,
-  boneCollectorHasWebbedPlayer = false,
+  collectorCopies = {},
+  sourceEffects,
 }: NightScriptProps) => {
   const lang = useLanguage();
   const dyn = useMemo(() => getDynamic(lang), [lang]);
@@ -865,7 +863,9 @@ export const NightScript = ({
     // the information the Boy receives tonight. `accused` is only the lasting
     // history marker that prevents the Boy from selecting that player again.
     const accusedEffect = dogWolfStates[sourcePlayerId] ? "accused_next_dog" : "accused_next";
-    const accusedPlayers = players.filter((player) => _playerEffects[player.id]?.has(accusedEffect));
+    const accusedPlayers = players.filter((player) => sourceEffects
+      ? sourceEffects.applications.some(a => a.source.playerId === sourcePlayerId && a.targetId === player.id && a.effect === accusedEffect && !a.ended && !a.reverted)
+      : _playerEffects[player.id]?.has(accusedEffect));
     if (accusedPlayers.length === 0) return undefined;
     const sourcePoisoned = isPlayerActingPoisoned(sourcePlayerId);
     const ui = getTranslation(lang).ui;
@@ -1339,15 +1339,15 @@ export const NightScript = ({
     };
 
     const addBoneCollectorCopyLines = (items: ScriptRenderItem[]) => {
-      if (!boneCollectorPlayerId || !boneCollectorCopiedRole
-        || _permanentlyDeadPlayerIds.has(boneCollectorPlayerId)
-        || _playerEffects[boneCollectorPlayerId]?.has("cursed")) return;
-      const copiedAbilityRole = boneCollectorAbilityRole ?? boneCollectorCopiedRole;
+      for (const [boneCollectorPlayerId, copy] of Object.entries(collectorCopies)) {
+      if (_permanentlyDeadPlayerIds.has(boneCollectorPlayerId) || _playerEffects[boneCollectorPlayerId]?.has("cursed")) continue;
+      const copiedAbilityRole = abilityRoleAssignments[boneCollectorPlayerId] ?? copy.role;
+      const boneCollectorHasWebbedPlayer = !!sourceEffects?.applications.some(a => a.source.playerId === boneCollectorPlayerId && ["webbed", "webbed_dog"].includes(a.effect) && !a.ended && !a.reverted);
       const addLine = (line: (typeof localizedScripts.normalNight)[number] | undefined, key: string) => {
         if (!line || !filterLine(line, boneCollectorPlayerId, copiedAbilityRole)) return;
         items.push({
           line,
-          key: `${nightNumber}:normal:bone-collector:${key}`,
+          key: `${nightNumber}:normal:bone-collector:${boneCollectorPlayerId}:${key}`,
           progressOrder: localizedScripts.normalNight.indexOf(line),
           sourcePlayerId: boneCollectorPlayerId,
           boneCollectorLine: true,
@@ -1361,9 +1361,9 @@ export const NightScript = ({
         if ((spiderCaughtBySource[boneCollectorPlayerId]?.length ?? 0) > 0) {
           addLine(localizedScripts.normalNight.find((line) => line.requires?.includes("v23") && line.conditionKey === "spiderHasCaught"), "spider-caught");
         }
-        return;
+        continue;
       }
-      if (copiedAbilityRole === "v27") return;
+      if (copiedAbilityRole === "v27") continue;
       localizedScripts.normalNight.forEach((candidate, index) => {
         if (
           candidate.requires?.includes(copiedAbilityRole)
@@ -1371,6 +1371,7 @@ export const NightScript = ({
           && candidate.conditionKey !== "spiderWebbedDied"
         ) addLine(candidate, `${copiedAbilityRole}:${index}`);
       });
+      }
     };
 
     if (nightNumber === 1) {
@@ -1424,7 +1425,7 @@ export const NightScript = ({
         return item;
       }) };
     });
-  }, [boneCollectorAbilityRole, boneCollectorCopiedRole, boneCollectorHasWebbedPlayer, boneCollectorPlayerId, colossusNightSeed, nightNumber, filterLine, roleAssignments, effectivelyDead, _permanentlyDeadPlayerIds, prophecyGhostPlayerIds, localizedScripts, lang, sectionLabels, actorCopiedRole, actorPlayerId, actorCopyNoticeNight, actorPowerState.shamanCharges, actorPowerState.foxDisabled, baseRoleAssignments, conditionKeys, shouldShowFortuneTellerLine, shouldShowMimeCopiedLine, deathTriggeredSourcePlayerIds, drunkardMechanicPlayerIds, drunkardReplacementRole, poisonedPlayerIds, mimeMechanicalRole, mimePlayerId, dogWolfPlayerIds, dogWolfStates, abilityRoleAssignments, independentPowerStates, isPlayerActingPoisoned, spiderCaughtBySource, _playerEffects]);
+  }, [collectorCopies, sourceEffects, colossusNightSeed, nightNumber, filterLine, roleAssignments, effectivelyDead, _permanentlyDeadPlayerIds, prophecyGhostPlayerIds, localizedScripts, lang, sectionLabels, actorCopiedRole, actorPlayerId, actorCopyNoticeNight, actorPowerState.shamanCharges, actorPowerState.foxDisabled, baseRoleAssignments, conditionKeys, shouldShowFortuneTellerLine, shouldShowMimeCopiedLine, deathTriggeredSourcePlayerIds, drunkardMechanicPlayerIds, drunkardReplacementRole, poisonedPlayerIds, mimeMechanicalRole, mimePlayerId, dogWolfPlayerIds, dogWolfStates, abilityRoleAssignments, independentPowerStates, isPlayerActingPoisoned, spiderCaughtBySource, _playerEffects]);
 
   const getItemParticipants = useCallback((item: ScriptRenderItem): string[] => {
     const sourcePlayerId = item.sourcePlayerId ?? (item.actorLine || item.actorNotice ? actorPlayerId : item.mimeLine ? mimePlayerId : null);

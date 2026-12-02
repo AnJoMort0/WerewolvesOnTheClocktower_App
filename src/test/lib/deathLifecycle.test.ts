@@ -244,7 +244,7 @@ describe("death instances and corrections", () => {
     state.usedTravellerPowerIds.add("other");
     state = hit(state, "target", "individual", { requiredDeathIds: powerDeathSupport(state, "collector") }).state;
     state = correct(state, attack.attack.id);
-    expect(state.boneCollectorCopiedRole).toBeNull(); expect(state.usedTravellerPowerIds.has("collector")).toBe(false);
+    expect(state.collectorCopies.collector).toBeUndefined(); expect(state.usedTravellerPowerIds.has("collector")).toBe(false);
     expect(state.usedTravellerPowerIds.has("other")).toBe(true); expect(state.playerStatuses.target).toBe("alive");
   });
 
@@ -256,7 +256,7 @@ describe("death instances and corrections", () => {
     state = collectDeadPower(state, "collector", "a", "v07");
     state.playerEffects.target = new Set(["burned"]);
     state = returnFromDeath(state, "a");
-    expect(state.actorCopiedRole).toBeNull(); expect(state.boneCollectorCopiedRole).toBeNull();
+    expect(state.actorCopiedRole).toBeNull(); expect(state.collectorCopies.collector).toBeUndefined();
     expect(state.usedTravellerPowerIds.has("collector")).toBe(true);
     expect(state.playerEffects.target.has("burned")).toBe(true); expect(state.playerEffects.turned.has("tetanus")).toBe(true);
     expect(state.gameplay.deaths.records[0].revoked).toBe(false);

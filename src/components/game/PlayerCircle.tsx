@@ -469,7 +469,7 @@ export const PlayerCircle = ({
           ...Array.from(effects).filter((effect) => !defaultObjectiveEffects.includes(effect)),
         ];
 
-        const showPoison = true;
+        const showPoison = false;
         const showIllusion = isPuppeteer;
         const availableEffectsForPlayer = seated && _availableEffects ? _availableEffects(seated.id) : [];
 

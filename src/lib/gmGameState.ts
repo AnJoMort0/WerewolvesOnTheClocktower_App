@@ -1,3 +1,4 @@
+import { isCollectorCopies, type CollectorCopy } from "@/lib/collector";
 import { EMPTY_ACTOR_POWER_STATE } from "@/lib/actor";
 import type { DogWolfStates } from "@/lib/dogWolf";
 import { normalizeStatusEffect, type PlayerStatus, type StatusEffect } from "@/lib/effects";
@@ -5,11 +6,14 @@ import { isRoleId, type RoleId } from "@/lib/roles";
 import { normalizeGameLogEvents, type GameLogEvent } from "@/lib/gameLog";
 import type { AutomaticWinKind } from "@/lib/victory";
 import type { Json } from "@/integrations/supabase/types";
+import { createSourceEffects, isSourceEffects } from "@/lib/sourceEffects";
 import { createGameplayState, isGameplayState } from "@/lib/gameplayActions";
 
 export function createGMGameState() {
   return {
     gameplay: createGameplayState(),
+    sourceEffects: createSourceEffects(),
+    spyResults: ({}) as Record<string, { cycleId: string; targetId: string; role: RoleId }>,
     roleAssignments: ({}) as Record<string, RoleId>,
     rolesAssigned: false,
     pendingChanges: false,
@@ -79,12 +83,7 @@ export function createGMGameState() {
     mimeMechanicalRole: (null) as RoleId | null,
     mimeCornerRole: (null) as RoleId | null,
     mimePowerState: { ...EMPTY_ACTOR_POWER_STATE },
-    mimeDayImmunityTargetIds: ([]) as string[],
-    mimeWitchPoison: (null) as { targetPlayerId: string; nightNumber: number } | null,
-    boneCollectorCopiedRole: (null) as RoleId | null,
-    boneCollectorCopiedPlayerId: (null) as string | null,
-    boneCollectorCopyExpiresAfterNight: (null) as number | null,
-    boneCollectorPowerState: { ...EMPTY_ACTOR_POWER_STATE },
+    collectorCopies: ({}) as Record<string, CollectorCopy>,
     drunkardReplacementRole: (null) as RoleId | null,
     drunkardPowerState: { ...EMPTY_ACTOR_POWER_STATE },
     dogWolfStates: ({}) as DogWolfStates,
@@ -95,7 +94,7 @@ export function createGMGameState() {
 
 export type GMGameState = ReturnType<typeof createGMGameState>;
 
-const GM_CHECKPOINT_VERSION = 5;
+const GM_CHECKPOINT_VERSION = 6;
 const SET_FIELDS = [
   "permanentlyDead", "nightTargetedPlayerIds", "clothesPersistentCharredPlayerIds", "completedScriptLineKeys",
   "usedNightPowerKeys", "trackedActedTonightPlayerIds", "trackedAlertPlayerIds", "colossusUsedPlayerIds",
@@ -129,11 +128,11 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isStringList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every(item => typeof item === "string");
 
-/** New games only: every field is required in version 5; older formats are incompatible. */
+/** New games only: every field is required in version 6; older formats are incompatible. */
 export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
   if (!isRecord(checkpoint) || checkpoint.version !== GM_CHECKPOINT_VERSION || !isRecord(checkpoint.state)) return null;
   const wire = checkpoint.state;
-  if (!isGameplayState(wire.gameplay, wire.nightNumber)) return null;
+  if (!isCollectorCopies(wire.collectorCopies) || !isSourceEffects(wire.sourceEffects) || !isGameplayState(wire.gameplay, wire.nightNumber)) return null;
   const defaults = createGMGameState();
   for (const [key, sample] of Object.entries(defaults)) {
     const value = wire[key];
@@ -157,7 +156,15 @@ export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
     || (wire.dayPhase !== "day" && wire.dayPhase !== "tribunal")
     || typeof wire.nightNumber !== "number" || !Number.isSafeInteger(wire.nightNumber) || wire.nightNumber < 1
     || [wire.actorCopiedRole, wire.mimeCopiedRole, wire.mimeMechanicalRole, wire.mimeCornerRole,
-      wire.boneCollectorCopiedRole, wire.drunkardReplacementRole].some(role => role !== null && !isRoleId(role))) return null;
+      wire.drunkardReplacementRole].some(role => role !== null && !isRoleId(role))) return null;
+
+  if (!isRecord(wire.spyResults) || Object.values(wire.spyResults).some(r => !isRecord(r) || typeof r.cycleId !== "string" || typeof r.targetId !== "string" || !isRoleId(r.role))) return null;
+
+  const gameplay = wire.gameplay;
+  const applications = wire.sourceEffects.applications;
+  const appIds = new Set(applications.map(a => a.id));
+  if (applications.some(a => a.requiredDeathIds.some(id => !gameplay.deaths.records.some(d => d.id === id)))
+    || gameplay.attacks.events.some(e => e.kind === "protection" && e.effectApplications?.some(id => !appIds.has(id)))) return null;
 
   const serialized = wire as SerializedState;
   const sets = Object.fromEntries(SET_FIELDS.map(key => [key, new Set(serialized[key])])) as Pick<GMGameState, SetField>;

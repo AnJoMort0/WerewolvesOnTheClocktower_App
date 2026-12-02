@@ -1,3 +1,4 @@
+import { isCollectorCopies } from "@/lib/collector";
 import type { AttackLedger, AttackSource } from "@/lib/attackResolution";
 import type { Json } from "@/integrations/supabase/types";
 import { isRoleId } from "@/lib/roles";
@@ -16,7 +17,7 @@ export type TetanusTrigger = {
 };
 // Only the death-dependent state below is journalled. This is not a room rollback.
 export const DEATH_FIELDS = ["roleAssignments", "actorCopiedRole", "actorCopyNoticeNight", "actorPowerState",
-  "boneCollectorCopiedRole", "boneCollectorCopiedPlayerId", "boneCollectorCopyExpiresAfterNight", "boneCollectorPowerState",
+  "collectorCopies",
   "dogWolfStates", "usedTravellerPowerIds", "prophecyDeadAtNight", "playerEffects",
   "shamanCharges", "paranoidCharges", "angelCharges", "bigBadWolfCharges", "cupidCharges", "werewolfSeerUsed",
   "vampireWolfUsed", "foxDisabled", "monkeyDisabled", "spiderDayChangeUsed", "motherCurseChangeUsed"] as const;
@@ -48,14 +49,14 @@ const dogState = (v: unknown): boolean => v === null || object(v) && optionalId(
 
 export function isDeathMutation(m: unknown): m is DeathMutation {
   if (!object(m) || !DEATH_FIELDS.some(f => f === m.field) || !json(m.before) || !json(m.after)) return false;
-  const keyed = ["roleAssignments", "dogWolfStates", "prophecyDeadAtNight", "playerEffects", "usedTravellerPowerIds"].includes(String(m.field));
+  const keyed = ["roleAssignments", "collectorCopies", "dogWolfStates", "prophecyDeadAtNight", "playerEffects", "usedTravellerPowerIds"].includes(String(m.field));
   if (keyed ? !id(m.key) || ["__proto__", "constructor", "prototype"].includes(m.key) : m.key !== null) return false;
   const valid = (v: unknown) => {
     switch (m.field) {
-      case "roleAssignments": case "actorCopiedRole": case "boneCollectorCopiedRole": return optionalRole(v);
-      case "actorCopyNoticeNight": case "boneCollectorCopyExpiresAfterNight": case "prophecyDeadAtNight": return v === null || count(v);
-      case "boneCollectorCopiedPlayerId": return optionalId(v);
-      case "actorPowerState": case "boneCollectorPowerState": return powerState(v);
+      case "roleAssignments": case "actorCopiedRole": return optionalRole(v);
+      case "actorCopyNoticeNight": case "prophecyDeadAtNight": return v === null || count(v);
+      case "collectorCopies": return v === null || isCollectorCopies({ entry: v });
+      case "actorPowerState": return powerState(v);
       case "dogWolfStates": return dogState(v);
       case "playerEffects": return Array.isArray(v) && v.every(e => typeof e === "string" && normalizeStatusEffect(e) === e);
       case "usedTravellerPowerIds": case "werewolfSeerUsed": case "vampireWolfUsed": case "foxDisabled": case "monkeyDisabled": case "spiderDayChangeUsed": case "motherCurseChangeUsed": return typeof v === "boolean";

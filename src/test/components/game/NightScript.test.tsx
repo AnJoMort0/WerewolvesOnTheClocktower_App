@@ -1190,6 +1190,23 @@ describe("NightScript Actor copy", () => {
 });
 
 describe("NightScript Bone Collector copy", () => {
+  it("renders separate copied lines for repeated Collectors without sharing source identity", () => {
+    const { container } = render(<LanguageContext.Provider value="en"><NightScript {...baseProps}
+      nightNumber={3} roleAssignments={{ c1: "t05", c2: "t05" }} baseRoleAssignments={{ c1: "t05", c2: "t05" }}
+      abilityRoleAssignments={{ c1: "e03", c2: "e03" }} conditionKeys={{ hasRedXPlayers: true }}
+      players={[{ id: "c1", name: "First Collector", seat_position: 0 }, { id: "c2", name: "Second Collector", seat_position: 1 }]}
+      collectorCopies={{ c1: { id: "first", role: "e03", playerId: "dead1", expiresAfterNight: 3, powerState: { ...EMPTY_ACTOR_POWER_STATE } },
+        c2: { id: "second", role: "e03", playerId: "dead2", expiresAfterNight: 3, powerState: { ...EMPTY_ACTOR_POWER_STATE, shamanCharges: 1 } } }}
+      independentPowerStates={{ c1: { ...EMPTY_ACTOR_POWER_STATE }, c2: { ...EMPTY_ACTOR_POWER_STATE, shamanCharges: 1 } }}
+      onPhoneToggle={vi.fn()} /></LanguageContext.Provider>);
+    expect(container.querySelectorAll(phoneModeSelector(PHONE_MODE.SHAMAN_SAVE))).toHaveLength(2);
+    const seen: string[] = [];
+    for (const line of container.querySelectorAll('[draggable="true"]')) fireEvent.dragStart(line, { dataTransfer: {
+      setData: (key: string, value: string) => { if (key === "sourcePlayerId") seen.push(value); }, effectAllowed: "",
+    } });
+    expect(seen).toContain("c1"); expect(seen).toContain("c2");
+  });
+
   it("shows a copied Shaman's conditional save line with independent charges", () => {
     const onIndependentPowerStateChange = vi.fn();
     const { container } = render(
@@ -1202,9 +1219,7 @@ describe("NightScript Bone Collector copy", () => {
           abilityRoleAssignments={{ collector: "e03" }}
           conditionKeys={{ hasRedXPlayers: true }}
           players={[{ id: "collector", name: "Collector", seat_position: 0 }]}
-          boneCollectorPlayerId="collector"
-          boneCollectorCopiedRole="e03"
-          boneCollectorAbilityRole="e03"
+          collectorCopies={{ collector: { id: "copy", role: "e03", playerId: "dead", expiresAfterNight: 3, powerState: { ...EMPTY_ACTOR_POWER_STATE } } }}
           independentPowerStates={{ collector: { ...EMPTY_ACTOR_POWER_STATE } }}
           onIndependentPowerStateChange={onIndependentPowerStateChange}
           onPhoneToggle={vi.fn()}
@@ -1237,9 +1252,7 @@ describe("NightScript Bone Collector copy", () => {
           permanentlyDead={new Set(["dead"])}
           lastNightDeadPlayerIds={["dead"]}
           players={[{ id: "collector", name: "Collector", seat_position: 0 }, { id: "dead", name: "Dead", seat_position: 1 }]}
-          boneCollectorPlayerId="collector"
-          boneCollectorCopiedRole="e04"
-          boneCollectorAbilityRole="e04"
+          collectorCopies={{ collector: { id: "copy", role: "e04", playerId: "dead", expiresAfterNight: 3, powerState: { ...EMPTY_ACTOR_POWER_STATE } } }}
           onFortuneTellerReveal={onFortuneTellerReveal}
         />
       </LanguageContext.Provider>,

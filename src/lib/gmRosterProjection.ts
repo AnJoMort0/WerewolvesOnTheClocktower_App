@@ -17,28 +17,27 @@ type Player = {
 /** Compute the phone projection from the same state being committed. */
 export function projectGMCharacters(game: GMGameState, roster: readonly Player[]): Record<string, string> {
   const { roleAssignments, actorCopiedRole, drunkardReplacementRole, dogWolfStates, permanentlyDead,
-    mimeMechanicalRole, mimeCornerRole, mimeCopiedRole, boneCollectorCopiedRole, prophecyDeadAtNight,
+    mimeMechanicalRole, mimeCornerRole, mimeCopiedRole, collectorCopies, prophecyDeadAtNight,
     playerEffects, alignmentOverrides, advancedEnabled, nightNumber, gameCyclePhase, dayPhase } = game;
   const entries = Object.entries(roleAssignments);
   const ownerOf = (role: RoleId) => entries.find(([, current]) => current === role)?.[0];
   const actorId = ownerOf("a04");
   const mimeId = ownerOf("a03");
   const drunkardId = ownerOf("a01");
-  const boneCollectorId = ownerOf("t05");
   const phase = gameCyclePhase === "day" ? dayPhase : gameCyclePhase;
   const retained = new Set(Object.entries(prophecyDeadAtNight)
     .filter(([, night]) => isProphecyRetentionActive(night + 1, { phase, number: nightNumber }))
     .map(([id]) => id));
   const effective = getEffectiveRoleAssignments(roleAssignments, actorCopiedRole, drunkardReplacementRole);
   const sources = { ...effective };
-  if (boneCollectorId && boneCollectorCopiedRole) sources[boneCollectorId] = boneCollectorCopiedRole;
+  for (const [id, copy] of Object.entries(collectorCopies)) sources[id] = copy.role;
   const abilities = getDogWolfAbilityRoleAssignments(sources, dogWolfStates, permanentlyDead, retained);
   if (mimeId && mimeMechanicalRole) abilities[mimeId] = mimeMechanicalRole;
   const objectiveSources = { ...effective };
   if (drunkardId) objectiveSources[drunkardId] = "a01";
   if (actorId && actorCopiedRole === "a01") objectiveSources[actorId] = "a01";
   if (mimeId) objectiveSources[mimeId] = "a03";
-  if (boneCollectorId) objectiveSources[boneCollectorId] = "t05";
+
   const objectives = { ...getDogWolfObjectiveRoleAssignments({ ...objectiveSources, ...alignmentOverrides }, dogWolfStates), ...alignmentOverrides };
   const knownWolves = roster.filter(player => player.seat_position !== null &&
     ((abilities[player.id] && isWerewolfRole(abilities[player.id])) || playerEffects[player.id]?.has("werewolf_turned")))
@@ -70,7 +69,7 @@ export function projectGMCharacters(game: GMGameState, roster: readonly Player[]
       objectiveEffects: [...projectAlignmentEffects(effects, alignmentOverride)].filter((effect): effect is ObjectiveEffectId => OBJECTIVE_EFFECT_IDS.some(id => id === effect)),
       knownWerewolfPlayerIds: alignmentOverrides[id] === "e02" || (!alignmentOverrides[id] && travellerIsEvil) ? knownWolves : undefined,
       mimeCopiedRole: id === mimeId ? mimeCopiedRole : null,
-      boneCollectorCopiedRole: id === boneCollectorId ? boneCollectorCopiedRole : null,
+      boneCollectorCopiedRole: collectorCopies[id]?.role ?? null,
       dogActorCopiedRole: getDogActorCopiedRoleForDisplay(dog, actorId ?? null, actorCopiedRole, drunkardReplacementRole),
       prophecyRetainedUntilNight: prophecyDeadAtNight[id] === undefined ? null : prophecyDeadAtNight[id] + 1,
     })];

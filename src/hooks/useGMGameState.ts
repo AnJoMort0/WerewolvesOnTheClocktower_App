@@ -1,3 +1,4 @@
+import { compactSourceEffects } from "@/lib/sourceEffects";
 import { useMemo, useRef, useState, type SetStateAction } from "react";
 import { createGMGameState, type GMGameState } from "@/lib/gmGameState";
 import type { CheckpointPlayerPatch } from "@/lib/gmCheckpointClient";
@@ -28,7 +29,10 @@ export function useGMGameState() {
       // A field updater may update another field. Preserve those accumulated changes.
       const before = active?.state ?? latest.current;
       const updated = { ...before, [key]: next };
-      if (key === "nightNumber") updated.gameplay = startGameplayCycle(updated.gameplay, updated.nightNumber);
+      if (key === "nightNumber") {
+        updated.gameplay = startGameplayCycle(updated.gameplay, updated.nightNumber);
+        updated.sourceEffects = compactSourceEffects(updated);
+      }
       if (key === "roleAssignments" || key === "permanentlyDead") {
         updated.gameplay = reconcileOriginalPowerInstances(before, updated);
       }

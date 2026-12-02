@@ -39,7 +39,7 @@ export type AttackSave = EventBase & {
   kind: "save"; source: AttackSource; targetId: string; attackIds: string[];
   costs: AttackCost[]; logIds: string[];
 };
-export type ProtectionChange = EventBase & { kind: "protection"; targetId: string; shields: AttackShield[]; changed: AttackShield[] };
+export type ProtectionChange = EventBase & { kind: "protection"; targetId: string; shields: AttackShield[]; changed: AttackShield[]; effectApplications?: string[] };
 export type AttackEvent = Attack | AttackSave | ProtectionChange;
 export type AttackLedger = { events: AttackEvent[]; observationBaseline: AttackObservation[]; finalizedIds: string[] };
 export type AttackOutcome = "prevented" | "successful" | "saved" | "reverted";
@@ -134,8 +134,8 @@ function costPath(path: unknown): boolean {
   const [root, owner, store, field] = path;
   const charge = (key: string) => key === "paranoidCharges" || key === "shamanCharges";
   if (path.length === 1) return charge(root);
-  if (["actorPowerState", "mimePowerState", "boneCollectorPowerState", "drunkardPowerState"].includes(root)) return path.length === 2 && charge(owner);
-  if (root === "dogWolfStates") return path.length === 4 && store === "powerState" && charge(field);
+  if (["actorPowerState", "mimePowerState", "drunkardPowerState"].includes(root)) return path.length === 2 && charge(owner);
+  if (root === "dogWolfStates" || root === "collectorCopies") return path.length === 4 && store === "powerState" && charge(field);
   return path.length === 2 && (root === "colossusUsedPlayerIds" || root === "usedTravellerPowerIds");
 }
 export function isAttackLedger(v: unknown): v is AttackLedger {
@@ -146,7 +146,7 @@ export function isAttackLedger(v: unknown): v is AttackLedger {
     if (!object(e) || !id(e.id) || seen.has(e.id) || typeof e.reverted !== "boolean" || !id(e.targetId)) return false;
     seen.add(e.id);
     if (e.kind === "protection") {
-      if (!strings(e.shields) || !strings(e.changed) || ![...e.shields, ...e.changed].every(s => ATTACK_SHIELDS.some(known => known === s))) return false;
+      if ((e.effectApplications !== undefined && !strings(e.effectApplications)) || !strings(e.shields) || !strings(e.changed) || ![...e.shields, ...e.changed].every(s => ATTACK_SHIELDS.some(known => known === s))) return false;
       continue;
     }
     if (!source(e.source) || !strings(e.logIds) || !Array.isArray(e.costs) || !e.costs.every(c => object(c)

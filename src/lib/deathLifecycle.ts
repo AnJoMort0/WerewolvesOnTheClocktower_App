@@ -1,3 +1,4 @@
+import { reconcileSourceEffects } from "@/lib/sourceEffects";
 import type { GMGameState } from "@/lib/gmGameState";
 import type { Json } from "@/integrations/supabase/types";
 import { isRoleId, type RoleId } from "@/lib/roles";
@@ -18,7 +19,7 @@ export function powerDeathSupport(state: GMGameState, playerId: string): string[
   return [...new Set(state.gameplay.deaths.consequences.filter(c => !c.reverted && (c.kind === "inheritance" || c.kind === "grave-exchange") && c.mutations.some(m =>
     ((m.field === "roleAssignments" || m.field === "dogWolfStates") && m.key === playerId)
     || (m.field === "actorCopiedRole" && state.roleAssignments[playerId] === "a04")
-    || (m.field === "boneCollectorCopiedRole" && state.roleAssignments[playerId] === "t05")))
+    || (m.field === "collectorCopies" && m.key === playerId)))
     .flatMap(c => c.deathIds))];
 }
 
@@ -42,13 +43,13 @@ export function inheritActorAfterDeath(state: GMGameState, actorId: string, idol
 export function collectDeadPower(state: GMGameState, collectorId: string, targetId: string, role: RoleId): GMGameState {
   const death = currentDeath(state, targetId);
   if (!death?.finalized || !state.permanentlyDead.has(targetId) || collectorId === targetId || role === "t05"
-    || state.boneCollectorCopiedRole || state.usedTravellerPowerIds.has(collectorId)) return state;
+    || state.collectorCopies[collectorId] || state.usedTravellerPowerIds.has(collectorId)) return state;
   const dog = role === "a02" ? state.dogWolfStates[targetId] : undefined;
   const dogWolfStates = dog ? { ...state.dogWolfStates, [collectorId]: { ...dog,
     enemyPlayerIds: [...dog.enemyPlayerIds], actorIdolUses: 0, powerState: { ...EMPTY_ACTOR_POWER_STATE } } } : state.dogWolfStates;
-  return linkDeathConsequence(state, { ...state, dogWolfStates, boneCollectorCopiedRole: role,
-    boneCollectorCopiedPlayerId: targetId, boneCollectorCopyExpiresAfterNight: state.nightNumber + 1,
-    boneCollectorPowerState: { ...EMPTY_ACTOR_POWER_STATE }, usedTravellerPowerIds: new Set(state.usedTravellerPowerIds).add(collectorId) }, [death.id], "inheritance");
+  return linkDeathConsequence(state, { ...state, dogWolfStates, collectorCopies: { ...state.collectorCopies,
+    [collectorId]: { id: createRandomId(), role, playerId: targetId, expiresAfterNight: state.nightNumber + 1, powerState: { ...EMPTY_ACTOR_POWER_STATE } } },
+    usedTravellerPowerIds: new Set(state.usedTravellerPowerIds).add(collectorId) }, [death.id], "inheritance");
 }
 
 /** Reuse a pending life-ending instance while independent causes accumulate. */
@@ -101,17 +102,15 @@ export function returnFromDeath(state: GMGameState, playerId: string): GMGameSta
   const killSources = { ...state.killSources }, killSourcePlayerIds = { ...state.killSourcePlayerIds }, werewolfDeathFlags = { ...state.werewolfDeathFlags };
   delete killSources[playerId]; delete killSourcePlayerIds[playerId]; delete werewolfDeathFlags[playerId];
   const idolReturned = !!state.playerEffects[playerId]?.has("idol");
-  const collectedReturned = state.boneCollectorCopiedPlayerId === playerId;
-  const collector = Object.entries(state.roleAssignments).find(([, role]) => role === "t05")?.[0];
+  const returnedCollectors = new Set(Object.entries(state.collectorCopies).filter(([, c]) => c.playerId === playerId).map(([id]) => id));
   const dogWolfStates = Object.fromEntries(Object.entries(state.dogWolfStates).flatMap(([id, dog]) => {
-    if (collectedReturned && id === collector) return [];
+    if (returnedCollectors.has(id)) return [];
     return [[id, dog.actorIdolPlayerId === playerId && dog.independentRole ? { ...dog, actorCopiedRole: null,
       independentRole: null, objectiveRoleOverride: null, powerState: { ...EMPTY_ACTOR_POWER_STATE } } : dog]];
   }));
   const next: GMGameState = { ...state, permanentlyDead, killSources, killSourcePlayerIds, werewolfDeathFlags, dogWolfStates,
     ...(idolReturned ? { actorCopiedRole: null, actorCopyNoticeNight: null, actorPowerState: { ...EMPTY_ACTOR_POWER_STATE } } : {}),
-    ...(collectedReturned ? { boneCollectorCopiedRole: null, boneCollectorCopiedPlayerId: null,
-      boneCollectorCopyExpiresAfterNight: null, boneCollectorPowerState: { ...EMPTY_ACTOR_POWER_STATE } } : {}),
+    collectorCopies: Object.fromEntries(Object.entries(state.collectorCopies).filter(([id]) => !returnedCollectors.has(id))),
     playerStatuses: { ...state.playerStatuses, [playerId]: "alive" },
     gameplay: { ...state.gameplay, deaths: { ...state.gameplay.deaths,
       records: state.gameplay.deaths.records.map(d => d.playerId === playerId && !d.revoked ? { ...d, returned: true } : d) } } };
@@ -120,7 +119,7 @@ export function returnFromDeath(state: GMGameState, playerId: string): GMGameSta
 
 const json = (value: unknown): Json => JSON.parse(JSON.stringify(value ?? null, (_key, v: unknown) => v instanceof Set ? [...v] : v)) as Json;
 const equal = (a: unknown, b: unknown) => JSON.stringify(json(a)) === JSON.stringify(json(b));
-const keyed = (field: DeathField) => ["roleAssignments", "dogWolfStates", "prophecyDeadAtNight", "playerEffects"].includes(field);
+const keyed = (field: DeathField) => ["roleAssignments", "collectorCopies", "dogWolfStates", "prophecyDeadAtNight", "playerEffects"].includes(field);
 
 /** Journal only mutations made by a specific death-dependent operation. */
 export function linkDeathConsequence(before: GMGameState, after: GMGameState, deathIds: string[], kind: DeathConsequence["kind"]): GMGameState {
@@ -168,15 +167,16 @@ function undoMutation(state: GMGameState, m: DeathMutation, consequence: DeathCo
   const root = json(state[field]);
   const current = key && root && typeof root === "object" && !Array.isArray(root) ? root[key] ?? null : root;
   // An acquired copy's use counter changing does not make the acquisition valid.
-  const allocation = field === "actorPowerState" || field === "boneCollectorPowerState";
+  const allocation = field === "actorPowerState";
+  const collectorAcquisition = field === "collectorCopies" && current !== null && m.after !== null && typeof current === "object" && typeof m.after === "object" && !Array.isArray(current) && !Array.isArray(m.after) && current.id === m.after.id;
   if (allocation) {
-    const roleField = field === "actorPowerState" ? "actorCopiedRole" : "boneCollectorCopiedRole";
+    const roleField = "actorCopiedRole";
     const acquisition = consequence.mutations.find(change => change.field === roleField);
     if (acquisition && !equal(state[roleField], acquisition.after)) return { state, conflict: !equal(state[roleField], acquisition.before) };
   }
   const dogAcquisition = field === "dogWolfStates" && current !== null && m.after !== null && typeof current === "object" && typeof m.after === "object"
     && !Array.isArray(current) && !Array.isArray(m.after) && equal({ ...current, powerState: null }, { ...m.after, powerState: null });
-  if (!allocation && !dogAcquisition && !equal(current, m.after) && !equal(current, m.before)) return { state, conflict: true };
+  if (!allocation && !collectorAcquisition && !dogAcquisition && !equal(current, m.after) && !equal(current, m.before)) return { state, conflict: true };
   let value: Json = m.before;
   if (key && root && typeof root === "object" && !Array.isArray(root)) {
     value = { ...root }; if (m.before === null) delete value[key]; else value[key] = m.before;
@@ -243,7 +243,7 @@ export function reconcileDeaths(state: GMGameState): GMGameState {
     next = projectAttackState(next);
     if (!changed && !revocationsChanged) break;
   }
-  return projectTetanus(next);
+  return projectTetanus(reconcileSourceEffects(next));
 }
 
 /** Derived compatibility flags, never an independently writable Tetanus store. */
@@ -356,9 +356,10 @@ export function sealDeathCommand(before: GMGameState, state: GMGameState, snapsh
           actorRole: exchangeActorId ? before.roleAssignments[exchangeActorId] : undefined });
       } else if (m.field === "playerEffects" && m.key && Array.isArray(m.before) && Array.isArray(m.after)) {
         for (const effect of m.after) if (typeof effect === "string" && !m.before.includes(effect)) logs.push(event(c.id, m.key, "effect_add", undefined, effect as StatusEffect));
-      } else if (m.field === "actorCopiedRole" || m.field === "boneCollectorCopiedRole") {
-        const owner = Object.entries(state.roleAssignments).find(([, role]) => role === (m.field === "actorCopiedRole" ? "a04" : "t05"))?.[0];
-        if (owner && isRoleId(m.after)) logs.push(copyEvent(c.id, owner, m.field === "actorCopiedRole" ? "a04" : "t05", m.after));
+      } else if (m.field === "actorCopiedRole" || m.field === "collectorCopies") {
+        const owner = m.field === "collectorCopies" ? m.key : Object.entries(state.roleAssignments).find(([, role]) => role === "a04")?.[0];
+        const role = m.field === "collectorCopies" && m.after && typeof m.after === "object" && !Array.isArray(m.after) ? m.after.role : m.after;
+        if (owner && isRoleId(role)) logs.push(copyEvent(c.id, owner, m.field === "actorCopiedRole" ? "a04" : "t05", role));
       }
     }
     return { ...c, logIds: [...c.logIds, ...logs.filter(log => log.actionId === c.id).map(log => log.id)] };
