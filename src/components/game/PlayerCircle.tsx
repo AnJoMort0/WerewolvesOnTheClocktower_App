@@ -98,8 +98,8 @@ interface PlayerCircleProps {
   motherCurseActionSourcePlayerIds?: Set<string>;
   vampireWolfUsed?: boolean;
   onVampireWolfToggle?: () => void;
-  vampireVictimKeepsPower?: boolean;
-  onVampireVictimToggle?: () => void;
+  vampireRetentions?: Record<string, boolean>;
+  onVampireVictimToggle?: (playerId: string) => void;
   playerEffects?: Record<string, Set<StatusEffect>>;
   availableEffects?: (playerId: string) => StatusEffect[];
   onToggleEffect?: (playerId: string, effect: StatusEffect) => void;
@@ -184,7 +184,7 @@ export const PlayerCircle = ({
   motherCurseActionSourcePlayerIds,
   vampireWolfUsed = false,
   onVampireWolfToggle,
-  vampireVictimKeepsPower = true,
+  vampireRetentions = {},
   onVampireVictimToggle,
   playerEffects: _playerEffects = {},
   availableEffects: _availableEffects,
@@ -864,14 +864,16 @@ export const PlayerCircle = ({
                 </div>
               )}
               {/* Vampire victim keeps-power checkbox (square blue) */}
-              {isGM && effects.has("werewolf_turned") && !isPermanentlyDead && onVampireVictimToggle && (
-                <div className="flex gap-1 mt-0.5" onClick={(e) => e.stopPropagation()} title={t("keepsPowers")}>
+              {isGM && vampireRetentions[seated.id] !== undefined && !isPermanentlyDead && onVampireVictimToggle && (
+                <label className="flex gap-1 mt-0.5 min-h-11 min-w-11 items-center cursor-pointer" onClick={(e) => e.stopPropagation()} title={t("keepsPowers")}>
                   <Checkbox
-                    checked={vampireVictimKeepsPower}
-                    onCheckedChange={() => onVampireVictimToggle()}
+                    checked={vampireRetentions[seated.id]}
+                    aria-label={t("keepsPowers")}
+                    id={`conversion-retain-circle-${seated.id}`}
+                    onCheckedChange={() => onVampireVictimToggle(seated.id)}
                     className="h-4 w-4 rounded-none border-2 border-blue-400 data-[state=checked]:bg-blue-500 data-[state=checked]:border-blue-500"
                   />
-                </div>
+                </label>
               )}
             </motion.div>
           </div>

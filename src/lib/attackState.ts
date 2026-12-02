@@ -148,7 +148,7 @@ export function sealAttackCommand(before: GMGameState, state: GMGameState,
         ? e.kind === "attack" && e.source.mechanicalRole === "v10" : cost.path.includes(e.source.playerId ?? ""));
       return (candidates[candidates.length - 1] ?? added[added.length - 1]).id === event.id;
     });
-    return { ...event, costs: assignedCosts,
+    return { ...event, costs: assignedCosts.map(cost => ({ ...cost, allocationId: event.source.playerId ? state.powerAllocationIds[event.source.playerId] ?? null : null })),
       logIds: [...existing, ...linked.filter(log => log.actionId === event.id)].map(log => log.id) };
   });
   // Explicit ancillary logs emitted by this same action are corrected with it.
@@ -183,6 +183,7 @@ function adjustAttackCosts(state: GMGameState, event: Attack | AttackSave, direc
     // Losing a copy does not refund its spent use into a different acquired power.
     const [store] = cost.path;
     const sourceOwner = event.source.playerId;
+    if (sourceOwner && cost.allocationId !== undefined && cost.allocationId !== (state.powerAllocationIds[sourceOwner] ?? null)) continue;
     const role = event.source.mechanicalRole;
     if ((store === "paranoidCharges" && sourceOwner && state.roleAssignments[sourceOwner] !== "v10")
       || (store === "shamanCharges" && sourceOwner && state.roleAssignments[sourceOwner] !== "e03")

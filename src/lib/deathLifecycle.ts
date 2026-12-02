@@ -1,4 +1,5 @@
-import { reconcileSourceEffects } from "@/lib/sourceEffects";
+import { reconcileSourceEffects, removeSourceEffect } from "@/lib/sourceEffects";
+import { resetPowerUses, powerRoles } from "@/lib/powerUsage";
 import type { GMGameState } from "@/lib/gmGameState";
 import type { Json } from "@/integrations/supabase/types";
 import { isRoleId, type RoleId } from "@/lib/roles";
@@ -14,6 +15,14 @@ import { reconcileOriginalPowerInstances } from "@/lib/gameplayActions";
 
 export const currentDeath = (state: GMGameState, playerId: string) => [...state.gameplay.deaths.records].reverse()
   .find(d => d.playerId === playerId && !d.revoked && !d.returned);
+
+/** A copied Brother joins the same family, including its family-wide poison gate. */
+export function brotherRescueTargets(state: GMGameState, poisoned: (id: string) => boolean, abilities = powerRoles(state)): string[] {
+  const family = Object.entries(abilities).filter(([, role]) => role === "l04").map(([id]) => id);
+  const survivors = family.filter(id => !state.permanentlyDead.has(id) && state.playerStatuses[id] !== "dead-this-night");
+  return survivors.length >= 2 && !family.some(poisoned)
+    ? family.filter(id => !state.permanentlyDead.has(id) && state.playerStatuses[id] === "dead-this-night") : [];
+}
 
 export function powerDeathSupport(state: GMGameState, playerId: string): string[] {
   return [...new Set(state.gameplay.deaths.consequences.filter(c => !c.reverted && (c.kind === "inheritance" || c.kind === "grave-exchange") && c.mutations.some(m =>
@@ -44,9 +53,8 @@ export function collectDeadPower(state: GMGameState, collectorId: string, target
   const death = currentDeath(state, targetId);
   if (!death?.finalized || !state.permanentlyDead.has(targetId) || collectorId === targetId || role === "t05"
     || state.collectorCopies[collectorId] || state.usedTravellerPowerIds.has(collectorId)) return state;
-  const dog = role === "a02" ? state.dogWolfStates[targetId] : undefined;
-  const dogWolfStates = dog ? { ...state.dogWolfStates, [collectorId]: { ...dog,
-    enemyPlayerIds: [...dog.enemyPlayerIds], actorIdolUses: 0, powerState: { ...EMPTY_ACTOR_POWER_STATE } } } : state.dogWolfStates;
+  const dogWolfStates = role === "a02" ? { ...state.dogWolfStates,
+    [collectorId]: createInheritedDogWolfState(state.dogWolfStates[targetId]) } : state.dogWolfStates;
   return linkDeathConsequence(state, { ...state, dogWolfStates, collectorCopies: { ...state.collectorCopies,
     [collectorId]: { id: createRandomId(), role, playerId: targetId, expiresAfterNight: state.nightNumber + 1, powerState: { ...EMPTY_ACTOR_POWER_STATE } } },
     usedTravellerPowerIds: new Set(state.usedTravellerPowerIds).add(collectorId) }, [death.id], "inheritance");
@@ -98,6 +106,7 @@ export function exilePlayer(state: GMGameState, playerId: string): GMGameState {
 
 /** A legitimate return retires this life; its triggers/consequences stay legitimate. */
 export function returnFromDeath(state: GMGameState, playerId: string): GMGameState {
+  if (!state.permanentlyDead.has(playerId)) return state;
   const permanentlyDead = new Set(state.permanentlyDead); permanentlyDead.delete(playerId);
   const killSources = { ...state.killSources }, killSourcePlayerIds = { ...state.killSourcePlayerIds }, werewolfDeathFlags = { ...state.werewolfDeathFlags };
   delete killSources[playerId]; delete killSourcePlayerIds[playerId]; delete werewolfDeathFlags[playerId];
@@ -108,25 +117,29 @@ export function returnFromDeath(state: GMGameState, playerId: string): GMGameSta
     return [[id, dog.actorIdolPlayerId === playerId && dog.independentRole ? { ...dog, actorCopiedRole: null,
       independentRole: null, objectiveRoleOverride: null, powerState: { ...EMPTY_ACTOR_POWER_STATE } } : dog]];
   }));
-  const next: GMGameState = { ...state, permanentlyDead, killSources, killSourcePlayerIds, werewolfDeathFlags, dogWolfStates,
+  let next: GMGameState = { ...state, permanentlyDead, killSources, killSourcePlayerIds, werewolfDeathFlags, dogWolfStates,
     ...(idolReturned ? { actorCopiedRole: null, actorCopyNoticeNight: null, actorPowerState: { ...EMPTY_ACTOR_POWER_STATE } } : {}),
     collectorCopies: Object.fromEntries(Object.entries(state.collectorCopies).filter(([id]) => !returnedCollectors.has(id))),
     playerStatuses: { ...state.playerStatuses, [playerId]: "alive" },
     gameplay: { ...state.gameplay, deaths: { ...state.gameplay.deaths,
-      records: state.gameplay.deaths.records.map(d => d.playerId === playerId && !d.revoked ? { ...d, returned: true } : d) } } };
+      records: state.gameplay.deaths.records.map(d => d.playerId === playerId && !d.revoked ? { ...d, returned: true }
+        : state.playerEffects[playerId]?.has("lover") && state.playerEffects[d.playerId]?.has("lover") && !d.revoked ? { ...d, loverResolved: true } : d) } } };
+  next = resetPowerUses(removeSourceEffect(next, playerId, "burned"), playerId);
+  const flags = new Set(next.playerEffects[playerId]); flags.delete("burned");
+  next = { ...next, playerEffects: { ...next.playerEffects, [playerId]: flags } };
   return { ...next, gameplay: reconcileOriginalPowerInstances(state, next) };
 }
 
 const json = (value: unknown): Json => JSON.parse(JSON.stringify(value ?? null, (_key, v: unknown) => v instanceof Set ? [...v] : v)) as Json;
 const equal = (a: unknown, b: unknown) => JSON.stringify(json(a)) === JSON.stringify(json(b));
-const keyed = (field: DeathField) => ["roleAssignments", "collectorCopies", "dogWolfStates", "prophecyDeadAtNight", "playerEffects"].includes(field);
+const keyed = (field: DeathField) => ["roleAssignments", "collectorCopies", "dogWolfStates", "prophecyDeadAtNight", "playerEffects", "powerAllocationIds", "travellerUses", "bureaucratUsesByPlayer"].includes(field);
 
 /** Journal only mutations made by a specific death-dependent operation. */
 export function linkDeathConsequence(before: GMGameState, after: GMGameState, deathIds: string[], kind: DeathConsequence["kind"]): GMGameState {
   if (!deathIds.length) return after;
   const mutations: DeathMutation[] = [];
   for (const field of DEATH_FIELDS) {
-    if (field === "usedTravellerPowerIds") {
+    if (field === "usedTravellerPowerIds" || field === "colossusUsedPlayerIds") {
       for (const key of new Set([...before[field], ...after[field]])) if (before[field].has(key) !== after[field].has(key)) {
         mutations.push({ field, key, before: before[field].has(key), after: after[field].has(key) });
       }
@@ -150,7 +163,7 @@ export function linkDeathConsequence(before: GMGameState, after: GMGameState, de
 
 function undoMutation(state: GMGameState, m: DeathMutation, consequence: DeathConsequence): { state: GMGameState; conflict: boolean } {
   const { field, key } = m;
-  if (field === "usedTravellerPowerIds" && key) {
+  if ((field === "usedTravellerPowerIds" || field === "colossusUsedPlayerIds") && key) {
     const uses = new Set(state[field]); if (m.before) uses.add(key); else uses.delete(key);
     return { state: { ...state, [field]: uses }, conflict: false };
   }

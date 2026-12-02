@@ -8,12 +8,15 @@ import type { AutomaticWinKind } from "@/lib/victory";
 import type { Json } from "@/integrations/supabase/types";
 import { createSourceEffects, isSourceEffects } from "@/lib/sourceEffects";
 import { createGameplayState, isGameplayState } from "@/lib/gameplayActions";
+import { isReturnActions, type ReturnAction } from "@/lib/returnActions";
 
 export function createGMGameState() {
   return {
     gameplay: createGameplayState(),
     sourceEffects: createSourceEffects(),
     spyResults: ({}) as Record<string, { cycleId: string; targetId: string; role: RoleId }>,
+    powerAllocationIds: ({}) as Record<string, string>,
+    returnActions: ([]) as ReturnAction[],
     roleAssignments: ({}) as Record<string, RoleId>,
     rolesAssigned: false,
     pendingChanges: false,
@@ -53,7 +56,6 @@ export function createGMGameState() {
     accuserCharges: 0,
     saviourLastTarget: (null) as string | null,
     villageElderLastTarget: (null) as string | null,
-    vampireVictimKeepsPower: true,
     spiderDayChangeUsed: false,
     motherCurseChangeUsed: false,
     packHuntTargets: ([]) as string[],
@@ -94,7 +96,7 @@ export function createGMGameState() {
 
 export type GMGameState = ReturnType<typeof createGMGameState>;
 
-const GM_CHECKPOINT_VERSION = 6;
+const GM_CHECKPOINT_VERSION = 7;
 const SET_FIELDS = [
   "permanentlyDead", "nightTargetedPlayerIds", "clothesPersistentCharredPlayerIds", "completedScriptLineKeys",
   "usedNightPowerKeys", "trackedActedTonightPlayerIds", "trackedAlertPlayerIds", "colossusUsedPlayerIds",
@@ -128,10 +130,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isStringList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every(item => typeof item === "string");
 
-/** New games only: every field is required in version 6; older formats are incompatible. */
+/** New games only: every field is required in version 7; older formats are incompatible. */
 export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
   if (!isRecord(checkpoint) || checkpoint.version !== GM_CHECKPOINT_VERSION || !isRecord(checkpoint.state)) return null;
   const wire = checkpoint.state;
+  if (!isReturnActions(wire.returnActions) || !isRecord(wire.powerAllocationIds)
+    || Object.values(wire.powerAllocationIds).some(id => typeof id !== "string" || !id.length)) return null;
   if (!isCollectorCopies(wire.collectorCopies) || !isSourceEffects(wire.sourceEffects) || !isGameplayState(wire.gameplay, wire.nightNumber)) return null;
   const defaults = createGMGameState();
   for (const [key, sample] of Object.entries(defaults)) {
@@ -163,6 +167,10 @@ export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
   const gameplay = wire.gameplay;
   const applications = wire.sourceEffects.applications;
   const appIds = new Set(applications.map(a => a.id));
+  if (wire.returnActions.some(a => a.effectIds.some(id => !appIds.has(id))
+    || a.requiredDeathIds.some(id => !gameplay.deaths.records.some(d => d.id === id))
+    || a.kind === "angel" && !gameplay.deaths.records.some(d => d.id === a.deathId && d.playerId === a.targetId)
+    || a.kind === "conversion" && a.cycleId === gameplay.cycle.id && a.saveIds.some(id => !gameplay.attacks.events.some(e => e.id === id && e.kind === "save")))) return null;
   if (applications.some(a => a.requiredDeathIds.some(id => !gameplay.deaths.records.some(d => d.id === id)))
     || gameplay.attacks.events.some(e => e.kind === "protection" && e.effectApplications?.some(id => !appIds.has(id)))) return null;
 

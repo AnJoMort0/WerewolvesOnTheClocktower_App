@@ -684,7 +684,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
   const isMimeCopying = !!characterMetadata.mimeCopiedRole;
   const isBoneCollectorCopying = !!characterMetadata.boneCollectorCopiedRole;
   const displayRole = characterMetadata.boneCollectorCopiedRole ?? characterMetadata.mimeCopiedRole ?? characterMetadata.dogActorCopiedRole ?? parsedCharacter.displayRole;
-  const copiedActionRole = characterMetadata.dogActorCopiedRole
+  const copiedActionRole = characterMetadata.powersDisabled ? null : characterMetadata.dogActorCopiedRole
     ?? (
       parsedCharacter.baseRole === "a02"
       || parsedCharacter.actorCopiedRole === "a02"

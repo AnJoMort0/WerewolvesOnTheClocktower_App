@@ -20,33 +20,7 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Fixes
 
-* [ ] UI elements
-  * [ ] When opening the rulebook, open it scrolled all the way to the top, currently, it is opening hiding the top bar
-  * [ ] In the rulebook, make it so the Begginer Mode button looks more like a button, so that people know they can press it
-  * [ ] Change the home screen to be focused on the two big elements: "Create a Room" and "Join a Room"
-    * [ ] Then all the settings can go into an arraw of buttons with icons and text : "Language", "Skins", "Rulebook"
-    * [ ] A smaller button "Create Beginner Room", maybe with the baby icon, that opens Create Room with Beginner Mode activated already
-    * [ ] And a more discreete button, but still looking like its own button "Only generate characters", but maybe phrased differently, still concise but to be clearly understood that it's basically just create a balanced randomly generated game ready selection to use for analog type games that don't want to use the app
-    * [ ] The join icon should be something more confirmy, like a checkmark or square-arrow-right-enter
-    * [ ] Only show the Rejoin as GM when a valid amount of characters were introduced in the box, make it look like a button, but very discreet, make a pop-up confirm/cancel window when clicking it explaining "This is to open the game as the Narrator, after the Narrator device had a technical issue. Are you sure?"
-  * [ ] In the GM Waiting Room
-    * [ ] The Advanced and Begginner Buttons are ugly, placed in a terrible place (between adding a new player and the list of players) and are shown like the have the same gameplay value/effect, make them more like UI elements and clearly separate their visual style to correspond to their role
-    * [ ] The Dev add 8 players could be in another position, more discreet, but still clearly stating what it is. Change it's functionnality to instead of creating a room with 8 players actually be +8 test players, so clicking it twice adds 16 players, to make it easier to test bigger rooms to
-    * [ ] Drag-Dropping already seated players around makes the changes too seamlessly, hard to see that the move was successful, an animation of the seats shifting would be good visual feedback
-    * [ ] Empty seats are almost invisible, mostly compared to the bright yellow in-between seats
-    * [ ] In-between seats sometimes replace legitimate seats. In-between seats should only appear in between occupied seats
-  * [ ] GM controls
-    * [ ] I think the Reset/Delete/Stop buttons are not properly connected to the database, so make sure they are working as intended and actually do their job:
-      * Stop: Consider the game finish, close the room, it should close the room completly and therefore not go back to the GM waiting room with the same room number, but actually the home screen
-      * Reset: Redo a room with all the same players, I think for it to properly work, it needs to change the room number to, so if possible migrate all players and the GM to a new room id
-      * Delete Old Rooms: Litterally delete all saved entries in Supabase
-    * [ ] The order of the items also makes no sense, and the buttons have no consistency of style. Here's the new order divided into categories: Stop/Reset/Delete | Display/Hide/Log | Manual Winning | Rulebook/Skins
-  * [ ] GM gameplay screen
-    * [ ] This "Partie en Cours Modifie les rôles ci-dessus et confirme pour envoyer" text and box is useless, just have the button confirm appear when changes are made, also add a little warning icon next to the player list for changed non-confirmed characters for the GM not to forget to confirm the changes before doing another action
-    * [ ] The placement of poison and immunity icons are unconsistent between characters or just between effects, or in relation to the usage power checkboxes. All effects should have the same expected position, in order of priority for what it impacts the character the most to the least, so first good/evil alignement status, curse, alsepp, burn, illusion, poison, immune, etc. Do not follow my list, analyse the game and create a good sense of priority that makes sense, making it consistent for a GM to know exactly where to look for info during a game. The power consumption checkboxes can instead be aligned to the left in the player list to separate them from the status icons.
-    * [ ] Let's remove the red glow from evil beings, there's already the red/green lines to represent them, letting us use the glow for effects instead. So change the poison effect to be radioactive green glow, keep the whole box green aswell in the script line, and also add that green box to the player list. Illusion can also change to be a red-purpleish glow, immunity could be white glow, with stained white or very light coloured variants (full white for full immunity, light pink for cupid, light yellow/beige for execution since the vote related icons are beige, light red or light gray for werewolf, etc), other glows could be used for other impactful effects.
-    * [ ] The winning pop-ups are lame and don't feel rewarding, make them interesting and fun, feel like a proper victory/loss visually too
-  * [ ] Make an overall visual (not pixel) check of all alignements, overlaps, inconsistencies, etc
+* [ ]
 
 ## Balance Changes
 
@@ -106,7 +80,7 @@ Codex maintains implementation progress during development: tick an implementati
   * Reverting a death should remove or reconcile the dependent effects caused by that specific death.
   * Verify interactions with Hunter, Rusted Knight, Cupid, Colossus, Actor, Bone Collector, Grave Robber, Fortune Teller and other death-dependent characters.
 
-* [ ] Ensure that resurrecting a permanently dead character resets all their limited-use power charges and applicable power availability.
+* [x] Ensure that resurrecting a permanently dead character resets all their limited-use power charges and applicable power availability.
   * Apply this consistently to original characters and applicable copied powers.
   * Reverting red-X or an erroneous death must not grant a fresh set of charges.
   * Verify characters with disabled powers, consumed charges and once-per-game abilities.
@@ -233,13 +207,13 @@ Codex maintains implementation progress during development: tick an implementati
   * Distinguish temporary effects, persistent effects, relationships and permanent objective changes.
   * Verify Actor, Mime, Dog-Wolf and Bone Collector interactions.
 
-* [ ] Verify that resurrecting an Actor's idol correctly removes the Actor's copied power where required.
+* [x] Verify that resurrecting an Actor's idol correctly removes the Actor's copied power where required.
   * Previously created persistent relationships or legitimate permanent effects should remain where appropriate.
   * Reverting the idol's erroneous death should restore the state that existed before that death.
 
-* [ ] Verify Bone Collector interactions when the copied character is resurrected, the copied power expires, or the copied character's original ability had already been consumed.
+* [x] Verify Bone Collector interactions when the copied character is resurrected, the copied power expires, or the copied character's original ability had already been consumed.
 
-* [ ] Verify Vampire Werewolf conversion involving characters with copied powers.
+* [x] Verify Vampire Werewolf conversion involving characters with copied powers.
   * Respect the chosen option concerning whether the victim retains their power.
   * Preserve the converted objective and Werewolf status through resurrection.
   * Ensure that retained copied powers remain usable according to their rules.
@@ -589,6 +563,8 @@ Codex maintains implementation progress during development: tick an implementati
 
 ### Architecture and Implementation
 
+Progress, 2 December 2026 — Phase 3B: checkpoint v7 replenishes original and independent limited uses only on legitimate revival, restores burned powers and retains the selected Lover's relationships, turned status and current objective. Angel approval queues one durable return at next night; Archangel remains immediate. Per-conversion Vampire retention replaces the global victim checkbox, survives return and uses the same current-cycle correction contract as its save/effect/use. Source return removes Actor/Collector access while preserving legitimate permanent effects and Collector activation. Collector-Dog inherits its owner with fresh charges; copied Brothers join their existing family. The limited-use renewal, Actor-idol return, Collector lifecycle and Vampire-copy entries are ticked with automated evidence in the [Phase 3B handoff](gameplay-implementation-plan.md#2-december-2026--phase-3b-uses-return-to-life-and-conversion). General objective/support identity, copied-Cupid, information and full contextual-control clauses remain partial; no human playtest is completed. Stop before Phase 4.
+
 Progress, 2 December 2026 ? Phase 3A: checkpoint v6 records originating effect applications, expiry, transfers and correction dependencies. Poison is binary over independent sources; Vintner renews rather than toggles and expires both poison and immunity at next night start. Gypsy retains every transferred source's lifetime. Saviour and Collector-Saviour expiry preserves overlapping protection. Permanent burn survives source loss; erroneous acquisition/event correction withdraws only dependent effects, clothing, activity, catches and logs. Repeated Collectors now have player-keyed copies/uses/script/phone projection; Spy, Boy and Advocate histories are source-specific. Poisoned Evil Cupid still acts and replacement reads actual death history. The poison-source and Gypsy implementation entries are ticked with evidence in the [Phase 3A handoff](gameplay-implementation-plan.md#2-december-2026--phase-3a-source-effects-and-expiry).
 
 General charge replenishment, queued Angel revival, Vampire retention, objectives/Cupid support, durable information for other powers and complete contextual controls remain unchecked for Phases 3B?6. Migrated poison/illusion/source-effect toggle and role-inferred expiry writers, poison/visit/burn clothing observers and shared Spy-history writers were removed; their maps are projections. Unmigrated relationship, information and manual usage controls retain their existing authority. No gameplay requirement was rewritten or reopened; concurrent owner UI-planning edits and all physical-playtest checkboxes are preserved. **Stop before Phase 3B.**
@@ -614,6 +590,387 @@ Progress, 1 December 2026: [Phase 0 baseline and 69-role scenario inventory](gam
   * Do not introduce speculative abstractions or infrastructure for interactions that are not required.
   * Preserve all original artwork.
   * Continue following the established development and verification requirements in AGENTS.md.
+
+## Visual and User Experience Overhaul
+
+* [ ] Complete a comprehensive visual and usability overhaul of the application after the gameplay improvements and corrections have been implemented.
+  * Preserve the application's existing dark fantasy aesthetic, identity, original artwork and character skins.
+  * Establish a consistent visual language throughout the application without unnecessarily redesigning elements that already work well.
+  * Prioritise the different purposes of each interface:
+    * **GM:** Readability, efficiency, information density and precise gameplay control.
+    * **Players:** Clarity, immersion and personal gameplay information.
+    * **Shared Display:** Atmosphere, collective gameplay experience and presentation of public information.
+    * **Rulebook:** Comfortable reading, navigation and discovery.
+  * Perform the visual audit using actual browser rendering and interaction, rather than relying exclusively on source code inspection.
+  * Identify additional visual and usability issues beyond those explicitly listed below.
+  * Separate functional changes from purely visual improvements where appropriate.
+
+### Room Lifecycle Corrections
+
+* [ ] Verify and correct the functionality of the Stop, Reset and Delete Old Rooms controls, including their interaction with the database, connected devices, saved gameplay state and offline LAN storage.
+  * **Stop:**
+    * Consider the current game finished and close the room completely.
+    * Return the GM to the home screen rather than returning to the waiting room under the same room number.
+    * Connected player devices should display a message explaining that the Narrator has closed the room, with an option to return home.
+    * Ensure that reconnecting devices cannot unintentionally resume the closed game.
+  * **Reset:**
+    * Start a fresh room with a new room identity.
+    * Retain player names, device connections, seating positions and room configuration.
+    * Discard previous character assignments, gameplay progress, effects, action history, logs and other game-specific state.
+    * Where possible, automatically migrate the GM and connected players to the new room without requiring everyone to manually rejoin.
+    * Account for temporarily disconnected or sleeping devices when migrating the room.
+    * Ensure that no previous gameplay state is accidentally inherited by the new room.
+  * **Delete Old Rooms:**
+    * Delete all rooms older than 24 hours and their associated saved data.
+    * Perform the appropriate cleanup in both hosted Supabase and offline LAN modes.
+    * Ensure that associated records and saved state are properly removed rather than leaving orphaned data.
+    * Provide an appropriate confirmation before performing the operation.
+    * Verify how the age of a room is determined and clarify the handling of an active room older than 24 hours before implementing the deletion behaviour.
+  * Verify these operations through actual room creation, gameplay, reset, closure, reconnection and storage inspection.
+  * Treat these as functional lifecycle changes rather than merely restyling the existing buttons.
+
+### Shared Visual Language
+
+* [ ] Establish a consistent visual hierarchy and presentation system throughout the application.
+  * Review the appearance, placement and behaviour of primary, secondary, destructive and discreet actions.
+  * Ensure that interactive elements are recognisable as interactive elements.
+  * Review icon sizes, meanings, colours, spacing, typography, alignment, grouping and feedback.
+  * Establish consistent presentation for confirmation dialogs, cancellation, pending changes, successful actions and errors.
+  * Avoid unnecessarily reducing information density in the GM interface for aesthetic reasons.
+  * Reuse existing components and styling mechanisms where appropriate.
+  * Avoid introducing unnecessary visual dependencies or replacing the application's identity with a generic dashboard aesthetic.
+
+### Home Screen
+
+* [ ] Reorganise the home screen around its two primary actions:
+  * **Create a Room**
+  * **Join a Room**
+  * These should be the two dominant visual elements on the page.
+  * Use an appropriate confirmation or entry icon for joining a room, such as a checkmark or an arrow entering a square.
+* [ ] Group the secondary application options into a row or appropriately responsive arrangement of recognisable buttons containing icons and text:
+  * Language
+  * Skins
+  * Rulebook
+* [ ] Add a smaller **Create Beginner Room** button.
+  * Consider using the existing baby icon.
+  * Open the normal room creation flow with Beginner Mode already enabled.
+  * Do not create a separate room creation implementation.
+* [ ] Present **Generate Character Setup** as a separate, more discreet but clearly identifiable button.
+  * Retain its existing purpose of generating a balanced random character selection for games played without the application's gameplay assistance.
+  * Keep the button label concise.
+* [ ] Improve the presentation and behaviour of **Rejoin as GM**.
+  * Only display the option once a room code of the expected valid format has been entered.
+  * Present it as a discreet secondary button, clearly subordinate to joining normally.
+  * When selected, display a confirmation dialog explaining its intended purpose, with wording along the lines of:
+    * “This option is intended to reopen the game as the Narrator after the Narrator's device has experienced a technical issue. Are you sure?”
+  * Provide clear confirmation and cancellation options.
+  * Preserve the existing GM recovery mechanism.
+
+### Rulebook Interface
+
+* [ ] Ensure that opening the rulebook initially positions it at the very top of the page.
+  * The top navigation bar must be visible rather than being hidden by an incorrect initial scroll position.
+  * Preserve intentional navigation to specific characters or sections when applicable.
+* [ ] Improve the appearance of the Beginner Mode control within the rulebook.
+  * Make it clearly recognisable as an interactive button or toggle.
+  * Preserve its existing functionality.
+* [ ] Review the overall rulebook interface for visual consistency, readability, navigation, spacing and responsive behaviour.
+  * Preserve the existing player-facing rulebook philosophy.
+  * Do not use the visual overhaul as an opportunity to expand character descriptions or reveal deliberately undisclosed gameplay interactions.
+
+### GM Waiting Room
+
+* [ ] Improve the presentation and placement of the Beginner Mode and Advanced Mode controls.
+  * Rename Advanced Mode to **Advanced Characters**, including appropriate translations.
+  * Advanced Characters unlocks the advanced character group; it is not a disclosure for additional configuration options.
+  * Beginner Mode and Advanced Characters are mutually exclusive.
+  * Present them as game configuration controls, with visual styles and descriptions appropriate to their respective purposes.
+  * Relocate them away from the area between adding a player and the player list.
+  * Ensure that their selected and unselected states are clear.
+* [ ] Improve the visual distinction between occupied seats, empty seats and temporary insertion points.
+  * Empty seats should be clearly visible and recognisable as legitimate seats.
+  * Temporary insertion points should only appear between adjacent occupied seats.
+  * Insertion points must never replace or obscure legitimate empty seats.
+  * Only display the temporary insertion points while a player is being moved.
+  * Keep the seating arrangement visually clean during normal use.
+* [ ] Add clear visual feedback when rearranging seated players.
+  * Introduce a short, smooth animation showing seats and players shifting into their new positions.
+  * Make it apparent that the requested movement has successfully occurred.
+  * Preserve responsive and precise drag-and-drop behaviour on desktop and touchscreen devices.
+  * Avoid animations that delay further interactions or make seating changes feel sluggish.
+
+### Development Mode
+
+* [ ] Introduce a discreet development mode for development and gameplay testing utilities.
+  * Provide an activation mechanism that works on both keyboard-equipped and touchscreen-only devices.
+  * Consider a hidden interaction involving repeated presses on an existing application icon, such as the Villager icon.
+  * A keyboard shortcut may additionally be supported, but must not be the only activation mechanism.
+  * Choose an activation method that is unlikely to be triggered accidentally during ordinary gameplay.
+  * Make development mode easy to deactivate.
+  * Establish a simple reusable location or mechanism for additional development utilities that may be introduced in the future.
+  * Do not introduce unnecessary authentication or a separate development administration system.
+* [ ] Move the existing test-player generation control behind development mode.
+  * Rename or present it as **+8 Test Players**.
+  * Each activation should add eight additional test players rather than replacing the existing roster or limiting the room to eight players.
+  * Repeated activation should allow convenient testing of larger rooms.
+  * Reuse the existing test-player generation and seating behaviour where appropriate.
+  * Keep the control visually discreet while clearly indicating its purpose.
+
+### GM Controls
+
+* [ ] Reorganise and restyle the GM control buttons into consistent, logically grouped categories.
+  * Use the following category order:
+    * Stop / Reset / Delete Old Rooms
+    * Display / Hide / Log
+    * Manual Victory
+    * Rulebook / Skins
+  * Visually distinguish the categories without unnecessarily increasing the space occupied by the controls.
+  * Use consistent button styles, icon sizes, labels and interaction feedback.
+  * Clearly distinguish destructive room-management operations from ordinary gameplay and presentation controls.
+  * Preserve existing functionality unless a functional correction has been explicitly requested.
+
+### GM Gameplay Screen
+
+* [ ] Improve the presentation of pending character assignment changes.
+  * Remove the unnecessary persistent explanatory box and text currently displayed during gameplay, such as “Partie en Cours — Modifie les rôles ci-dessus et confirme pour envoyer”.
+  * Only display the character assignment confirmation button when unconfirmed changes exist.
+  * Add a small, clearly recognisable warning indicator near the player list when character assignment changes remain unconfirmed.
+  * Ensure that the GM can easily recognise that changes have not yet been sent before performing another gameplay action.
+  * Preserve the existing confirmation and assignment mechanisms.
+  * Do not introduce additional gameplay restrictions unless required by the existing rules.
+
+* [ ] Establish a consistent presentation order for player status icons.
+  * Analyse the complete implemented gameplay effect system and determine a meaningful order based on the importance of each condition to the GM during gameplay.
+  * Consider alignment and objectives, inability to act, curses, sleep, burned powers, illusions, poison, immunities, relationships and other relevant mechanical conditions.
+  * Do not simply adopt an arbitrary order based on the sequence in which effects were implemented.
+  * Use consistent positioning and ordering across applicable player representations.
+  * Ensure that the GM knows where to look for a particular type of information without having to search through differently arranged icons for each character.
+  * Establish a shared presentation mechanism rather than maintaining independent effect orders throughout the application.
+  * Keep visual presentation priority separate from actual gameplay resolution priority.
+
+* [ ] Separate power consumption controls from player status indicators.
+  * Consider aligning power usage checkboxes to the left of the player list.
+  * Reserve a consistent separate area for status and effect icons.
+  * Preserve the authoritative usage state and contextual gameplay operations established during the gameplay overhaul.
+  * Ensure that characters with different numbers of limited powers do not create unnecessarily inconsistent layouts.
+
+### Gameplay Effect Presentation
+
+* [ ] Establish a consistent visual language for impactful gameplay effects within the GM interface.
+  * Retain the existing alignment and objective overlines as the primary visual indicators of alignment.
+  * Remove the existing red glow from Evil Beings.
+  * Reserve character glows for meaningful active gameplay effects rather than duplicating alignment information.
+  * Use the following general colour associations:
+    * **Poison:** Radioactive green.
+    * **Illusion:** Red-purple or magenta.
+    * **Inability to act:** Amber or orange, shared by Burned Powers, Cursed and Asleep conditions.
+    * **Full immunity:** White.
+    * **Cupid protection:** Light pink.
+    * **Execution immunity:** Light yellow or beige, consistent with existing vote-related visual elements.
+    * **Werewolf immunity:** Muted light red or light grey.
+  * Analyse other impactful gameplay effects and introduce additional glow categories only where they provide meaningful information to the GM.
+  * Preserve individual effect icons so that conditions sharing a glow colour remain distinguishable.
+  * Ensure that colours remain visually distinct within the existing application aesthetic.
+
+* [ ] Support the simultaneous presentation of multiple gameplay effect glows.
+  * Where several different glow categories apply to the same character, divide the perimeter of the character representation into appropriately sized coloured glow segments.
+  * For example, a poisoned and immune character could have half green and half white glow; a poisoned, immune and illusion-affected character could have three corresponding segments.
+  * Avoid simply layering multiple glows into an indistinguishable blended colour.
+  * Effects belonging to the same visual category should not unnecessarily create duplicate segments.
+  * Maintain a consistent ordering of glow categories.
+  * Where several immunities apply, display the immunity glow corresponding to the applicable protection that would take priority under the established gameplay immunity rules.
+  * Continue displaying the individual immunity icons so that the GM can identify all available protections.
+  * Use the existing authoritative immunity priority rather than establishing an independent mechanical priority in the presentation layer.
+  * Account for situational immunity applicability where the relevant attack type is not yet known.
+  * Ensure that the glow remains recognisable and does not interfere with neighbouring characters, status icons, overlines or interaction controls.
+
+* [ ] Improve poisoned character presentation within the night script.
+  * Use a clearly visible green background tint for poisoned script lines.
+  * Poison is particularly important for the GM to recognise while reading and performing the night script.
+  * Do not apply this full green background tint to the player list or seating circle.
+  * The poison glow and status icon should provide the relevant information in those representations.
+  * Script lines should not inherit the character perimeter glow system.
+
+* [ ] Ensure that effect presentation respects character activity and death state.
+  * Characters marked for pending death with a red-X remain eligible for the appropriate effect glows while they can still act.
+  * Permanently dead characters should generally lose their effect glows because those effects no longer affect their ordinary gameplay actions.
+  * Retain applicable glows for permanently dead characters who remain mechanically capable of acting, including relevant Hunter, Soldier, Prophet, Ankou and copied-power scenarios.
+  * Determine this from actual gameplay eligibility and timing rather than a fixed list of character names.
+  * Do not remove underlying gameplay effects merely because their visual glow is no longer displayed.
+  * Restore appropriate visual indicators when a character legitimately returns to life.
+  * Restrict the gameplay effect glow system to the GM interface.
+  * Do not introduce additional effect disclosures to player devices or the Shared Display.
+
+### Dynamic Phase Atmosphere
+
+* [ ] Introduce phase-dependent atmospheric presentation for the player interfaces and Shared Display.
+  * Preserve the application's existing dark fantasy aesthetic throughout the game.
+  * Avoid switching to a conventional bright white light theme during the day.
+  * Establish visually distinct atmospheres for the main gameplay phases:
+    * **Night:** Dark, cool, mysterious and close to the existing application theme.
+    * **Day:** Warmer, somewhat brighter and calmer while retaining the dark aesthetic.
+    * **Tribunal:** Ominous, tense and reminiscent of twilight or the end of the day.
+  * Use appropriate combinations of colours, backgrounds, gradients, accents and existing interface elements.
+  * Preserve the structure, readability and functionality of the underlying interfaces.
+  * The atmospheric presentation must not make player actions harder to understand or perform.
+
+* [ ] Keep the GM interface primarily stable and practical throughout the different phases.
+  * Allow the existing phase indicator and timer to reflect the full atmospheric variations.
+  * Avoid changing the entire GM gameplay interface according to the current atmosphere.
+  * Preserve consistent gameplay effect colours and status presentation regardless of the current phase.
+
+* [ ] Introduce smooth atmospheric transitions where technically appropriate.
+  * Prefer short, natural colour fades rather than abrupt changes where they improve the experience.
+  * Avoid distracting, sluggish or visibly awkward transitions.
+  * Ensure that transitions do not interfere with gameplay controls, timer accuracy or phase changes.
+  * Prefer a clean instantaneous transition over a poorly implemented animation.
+
+* [ ] Establish a simple, extensible atmospheric presentation mechanism.
+  * Allow future public gameplay events to modify the atmosphere without requiring a redesign of the phase theme system.
+  * Keep atmosphere separate from authoritative gameplay mechanics.
+  * Do not introduce unnecessary weather simulation or a complex visual effects engine.
+  * Atmospheric changes must only depend on information that has already become public to the relevant audience.
+  * Never allow the atmosphere to reveal hidden deaths, character actions or other secret information before the Narrator has announced them.
+  * Ensure that reconnecting devices recover the correct current atmosphere.
+  * Preserve the possibility of incorporating dedicated artist-created background artwork in the future, particularly for the Shared Display.
+  * Dedicated phase artwork is not currently required.
+
+### Shared Display Overhaul
+
+* [ ] Transform the Shared Display into an atmospheric public presentation of the ongoing game rather than simply displaying the player circle and timer.
+  * Retain the seating circle and other existing useful public gameplay information.
+  * Establish a coherent visual identity appropriate for a medieval or dark fantasy village.
+  * Consider the presentation of a village square, town noticeboard, village chronicle or clocktower.
+  * Give Codex creative freedom to explore suitable layouts and visual treatments using the existing application aesthetic.
+  * Ensure that the display remains readable from a distance, including when displayed on a television.
+  * Adapt the layout appropriately to different screen sizes and orientations.
+  * Avoid overcrowding the display with information that is not useful to the players.
+
+* [ ] Improve the visual presentation of the Shared Display timer.
+  * Make the timer a prominent and atmospheric element of the display.
+  * Explore a village clock or clocktower-inspired presentation rather than treating the timer exclusively as a numerical countdown.
+  * Consider gradients, progress indicators and changing accents as the remaining time decreases.
+  * Make the timer more visually impactful during the Tribunal to reinforce the tension and urgency of the phase.
+  * Consider increasing its visual prominence or size during the Tribunal.
+  * Ensure that the remaining time remains immediately understandable.
+  * Preserve the existing authoritative timer behaviour, synchronisation, pause and recovery mechanisms.
+  * Visual effects must not introduce timer drift or additional unnecessary network traffic.
+
+* [ ] Introduce a public village news board or chronicle alongside the player circle.
+  * Consider a newspaper, parchment, town noticeboard or similar thematic presentation.
+  * Display a curated summary of relevant recent public gameplay events, such as:
+    * Deaths announced following the previous night.
+    * Deaths publicly announced during the day.
+    * Recent public executions.
+    * Travellers joining or leaving the village.
+    * Other meaningful public events where appropriate.
+  * Organise information clearly by relevance, recency or gameplay phase.
+  * Avoid displaying an unfiltered chronological dump of the entire game log.
+  * Ensure that older information does not accumulate indefinitely and overwhelm the presentation.
+  * Determine an appropriate presentation and retention policy during the visual audit.
+  * Use authoritative public gameplay events rather than inferring secret information from private GM state.
+  * Only display information once it has legitimately become public.
+  * Ensure that corrected or reverted events are reflected appropriately without exposing private correction details.
+  * Preserve the existing separate GM-controlled shared game log functionality.
+
+* [ ] Give the Shared Display more pronounced atmospheric variations than the player devices.
+  * Explore tasteful ambient visual elements appropriate to each phase, such as:
+    * Twinkling stars or moonlit elements during the night.
+    * A rising sun, warmer light or brighter accents during the day.
+    * A setting sun, darkening sky or increasingly ominous atmosphere during the Tribunal.
+  * Consider using existing Lucide icons, SVG elements, CSS and other lightweight visual mechanisms.
+  * Introduce additional visual assets or dependencies only where genuinely justified.
+  * Allow the display to feel like a living representation of the village rather than a static gameplay dashboard.
+  * Keep ambient animations subordinate to the actual gameplay information.
+  * Avoid distracting movement, excessive effects or unnecessary performance costs.
+  * Preserve full functionality in offline LAN mode without relying on external visual resources.
+
+### Atmospheric Modifiers
+
+* [ ] After the base phase atmosphere and Shared Display overhaul have been implemented and verified, introduce additional atmospheric modifiers based on public gameplay events.
+  * Explore brighter, warmer and more peaceful mornings when no deaths have been announced.
+  * Explore darker, more sombre or ominous mornings following announced deaths.
+  * Consider stronger atmospheric variations following particularly deadly nights.
+  * During the Tribunal, progressively amplify the tense or ominous atmosphere as more players are publicly executed by the village during that Tribunal.
+  * Reset or transition the relevant modifiers appropriately when entering the next gameplay phase or cycle.
+  * Give the Shared Display more pronounced atmospheric responses while keeping player-device variations comparatively restrained.
+  * Allow the GM phase indicator and timer to reflect these variations without changing the rest of the GM interface.
+  * Determine appropriate visual intensity and thresholds through actual visual testing.
+  * Use only publicly available, authoritative gameplay events.
+  * Ensure that corrected public events and reconnecting devices are handled consistently.
+  * Keep the system extensible for future ideas, including weather, bloodied surroundings or dedicated artist-created atmospheric artwork.
+  * Do not require additional artwork or implement every possible atmospheric variation during this initial overhaul.
+
+### Victory and Game Conclusion Presentation
+
+* [ ] Review and improve the functional presentation of game conclusions independently of the final victory artwork.
+  * Ensure that all supported victory conditions are presented correctly.
+  * Individual player devices should clearly indicate whether that particular player won or lost.
+  * Player devices should display the winning objective and the player's personal result, without introducing an additional list revealing every winning player's name and character.
+  * The GM and Shared Display should present the winning objective rather than an individual win or loss message.
+  * Account for supported objectives, manual victory decisions, Tie and other legitimate conclusion scenarios.
+  * Ensure that victory presentations remain open until manually dismissed.
+  * Do not introduce an automatic dismissal timeout.
+  * Preserve the ability to review and conclude the game appropriately.
+  * Functional corrections may be implemented before the dedicated victory artwork becomes available.
+
+* [ ] Redesign the victory pop-ups and Shared Display conclusion presentation once the dedicated victory banner artwork has been added to the repository.
+  * The artist will create a dedicated banner for each supported victory condition.
+  * Do not implement the final visual redesign before the corresponding artwork is available.
+  * Do not generate substitute artwork or establish a final visual design based on temporary placeholder illustrations.
+  * Analyse each banner and use its colours, composition, atmosphere and visual identity to inform the corresponding victory presentation.
+  * Give each victory condition a distinct and rewarding visual conclusion.
+  * Make winning and losing feel like meaningful conclusions to the game rather than ordinary system notifications.
+  * Give Codex creative freedom to introduce appropriate transitions, glowing accents, subtle animations or other visual treatments based on the artwork.
+  * Preserve the original banner artwork without unnecessarily modifying or replacing it.
+  * Keep the GM and player presentations appropriately sized and functional.
+  * Give the Shared Display a more theatrical, potentially full-screen victory presentation.
+  * Preserve correct personal victory and defeat messaging on player devices.
+  * If the artwork is not yet available, leave the visual redesign pending and continue with unrelated visual improvements.
+
+### Overall Visual and Usability Verification
+
+* [ ] Perform an overall visual review of the complete application after the individual improvements have been implemented.
+  * Review the home screen, room creation, waiting room, GM gameplay interface, player interfaces, Shared Display, rulebook and game conclusion screens.
+  * Identify awkward alignments, overlaps, inconsistent spacing, visual hierarchy problems, unclear interactions and other noticeable presentation issues.
+  * Review the application at representative desktop, tablet and phone sizes, including relevant landscape layouts.
+  * Verify actual touchscreen interactions, particularly seating rearrangement, contextual menus and important gameplay controls.
+  * Check that English, European Portuguese and French text remains appropriately presented without unnecessary clipping or overflow.
+  * Review loading, waiting, pending, submitted, confirmed, resolved and error states where applicable.
+  * Verify that important information remains readable and recognisable during actual gameplay.
+  * Focus on meaningful visual and usability improvements rather than exhaustive pixel-perfect adjustments.
+  * Preserve the existing character skin system and artwork.
+  * Character skins only change character artwork; exhaustive visual verification of every individual skin pack is not required.
+  * Incorporate straightforward accessibility improvements where they arise naturally from the implementation.
+  * A dedicated accessibility compliance audit or exhaustive accessibility testing is not part of the scope.
+  * Verify that visual improvements do not introduce gameplay regressions, unintended information disclosures or unnecessary performance and network costs.
+
+### Implementation and Delivery Guidelines
+
+* [ ] Perform a visual and usability audit and establish an implementation plan before beginning the overhaul.
+  * Use the completed gameplay implementation as the baseline.
+  * Reuse suitable existing visual components and presentation mechanisms.
+  * Identify shared visual foundations before independently redesigning multiple screens.
+  * Implement coherent, independently verifiable improvements rather than attempting to redesign the entire application simultaneously.
+  * Separate functional room-lifecycle changes from presentation-only work.
+  * Implement the base phase atmosphere before additional atmospheric modifiers.
+  * Defer artwork-dependent victory presentation until the corresponding artwork is available.
+  * Allow unrelated improvements to proceed while artwork-dependent tasks remain pending.
+
+* [ ] Support incremental delivery of the visual improvements.
+  * Unlike the gameplay overhaul, the visual overhaul may be implemented and delivered progressively over several weeks while ordinary games continue to be played.
+  * Keep each completed implementation slice functional and independently tested.
+  * Do not require the entire visual overhaul to be completed before usable improvements can be delivered.
+  * Avoid leaving partially implemented shared presentation mechanisms that introduce inconsistent behaviour.
+  * Functional changes affecting room identity, persistence or active gameplay state require appropriate verification and safe deployment boundaries.
+  * Do not assume that a visual change is harmless merely because it does not intentionally alter gameplay mechanics.
+  * Preserve the existing hosted and fully offline LAN functionality.
+
+* [ ] Update relevant internal documentation once the visual conventions and implementation mechanisms have been established and verified.
+  * Document enduring visual conventions, including alignment indicators, gameplay effect presentation, status icon ordering, atmospheric presentation and public information boundaries.
+  * Update AGENTS.md with relevant permanent development guidance where appropriate.
+  * Keep detailed implementation-specific information in suitable internal documentation rather than unnecessarily expanding AGENTS.md.
+  * Preserve creative flexibility for future artwork, atmospheric improvements and additional gameplay features.
   
 ## Future Plans
 

@@ -4,6 +4,8 @@ import { applyAttack, syncAttackProtection } from "@/lib/attackState";
 import { useGMGameState } from "@/hooks/useGMGameState";
 import { finishParanoidAction, planParanoidAction } from "@/lib/gameplayActions";
 import { finalizeDeaths, returnFromDeath } from "@/lib/deathLifecycle";
+import { queueAngelReturn, resolveAngelReturns } from "@/lib/returnActions";
+import { decodeGMCheckpoint, encodeGMCheckpoint } from "@/lib/gmGameState";
 
 it("keeps a planned resurrection, charge and notification out of the live state until committed", () => {
   const { result } = renderHook(useGMGameState);
@@ -52,7 +54,7 @@ it("keeps the cycle across day/Tribunal and advances it atomically at next night
   expect(revived.acquisitionId).toBe(power.acquisitionId);
   expect(revived.lifeId).not.toBe(power.lifeId);
   expect(getState().gameplay.actions[0].power).toEqual(power);
-  expect(getState().paranoidCharges).toBe(1); // Metadata does not implement Phase 3 charge resets.
+  expect(getState().paranoidCharges).toBe(1); // Raw metadata setters do not constitute a legitimate resurrection.
   act(() => setters.nightNumber(2));
   expect(getState().gameplay.cycle.id).not.toBe(cycle);
   expect(getState().gameplay.actions).toEqual([]);
@@ -70,4 +72,23 @@ it("freezes settled attack contributions so a legitimate revival cannot reapply 
     replaceState(syncAttackProtection(getState()));
   });
   expect(getState().playerStatuses.victim).toBe("alive");
+});
+
+it("commits the queued boundary return with one allocation and compacts its completed receipt safely", () => {
+  const { result } = renderHook(useGMGameState);
+  const { getState, replaceState, setters, planChanges } = result.current;
+  act(() => {
+    setters.roleAssignments({ angel: "v18", target: "v13" }); setters.judgeCharges(2);
+    let state = applyAttack(getState(), { attackKind: "manual", source: { kind: "manual", playerId: null, powerId: "manual", mechanicalRole: "manual", label: "manual" },
+      targetId: "target", selectedTargetId: "target", blocked: false, intrinsicProtection: false, bypassProtection: false, observations: [] }).state;
+    state = finalizeDeaths(state, ["target"]);
+    replaceState(queueAngelReturn({ ...state, gameCyclePhase: "day" }, { actorId: "angel", targetId: "target", selectedTargetId: "target", stained: true }));
+  });
+  const transaction = planChanges(() => {
+    replaceState(resolveAngelReturns(getState(), 2)); setters.nightNumber(2); setters.gameCyclePhase("night");
+  });
+  expect(getState().permanentlyDead.has("target")).toBe(true); expect(getState().judgeCharges).toBe(2);
+  expect(transaction.state.judgeCharges).toBe(0); expect(decodeGMCheckpoint(encodeGMCheckpoint(transaction.state))).not.toBeNull();
+  act(() => { replaceState(transaction.state); setters.nightNumber(3); });
+  expect(getState().returnActions).toEqual([]); expect(decodeGMCheckpoint(encodeGMCheckpoint(getState()))).not.toBeNull();
 });

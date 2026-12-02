@@ -13,7 +13,7 @@ export type AttackSource = {
   label: string;
 };
 export type AttackObservation = { playerId: string; effect: StatusEffect | "targeted"; requiresSuccess?: boolean };
-export type AttackCost = { path: string[]; before: number | boolean; after: number | boolean };
+export type AttackCost = { path: string[]; before: number | boolean; after: number | boolean; allocationId?: string | null };
 type EventBase = { id: string; reverted: boolean };
 export type Attack = EventBase & {
   kind: "attack";
@@ -150,7 +150,7 @@ export function isAttackLedger(v: unknown): v is AttackLedger {
       continue;
     }
     if (!source(e.source) || !strings(e.logIds) || !Array.isArray(e.costs) || !e.costs.every(c => object(c)
-      && costPath(c.path)
+      && costPath(c.path) && (c.allocationId === undefined || c.allocationId === null || id(c.allocationId))
       && [c.before, c.after].every(n => typeof n === "boolean" || typeof n === "number" && Number.isSafeInteger(n) && n >= 0))) return false;
     if (e.kind === "save") {
       if (!strings(e.attackIds) || !e.attackIds.every(a => attacks.has(a))) return false;

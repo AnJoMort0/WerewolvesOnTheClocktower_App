@@ -21,6 +21,7 @@ function isObjectiveEffect(effect: unknown): effect is ObjectiveEffectId {
 }
 
 export type PlayerCharacterMetadata = {
+  powersDisabled?: boolean;
   advancedEnabled?: boolean;
   ownerRole: RoleId | null;
   ownerPlayerId: string | null;
@@ -50,6 +51,7 @@ export function parsePlayerCharacterMetadata(character: string | null | undefine
   if (!character?.includes(METADATA_SEPARATOR)) return metadata;
   const rawMetadata = character.slice(character.indexOf(METADATA_SEPARATOR) + 1);
   const params = new URLSearchParams(rawMetadata);
+  if (params.has("powersDisabled")) metadata.powersDisabled = params.get("powersDisabled") === "1";
   if (params.has("advanced")) metadata.advancedEnabled = params.get("advanced") === "1";
   const ownerRole = params.get(OWNER_ROLE_KEY);
   if (isRoleId(ownerRole)) metadata.ownerRole = ownerRole;
@@ -77,6 +79,7 @@ export function encodePlayerCharacterMetadata(
   metadata: Partial<PlayerCharacterMetadata>,
 ): string {
   const params = new URLSearchParams();
+  if (metadata.powersDisabled) params.set("powersDisabled", "1");
   if (metadata.advancedEnabled) params.set("advanced", "1");
   if (metadata.ownerRole) params.set(OWNER_ROLE_KEY, metadata.ownerRole);
   if (metadata.ownerPlayerId) params.set(OWNER_PLAYER_KEY, metadata.ownerPlayerId);

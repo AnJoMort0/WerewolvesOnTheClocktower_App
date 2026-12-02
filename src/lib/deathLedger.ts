@@ -18,7 +18,8 @@ export type TetanusTrigger = {
 // Only the death-dependent state below is journalled. This is not a room rollback.
 export const DEATH_FIELDS = ["roleAssignments", "actorCopiedRole", "actorCopyNoticeNight", "actorPowerState",
   "collectorCopies",
-  "dogWolfStates", "usedTravellerPowerIds", "prophecyDeadAtNight", "playerEffects",
+  "dogWolfStates", "usedTravellerPowerIds", "colossusUsedPlayerIds", "prophecyDeadAtNight", "playerEffects",
+  "judgeCharges", "accuserCharges", "actorIdolUses", "powerAllocationIds", "travellerUses", "bureaucratUsesByPlayer",
   "shamanCharges", "paranoidCharges", "angelCharges", "bigBadWolfCharges", "cupidCharges", "werewolfSeerUsed",
   "vampireWolfUsed", "foxDisabled", "monkeyDisabled", "spiderDayChangeUsed", "motherCurseChangeUsed"] as const;
 export type DeathField = typeof DEATH_FIELDS[number];
@@ -49,17 +50,19 @@ const dogState = (v: unknown): boolean => v === null || object(v) && optionalId(
 
 export function isDeathMutation(m: unknown): m is DeathMutation {
   if (!object(m) || !DEATH_FIELDS.some(f => f === m.field) || !json(m.before) || !json(m.after)) return false;
-  const keyed = ["roleAssignments", "collectorCopies", "dogWolfStates", "prophecyDeadAtNight", "playerEffects", "usedTravellerPowerIds"].includes(String(m.field));
+  const keyed = ["roleAssignments", "collectorCopies", "dogWolfStates", "prophecyDeadAtNight", "playerEffects", "usedTravellerPowerIds", "colossusUsedPlayerIds", "powerAllocationIds", "travellerUses", "bureaucratUsesByPlayer"].includes(String(m.field));
   if (keyed ? !id(m.key) || ["__proto__", "constructor", "prototype"].includes(m.key) : m.key !== null) return false;
   const valid = (v: unknown) => {
     switch (m.field) {
       case "roleAssignments": case "actorCopiedRole": return optionalRole(v);
       case "actorCopyNoticeNight": case "prophecyDeadAtNight": return v === null || count(v);
+      case "powerAllocationIds": return optionalId(v);
+      case "travellerUses": case "bureaucratUsesByPlayer": return v === null || count(v);
       case "collectorCopies": return v === null || isCollectorCopies({ entry: v });
       case "actorPowerState": return powerState(v);
       case "dogWolfStates": return dogState(v);
       case "playerEffects": return Array.isArray(v) && v.every(e => typeof e === "string" && normalizeStatusEffect(e) === e);
-      case "usedTravellerPowerIds": case "werewolfSeerUsed": case "vampireWolfUsed": case "foxDisabled": case "monkeyDisabled": case "spiderDayChangeUsed": case "motherCurseChangeUsed": return typeof v === "boolean";
+      case "usedTravellerPowerIds": case "colossusUsedPlayerIds": case "werewolfSeerUsed": case "vampireWolfUsed": case "foxDisabled": case "monkeyDisabled": case "spiderDayChangeUsed": case "motherCurseChangeUsed": return typeof v === "boolean";
       default: return count(v);
     }
   };

@@ -399,6 +399,8 @@ export interface UIStrings {
   gmPlayerActionTitle: string;
   gmV10AssassinationRequest: string;
   gmV18ResurrectionRequest: string;
+  gmT09ResurrectionRequest: string;
+  gmT09ResurrectionComplete: string;
   gmV23WebRequest: string;
   gmT05CopyRequest: string;
   gmV10AssassinationComplete: string;
@@ -510,6 +512,7 @@ export interface UIStrings {
   powerExhausted: string;   // "Poder esgotado" / "Pouvoir épuisé"
   powerUsed: string;
   keepsPowers: string;      // "Mantém os poderes"
+  angelReturnQueued: string;
   diedOfTetanus: string;    // "morreu de Tétano." (used in tribunal lines)
   diedSimple: string;       // "morreu."
   has2VotesAgainst: string; // "tem 2 votos contra."

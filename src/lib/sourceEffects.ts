@@ -7,6 +7,7 @@ import { ATTACK_SHIELDS, replayAttacks, type AttackShield, type ProtectionChange
 import { projectAttackState } from "@/lib/attackState";
 import { MAX_GAME_LOG_EVENTS, type GameLogPlayerSnapshot } from "@/lib/gameLog";
 import type { ActorPowerState } from "@/lib/actor";
+import { readPowerState, writePowerState } from "@/lib/powerUsage";
 
 type EffectCostField = "spiderDayChangeUsed" | "motherCurseChangeUsed" | "bigBadWolfCharges";
 type EffectCost = { field: EffectCostField; before: number | boolean; after: number | boolean };
@@ -19,6 +20,7 @@ export type EffectApplication = {
   observations: AttackObservation[];
   requiredDeathIds: string[];
   costs: EffectCost[];
+  allocationId: string | null;
 };
 export type PoisonTransfer = { id: string; cycleId: string; source: AttackSource; from: string; to: string; applicationIds: string[]; reverted: boolean };
 export type SourceEffects = { applications: EffectApplication[]; transfers: PoisonTransfer[]; hostBloodiedPlayerIds: string[] };
@@ -63,7 +65,8 @@ export function reconcileSourceEffects(state: GMGameState): GMGameState {
 /** Closed-cycle receipts are discarded; active effects and per-instance history survive. */
 export function compactSourceEffects(state: GMGameState): SourceEffects {
   const history = ["spied_on", "accused_next", "accused_next_dog", "accused", "accused_dog", "devil_advocate_used", "devil_advocate_used_dog"];
-  const applications = state.sourceEffects.applications.filter(a => a.cycleId === state.gameplay.cycle.id || !a.reverted && (!a.ended || history.includes(a.effect)));
+  const retained = new Set(state.returnActions.flatMap(a => a.effectIds));
+  const applications = state.sourceEffects.applications.filter(a => retained.has(a.id) || a.cycleId === state.gameplay.cycle.id || !a.reverted && (!a.ended || history.includes(a.effect)));
   const ids = new Set(applications.map(a => a.id));
   const transfers = state.sourceEffects.transfers.flatMap(t => {
     const applicationIds = t.applicationIds.filter(id => ids.has(id));
@@ -109,7 +112,8 @@ export function projectSourceEffects(state: GMGameState): GMGameState {
   const outcomes = replayAttacks(state.gameplay.attacks).outcomes;
   const observations = [...state.gameplay.attacks.observationBaseline,
     ...state.gameplay.attacks.events.flatMap(e => e.kind === "attack" && !e.reverted ? e.observations.filter(o => !o.requiresSuccess || outcomes[e.id] === "successful" || outcomes[e.id] === "saved") : []),
-    ...state.sourceEffects.applications.filter(a => isSupportedEffect(state, a) && a.cycleId === state.gameplay.cycle.id && state.gameCyclePhase === "night").flatMap(a => a.observations)];
+    ...state.sourceEffects.applications.filter(a => isSupportedEffect(state, a) && (a.cycleId === state.gameplay.cycle.id && state.gameCyclePhase === "night"
+      || a.effect === "clothes_stained" && !a.ended)).flatMap(a => a.observations)];
   const nightTargetedPlayerIds = new Set(state.nightTargetedPlayerIds);
   for (const observation of allObservations) {
     const present = observations.some(o => o.playerId === observation.playerId && o.effect === observation.effect);
@@ -172,12 +176,20 @@ export function applySourceEffect(state: GMGameState, input: {
   const app: EffectApplication = { id, actionId: input.actionId ?? id, cycleId: state.gameplay.cycle.id,
     source: input.source, targetId: input.targetId, selectedTargetId: input.selectedTargetId ?? input.targetId,
     effect: input.effect, expires: input.expires === undefined ? effectExpiry(role, input.effect, state.nightNumber, input.mime) : input.expires,
-    ended: false, reverted: false, costs: [], observations: [...(input.observations ?? []),
+    ended: false, reverted: false, costs: [], allocationId: input.source.playerId ? state.powerAllocationIds[input.source.playerId] ?? null : null, observations: [...(input.observations ?? []),
       ...(state.gameCyclePhase === "night" && input.source.playerId && !["caught", "caught_dog", "spied_on"].includes(input.effect) ? [{ playerId: input.source.playerId, effect: "acted_tonight" as const }] : []),
       ...(input.effect === "burned" ? [{ playerId: input.targetId, effect: "clothes_charred" as const }] : [])],
     requiredDeathIds: state.gameplay.deaths.consequences.filter(c => !c.reverted && c.kind === "inheritance" && c.mutations.some(m => (m.field === "collectorCopies" || m.field === "dogWolfStates") && m.key === input.source.playerId || m.field === "actorCopiedRole" && state.roleAssignments[input.source.playerId ?? ""] === "a04")).flatMap(c => c.deathIds) };
   const applications = state.sourceEffects.applications;
-  return recordSourceProtection(projectSourceEffects({ ...state, sourceEffects: { ...state.sourceEffects, applications: [...applications, app] } }));
+  const observationBaseline = [...state.gameplay.attacks.observationBaseline];
+  for (const observation of app.observations) {
+    const tracked = applications.some(a => a.observations.some(o => o.playerId === observation.playerId && o.effect === observation.effect))
+      || state.gameplay.attacks.events.some(e => e.kind === "attack" && e.observations.some(o => o.playerId === observation.playerId && o.effect === observation.effect));
+    const present = observation.effect === "targeted" ? state.nightTargetedPlayerIds.has(observation.playerId) : state.playerEffects[observation.playerId]?.has(observation.effect);
+    if (!tracked && present && !observationBaseline.some(o => o.playerId === observation.playerId && o.effect === observation.effect)) observationBaseline.push(observation);
+  }
+  return recordSourceProtection(projectSourceEffects({ ...state, gameplay: { ...state.gameplay, attacks: { ...state.gameplay.attacks, observationBaseline } },
+    sourceEffects: { ...state.sourceEffects, applications: [...applications, app] } }));
 }
 
 export function transferPoison(state: GMGameState, source: AttackSource, from: string, to: string): GMGameState {
@@ -213,6 +225,7 @@ export function revertSourceEffect(state: GMGameState, id: string): GMGameState 
   if (app?.reverted || transfer?.reverted) return state;
   for (const a of state.sourceEffects.applications.filter(a => a.actionId === app?.actionId)) {
     if (!a.source.playerId || effectSource(state, a.source.playerId, a.source.mechanicalRole as RoleId).powerId !== a.source.powerId) continue;
+    if (a.allocationId !== (state.powerAllocationIds[a.source.playerId] ?? null)) continue;
     for (const cost of a.costs) {
       const power = powerState(state, a.source.playerId);
       const current = power[cost.field];
@@ -233,20 +246,10 @@ export function revertSourceEffect(state: GMGameState, id: string): GMGameState 
 }
 
 function powerState(state: GMGameState, id: string): Pick<ActorPowerState, EffectCostField> {
-  return state.dogWolfStates[id]?.powerState ?? state.collectorCopies[id]?.powerState
-    ?? (state.roleAssignments[id] === "a04" ? state.actorPowerState : state.roleAssignments[id] === "a03" ? state.mimePowerState
-      : state.roleAssignments[id] === "a01" ? state.drunkardPowerState : state);
+  return readPowerState(state, id);
 }
 function writePowerCost(state: GMGameState, id: string, field: EffectCostField, value: number | boolean): GMGameState {
-  const power = { ...powerState(state, id), [field]: value };
-  if (state.dogWolfStates[id]) return { ...state, dogWolfStates: { ...state.dogWolfStates, [id]: { ...state.dogWolfStates[id], powerState: { ...state.dogWolfStates[id].powerState, ...power } } } };
-  if (state.collectorCopies[id]) return { ...state, collectorCopies: { ...state.collectorCopies, [id]: { ...state.collectorCopies[id], powerState: { ...state.collectorCopies[id].powerState, ...power } } } };
-  const role = state.roleAssignments[id];
-  if (role === "a04" || role === "a03" || role === "a01") {
-    const fieldName = role === "a04" ? "actorPowerState" : role === "a03" ? "mimePowerState" : "drunkardPowerState";
-    return { ...state, [fieldName]: { ...state[fieldName], ...power } };
-  }
-  return { ...state, [field]: value } as GMGameState;
+  return writePowerState(state, id, { [field]: value });
 }
 
 /** Link effects and explicit logs before the existing atomic checkpoint commit. */
@@ -288,6 +291,7 @@ export function isSourceEffects(v: unknown): v is SourceEffects {
   const source = (s: unknown) => object(s) && ["player", "manual", "pack"].includes(String(s.kind)) && (s.playerId === null || id(s.playerId)) && id(s.powerId) && isRoleId(s.mechanicalRole) && id(s.label);
   for (const a of v.applications) {
     if (!object(a) || !identity(a.id) || !id(a.actionId) || !id(a.cycleId) || !source(a.source) || !id(a.targetId) || !id(a.selectedTargetId)
+      || a.allocationId !== null && !id(a.allocationId)
       || typeof a.effect !== "string" || !["poison", "illusion"].includes(a.effect) && normalizeStatusEffect(a.effect) !== a.effect
       || !Array.isArray(a.requiredDeathIds) || !a.requiredDeathIds.every(id) || typeof a.ended !== "boolean" || typeof a.reverted !== "boolean" || !Array.isArray(a.observations)
       || !Array.isArray(a.costs) || !a.costs.every(c => object(c) && ["spiderDayChangeUsed", "motherCurseChangeUsed", "bigBadWolfCharges"].includes(String(c.field)) && (c.field === "bigBadWolfCharges" ? [c.before, c.after].every(n => typeof n === "number" && Number.isSafeInteger(n) && n >= 0) : [c.before, c.after].every(n => typeof n === "boolean")))
