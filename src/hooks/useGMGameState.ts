@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type SetStateAction } from "react";
 import { createGMGameState, type GMGameState } from "@/lib/gmGameState";
 import type { CheckpointPlayerPatch } from "@/lib/gmCheckpointClient";
+import { reconcileOriginalPowerInstances, startGameplayCycle } from "@/lib/gameplayActions";
 
 type GameSetters = { [K in keyof GMGameState]: (action: SetStateAction<GMGameState[K]>) => void };
 type Draft = { state: GMGameState; players: Map<string, CheckpointPlayerPatch>; effects: Array<() => void> };
@@ -25,8 +26,14 @@ export function useGMGameState() {
       const next = typeof action === "function" ? (action as (value: GMGameState[K]) => GMGameState[K])(previous) : action;
       if (Object.is(previous, next)) return;
       // A field updater may update another field. Preserve those accumulated changes.
-      if (active) active.state = { ...active.state, [key]: next };
-      else replaceState({ ...latest.current, [key]: next });
+      const before = active?.state ?? latest.current;
+      const updated = { ...before, [key]: next };
+      if (key === "nightNumber") updated.gameplay = startGameplayCycle(updated.gameplay, updated.nightNumber);
+      if (key === "roleAssignments" || key === "permanentlyDead") {
+        updated.gameplay = reconcileOriginalPowerInstances(before, updated);
+      }
+      if (active) active.state = updated;
+      else replaceState(updated);
     };
     return {
       setters: Object.fromEntries(Object.keys(latest.current).map(key => [

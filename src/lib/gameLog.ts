@@ -31,6 +31,7 @@ export type GameLogPlayerSnapshot = {
 
 export type GameLogEvent = {
   id: string;
+  actionId?: string;
   createdAt: number;
   phase: GameLogPhase;
   phaseNumber: number;

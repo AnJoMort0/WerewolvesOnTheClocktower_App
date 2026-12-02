@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { useGMGameState } from "@/hooks/useGMGameState";
+import { finishParanoidAction, planParanoidAction } from "@/lib/gameplayActions";
 
 it("keeps a planned resurrection, charge and notification out of the live state until committed", () => {
   const { result } = renderHook(useGMGameState);
@@ -28,4 +29,29 @@ it("keeps a planned resurrection, charge and notification out of the live state 
   expect(result.current.state.playerStatuses.ghost).toBe("alive");
   expect(result.current.state.travellerUses.archangel).toBe(1);
   expect(notice).toHaveBeenCalledOnce();
+});
+
+it("keeps the cycle across day/Tribunal and advances it atomically at next night; revival changes life identity only", () => {
+  const { result } = renderHook(useGMGameState);
+  const { setters, getState, replaceState } = result.current;
+  act(() => {
+    setters.roleAssignments({ paranoid: "v10" });
+    const state = getState();
+    replaceState(finishParanoidAction(state, planParanoidAction(state, {
+      actorId: "paranoid", targetId: "target", poisoned: false, randomTargetIds: [],
+    })!, []));
+  });
+  const cycle = getState().gameplay.cycle.id;
+  const power = getState().gameplay.powerInstances.paranoid;
+  act(() => { setters.gameCyclePhase("day"); setters.dayPhase("tribunal"); });
+  expect(getState().gameplay.cycle.id).toBe(cycle);
+  act(() => { setters.permanentlyDead(new Set(["paranoid"])); setters.permanentlyDead(new Set()); });
+  const revived = getState().gameplay.powerInstances.paranoid;
+  expect(revived.acquisitionId).toBe(power.acquisitionId);
+  expect(revived.lifeId).not.toBe(power.lifeId);
+  expect(getState().gameplay.actions[0].power).toEqual(power);
+  expect(getState().paranoidCharges).toBe(1); // Metadata does not implement Phase 3 charge resets.
+  act(() => setters.nightNumber(2));
+  expect(getState().gameplay.cycle.id).not.toBe(cycle);
+  expect(getState().gameplay.actions).toEqual([]);
 });

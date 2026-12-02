@@ -6,6 +6,7 @@ import { decodeGMCheckpoint, encodeGMCheckpoint, type GMGameState } from "@/lib/
 type CheckpointProblem = "connection" | "incompatible" | "stale";
 type Projections = Awaited<ReturnType<typeof readGMCheckpoint>>;
 type CommandChanges = Omit<CheckpointCommand, "id" | "expectedRevision" | "checkpoint">;
+type Transaction = { state: GMGameState; players: NonNullable<CheckpointCommand["players"]>; effects: Array<() => void> };
 
 export function useGMCheckpoint(
   roomId: string | undefined,
@@ -25,6 +26,7 @@ export function useGMCheckpoint(
   const blocked = useRef(false);
   const executing = useRef(false);
   const saving = useRef<Promise<Projections | null> | null>(null);
+  const pending = useRef<{ intentId: string; base: GMGameState; transaction: Transaction; command: CheckpointCommand } | null>(null);
 
   useEffect(() => {
     if (!roomId || !roomStatus || loaded || loading.current || blocked.current) return;
@@ -50,13 +52,13 @@ export function useGMCheckpoint(
     return () => { active = false; loading.current = false; };
   }, [roomId, roomStatus, loaded, getState, replaceState]);
 
-  const persist = useCallback(async (next: GMGameState, changes: CommandChanges, ordinary: boolean) => {
+  const persist = useCallback(async (next: GMGameState, changes: CommandChanges, ordinary: boolean, resolvedCommand?: CheckpointCommand) => {
     if (!roomId || blocked.current) return null;
     const checkpoint = encodeGMCheckpoint(next);
     const signature = JSON.stringify(checkpoint);
     if (ordinary && signature === saved.current) return null;
-    const players = projectPlayers(next, changes);
-    const result = await commitGMCheckpoint(roomId, {
+    const players = resolvedCommand?.players ?? projectPlayers(next, changes);
+    const result = await commitGMCheckpoint(roomId, resolvedCommand ?? {
       ...changes, players, id: createRandomId(), expectedRevision: revision.current, checkpoint,
     });
     if (result.kind === "committed") {
@@ -72,20 +74,34 @@ export function useGMCheckpoint(
     return null;
   }, [roomId, projectPlayers, publishPlayers]);
 
-  const execute = useCallback(async (plan: () => {
-    state: GMGameState;
-    players: NonNullable<CheckpointCommand["players"]>;
-    effects: Array<() => void>;
-  }, changes: CommandChanges = {}) => {
+  const execute = useCallback(async (plan: () => Transaction, changes: CommandChanges = {}, intentId?: string) => {
     if (!loaded || blocked.current || executing.current) return null;
+    // A confirmed failed write retains its resolved randomness and command identity.
+    // Other intents must wait so they cannot overtake that staged operation.
+    if (pending.current && pending.current.intentId !== intentId) return null;
     executing.current = true;
     setBusy(true);
     try {
       if (saving.current) await saving.current;
       if (blocked.current) return null;
-      const transaction = plan();
-      const result = await persist(transaction.state, { ...changes, players: transaction.players }, false);
+      if (pending.current && pending.current.base !== getState()) {
+        // Do not overwrite an intervening local edit with a retained draft.
+        blocked.current = true;
+        setProblem("stale");
+        return null;
+      }
+      const base = getState();
+      const transaction = pending.current?.transaction ?? plan();
+      if (intentId && !pending.current) {
+        const commandChanges = { ...changes, players: transaction.players };
+        pending.current = { intentId, base, transaction, command: {
+          ...commandChanges, id: createRandomId(), expectedRevision: revision.current,
+          checkpoint: encodeGMCheckpoint(transaction.state), players: projectPlayers(transaction.state, commandChanges),
+        } };
+      }
+      const result = await persist(transaction.state, { ...changes, players: transaction.players }, false, pending.current?.command);
       if (!result) return null;
+      pending.current = null;
       replaceState(transaction.state);
       for (const effect of transaction.effects) effect();
       return result;
@@ -93,13 +109,13 @@ export function useGMCheckpoint(
       executing.current = false;
       setBusy(false);
     }
-  }, [loaded, persist, replaceState]);
+  }, [loaded, persist, replaceState, projectPlayers, getState]);
 
   useEffect(() => {
     if (!loaded || (roomStatus !== "playing" && roomStatus !== "lobby") || blocked.current || busy) return;
     let active = true;
     const flush = () => {
-      if (!active || executing.current || blocked.current) return;
+      if (!active || executing.current || blocked.current || pending.current) return;
       if (saving.current) {
         void saving.current.then(flush);
         return;

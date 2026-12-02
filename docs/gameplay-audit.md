@@ -8,6 +8,8 @@ This is an audit, not implementation approval. Only this document was added. App
 
 The governing repository instructions are [AGENTS.md](../AGENTS.md). Owner answers recorded below take precedence over earlier implementation assumptions and contradictory existing tests.
 
+Implementation follow-up, 1 December 2026: the owner subsequently authorized Phases 0–1. The [new baseline/scenario inventory](gameplay-phase-0-baseline.md) records the supported-toolchain rerun and distinguishes tested preservation from source-only evidence. Original Paranoid drag/script and approved day-request actions now have v3 checkpoint cycle/power/action/result identities, retained failed-command intent and atomically linked logs. The old original charge increment and duplicate later diff logging were removed from that path; copied powers and other producers remain unmigrated. These are immutable initial-resolution receipts, **not** the independent attack ledger/reversion or lifecycle fixes in B01–B26. Historical findings and decisions below are retained; see the [phase handoff](gameplay-implementation-plan.md#phase-handoffs) for current verification and remaining boundaries.
+
 ## How to use this audit
 
 Read the owner decisions first. Use the roadmap comparison to find the relevant requirement, then the findings and character tables for implementation evidence and regression scenarios. Recheck source before making changes: line numbers and findings describe the baseline above.

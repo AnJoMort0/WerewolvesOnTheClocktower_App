@@ -15,6 +15,7 @@ if (!existsSync(resolve(root, ".build/app/index.html"))) throw new Error("Run np
 const temporary = mkdtempSync(resolve(tmpdir(), "wotct-lan-browser-"));
 let lan, browser, cdp, base;
 const errors = [], externalRequests = [];
+const approvalCommands = [];
 let blockedRosterWrites = 0;
 let rosterWrites = 0;
 let blockedApprovalWrites = 0;
@@ -47,6 +48,7 @@ try {
       const command = body.args?.p_command;
       if (body.name !== "commit_gm_checkpoint") return false;
       if (command?.decision?.requestId === "browser-approval") {
+        approvalCommands.push(command);
         if (!blockedApprovalWrites) return false;
         blockedApprovalWrites -= 1;
       } else {
@@ -376,7 +378,29 @@ try {
   const approved = `(${readCheckpoint}).then(saved => saved?.playerActionState?.powerUses?.v10?.[${JSON.stringify(assassinId)}] === 1
     && saved.checkpoint.state.playerStatuses[${JSON.stringify(targetId)}] === 'dead-this-night')`;
   await cdp.wait(gm, approved);
+  const actionReceipt = (await cdp.evaluate(gm, readCheckpoint)).checkpoint.state.gameplay.actions.find(action => action.requestId === "browser-approval");
+  assert.equal(actionReceipt.power.playerId, assassinId);
+  assert.equal(actionReceipt.power.provenance, "original");
+  assert.deepEqual(actionReceipt.selectedTargetIds, [targetId]);
+  assert.deepEqual(actionReceipt.resolvedTargetIds, [targetId]);
+  assert.equal(actionReceipt.use.after, 1);
+  assert.ok(actionReceipt.logIds.length > 0);
+  const attackCommands = approvalCommands.filter(command => command.checkpoint.state.gameplay.actions.some(action => action.id === actionReceipt.id));
+  assert.equal(attackCommands.length, 3);
+  assert.deepEqual(attackCommands[1], attackCommands[0]);
+  assert.deepEqual(attackCommands[2], attackCommands[0]);
+  const durableLogs = (await cdp.evaluate(gm, readCheckpoint)).checkpoint.state.gameLogEvents.filter(event => event.actionId === actionReceipt.id);
+  assert.deepEqual(durableLogs.map(event => event.id), actionReceipt.logIds);
+  assert.equal(durableLogs.filter(event => event.action === "kill").length, 1);
+  const allAttackLogs = (await cdp.evaluate(gm, readCheckpoint)).checkpoint.state.gameLogEvents.filter(event =>
+    event.action === "kill" && event.actor?.id === assassinId && event.target?.id === targetId);
+  assert.equal(allAttackLogs.length, 1, "The old state-diff observer duplicated the migrated attack log");
+  await cdp.call("Page.reload", {}, gm);
+  await cdp.wait(gm, "document.body.innerText.toLowerCase().includes('day 2')");
+  const recoveredAction = (await cdp.evaluate(gm, readCheckpoint)).checkpoint.state.gameplay.actions.find(action => action.id === actionReceipt.id);
+  assert.deepEqual(recoveredAction, actionReceipt);
   console.log("Interrupted approval preserved the request and charge. Retrying saved the charge and effect together.");
+  console.log("The Paranoid action, power, target, result and linked log identities survived retry and GM refresh.");
   await cdp.evaluate(gm, "document.querySelector('button[aria-label=\"End Game Manually\"]').click()");
   await cdp.click(gm, "Village Victory");
   await cdp.click(gm, "Yes, end it");

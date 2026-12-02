@@ -6,6 +6,8 @@ import { resolve } from "node:path";
 import { connect } from "node:net";
 import { once } from "node:events";
 import { PHONE_MODE } from "@/lib/phoneActionModes";
+import { createGMGameState, encodeGMCheckpoint } from "@/lib/gmGameState";
+import { finishParanoidAction, planParanoidAction } from "@/lib/gameplayActions";
 import { createLanServer } from "../../../server/lan/server.mjs";
 
 let root: string;
@@ -412,14 +414,24 @@ describe("offline LAN server", () => {
       p_request: { id: "request", kind: "v10-assassinate", actorPlayerId: alice.id, targetPlayerId: bob.id },
     }, phone);
     expect(submitted.data.status).toBe("submitted");
+    const privateState = createGMGameState();
+    privateState.nightNumber = 2;
+    privateState.gameplay.cycle.nightNumber = 2;
+    privateState.roleAssignments[alice.id] = "v10";
+    const action = planParanoidAction(privateState, { actorId: alice.id, targetId: bob.id, poisoned: false, randomTargetIds: [], requestId: "request" })!;
+    action.result.outcome = "successful";
     const command = {
       id: "command", expectedRevision: 0,
-      checkpoint: { version: 2, state: { nightNumber: 2, resolvedTarget: bob.id } },
+      checkpoint: encodeGMCheckpoint(finishParanoidAction(privateState, action, [])),
       players: [{ id: alice.id, character: "a05" }, { id: bob.id, is_alive: false, character: "v10" }],
       decision: { requestId: "request", accepted: true, uses: 1 },
       phase: { phase: "night", number: 2, beginnerMode: false, expectedTimerRevision: 0 },
     };
-    const commit = (p_command = command) => rpc("commit_gm_checkpoint", { p_command });
+    const commit = (p_command: unknown = command) => rpc("commit_gm_checkpoint", { p_command });
+    expect((await commit({ ...command, checkpoint: { version: 2, state: {} } })).status).toBe(400);
+    const invalidIdentity = structuredClone(finishParanoidAction(privateState, action, []));
+    invalidIdentity.gameplay.actions[0].power.lifeId = "";
+    expect((await commit({ ...command, checkpoint: encodeGMCheckpoint(invalidIdentity) })).status).toBe(400);
     expect((await commit({ ...command, players: [...command.players, { id: outsider.id, character: "v01" }] })).status).toBe(400);
     const temporaryFile = `${lan.databaseFile}.tmp`;
     mkdirSync(temporaryFile);
@@ -436,6 +448,8 @@ describe("offline LAN server", () => {
       playerActionState: { requests: [], powerUses: { v10: { [alice.id]: 1 } } } });
     expect((await commit({ ...command, id: "old-tab" })).data).toEqual({ status: "stale", revision: 1 });
     expect((await commit({ ...command, id: "old-timer", expectedRevision: 1 })).data).toEqual({ status: "stale", revision: 1 });
+    expect((await commit({ ...command, id: "reordered-request", expectedRevision: 1, phase: undefined })).data)
+      .toEqual({ status: "stale", revision: 1 });
     expect((await gm.query({ table: "players", filters: [["id", bob.id]], cardinality: "single" })).data)
       .toMatchObject({ is_alive: false, character: "v10" });
     expect((await gm.query({ table: "players", filters: [["id", alice.id]], cardinality: "single" })).data.character).toBe("a05");

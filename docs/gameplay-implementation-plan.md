@@ -1,6 +1,6 @@
 # Gameplay implementation plan
 
-Prepared 1 December 2026 against commit `b91f3d534f44725850c2760150d5941373a59767`. **Planning only; no implementation is authorized by this document.** All phases below are pending. The working tree already contained the uncommitted gameplay audit; this task adds this plan without changing application code or the owner's roadmap.
+Prepared 1 December 2026 against commit `b91f3d534f44725850c2760150d5941373a59767`. The document was originally planning only; the owner subsequently explicitly authorized **Phases 0 and 1 only**, with a report before Phase 2. See [Phase handoffs](#phase-handoffs) and the [Phase 0 baseline](gameplay-phase-0-baseline.md) for implementation status and evidence. Phases 2–7 remain pending. The original planning task added this plan alongside the audit without changing application code or the owner's roadmap.
 
 Read [AGENTS.md](../AGENTS.md), [gameplay-audit.md](gameplay-audit.md) and [ROADMAP.md](ROADMAP.md) before starting a phase. The audit supplies the character inventory, source evidence, B01–B26 findings, potential issues P01–P07 and owner decisions D01–D22. The decisions take precedence over older audit prose, existing tests and the earlier suggested implementation order. In particular, Brothers' family-wide poison gate is intentional, Housemaid ignores illusions, and supporter survival is optional. Do not reopen those decisions.
 
@@ -247,3 +247,38 @@ Update ROADMAP at every implementation handoff. Tick implementation entries only
 At each handoff, append a dated phase entry stating: completed slice/commit, the explicit obsolete-writer confirmation above, actual verification and pending checks, new-game checkpoint format, remaining decision blockers and next safe slice. Keep this plan's phases pending until supported by evidence; automated checks cannot complete owner-controlled playtests. ROADMAP remains human-owned.
 
 Verification of this planning deliverable: source locations and shared mechanisms inspected; local documentation links, finding coverage and Markdown structure checked. No application tests, build, browser or physical tests run for this documentation-only task. The audit's earlier test results are not claimed as new executions.
+
+## Phase handoffs
+
+### 1 December 2026 — Phases 0 and 1
+
+**Status:** Phase 0 complete; Phase 1's representative original-Paranoid identity/transaction acceptance boundary verified. **Stop here: Phase 2 has not started.** Work is uncommitted; implementation baseline HEAD is `a5c0db8129c3c52a9d7f502fc3e953df92821f0d`. The older audit/source commit above remains historical evidence.
+
+**Completed scope:** the [baseline](gameplay-phase-0-baseline.md) links all 69 playable role scenarios, preservation evidence and D01–D22. The original Paranoid's drag/script and approved day-request inputs now plan cycle/order, player/acquisition/life/power identity, selected/resolved target, resolved poisoned random choice, spent use, linked log IDs and result ID/revision/initial outcome. Repeated valid attempts get distinct action IDs. Retry retains the same command and resolved action; failed writes publish neither charge/effect nor completion. Stale/uncertain writers retain prior state and block; intervening local edits cannot be overwritten by a retained draft. The existing GM busy indication also covers queue synchronization, after hosted browser verification reproduced a phase click dropped during that synchronization.
+
+**Obsolete-writer confirmation:** migrated callers are `GMRoom.applyDragAction`'s original `role-v10` path (including script drags) and `resolvePlayerActionRequest` for the original `v10-assassinate` request. `planParanoidAction`/`finishParanoidAction` use the existing `paranoidCharges`; the original increment in the general role branch was removed, and that branch now requires independent copy state or Mime. `applyPlayerStatusChange` remains the single attack/status authority for the slice; `finishParanoidAction` commits its use/receipt/linked logs. The later status/effect diff observer is suppressed for those already recorded transitions; browser verification asserts exactly one attack row, including rows without an action ID. Manual usage adjustments and reset writers intentionally remain distinct from applying/reverting an action.
+
+**Remaining writers/callers:** copied Paranoid's dedicated charge branch remains in `applyDragAction`; all other attack producers, phase-settlement writers, protection reconciler and the generic log-diff observer for unmigrated operations remain authoritative for their existing callers. Their responsibility is not superseded by an immutable receipt. No second independently writable attack store was introduced. General attack/death consolidation, action-specific replay/reversion, copy-instance migration and automatic dependent consequences are **incomplete**, scheduled for Phases 2–3; no gameplay requirement for those systems is marked complete.
+
+**Actual verification** (Node 26.13.1 / npm 11.20.0):
+
+| Check | Result |
+| --- | --- |
+| Before-edit focused baseline | 32 files / 405 tests passed. |
+| Final `npm test` | 64 files / 559 tests passed, including action identity, failed-intent retry/local-edit protection, cycle/life identity and independent LAN persistence tests. |
+| `npm run typecheck`, `npm run lint` | Passed; no remaining lint warnings. |
+| `npm run build`, `npm run lan:prepare` | Passed; workspace left with the prepared LAN artifact. |
+| `npm run assets:check` | Passed: all 242 display images; artwork unchanged. |
+| `npm run test:lan-browser` | Passed with external requests blocked: original-Paranoid failed-write retry uses byte-equivalent resolved commands, one linked attack log, restored action/source/result after refresh; existing phase/timer/role/reveal/restart flows pass. |
+| `npm run test:gm-checkpoint-local` | Passed on isolated disposable Supabase/Postgres: new envelope rejection, atomic roster/phase/request/checkpoint, duplicate/reordered/stale commands, recovery identity and injected storage error rollback followed by successful identical retry exactly once. |
+| `npm run test:timer-local`, `npm run test:player-actions-local` | Passed independently on the same disposable local stack; test transactions rolled back. |
+| `npm run test:hosted-timer-local`, `npm run test:hosted-phase-local` | Passed against the isolated loopback API: missed-event reconnect, refresh, lost-response recovery, failed phase command, unchanged tick traffic and phase/timer variants. |
+| Documentation/working-tree checks | 69 unique scenario rows match the playable registry; local links and `git diff --check` verified. |
+
+Verification corrections were not hidden: initial sandboxed baseline could not spawn esbuild, so supported-runtime tests ran outside that restriction; an invalid fixture originally mutated a shared valid command and was corrected to clone it; LAN's added refresh assertion was corrected for uppercase phase text; hosted startup initially timed out, and a subsequent reproducible synchronization click race was fixed; SQL storage-retry reads were split into separate statements to observe prior writes. The reported results above are the subsequent successful executions.
+
+**New-game format:** checkpoint **v3**, frontend and independent LAN/Postgres boundaries updated together. Existing v1/v2 saves are explicitly rejected by the app; prior database rows/files are retained without compatibility adapters or reinterpretation. PostgreSQL's new constraint is `NOT VALID` for existing rows, while enforcing v3 on new writes. No new table, polling or subscriptions. The migration was exercised only on a disposable local stack, not a live project.
+
+**Tracking:** ROADMAP's Architecture and Implementation section has a dated partial-progress note. No checkbox was ticked, reopened or removed, and no gameplay requirement was revised. The audit has a dated implementation note retaining its historical decisions/findings. No decision blocker applies to this delivered slice; future copy questions still require concrete legal scenarios.
+
+**Pending / next safe slice:** Phase 2A may next establish independent attacks, protection consumption and deterministic current-cycle correction through the existing status boundary, followed by death/dependency reconciliation in 2B. Do not treat these Phase 1 receipts as a replay ledger or expose a generic inverse-toggle Revert. No physical desktop/touchscreen/multi-phone/sleep/network playtests were performed; those remain an owner handoff across hosted and prepared fully offline LAN. Dedicated touch-drag and rulebook build/browser suites were not run because no drag geometry, artwork or rulebook content changed. No production migration, deployment, push, merge, release or commit was performed.

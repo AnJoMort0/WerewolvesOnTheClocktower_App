@@ -280,7 +280,7 @@ npm ci
 npx --no-install supabase start
 ```
 
-The CLI applies the committed migrations to the local database when it starts. To replay them in a disposable **local** database after editing a migration, run `npx --no-install supabase db reset --local --no-seed`. Run `npm run test:timer-local` and `npm run test:player-actions-local` for the timer and atomic player-action contracts as the `anon` database role. These suites use the local Docker database container and roll back their test rooms. Also run `npm run test:hosted-timer-local` and `npm run test:hosted-phase-local` for the real browser against local Supabase. Run the focused unit and LAN tests with:
+The CLI applies the committed migrations to the local database when it starts. To replay them in a disposable **local** database after editing a migration, run `npx --no-install supabase db reset --local --no-seed`. Run `npm run test:timer-local`, `npm run test:player-actions-local` and `npm run test:gm-checkpoint-local` for the timer, atomic player-action and GM checkpoint contracts as the `anon` database role. These suites use the local Docker database container and roll back their test rooms. Also run `npm run test:hosted-timer-local` and `npm run test:hosted-phase-local` for the real browser against local Supabase. All five scripts accept `LOCAL_SUPABASE_WORKDIR` pointing to a separate Supabase CLI working directory, with its own `supabase/config.toml`, project ID and ports, for isolated disposable verification without resetting an existing local database. Run the focused unit and LAN tests with:
 
 ```sh
 npm test -- src/test/lib/timerState.test.ts src/test/lib/timerAlarm.test.ts src/test/server/lan.test.ts src/test/integrations/lanClient.test.ts

@@ -568,6 +568,8 @@ Codex maintains implementation progress during development: tick an implementati
 
 ### Architecture and Implementation
 
+Progress, 1 December 2026: [Phase 0 baseline and 69-role scenario inventory](gameplay-phase-0-baseline.md) established on Node 26.13.1/npm 11.20.0 (32 files, 405 baseline tests). Phase 1 adds checkpoint v3 identities and a transactional original-Paranoid slice covering drag/script and approved day requests, with retained failed intent and linked logs. The superseded original charge increment was removed from the general drag branch, and its later diff-log writes are suppressed. Copied Paranoid paths and all other attack producers still await migration; independent attacks, action-specific reversion, dependent-death reconciliation and full lifecycle requirements remain incomplete. See the [dated implementation handoff](gameplay-implementation-plan.md#phase-handoffs) for actual verification. No implementation or human-playtest checkbox is completed by this foundation slice.
+
 - [ ] Preserve the architectural improvements established during the repository modernisation.
   - Reuse existing authoritative gameplay mechanisms.
   - Avoid separate implementations for normal, copied and manually applied versions of the same power where their behaviour is equivalent.

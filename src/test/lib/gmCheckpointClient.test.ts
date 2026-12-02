@@ -44,5 +44,6 @@ it("rejects stale revisions without retrying with a newly resolved effect", asyn
 it("restores effects, charges and script progress and rejects obsolete or malformed checkpoints", () => {
   expect(decodeGMCheckpoint(JSON.parse(JSON.stringify(encodeGMCheckpoint(game))))).toEqual(game);
   expect(decodeGMCheckpoint({ version: 1, roleAssignments: {} })).toBeNull();
-  expect(decodeGMCheckpoint({ version: 2, state: { ...game, roleAssignments: { p: "not-a-role" } } })).toBeNull();
+  expect(decodeGMCheckpoint({ version: 2, state: game })).toBeNull();
+  expect(decodeGMCheckpoint({ version: 3, state: { ...game, roleAssignments: { p: "not-a-role" } } })).toBeNull();
 });

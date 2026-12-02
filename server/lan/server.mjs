@@ -1,5 +1,6 @@
 ﻿// Offline backend: Node built-ins only. No database, npm runtime packages, or internet required.
 import { createServer } from "node:http";
+import { isGameplayCheckpoint } from "./gameplay-checkpoint.mjs";
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
@@ -408,7 +409,7 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
     const { id, expectedRevision, checkpoint, phase, decision, players = [], roomStatus, gameOver } = command;
     if (typeof id !== "string" || !id.trim() || id.trim().length > 100
       || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0
-      || !isObject(checkpoint) || checkpoint.version !== 2 || !isObject(checkpoint.state)
+      || !isGameplayCheckpoint(checkpoint)
       || Buffer.byteLength(JSON.stringify(checkpoint)) > 750000
       || !Array.isArray(players) || players.length > 100
       || (roomStatus !== undefined && !["lobby", "playing", "finished"].includes(roomStatus))

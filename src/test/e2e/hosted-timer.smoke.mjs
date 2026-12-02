@@ -307,7 +307,7 @@ try {
   await stopLocalHostedApp(vite);
   if (roomId) {
     // Local container only. A UUID supplied by this test is safe to interpolate.
-    const projectId = /project_id\s*=\s*"([a-z0-9_-]+)"/.exec(readFileSync(resolve(root, "supabase/config.toml"), "utf8"))?.[1];
+  const projectId = /project_id\s*=\s*"([a-z0-9_-]+)"/.exec(readFileSync(resolve(process.env.LOCAL_SUPABASE_WORKDIR || root, "supabase/config.toml"), "utf8"))?.[1];
     if (projectId && /^[0-9a-f-]{36}$/.test(roomId)) {
       execFileSync("docker", ["exec", `supabase_db_${projectId}`, "psql", "-U", "postgres", "-d", "postgres",
         "-q", "-c", `DELETE FROM public.rooms WHERE id = '${roomId}'::uuid`], { cwd: root, stdio: "ignore" });

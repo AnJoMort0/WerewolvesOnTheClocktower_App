@@ -5,7 +5,8 @@ import { setTimeout as delay } from "node:timers/promises";
 
 export function localHostedEnvironment(root, port) {
   const status = JSON.parse(execFileSync(process.execPath,
-    [resolve(root, "node_modules/supabase/dist/supabase.js"), "status", "-o", "json"],
+    [resolve(root, "node_modules/supabase/dist/supabase.js"), "status", "-o", "json",
+      ...(process.env.LOCAL_SUPABASE_WORKDIR ? ["--workdir", process.env.LOCAL_SUPABASE_WORKDIR] : [])],
     { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
   const key = status.ANON_KEY || status.PUBLISHABLE_KEY;
   let url;
