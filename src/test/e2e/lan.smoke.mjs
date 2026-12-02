@@ -358,6 +358,7 @@ try {
   await cdp.wait(gm, "document.querySelectorAll('[data-phone-mode=werewolf-hunt]').length === 2");
   console.log("Voting threshold, Tribunal execution, permanent death and refreshed Night 2 state worked offline.");
   await cdp.click(gm, "End Night 2");
+  await cdp.wait(gm, "document.body.innerText.toLowerCase().includes('day 2')");
   await cdp.wait(phones[1], "document.body.innerText.includes('Day 2')");
   const assassinId = roster[6].id;
   const targetId = roster[4].id;
@@ -416,17 +417,36 @@ try {
   await cdp.wait(gm, `(${readCheckpoint}).then(saved => saved.checkpoint.state.gameplay.attacks.events.some(event =>
     event.kind === 'attack' && event.targetId === ${JSON.stringify(targetId)} && event.source.label === 'manual'))`);
   await openTargetStatus();
+  await cdp.click(gm, "Permanent Death");
+  await cdp.wait(gm, `(${readCheckpoint}).then(saved => saved.checkpoint.state.permanentlyDead.includes(${JSON.stringify(targetId)}))`);
+  assert.equal((await query({ table: "players", filters: [["id", targetId]], cardinality: "single" })).is_alive, false);
+  await cdp.call("Page.reload", {}, gm);
+  await cdp.wait(gm, "document.body.innerText.toLowerCase().includes('day 2')");
+  await openTargetStatus();
   await cdp.wait(gm, `!!document.querySelector('[data-attack-id="${actionReceipt.id}"]:not(:disabled)')`);
   await cdp.evaluate(gm, `document.querySelector('[data-attack-id="${actionReceipt.id}"]').click()`);
   await cdp.wait(gm, `(${readCheckpoint}).then(saved => saved.checkpoint.state.paranoidCharges === 0
     && saved.checkpoint.state.gameplay.attacks.events.find(event => event.id === ${JSON.stringify(actionReceipt.id)})?.reverted)`);
   const corrected = (await cdp.evaluate(gm, readCheckpoint)).checkpoint.state;
-  assert.equal(corrected.playerStatuses[targetId], 'dead-this-night', 'Reverting Paranoid erased the independent manual attack');
+  assert.equal(corrected.playerStatuses[targetId], 'dead', 'Reverting Paranoid erased the independent finalized manual attack');
   assert.equal(corrected.gameLogEvents.some(event => event.actionId === actionReceipt.id), false);
   await cdp.call('Page.reload', {}, gm);
   await cdp.wait(gm, "document.body.innerText.toLowerCase().includes('day 2')");
   assert.equal((await cdp.evaluate(gm, readCheckpoint)).checkpoint.state.paranoidCharges, 0);
-  console.log('Source-specific correction refunded only Paranoid, removed its logs, retained the independent red-X and survived refresh.');
+  console.log('Finalized source-specific correction refunded only Paranoid, removed its logs and retained the independent permanent death after refresh.');
+  const manualAttack = (await cdp.evaluate(gm, readCheckpoint)).checkpoint.state.gameplay.attacks.events.find(event =>
+    event.kind === 'attack' && event.targetId === targetId && event.source.label === 'manual');
+  await openTargetStatus();
+  await cdp.evaluate(gm, `document.querySelector('[data-attack-id="${manualAttack.id}"]').click()`);
+  await cdp.wait(gm, `(${readCheckpoint}).then(saved => saved.checkpoint.state.playerStatuses[${JSON.stringify(targetId)}] === 'alive'
+    && !saved.checkpoint.state.permanentlyDead.includes(${JSON.stringify(targetId)}))`);
+  assert.equal((await query({ table: "players", filters: [["id", targetId]], cardinality: "single" })).is_alive, true);
+  await cdp.call('Page.reload', {}, gm);
+  await cdp.wait(gm, "document.body.innerText.toLowerCase().includes('day 2')");
+  const finalCorrection = (await cdp.evaluate(gm, readCheckpoint)).checkpoint.state;
+  assert.equal(finalCorrection.gameLogEvents.some(event => event.actionId === manualAttack.id), false);
+  assert.equal(finalCorrection.gameLogEvents.some(event => event.action === 'resurrect' && event.target?.id === targetId), false);
+  console.log('Correcting the remaining death restored the roster atomically, removed erroneous logs without a resurrection row and survived refresh.');
   await cdp.evaluate(gm, "document.querySelector('button[aria-label=\"End Game Manually\"]').click()");
   await cdp.click(gm, "Village Victory");
   await cdp.click(gm, "Yes, end it");

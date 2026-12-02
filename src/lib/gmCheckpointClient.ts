@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
+import { decodeGMCheckpoint } from "@/lib/gmGameState";
 
 export type CheckpointPlayerPatch = {
   id: string;
@@ -42,6 +43,9 @@ export async function readGMCheckpoint(roomId: string) {
 }
 
 export async function commitGMCheckpoint(roomId: string, command: CheckpointCommand) {
+  // Storage is deliberately opaque. Validate our resolved gameplay payload here
+  // so a malformed local plan cannot overwrite the last usable checkpoint.
+  if (!decodeGMCheckpoint(command.checkpoint)) return { kind: "failed" } as const;
   // Retry the identical resolved plan once. Only compute a new plan after recovering the room.
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const response = await Promise.resolve(supabase.rpc("commit_gm_checkpoint", {

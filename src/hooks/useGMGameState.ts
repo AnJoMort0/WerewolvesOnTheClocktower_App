@@ -32,14 +32,6 @@ export function useGMGameState() {
       if (key === "roleAssignments" || key === "permanentlyDead") {
         updated.gameplay = reconcileOriginalPowerInstances(before, updated);
       }
-      if (key === "permanentlyDead") {
-        // Existing phase hooks still finalize deaths. Retire their pending
-        // contributions so legitimate revival cannot reapply an old red-X.
-        const attacks = updated.gameplay.attacks;
-        const finalized = attacks.events.filter(event => event.kind === "attack"
-          && updated.permanentlyDead.has(event.targetId) && !before.permanentlyDead.has(event.targetId)).map(event => event.id);
-        updated.gameplay = { ...updated.gameplay, attacks: { ...attacks, finalizedIds: [...new Set([...attacks.finalizedIds, ...finalized])] } };
-      }
       if (active) active.state = updated;
       else replaceState(updated);
     };

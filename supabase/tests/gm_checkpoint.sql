@@ -11,6 +11,11 @@ DECLARE
   private_state jsonb;
   failures integer := 0;
 BEGIN
+  IF to_regprocedure('public.is_death_ledger(jsonb,jsonb,text)') IS NOT NULL
+    OR to_regprocedure('public.is_death_value(jsonb,text)') IS NOT NULL
+    OR to_regprocedure('public.is_current_attack_ledger(jsonb)') IS NOT NULL THEN
+    RAISE EXCEPTION 'Superseded gameplay storage validators remain installed.';
+  END IF;
   INSERT INTO public.rooms(code) VALUES ('CK' || left(gen_random_uuid()::text, 5)) RETURNING id INTO r;
   INSERT INTO public.players(room_id, name, character) VALUES (r, 'Actor', 'v10') RETURNING id INTO actor;
   INSERT INTO public.players(room_id, name, character) VALUES (r, 'Victim', 'a05') RETURNING id INTO victim;
@@ -34,25 +39,34 @@ BEGIN
       'reverted',false,'blocked',false,'intrinsicProtection',false,'bypassProtection',false,
       'observations',jsonb_build_array(jsonb_build_object('playerId',victim,'effect','clothes_damaged')),
       'costs',jsonb_build_array(jsonb_build_object('path',jsonb_build_array('paranoidCharges'),'before',0,'after',1)),'logIds','[]'::jsonb)));
+  private_state := jsonb_set(private_state,'{gameplay,deaths}',jsonb_build_object(
+    'records',jsonb_build_array(jsonb_build_object('id','death','playerId',victim,'cycleId','cycle-2','nightNumber',2,
+      'attackIds',jsonb_build_array('attempt'),'role','v01','ability','v01','effects','[]'::jsonb,
+      'finalized',true,'returned',false,'revoked',false,'exile',false,'knightResolved',false,'loverResolved',false)),
+    'tetanus',jsonb_build_array(jsonb_build_object('id','trigger','deathId','death','targetId',actor,'dueNightNumber',2,
+      'source',jsonb_build_object('kind','player','playerId',victim,'powerId','knight','mechanicalRole','v07','label','v07'),'attackId',null)),
+    'consequences',jsonb_build_array(jsonb_build_object('id','copy','deathIds',jsonb_build_array('death'),'kind','inheritance',
+      'mutations',jsonb_build_array(jsonb_build_object('field','actorCopiedRole','key',null,'before',null,'after','v01')),
+      'logIds','[]'::jsonb,'reverted',false)), 'corrections','[]'::jsonb));
   planned := jsonb_build_object(
     'id','operation','expectedRevision',0,
-    'checkpoint',jsonb_build_object('version',4,'state',private_state),
+    'checkpoint',jsonb_build_object('version',5,'state',private_state),
     'players',jsonb_build_array(jsonb_build_object('id',victim,'is_alive',false,'character','v10'),
       jsonb_build_object('id',actor,'character','a05')),
     'phase',jsonb_build_object('phase','night','number',2,'beginnerMode',false,'expectedTimerRevision',0),
     'decision',jsonb_build_object('requestId','request','accepted',true,'uses',1));
 
-  IF public.is_gameplay_checkpoint(jsonb_set(planned->'checkpoint','{version}','3'))
-    OR public.is_gameplay_checkpoint(jsonb_set(planned->'checkpoint','{state,gameplay,attacks,events,1,dependencyIds}','["future"]'))
-    OR public.is_gameplay_checkpoint(jsonb_set(planned->'checkpoint','{state,gameplay,attacks,events,1,attackKind}','"not-an-attack"'))
-    OR public.is_gameplay_checkpoint(jsonb_set(planned->'checkpoint','{state,gameplay,attacks,events,1,reverted}','null'))
-    OR public.is_gameplay_checkpoint(jsonb_set(planned->'checkpoint','{state,gameplay,actions,0,power,lifeId}','null'))
-    OR public.is_gameplay_checkpoint(jsonb_set(planned->'checkpoint','{state,gameplay,actions,0,cycleId}','"other"'))
-    OR public.is_gameplay_checkpoint(jsonb_set(planned->'checkpoint','{state,gameplay,actions,0,use,after}','2'))
-    OR public.is_gameplay_checkpoint(jsonb_set(planned->'checkpoint','{state,gameplay,actions,0,dependencyIds}','["future"]'))
-    OR public.is_gameplay_checkpoint(jsonb_set(planned->'checkpoint','{state,gameplay,actions}',
-      (private_state#>'{gameplay,actions}') || (private_state#>'{gameplay,actions}'))) THEN
-    RAISE EXCEPTION 'Malformed action identities were accepted.';
+  IF public.is_gameplay_checkpoint(NULL)
+    OR public.is_gameplay_checkpoint('{}'::jsonb)
+    OR public.is_gameplay_checkpoint('{"version":0,"state":{}}'::jsonb)
+    OR public.is_gameplay_checkpoint('{"version":1.5,"state":{}}'::jsonb)
+    OR public.is_gameplay_checkpoint('{"version":"5","state":{}}'::jsonb)
+    OR public.is_gameplay_checkpoint('{"version":5,"state":[]}'::jsonb)
+    OR public.is_gameplay_checkpoint('{"version":5,"state":null}'::jsonb)
+    OR public.is_gameplay_checkpoint('{"version":5,"state":{},"extra":true}'::jsonb)
+    OR public.is_gameplay_checkpoint('{"version":5,"state":{"__proto__":{"polluted":true}}}'::jsonb)
+    OR public.is_gameplay_checkpoint(jsonb_build_object('version',5,'state',jsonb_build_object('data',repeat('x',750000)))) THEN
+    RAISE EXCEPTION 'Malformed or oversized checkpoint envelopes were accepted.';
   END IF;
 
   BEGIN
@@ -97,12 +111,50 @@ BEGIN
   END IF;
   reply := public.commit_gm_checkpoint(r, jsonb_build_object(
     'id','finish','expectedRevision',1,'roomStatus','finished','gameOver',jsonb_build_object('kind','villagers'),
-    'checkpoint',jsonb_build_object('version',4,'state',private_state || '{"lastEvent":"game_over"}'::jsonb)));
+    'checkpoint',jsonb_build_object('version',5,'state',private_state || '{"lastEvent":"game_over"}'::jsonb)));
   IF reply->>'revision' IS DISTINCT FROM '2'
     OR (SELECT status FROM public.rooms WHERE id=r) IS DISTINCT FROM 'finished'
     OR (SELECT game_over_state->>'kind' FROM public.rooms WHERE id=r) IS DISTINCT FROM 'villagers'
     OR public.read_gm_checkpoint(r)#>>'{checkpoint,state,lastEvent}' IS DISTINCT FROM 'game_over' THEN
     RAISE EXCEPTION 'Game over and the final checkpoint were not saved together.';
+  END IF;
+END;
+$$;
+
+-- Opaque gameplay evolves without updating role/status/action allowlists in SQL.
+DO $$
+DECLARE r uuid; actor uuid; payload jsonb; reply jsonb; nested jsonb := '{}'::jsonb;
+BEGIN
+  payload := '{"version":6,"state":{"roleAssignments":{"player":"future_role"},"playerEffects":{"player":["future_votes_triple"]},"revealed":{"player":true},"voteMultipliers":{"player":3},"newMechanicField":{"independentCharges":2,"resolvedResult":[true,null,"private result"]}}}'::jsonb;
+  INSERT INTO public.rooms(code) VALUES ('FE' || left(gen_random_uuid()::text,5)) RETURNING id INTO r;
+  INSERT INTO public.players(room_id,name) VALUES(r,'Future actor') RETURNING id INTO actor;
+  PERFORM public.submit_room_player_action(r,jsonb_build_object('id','future-request','kind','future_role-reveal',
+    'actorPlayerId',actor,'targetPlayerId',actor));
+  reply := public.commit_gm_checkpoint(r,jsonb_build_object('id','future-gameplay','expectedRevision',0,'checkpoint',payload,
+    'decision',jsonb_build_object('requestId','future-request','accepted',true,'uses',1)));
+  IF reply#>>ARRAY['playerActionState','powerUses','future_role',actor::text] IS DISTINCT FROM '1' THEN
+    RAISE EXCEPTION 'A future request namespace could not resolve through the existing atomic queue.';
+  END IF;
+  IF reply->>'status' IS DISTINCT FROM 'saved' OR public.read_gm_checkpoint(r)->'checkpoint' IS DISTINCT FROM payload THEN
+    RAISE EXCEPTION 'Future gameplay required a storage schema change or did not recover intact.';
+  END IF;
+  reply := public.sync_room_player_actions(r,(reply#>>'{playerActionState,revision}')::bigint,NULL,
+    jsonb_build_object('future_role',jsonb_build_object(actor::text,2)));
+  IF reply#>>ARRAY['state','powerUses','future_role',actor::text] IS DISTINCT FROM '2' THEN
+    RAISE EXCEPTION 'Future role usage could not be synchronized.';
+  END IF;
+  IF NOT public.is_gameplay_checkpoint('{"version":4,"state":{}}'::jsonb) THEN
+    RAISE EXCEPTION 'Storage imposed the frontend gameplay compatibility policy.';
+  END IF;
+  IF NOT public.is_gameplay_checkpoint('{"version":6.0,"state":{}}'::jsonb)
+    OR NOT public.is_gameplay_checkpoint('{"version":6e0,"state":{}}'::jsonb) THEN
+    RAISE EXCEPTION 'Integral JSON numbers were mistaken for incompatible application versions.';
+  END IF;
+  IF public.player_action_role('constructor-reveal') IS NOT NULL OR public.player_action_role('unknown') IS NOT NULL
+    OR public.player_action_role('v10--request') IS NOT NULL THEN RAISE EXCEPTION 'Malformed request namespaces were accepted.'; END IF;
+  FOR i IN 1..70 LOOP nested := jsonb_build_object('child',nested); END LOOP;
+  IF public.is_gameplay_checkpoint(jsonb_build_object('version',5,'state',nested)) THEN
+    RAISE EXCEPTION 'Excessive checkpoint nesting was accepted.';
   END IF;
 END;
 $$;
@@ -130,8 +182,8 @@ BEGIN
   PERFORM public.submit_room_player_action(r,jsonb_build_object('id','storage-request','kind','v10-assassinate',
     'actorPlayerId',actor,'targetPlayerId',victim));
   planned := jsonb_build_object('id','storage-failure','expectedRevision',0,
-    'checkpoint',jsonb_build_object('version',4,'state',jsonb_build_object('nightNumber',1,'gameplay',
-      jsonb_build_object('cycle',jsonb_build_object('id','cycle','nightNumber',1),'nextOrder',1,'powerInstances','{}'::jsonb,'actions','[]'::jsonb,'completedPhoneActionIds','[]'::jsonb,'attacks','{"events":[],"observationBaseline":[],"finalizedIds":[]}'::jsonb))),
+    'checkpoint',jsonb_build_object('version',5,'state',jsonb_build_object('nightNumber',1,'gameplay',
+      jsonb_build_object('cycle',jsonb_build_object('id','cycle','nightNumber',1),'nextOrder',1,'powerInstances','{}'::jsonb,'actions','[]'::jsonb,'deaths','{"records":[],"tetanus":[],"consequences":[],"corrections":[]}'::jsonb,'completedPhoneActionIds','[]'::jsonb,'attacks','{"events":[],"observationBaseline":[],"finalizedIds":[]}'::jsonb))),
     'players',jsonb_build_array(jsonb_build_object('id',victim,'is_alive',false)),
     'decision',jsonb_build_object('requestId','storage-request','accepted',true,'uses',1),
     'phase',jsonb_build_object('phase','day','number',1,'beginnerMode',false,'expectedTimerRevision',0));

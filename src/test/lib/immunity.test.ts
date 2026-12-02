@@ -172,11 +172,11 @@ describe("independent attacks and protection", () => {
     expect(revertAttackEvent(corrected, first.attack.id)).toBe(corrected);
   });
 
-  it("does not revive finalized deaths or perform historical rollback through attempt correction", () => {
+  it("leaves finalized lifecycle state to the shared death reconciler", () => {
     const resolved = hit(game());
     resolved.state.permanentlyDead.add("victim");
     resolved.state.playerStatuses.victim = "dead";
-    expect(() => revertAttackEvent(resolved.state, resolved.attack.id)).toThrow("Finalized death");
+    expect(revertAttackEvent(resolved.state, resolved.attack.id).permanentlyDead.has("victim")).toBe(true);
     expect(syncAttackProtection(resolved.state).playerStatuses.victim).toBe("dead");
   });
 });

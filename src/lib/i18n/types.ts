@@ -486,6 +486,7 @@ export interface UIStrings {
   turnSolo: string;
   removeAlignmentChange: string;
   actionKill: string;
+  deathCorrectionNeeded: string;
   attackSave: string;
   attackOutcomes: Record<"prevented" | "successful" | "saved" | "reverted", string>;
   manualOverride: string;

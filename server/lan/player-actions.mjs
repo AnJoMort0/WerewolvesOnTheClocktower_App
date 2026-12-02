@@ -1,10 +1,9 @@
-const ACTION_ROLES = new Map([
-  ["t05-copy", "t05"],
-  ["t09-resurrect", "t09"],
-  ["v10-assassinate", "v10"],
-  ["v18-resurrect", "v18"],
-  ["v23-web", "v23"],
-]);
+// Transport namespaces are bounded identifiers, not a list of implemented powers.
+const actionRole = kind => {
+  if (typeof kind !== "string") return undefined;
+  const role = /^([a-z][a-z0-9_]{0,63})-[a-z][a-z0-9_-]{0,63}$/.exec(kind)?.[1];
+  return role && !["__proto__", "constructor", "prototype"].includes(role) ? role : undefined;
+};
 const MAX_REQUESTS = 200;
 const MAX_RESOLUTIONS = 32;
 
@@ -29,7 +28,7 @@ function advance(state, changes) {
 }
 
 export function submitRoomPlayerAction(value, request, players, canActAs, now = Date.now()) {
-  if (!isRecord(request) || !isId(request.id) || !ACTION_ROLES.has(request.kind)
+  if (!isRecord(request) || !isId(request.id) || !actionRole(request.kind)
     || !isId(request.actorPlayerId) || !isId(request.targetPlayerId)) invalid("Invalid player action.");
   const { id, kind, actorPlayerId, targetPlayerId } = request;
   if (!canActAs(actorPlayerId) || !players.some(player => player.id === actorPlayerId)) {
@@ -58,7 +57,7 @@ export function resolveRoomPlayerAction(value, { p_request_id: requestId, p_muta
   if (previous) return { status: "already-resolved", state, resolution: previous };
   const request = state.requests.find(request => request.id === requestId);
   if (!request) return { status: "missing", state };
-  const role = ACTION_ROLES.get(request.kind);
+  const role = actionRole(request.kind);
   if (!role) invalid("Unsupported player action kind.");
 
   const resolution = { requestId, mutationId, accepted, ...(uses == null ? {} : { uses }) };
@@ -74,7 +73,7 @@ export function resolveRoomPlayerAction(value, { p_request_id: requestId, p_muta
 export function syncRoomPlayerActions(value, { p_expected_revision: revision, p_remove_request_ids: removed, p_power_uses: powerUses }) {
   if (!Number.isSafeInteger(revision) || revision < 0 || (removed != null && (!Array.isArray(removed) || !removed.every(isId)))
     || (powerUses != null && (!isRecord(powerUses) || !Object.entries(powerUses).every(([role, uses]) => (
-      /^[a-z]{1,2}[0-9]{2}(?:b)?$/.test(role) && isRecord(uses) && Object.values(uses).every(isUseCount)
+      /^[a-z][a-z0-9_]{0,63}$/.test(role) && !["__proto__", "constructor", "prototype"].includes(role) && isRecord(uses) && Object.values(uses).every(isUseCount)
     ))))) invalid("Invalid player action sync.");
 
   const state = readState(value);

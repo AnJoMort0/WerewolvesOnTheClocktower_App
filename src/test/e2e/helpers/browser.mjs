@@ -161,8 +161,12 @@ class CDP {
   async click(session, text) {
     const expression = `[...document.querySelectorAll('button')].find(button => !button.disabled
       && !button.closest('[aria-busy="true"]') && button.textContent.trim() === ${JSON.stringify(text)})`;
-    await this.wait(session, `!!(${expression})`);
-    await this.evaluate(session, `${expression}.click()`);
+    await this.wait(session, `(() => {
+      const button = ${expression};
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`);
   }
   async page(url, sharedWith) {
     const browserContextId = sharedWith

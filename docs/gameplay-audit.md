@@ -33,7 +33,11 @@ Implementation follow-up, 2 December 2026: Phase 2A now uses a v4 current-cycle 
 
 ## Owner decisions recorded during this audit
 
-These answers are authoritative for follow-up work, but have **not** been implemented:
+Maintenance follow-up, 2 December 2026: the owner requested that ordinary character/status implementation stop requiring database catalogue migrations. The [storage maintenance handoff](gameplay-implementation-plan.md#2-december-2026--storage-maintenance-follow-up) supersedes the Phase 2B backend gameplay-validation arrangement: SQL/LAN store a bounded, safe, versioned application payload; strict gameplay decoding remains in the app. Phone request namespaces are structural metadata rather than a list of implemented powers. Old migration files remain historical, but their gameplay validator functions are removed by the new migration. This changes no D01–D22 rule, current character, charge allocation or objective; Phase 3 remains pending.
+
+Implementation follow-up, 2 December 2026 — Phase 2B: the [death/dependency handoff](gameplay-implementation-plan.md#2-december-2026--phase-2b-death-events-and-dependent-effects) records shared permanent-death finalization and current-cycle erroneous-death correction in checkpoint v5. It covers B04/B06's dependent deaths, B23's direct permanent-death contract, B26's turned Knight targets, D17's poisoned execution, independent delayed Tetanus and linked retaliation/inheritance/exchange/observation consequences. Legitimate return retains the original death and its consequences; source return removes copied access without refunding Collector activation. B09's first-poisoned-player scalar was removed from the shared Grave Robber settlement path. Death records retain Enemy/role/ability history for subsequent phases, but this does not complete B15's replacement behavior, B05's replenishment, source lifetimes, objective identity or durable information correction. The earlier audit tables remain dated baseline evidence. Only ROADMAP's Knight/Tetanus implementation entry is newly ticked; no owner decision or physical-playtest status changed.
+
+These answers are authoritative for follow-up work. Implementation status is recorded in the dated phase handoffs; the tables below retain the original rulings.
 
 | ID | Decision | Consequence |
 | --- | --- | --- |

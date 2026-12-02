@@ -26,6 +26,11 @@ export type Attack = EventBase & {
   intrinsicProtection: boolean;
   bypassProtection: boolean;
   dependencyIds?: string[];
+  /** Finalized death/copy support, retained independently of the source's return. */
+  deathIds?: string[];
+  requiredDeathIds?: string[];
+  /** Automatic causal withdrawal, distinct from an explicit GM correction. */
+  unsupported?: boolean;
   observations: AttackObservation[];
   costs: AttackCost[];
   logIds: string[];
@@ -153,7 +158,10 @@ export function isAttackLedger(v: unknown): v is AttackLedger {
       if (!["group-hunt", "individual", "fire", "tetanus", "suicide", "execution", "manual", "override", "permanent"].includes(String(e.attackKind))
         || !id(e.selectedTargetId) || [e.blocked, e.intrinsicProtection, e.bypassProtection].some(b => typeof b !== "boolean")
         || !Array.isArray(e.observations) || !e.observations.every(observation)
-        || (e.dependencyIds !== undefined && (!strings(e.dependencyIds) || !e.dependencyIds.every(a => attacks.has(a))))) return false;
+        || (e.dependencyIds !== undefined && (!strings(e.dependencyIds) || !e.dependencyIds.every(a => attacks.has(a))))
+        || (e.deathIds !== undefined && !strings(e.deathIds))
+        || (e.requiredDeathIds !== undefined && !strings(e.requiredDeathIds))) return false;
+      if (e.unsupported !== undefined && (typeof e.unsupported !== "boolean" || e.unsupported && !e.reverted)) return false;
       attacks.add(e.id);
     } else return false;
   }

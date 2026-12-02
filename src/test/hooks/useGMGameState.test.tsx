@@ -3,6 +3,7 @@ import { expect, it, vi } from "vitest";
 import { applyAttack, syncAttackProtection } from "@/lib/attackState";
 import { useGMGameState } from "@/hooks/useGMGameState";
 import { finishParanoidAction, planParanoidAction } from "@/lib/gameplayActions";
+import { finalizeDeaths, returnFromDeath } from "@/lib/deathLifecycle";
 
 it("keeps a planned resurrection, charge and notification out of the live state until committed", () => {
   const { result } = renderHook(useGMGameState);
@@ -59,15 +60,13 @@ it("keeps the cycle across day/Tribunal and advances it atomically at next night
 
 it("freezes settled attack contributions so a legitimate revival cannot reapply an old red X", () => {
   const { result } = renderHook(useGMGameState);
-  const { getState, replaceState, setters } = result.current;
+  const { getState, replaceState } = result.current;
   act(() => {
     replaceState(applyAttack(getState(), { attackKind: "manual", source: { kind: "manual", playerId: null,
       powerId: "manual", label: "manual", mechanicalRole: "manual" }, targetId: "victim", selectedTargetId: "victim",
       blocked: false, intrinsicProtection: false, bypassProtection: false, observations: [] }).state);
-    setters.permanentlyDead(new Set(["victim"]));
-    setters.playerStatuses({ victim: "dead" });
-    setters.permanentlyDead(new Set());
-    setters.playerStatuses({ victim: "alive" });
+    replaceState(finalizeDeaths(getState(), ["victim"]));
+    replaceState(returnFromDeath(getState(), "victim"));
     replaceState(syncAttackProtection(getState()));
   });
   expect(getState().playerStatuses.victim).toBe("alive");

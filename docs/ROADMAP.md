@@ -20,7 +20,27 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Fixes
 
-* [ ]
+* [ ] UI elements
+  * [ ] When opening the rulebook, open it scrolled all the way to the top, currently, it is opening hiding the top bar
+  * [ ] In the rulebook, make it so the Begginer Mode button looks more like a button, so that people know they can press it
+  * [ ] Change the home screen to be focused on the two big elements: "Create a Room" and "Join a Room"
+    * [ ] Then all the settings can go into an arraw of buttons with icons and text : "Language", "Skins", "Rulebook"
+    * [ ] A smaller button "Create Beginner Room", maybe with the baby icon, that opens Create Room with Beginner Mode activated already
+    * [ ] And a more discreete button, but still looking like its own button "Only generate characters", but maybe phrased differently, still concise but to be clearly understood that it's basically just create a balanced randomly generated game ready selection to use for analog type games that don't want to use the app
+    * [ ] The join icon should be something more confirmy, like a checkmark or square-arrow-right-enter
+    * [ ] Only show the Rejoin as GM when a valid amount of characters were introduced in the box, make it look like a button, but very discreet, make a pop-up confirm/cancel window when clicking it explaining "This is to open the game as the Narrator, after the Narrator device had a technical issue. Are you sure?"
+  * [ ] In the GM Waiting Room
+    * [ ] The Advanced and Begginner Buttons are ugly, placed in a terrible place (between adding a new player and the list of players) and are shown like the have the same gameplay value/effect, make them more like UI elements and clearly separate their visual style to correspond to their role
+    * [ ] The Dev add 8 players could be in another position, more discreet, but still clearly stating what it is. Change it's functionnality to instead of creating a room with 8 players actually be +8 test players, so clicking it twice adds 16 players, to make it easier to test bigger rooms to
+    * [ ] Drag-Dropping already seated players around makes the changes too seamlessly, hard to see that the move was successful, an animation of the seats shifting would be good visual feedback
+    * [ ] Empty seats are almost invisible, mostly compared to the bright yellow in-between seats
+    * [ ] In-between seats sometimes replace legitimate seats. In-between seats should only appear in between occupied seats
+  * [ ] GM controls
+    * [ ] I think the Reset/Delete/Stop buttons are not properly connected to the database, so make sure they are working as intended and actually do their job:
+      * Stop: Consider the game finish, close the room, it should close the room completly and therefore not go back to the GM waiting room with the same room number, but actually the home screen
+      * Reset: Redo a room with all the same players, I think for it to properly work, it needs to change the room number to, so if possible migrate all players and the GM to a new room id
+      * Delete Old Rooms: Litterally delete all saved entries in Supabase
+    * [ ] The order of the items also makes no sense, and the buttons have no consistency of style. Here's the new order divided into categories: Stop/Reset/Delete | Display/Hide/Log | Manual Winning | Rulebook/Skins
 
 ## Balance Changes
 
@@ -91,7 +111,7 @@ Codex maintains implementation progress during development: tick an implementati
   * Resurrection should not automatically restore the character's original alignment.
   * Ensure that retained powers and changed objectives remain independent where required.
 
-* [ ] Verify Rusted Knight and Tetanus interactions.
+* [x] Verify Rusted Knight and Tetanus interactions.
   * Tetanus is an intentionally delayed death.
   * The Shaman cannot remove the Tetanus effect.
   * Legitimately resurrecting the Rusted Knight does not remove previously applied Tetanus.
@@ -562,6 +582,12 @@ Codex maintains implementation progress during development: tick an implementati
   * Request owner approval before introducing substantial changes to a character's player-facing explanation or revealing previously undisclosed gameplay interactions.
 
 ### Architecture and Implementation
+
+Progress, 2 December 2026 — owner-requested storage maintenance follow-up: hosted and LAN persistence now validate a stable checkpoint envelope and transport metadata, while the app owns gameplay versions, roles, statuses and mechanics. New characters, vote/status flags, ordinary charge/state fields and player-targeted phone approvals no longer require copied SQL/LAN allowlists or a migration merely to register them. One local-only migration establishes this boundary; future migrations are for actual database/permission/server-protocol changes. Transaction checks, revisions, approval decisions and retry/recovery remain in place. See the [storage contract](development.md#checkpoint-storage-and-migration-criteria) and [maintenance handoff](gameplay-implementation-plan.md#2-december-2026--storage-maintenance-follow-up). This is separate from Phase 3 and implements no new character or vote rule. No implementation or physical-playtest checkbox changed in this follow-up; existing owner edits are preserved.
+
+Progress, 2 December 2026 — Phase 2B: checkpoint v5 identifies actual death instances and their independent attack causes. Direct permanent death, dawn and next-night settlement share finalization; current-cycle correction reconciles Lover suicide, Knight triggers/delayed attacks, retaliation, death observations, inheritance and role exchanges without recording a false resurrection. Knight targeting includes turned Werewolves retaining their Villager powers; poisoned execution chooses another living player, and daytime Tetanus waits for the following day's Tribunal. Knight/Tetanus implementation is ticked with unit, independent persistence and browser evidence in the [Phase 2B handoff](gameplay-implementation-plan.md#2-december-2026--phase-2b-death-events-and-dependent-effects).
+
+The broader resurrection/death-correction, copied-power, Grave Robber, observation, charge, log, recovery and architecture entries remain partial: Phases 3–6 still own general source effects, replenishment, repeated-copy stores, objectives, durable information and complete contextual coverage. Superseded permanent-status, phase-death, singleton Knight and copy-acquisition/access writers were removed from migrated callers; new-game reset and the explicitly deferred effect/usage/information paths remain. No existing requirement was rewritten, reopened or removed. Owner UI-planning edits made during this work were preserved; all physical playtests remain unchecked. Stop before Phase 3.
 
 Progress, 2 December 2026: Phase 2A implements independent pending attacks, protection consumption/replay, Shaman saves and source-specific correction through checkpoint v4 in hosted and prepared LAN modes. The independent-attacks, one-time-immunity and Shaman requirements above are ticked with automated regression evidence. Attempt-based observations/logs and overlapping protection are implemented for migrated attacks, while general observation provenance and source-specific expiry remain partial; those broader entries stay unchecked. Finalized-death/dependent correction and the remaining lifecycle/copy/information phases are pending. Superseded pending-death, fire and immunity writers were removed; permanent-death/resurrection and phase-settlement writers remain for Phase 2B. See the [dated handoff](gameplay-implementation-plan.md#2-december-2026--phase-2a-independent-attempts-and-protection) for actual checks, format limits and physical tests not performed. No human-playtest checkbox is completed.
 

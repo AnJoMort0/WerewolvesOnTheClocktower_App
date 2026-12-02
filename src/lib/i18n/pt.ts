@@ -314,6 +314,7 @@ export const pt: Translation = {
     turnSolo: "Tornar Solo",
     removeAlignmentChange: "Remover mudança de equipa",
     actionKill: "Matar",
+    deathCorrectionNeeded: "Uma escolha dependente foi alterada. Revê os poderes copiados ou a troca de personagens afetados nos controlos do Mestre de Jogo.",
     attackSave: "Salvar",
     attackOutcomes: { prevented: "Impedido", successful: "Bem-sucedido", saved: "Salvo", reverted: "Revertido" },
     manualOverride: "Forçar morte (ignorar proteção)",

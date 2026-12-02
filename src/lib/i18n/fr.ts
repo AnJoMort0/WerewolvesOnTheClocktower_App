@@ -314,6 +314,7 @@ export const fr: Translation = {
     turnSolo: "Rendre Solo",
     removeAlignmentChange: "Retirer le changement de camp",
     actionKill: "Tuer",
+    deathCorrectionNeeded: "Un choix dépendant a changé. Vérifiez les pouvoirs copiés ou l’échange de personnages concernés dans les commandes du Maître du Jeu.",
     attackSave: "Sauver",
     attackOutcomes: { prevented: "Empêché", successful: "Réussi", saved: "Sauvé", reverted: "Annulé" },
     manualOverride: "Forcer la mort (ignorer la protection)",

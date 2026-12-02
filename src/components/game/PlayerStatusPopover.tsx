@@ -111,6 +111,8 @@ export const PlayerStatusPopover = ({
     });
   }
   for (const effect of activeEffectsList) {
+    // Tetanus belongs to its Knight death; it is corrected through that cause.
+    if (effect === "tetanus") continue;
     removers.push({
       key: `eff-${effect}`,
       icon: STATUS_EFFECT_ICONS[effect],

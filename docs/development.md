@@ -271,6 +271,18 @@ The current production project reference is:
 ahbkwclivorvwndnmblz
 ```
 
+### Checkpoint storage and migration criteria
+
+Checkpoint storage is deliberately independent of the gameplay catalogue. `gm_checkpoints.checkpoint` contains `{ version, state }`: `version` is a positive safe-integer **application save-format version**, and `state` is the application's JSON object. Supabase and LAN store this payload without inspecting character IDs, statuses, action kinds, charges or death/attack schemas. Their stable envelope validators reject malformed envelopes, unsafe object keys (`__proto__`, `constructor`, `prototype`), excessive nesting (more than 64 levels) and payloads exceeding the existing 750,000-byte limit. Exact byte accounting follows each backend's JSON serialization. The application decoder owns known-role/effect checks, mechanical references and supported save versions. `commitGMCheckpoint` validates the resolved payload with that same decoder before sending any write; an invalid local plan cannot replace the last usable checkpoint. Storage accepting a version does not make it compatible with the running app; incompatible saves are rejected before gameplay uses them.
+
+Phone approval requests use bounded `<role-identifier>-<action-identifier>` namespaces. A role identifier starts with a lowercase letter and contains up to 64 lowercase letters, digits or underscores; an action identifier has the same limit and may also contain hyphens. Reserved unsafe object-key names are excluded as role identifiers. Storage derives the usage-counter namespace from this prefix, without a list of implemented powers. The application still owns which actions exist, legal timing/targets and charge limits. Backend checks still enforce room-scoped actors/targets, explicit approval decisions, request identity, queue bounds, revisions and atomic persistence. The existing `t09-resurrect` role-card target variant remains explicit; this change does not redefine it.
+
+Adding a playable role, a status such as a persistent vote multiplier, ordinary charge/state fields, an application save version or a player-targeted phone approval within this protocol needs application code/tests, **not a SQL migration**. A migration remains appropriate when changing database tables/columns/indexes, permissions, constraints on the storage envelope, server queries/transactions or the request/target protocol. Adding new rows or new keys within existing JSON state is not itself a schema change. Keep the app's role/effect registries authoritative; do not generate or copy their current lists into database/LAN validators. Future gameplay phases should use this boundary instead of adding a database validator for every new mechanic.
+
+`20261202131429_checkpoint_storage_envelope.sql` establishes this boundary and removes the superseded SQL attack/death validators. Older migration files remain historical upgrade steps and may still contain lists; those functions are replaced/dropped by the final migration. The atomic checkpoint RPC and table CHECK call `is_gameplay_checkpoint`, whose retained name now means **storage-envelope validation**. LAN uses `server/lan/checkpoint-envelope.mjs`. Frontend gameplay format remains v5; this maintenance change adds no compatibility adapter, game rule, character or status.
+
+The existing JSONB column suits this evolving application payload; see [Supabase's guidance on variable JSON schemas](https://supabase.com/docs/guides/database/json#when-to-use-jsonjsonb). Shared roster, timer and request transactions retain their own structured validation.
+
 ### Test migrations locally
 
 With Docker Desktop running, install dependencies and start the local Supabase stack from the repository root:

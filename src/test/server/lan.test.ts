@@ -8,6 +8,7 @@ import { once } from "node:events";
 import { PHONE_MODE } from "@/lib/phoneActionModes";
 import { createGMGameState, encodeGMCheckpoint } from "@/lib/gmGameState";
 import { finishParanoidAction, planParanoidAction } from "@/lib/gameplayActions";
+import { finalizeDeaths, collectDeadPower } from "@/lib/deathLifecycle";
 import { applyAttack } from "@/lib/attackState";
 import { createLanServer } from "../../../server/lan/server.mjs";
 
@@ -423,29 +424,21 @@ describe("offline LAN server", () => {
     action.result.outcome = "successful";
     const command = {
       id: "command", expectedRevision: 0,
-      checkpoint: encodeGMCheckpoint(finishParanoidAction(applyAttack(privateState, {
+      checkpoint: encodeGMCheckpoint(collectDeadPower(finalizeDeaths(finishParanoidAction(applyAttack(privateState, {
         id: action.id, attackKind: "individual", source: { kind: "player", playerId: alice.id, powerId: action.power.id, mechanicalRole: "v10", label: "v10" },
         targetId: bob.id, selectedTargetId: bob.id, blocked: false, intrinsicProtection: false, bypassProtection: false, observations: [],
-      }).state, action, [])),
+      }).state, action, []), [bob.id]), "collector", bob.id, "v01")),
       players: [{ id: alice.id, character: "a05" }, { id: bob.id, is_alive: false, character: "v10" }],
       decision: { requestId: "request", accepted: true, uses: 1 },
       phase: { phase: "night", number: 2, beginnerMode: false, expectedTimerRevision: 0 },
     };
     const commit = (p_command: unknown = command) => rpc("commit_gm_checkpoint", { p_command });
-    expect((await commit({ ...command, checkpoint: { version: 2, state: {} } })).status).toBe(400);
-    expect((await commit({ ...command, checkpoint: { ...(command.checkpoint as object), version: 3 } })).status).toBe(400);
-    for (const change of [
-      (ledger: Record<string, unknown>) => { ledger.events = [{ id: "broken" }]; },
-      (ledger: Record<string, unknown>) => { ledger.events = [{ ...(ledger.events as object[])[0], dependencyIds: ["future"] }]; },
-      (ledger: Record<string, unknown>) => { ledger.events = [...ledger.events as object[], ...ledger.events as object[]]; },
-    ]) {
-      const invalid = structuredClone(command.checkpoint) as { state: { gameplay: { attacks: Record<string, unknown> } } };
-      change(invalid.state.gameplay.attacks);
-      expect((await commit({ ...command, checkpoint: invalid })).status).toBe(400);
-    }
-    const invalidIdentity = structuredClone(finishParanoidAction(privateState, action, []));
-    invalidIdentity.gameplay.actions[0].power.lifeId = "";
-    expect((await commit({ ...command, checkpoint: encodeGMCheckpoint(invalidIdentity) })).status).toBe(400);
+    for (const checkpoint of [
+      null, {}, { version: 0, state: {} }, { version: 1.5, state: {} }, { version: "5", state: {} },
+      { version: 5, state: [] }, { version: 5, state: null }, { version: 5, state: {}, extra: true },
+      { version: 5, state: { data: "x".repeat(750000) } },
+      JSON.parse('{"version":5,"state":{"__proto__":{"polluted":true}}}'),
+    ]) expect((await commit({ ...command, checkpoint })).status).toBe(400);
     expect((await commit({ ...command, players: [...command.players, { id: outsider.id, character: "v01" }] })).status).toBe(400);
     const temporaryFile = `${lan.databaseFile}.tmp`;
     mkdirSync(temporaryFile);
@@ -474,6 +467,41 @@ describe("offline LAN server", () => {
       revision: 1, checkpoint: command.checkpoint, phaseState: { number: 2 }, timerState: { phaseNumber: 2 },
     });
     expect((await replacementGM.query({ table: "players", filters: [["id", bob.id]], cardinality: "single" })).data.is_alive).toBe(false);
+  });
+
+  it("stores new roles, statuses, fields and gameplay versions without a backend registry update", async () => {
+    const gm = await device(true), phone = await device();
+    const game = await room(gm), alice = await player(phone, game.id, "Future character");
+    const checkpoint = { version: 6, state: {
+      roleAssignments: { [alice.id]: "future_role" }, playerEffects: { [alice.id]: ["future_votes_triple"] },
+      revealed: { [alice.id]: true }, voteMultipliers: { [alice.id]: 3 },
+      newMechanicField: { independentCharges: 2, resolvedResult: [true, null, "private result"] },
+    } };
+    const rpc = (name: string, args: object = {}) => gm.request("rpc", { name, args: { p_room_id: game.id, ...args } });
+    const request = { id: "future-request", kind: "future_role-reveal", actorPlayerId: alice.id, targetPlayerId: alice.id };
+    for (const kind of ["unknown", "constructor-reveal", "prototype-reveal", "v10--request", "__proto__-request"]) {
+      expect((await rpc("submit_room_player_action", { p_request: { ...request, kind } })).status).toBe(400);
+    }
+    expect((await rpc("submit_room_player_action", { p_request: request })).data.status).toBe("submitted");
+    expect((await rpc("submit_room_player_action", { p_request: request })).data.status).toBe("already-pending");
+    const command = { id: "future-gameplay", expectedRevision: 0, checkpoint,
+      decision: { requestId: request.id, accepted: true, uses: 1 } };
+    const saved = await rpc("commit_gm_checkpoint", { p_command: command });
+    expect(saved.data.status).toBe("saved");
+    expect(saved.data.playerActionState.powerUses.future_role[alice.id]).toBe(1);
+    expect((await rpc("commit_gm_checkpoint", { p_command: command })).data.status).toBe("duplicate");
+    expect((await rpc("submit_room_player_action", { p_request: request })).data.status).toBe("already-resolved");
+    await lan.close();
+    await start();
+    const replacementGM = await device(true);
+    const recovered = await replacementGM.request("rpc", { name: "read_gm_checkpoint", args: { p_room_id: game.id } });
+    expect(recovered.data.checkpoint).toEqual(checkpoint);
+    const synchronized = await replacementGM.request("rpc", { name: "sync_room_player_actions", args: {
+      p_room_id: game.id, p_expected_revision: recovered.data.playerActionState.revision,
+      p_power_uses: { future_role: { [alice.id]: 2 } },
+    } });
+    expect(synchronized.data.status).toBe("synced");
+    expect(synchronized.data.state.powerUses.future_role[alice.id]).toBe(2);
   });
 
   it("persists rooms, phone state and GM backups across a server restart and restores player permissions from their token", async () => {

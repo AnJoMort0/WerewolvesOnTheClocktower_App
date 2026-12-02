@@ -18,7 +18,7 @@ export function projectAttackState(state: GMGameState): GMGameState {
   const playerEffects = { ...state.playerEffects };
   const ids = new Set(ledger.events.filter(e => e.kind !== "protection").map(e => e.targetId));
   for (const id of ids) {
-    if (state.permanentlyDead.has(id)) continue; // Death-instance correction belongs to 2B.
+    if (state.permanentlyDead.has(id)) continue;
     const contributors = result.successful.filter(a => a.targetId === id);
     playerStatuses[id] = contributors.length ? "dead-this-night" : "alive";
     const last = contributors[contributors.length - 1];
@@ -118,7 +118,8 @@ export function sealAttackCommand(before: GMGameState, state: GMGameState,
   snapshot: (id: string) => GameLogPlayerSnapshot | null = () => null): GMGameState {
   if (before.gameplay.cycle.id !== state.gameplay.cycle.id) return syncAttackProtection(state);
   const added = state.gameplay.attacks.events.filter((e): e is Attack | AttackSave => e.kind !== "protection"
-    && !before.gameplay.attacks.events.some(old => old.id === e.id));
+    && (!before.gameplay.attacks.events.some(old => old.id === e.id)
+      || (e.kind === "attack" && !e.reverted && before.gameplay.attacks.events.some(old => old.kind === "attack" && old.id === e.id && old.unsupported))));
   if (!added.length) return syncAttackProtection(state);
   const previousResources = resources(before), currentResources = resources(state);
   const costs: AttackCost[] = currentResources.flatMap(r => {
@@ -153,11 +154,26 @@ export function sealAttackCommand(before: GMGameState, state: GMGameState,
   return syncAttackProtection({ ...state, gameplay: { ...state.gameplay, attacks: { ...state.gameplay.attacks, events } }, gameLogEvents });
 }
 
-/** 2A corrects attempts and saves. A finalized death requires 2B's dependency contract. */
-export function revertAttackEvent(state: GMGameState, eventId: string): GMGameState {
+/** Caller reconciles finalized death dependencies in the same checkpoint command. */
+export function revertAttackEvent(state: GMGameState, eventId: string, unsupported = false): GMGameState {
   const event = state.gameplay.attacks.events.find(e => e.id === eventId);
   if (!event || event.kind === "protection" || event.reverted) return state;
-  if (state.permanentlyDead.has(event.targetId) || state.gameplay.attacks.finalizedIds.includes(eventId)) throw new Error("Finalized death correction requires GM adjudication.");
+  const next = adjustAttackCosts(state, event, -1);
+  const attacks = { ...next.gameplay.attacks, events: next.gameplay.attacks.events.map(e => e.id === eventId ? { ...e, reverted: true, ...(e.kind === "attack" ? { unsupported } : {}) } : e) };
+  // Remove only this command's rows; legitimate saves and independent attacks remain.
+  return projectAttackState({ ...next, gameplay: { ...next.gameplay, attacks },
+    gameLogEvents: next.gameLogEvents.filter(log => log.actionId !== eventId && !event.logIds.includes(log.id)) });
+}
+
+export function restoreDependentAttack(state: GMGameState, eventId: string): GMGameState {
+  const event = state.gameplay.attacks.events.find(e => e.id === eventId);
+  if (!event || event.kind !== "attack" || !event.unsupported) return state;
+  const next = adjustAttackCosts(state, event, 1);
+  return projectAttackState({ ...next, gameplay: { ...next.gameplay, attacks: { ...next.gameplay.attacks,
+    events: next.gameplay.attacks.events.map(e => e.id === eventId ? { ...e, reverted: false, unsupported: false } : e) } } });
+}
+
+function adjustAttackCosts(state: GMGameState, event: Attack | AttackSave, direction: -1 | 1): GMGameState {
   let next = state;
   for (const cost of event.costs) {
     // Losing a copy does not refund its spent use into a different acquired power.
@@ -173,7 +189,7 @@ export function revertAttackEvent(state: GMGameState, eventId: string): GMGameSt
     const current = resources(next).find(r => r.path.join("/") === cost.path.join("/"));
     if (!current || typeof current.value !== typeof cost.after) continue;
     const value = typeof current.value === "number" && typeof cost.before === "number" && typeof cost.after === "number"
-      ? Math.max(0, current.value - (cost.after - cost.before)) : cost.before;
+      ? Math.max(0, current.value + direction * (cost.after - cost.before)) : direction === 1 ? cost.after : cost.before;
     const [key, owner, power, field] = cost.path;
     if (key === "paranoidCharges" || key === "shamanCharges") next = { ...next, [key]: value };
     else if (key === "colossusUsedPlayerIds" || key === "usedTravellerPowerIds") {
@@ -187,10 +203,7 @@ export function revertAttackEvent(state: GMGameState, eventId: string): GMGameSt
       next = { ...next, [key]: { ...next[key], [owner]: value } };
     }
   }
-  const attacks = { ...next.gameplay.attacks, events: next.gameplay.attacks.events.map(e => e.id === eventId ? { ...e, reverted: true } : e) };
-  // Remove only this command's rows; legitimate saves and independent attacks remain.
-  return projectAttackState({ ...next, gameplay: { ...next.gameplay, attacks },
-    gameLogEvents: next.gameLogEvents.filter(log => log.actionId !== eventId && !event.logIds.includes(log.id)) });
+  return next;
 }
 
 export function makeAttackObservations(targetId: string, source: AttackSource, kind: Attack["attackKind"],

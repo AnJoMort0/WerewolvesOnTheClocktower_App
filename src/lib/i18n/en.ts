@@ -314,6 +314,7 @@ export const en: Translation = {
     turnSolo: "Turn Solo",
     removeAlignmentChange: "Remove alignment change",
     actionKill: "Kill",
+    deathCorrectionNeeded: "A dependent choice has changed. Review the affected copied powers or role exchange using the GM controls.",
     attackSave: "Save",
     attackOutcomes: { prevented: "Prevented", successful: "Successful", saved: "Saved", reverted: "Reverted" },
     manualOverride: "Manual Override (ignore protection)",
