@@ -39,6 +39,7 @@ export type Attack = EventBase & {
 export type AttackSave = EventBase & {
   kind: "save"; source: AttackSource; targetId: string; attackIds: string[];
   costs: AttackCost[]; logIds: string[];
+  observations?: AttackObservation[];
 };
 export type ProtectionChange = EventBase & { kind: "protection"; targetId: string; shields: AttackShield[]; changed: AttackShield[]; effectApplications?: string[] };
 export type AttackEvent = Attack | AttackSave | ProtectionChange;
@@ -127,7 +128,7 @@ const id = (v: unknown): v is string => typeof v === "string" && v.length > 0 &&
 const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every(id);
 const source = (v: unknown): boolean => object(v) && ["pack", "player", "manual"].includes(String(v.kind))
   && (v.playerId === null || id(v.playerId)) && id(v.powerId) && id(v.mechanicalRole) && id(v.label);
-export const OBSERVATION_EFFECTS = ["targeted", "clothes_damaged", "clothes_bloodied", "clothes_stained", "clothes_charred", "alert"] as const;
+export const OBSERVATION_EFFECTS = ["targeted", "clothes_damaged", "clothes_bloodied", "clothes_stained", "clothes_charred", "alert", "acted_tonight"] as const;
 const observation = (v: unknown): boolean => object(v) && id(v.playerId) && OBSERVATION_EFFECTS.some(e => e === v.effect)
   && (v.requiresSuccess === undefined || typeof v.requiresSuccess === "boolean");
 function costPath(path: unknown): boolean {
@@ -154,7 +155,8 @@ export function isAttackLedger(v: unknown): v is AttackLedger {
       && costPath(c.path) && (c.allocationId === undefined || c.allocationId === null || id(c.allocationId))
       && [c.before, c.after].every(n => typeof n === "boolean" || typeof n === "number" && Number.isSafeInteger(n) && n >= 0))) return false;
     if (e.kind === "save") {
-      if (!strings(e.attackIds) || !e.attackIds.every(a => attacks.has(a))) return false;
+      if (!strings(e.attackIds) || !e.attackIds.every(a => attacks.has(a))
+        || e.observations !== undefined && (!Array.isArray(e.observations) || !e.observations.every(observation))) return false;
     } else if (e.kind === "attack") {
       if (!["group-hunt", "individual", "fire", "tetanus", "suicide", "execution", "manual", "override", "permanent"].includes(String(e.attackKind))
         || !id(e.selectedTargetId) || [e.blocked, e.intrinsicProtection, e.bypassProtection].some(b => typeof b !== "boolean")

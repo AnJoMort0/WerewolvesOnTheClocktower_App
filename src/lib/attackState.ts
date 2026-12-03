@@ -1,4 +1,5 @@
-import { projectSourceEffects, isSupportedEffect } from "@/lib/sourceEffects";
+import { resolvedObservationContributions } from "./observations";
+import { projectSourceEffects } from "@/lib/sourceEffects";
 import type { GMGameState } from "@/lib/gmGameState";
 import { createRandomId } from "@/lib/randomId";
 import { MAX_GAME_LOG_EVENTS, type GameLogEvent, type GameLogPlayerSnapshot } from "@/lib/gameLog";
@@ -37,11 +38,9 @@ export function projectAttackState(state: GMGameState): GMGameState {
     if (shields.has("immunity_onetime")) playerEffects[id].add("immunity_onetime");
     else playerEffects[id].delete("immunity_onetime");
   }
-  const active = ledger.events.filter((e): e is Attack => e.kind === "attack" && !e.reverted);
-  const supported = [...ledger.observationBaseline, ...state.sourceEffects.applications.filter(a => isSupportedEffect(state, a) && a.cycleId === state.gameplay.cycle.id && state.gameCyclePhase === "night").flatMap(a => a.observations), ...active.flatMap(a => a.observations.filter(o => !o.requiresSuccess
-    || result.outcomes[a.id] === "successful" || result.outcomes[a.id] === "saved"))];
+  const supported = resolvedObservationContributions(state).map(c => c.observation);
   const nightTargetedPlayerIds = new Set(state.nightTargetedPlayerIds);
-  for (const observation of ledger.events.flatMap(e => e.kind === "attack" ? e.observations : [])) {
+  for (const observation of ledger.events.flatMap(e => e.kind !== "protection" ? e.observations ?? [] : [])) {
     if (state.permanentlyDead.has(observation.playerId)) continue;
     const present = supported.some(o => o.playerId === observation.playerId && o.effect === observation.effect);
     if (observation.effect === "targeted") {
@@ -77,8 +76,9 @@ export function applyAttack(state: GMGameState, input: Omit<Attack, "id" | "kind
   const attack: Attack = { ...input, id: input.id ?? createRandomId(), kind: "attack", reverted: false, costs: [], logIds: [] };
   if (next.gameplay.attacks.events.some(e => e.id === attack.id)) return { state, attack };
   const baseline = [...next.gameplay.attacks.observationBaseline];
+  const contributions = resolvedObservationContributions(next);
   for (const o of attack.observations) {
-    const alreadyTracked = next.gameplay.attacks.events.some(e => e.kind === "attack" && e.observations.some(p => p.playerId === o.playerId && p.effect === o.effect));
+    const alreadyTracked = contributions.some(c => c.observation.playerId === o.playerId && c.observation.effect === o.effect);
     const alreadyPresent = o.effect === "targeted" ? state.nightTargetedPlayerIds.has(o.playerId) : state.playerEffects[o.playerId]?.has(o.effect);
     if (!alreadyTracked && alreadyPresent) baseline.push(o);
   }
@@ -86,11 +86,13 @@ export function applyAttack(state: GMGameState, input: Omit<Attack, "id" | "kind
   return { state: projectAttackState(next), attack };
 }
 
-export function saveAttacks(state: GMGameState, targetId: string, source: AttackSource, groupOnly = false): GMGameState {
+export function saveAttacks(state: GMGameState, targetId: string, source: AttackSource, groupOnly = false, clothes = false): GMGameState {
   const attackIds = replayAttacks(state.gameplay.attacks).successful
     .filter(a => a.targetId === targetId && a.attackKind !== "tetanus" && (!groupOnly || a.attackKind === "group-hunt")).map(a => a.id);
   if (!attackIds.length) return state;
-  const save: AttackSave = { id: createRandomId(), kind: "save", source, targetId, attackIds, reverted: false, costs: [], logIds: [] };
+  const observations: AttackObservation[] = clothes && source.mechanicalRole === "e03" && source.playerId
+    ? [{ playerId: source.playerId, effect: "clothes_bloodied" }, { playerId: targetId, effect: "clothes_bloodied" }] : [];
+  const save: AttackSave = { id: createRandomId(), kind: "save", source, targetId, attackIds, reverted: false, costs: [], logIds: [], observations };
   return projectAttackState({ ...state, gameplay: { ...state.gameplay, attacks: {
     ...state.gameplay.attacks, events: [...state.gameplay.attacks.events, save],
   } } });
@@ -215,10 +217,13 @@ function adjustAttackCosts(state: GMGameState, event: Attack | AttackSave, direc
 }
 
 export function makeAttackObservations(targetId: string, source: AttackSource, kind: Attack["attackKind"],
-  clothes: boolean, supporterIds: string[] = []): AttackObservation[] {
+  clothes: boolean, supporterIds: string[] = [], actorIds: string[] = source.playerId ? [source.playerId] : [], healthyHuntActorIds = actorIds): AttackObservation[] {
   if (kind === "suicide" || kind === "execution" || kind === "permanent" || kind === "tetanus") return [];
-  const observations: AttackObservation[] = kind === "group-hunt" ? [{ playerId: targetId, effect: "targeted" }] : [];
+  const observations: AttackObservation[] = kind === "group-hunt" ? [{ playerId: targetId, effect: "targeted" }, { playerId: targetId, effect: "alert" }] : [];
+  observations.push(...actorIds.map(playerId => ({ playerId, effect: "acted_tonight" as const })));
   if (!clothes) return observations;
+  if (kind === "group-hunt") for (const playerId of healthyHuntActorIds) observations.push({ playerId, effect: "clothes_bloodied" }, { playerId, effect: "clothes_damaged" });
+  if (kind === "fire" && source.playerId) observations.push({ playerId: source.playerId, effect: "clothes_charred" });
   observations.push({ playerId: targetId, effect: "clothes_damaged" });
   observations.push({ playerId: targetId, effect: "clothes_bloodied", requiresSuccess: true });
   if (source.playerId && kind !== "group-hunt") observations.push({ playerId: source.playerId, effect: "clothes_bloodied" });

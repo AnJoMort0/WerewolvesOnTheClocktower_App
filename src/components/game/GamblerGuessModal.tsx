@@ -25,7 +25,7 @@ const ROLE_SECTIONS: Array<{ team: "villagers" | "evilBeing" | "flexible" | "sol
 ];
 
 export function GamblerGuessModal({ session, language, pending = false, connected = true, embedded = false,
-  onConfirmPlayers, onConfirmRole, onIgnore, onClose, onReopen }: {
+  onConfirmPlayers, onConfirmRole, onIgnore, onClose, onReopen, onReplace }: {
   session: PhoneView;
   language: Language;
   pending?: boolean;
@@ -36,6 +36,7 @@ export function GamblerGuessModal({ session, language, pending = false, connecte
   onIgnore?: () => void;
   onClose?: () => void;
   onReopen?: () => void;
+  onReplace?: () => void;
 }) {
   const ui = getTranslation(language).ui;
   const text = ui.phoneActions;
@@ -195,6 +196,7 @@ export function GamblerGuessModal({ session, language, pending = false, connecte
   </div>;
 
   const footer = <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+    {session.gamblerReveal && onReplace && <Button variant="outline" onClick={onReplace}>{ui.information.replace}</Button>}
     {!session.completed && !choosingRole && !reveal && <Button disabled={selectedPlayerIds.length === 0 || pending || !connected}
       onClick={() => onConfirmPlayers(selectedPlayerIds)}>
       <Check className="mr-2 h-4 w-4" />{actions.confirm}

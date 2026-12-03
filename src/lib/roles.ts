@@ -164,6 +164,12 @@ export const ROLES: Record<RoleId, RoleDef> = ROLE_DEFINITIONS;
 
 export const ALL_ROLE_IDS: RoleId[] = Object.keys(ROLES) as RoleId[];
 
+/** Spy requires at least one identity outside the current roster, dead or alive. */
+export function hasSpyInformationPool(roles: readonly RoleId[]): boolean {
+  const present = new Set(roles);
+  return !present.has("f02") || ALL_ROLE_IDS.some(role => !present.has(role));
+}
+
 const ROLE_IDS = new Set<string>(ALL_ROLE_IDS);
 
 export function isRoleId(value: unknown): value is RoleId {
@@ -187,6 +193,18 @@ export const BEGINNER_ROLE_SET: ReadonlySet<RoleId> = new Set([
 ]);
 
 export const EVIL_ROLES: RoleId[] = ["e01", "e02", "s02", "a06", "m01", "m02", "m03", "m04", "m05", "m07", "m08"];
+
+/** Setup balance is separate from detectable Evil and from acquired objectives. */
+export const RANDOM_FLEXIBLE_ROLES: readonly RoleId[] = ["f01", "f02", "a02", "a04", "a05", "l02", "l03"];
+export function isRandomEvilRole(role: RoleId): boolean {
+  return ROLES[role].category === "m" || role === "e01" || role === "e02" || role === "a06";
+}
+export function isWithinRandomTeamLimit(roles: readonly RoleId[], playerCount: number): boolean {
+  const evil = roles.filter(isRandomEvilRole).length;
+  const flexible = roles.filter(role => RANDOM_FLEXIBLE_ROLES.includes(role)).length;
+  const limit = Math.ceil(playerCount / 3);
+  return evil <= limit && evil + flexible <= limit + (flexible ? 1 : 0);
+}
 
 export const WEREWOLF_ROLES: RoleId[] = ["e01", "m01", "m02", "m03", "m06", "m07", "m08", "s02"];
 
@@ -245,6 +263,8 @@ export const NO_UNCONDITIONAL_SCRIPT_ROLES: RoleId[] = [
 /** Eligibility depends on the lot already selected, so dependent roles are
  * reconsidered after each draw rather than silently skipped forever. */
 export function canRandomlyAssignRole(id: RoleId, roles: readonly RoleId[], playerCount: number): boolean {
+  const projected = [...roles, ...Array.from({ length: ROLES[id].groupSize ?? 1 }, () => id)];
+  if (!hasSpyInformationPool(projected) || !isWithinRandomTeamLimit(projected, playerCount)) return false;
   const prerequisite = ROLES[id].requires;
   // Linked cards must have their parent: Red Hood/Hunter and Secret Lover/Cupid.
   if (prerequisite && !roles.includes(prerequisite)) return false;

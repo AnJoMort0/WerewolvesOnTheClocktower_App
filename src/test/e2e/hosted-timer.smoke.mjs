@@ -299,6 +299,50 @@ try {
   await cdp.wait(recoveredGM, "document.body.innerText.includes('Night 2')");
   assert.equal((await readCheckpoint()).checkpoint.state.permanentlyDead.includes(executed.id), true);
   console.log("A failed phase RPC retried the same turn and a fresh GM browser recovered Night 2.");
+  await cdp.call("Page.navigate", { url: "about:blank" }, gm);
+  let infoState = (await readCheckpoint()).checkpoint.state;
+  const infoSource = Object.keys(infoState.roleAssignments).find(id => infoState.roleAssignments[id] === "e04");
+  assert.ok(infoSource, "The required Fortune Teller is missing");
+  if (infoState.permanentlyDead.includes(infoSource)) {
+    const name = roster.find(p => p.id === infoSource).name;
+    await cdp.evaluate(recoveredGM, `(() => { const row=[...document.querySelectorAll('div.bg-card.border.rounded-lg.p-2')].find(r=>r.querySelector('span.font-body.text-sm.flex-1')?.textContent===${JSON.stringify(name)}); row?.click(); })()`);
+    await cdp.click(recoveredGM, "Resurrect");
+    for (let attempt = 0; attempt < 100; attempt++) {
+      infoState = (await readCheckpoint()).checkpoint.state;
+      if (!infoState.permanentlyDead.includes(infoSource)) break;
+      await delay(100);
+    }
+    assert.equal(infoState.permanentlyDead.includes(infoSource), false);
+  }
+  const infoOther = roster.find(p => p.id !== infoSource);
+  const infoOtherPhone = await cdp.page(`${base}/play/${infoOther.id}`);
+  await cdp.wait(recoveredGM, "(() => {const b=document.querySelector('button[data-information-control][aria-label=\"Fortune Teller Vision\"]');if(!b||document.querySelector('[aria-busy=true]'))return false;b.click();return true;})()");
+  await cdp.wait(recoveredGM, "!!document.querySelector('[role=dialog]')");
+  infoState = (await readCheckpoint()).checkpoint.state;
+  const infoReceipt = infoState.informationResults.find(r => r.receiverId === infoSource && r.role === "e04");
+  assert.ok(infoReceipt);
+  // This phone was absent for the initial push and must recover the checkpoint result.
+  const infoPhone = await cdp.page(`${base}/play/${infoSource}`);
+  await cdp.wait(infoPhone, "!!document.querySelector('[role=dialog]')");
+  assert.equal(await cdp.evaluate(infoOtherPhone, "!!document.querySelector('[role=dialog]')"), false);
+  await cdp.call("Page.reload", {}, infoPhone); await cdp.wait(infoPhone, "!!document.querySelector('[role=dialog]')");
+  assert.deepEqual((await readCheckpoint()).checkpoint.state.informationResults.find(r => r.id === infoReceipt.id).cards, infoReceipt.cards);
+  await cdp.evaluate(recoveredGM, "document.querySelector('[role=dialog] button[aria-label=Close]').click()");
+  await cdp.wait(recoveredGM, "!document.querySelector('[role=dialog]')");
+  console.log("Hosted private information recovered a missed initial push and phone refresh, preserving the saved answer and excluding another phone.");
+  const late = (await rest("players", { method: "POST", body: JSON.stringify({ room_id: roomId, name: "Hosted alignment", is_traveller: true,
+    traveller_state: "assigning", traveller_role: "t04", traveller_alignment: "evil" }) }))[0];
+  const startingVillager = "(() => {const section=[...document.querySelectorAll('h3')].find(h=>h.textContent==='Hosted alignment')?.closest('section');const b=[...section?.querySelectorAll('button')??[]].find(b=>b.textContent.trim()==='Villager');if(!b||b.disabled||document.querySelector('[aria-busy=true]'))return false;b.click();return true;})()";
+  await cdp.wait(recoveredGM, startingVillager);
+  await cdp.wait(recoveredGM, "(() => {const section=[...document.querySelectorAll('h3')].find(h=>h.textContent==='Hosted alignment')?.closest('section');return [...section?.querySelectorAll('button')??[]].some(b=>b.textContent.trim()==='Villager'&&b.getAttribute('aria-pressed')==='true');})()");
+  assert.equal((await rest(`players?id=eq.${late.id}`))[0].traveller_alignment, "villager");
+  await cdp.call("Page.reload", {}, recoveredGM);
+  await cdp.wait(recoveredGM, "(() => {const section=[...document.querySelectorAll('h3')].find(h=>h.textContent==='Hosted alignment')?.closest('section');return [...section?.querySelectorAll('button')??[]].some(b=>b.textContent.trim()==='Villager'&&b.getAttribute('aria-pressed')==='true');})()");
+  await cdp.click(recoveredGM, "Confirm");
+  const latePhone = await cdp.page(`${base}/play/${late.id}`);
+  await cdp.wait(latePhone, "document.body.innerText.includes('You are a Villager')");
+  assert.equal(await cdp.evaluate(latePhone, "document.body.innerText.includes('You are an Evil Being')"), false);
+  console.log("The GM's starting Traveller alignment override survived hosted refresh and produced the matching private reveal.");
   assert.deepEqual(externalRequests, [], "The hosted browser attempted an external request");
   assert.deepEqual(errors, [], `Browser exceptions: ${errors.join("\n")}`);
   console.log("PASS: local hosted Supabase browser timer flow; no production requests.");

@@ -1,9 +1,10 @@
+import { observationSurvivesCleaning, resolvedObservationContributions, supplementaryObservations, transferObservations } from "./observations";
 import type { GMGameState } from "@/lib/gmGameState";
 import type { AttackObservation, AttackSource } from "@/lib/attackResolution";
 import { normalizeStatusEffect, type StatusEffect } from "@/lib/effects";
 import { createRandomId } from "@/lib/randomId";
 import { isRoleId, type RoleId } from "@/lib/roles";
-import { ATTACK_SHIELDS, replayAttacks, type AttackShield, type ProtectionChange } from "@/lib/attackResolution";
+import { ATTACK_SHIELDS, type AttackShield, type ProtectionChange } from "@/lib/attackResolution";
 import { projectAttackState } from "@/lib/attackState";
 import { MAX_GAME_LOG_EVENTS, type GameLogPlayerSnapshot } from "@/lib/gameLog";
 import type { ActorPowerState } from "@/lib/actor";
@@ -49,7 +50,7 @@ const effectSlot = (effect: EffectKind) => effect === "vote_against" || effect =
 export const isSupportedEffect = (state: GMGameState, a: EffectApplication) => !a.reverted && a.requiredDeathIds.every(id => state.gameplay.deaths.records.some(d => d.id === id && !d.revoked))
   && !a.relationshipActionIds?.some(id => state.relationships.actions.some(r => r.id === id && r.reverted));
 
-function currentApplications(state: GMGameState): EffectApplication[] {
+export function currentApplications(state: GMGameState): EffectApplication[] {
   const active = state.sourceEffects.applications.filter(a => !a.ended && isSupportedEffect(state, a));
   return active.filter((a, index) => ["caught", "caught_dog", "burned", "accused_next", "accused_next_dog", "accused", "accused_dog", "spied_on", "devil_advocate_used", "devil_advocate_used_dog"].includes(a.effect)
     || !active.slice(index + 1).some(later => later.source.powerId === a.source.powerId && effectSlot(later.effect) === effectSlot(a.effect)
@@ -111,12 +112,9 @@ export function projectSourceEffects(state: GMGameState): GMGameState {
   }
   // These observations are contributions of attempts, including expired powers.
   // Correction removes only the corrected action's contribution.
-  const allObservations = state.sourceEffects.applications.flatMap(a => a.observations);
-  const outcomes = replayAttacks(state.gameplay.attacks).outcomes;
-  const observations = [...state.gameplay.attacks.observationBaseline,
-    ...state.gameplay.attacks.events.flatMap(e => e.kind === "attack" && !e.reverted ? e.observations.filter(o => !o.requiresSuccess || outcomes[e.id] === "successful" || outcomes[e.id] === "saved") : []),
-    ...state.sourceEffects.applications.filter(a => isSupportedEffect(state, a) && (a.cycleId === state.gameplay.cycle.id && state.gameCyclePhase === "night"
-      || a.effect === "clothes_stained" && !a.ended)).flatMap(a => a.observations)];
+  const allObservations = [...state.sourceEffects.applications.flatMap(a => a.observations), ...supplementaryObservations(state, false).map(c => c.observation)];
+  const contributions = resolvedObservationContributions(state);
+  const observations = contributions.map(c => c.observation);
   const nightTargetedPlayerIds = new Set(state.nightTargetedPlayerIds);
   for (const observation of allObservations) {
     const present = observations.some(o => o.playerId === observation.playerId && o.effect === observation.effect);
@@ -134,7 +132,11 @@ export function projectSourceEffects(state: GMGameState): GMGameState {
     if (a.effect !== "host" || !a.source.playerId) continue;
     const ids = [a.targetId, a.source.playerId];
     if (observations.some(o => o.effect === "clothes_bloodied" && ids.includes(o.playerId))) {
-      for (const id of ids) { playerEffects[id] = new Set([...(playerEffects[id] ?? []), "clothes_bloodied"]); hostBloodiedPlayerIds.add(id); }
+      for (const id of ids) {
+        if (!contributions.some(c => c.observation.effect === "clothes_bloodied" && ids.includes(c.observation.playerId)
+          && observationSurvivesCleaning(state, c.id, { playerId: id, effect: "clothes_bloodied" }))) continue;
+        playerEffects[id] = new Set([...(playerEffects[id] ?? []), "clothes_bloodied"]); hostBloodiedPlayerIds.add(id);
+      }
     }
   }
   const spiderCaughtBySource: Record<string, string[]> = {};
@@ -143,7 +145,7 @@ export function projectSourceEffects(state: GMGameState): GMGameState {
   }
   const clothesPersistentCharredPlayerIds = new Set(state.clothesPersistentCharredPlayerIds);
   for (const app of state.sourceEffects.applications) if (app.effect === "burned") {
-    if (state.sourceEffects.applications.some(a => a.targetId === app.targetId && a.effect === "burned" && isSupportedEffect(state, a))) clothesPersistentCharredPlayerIds.add(app.targetId);
+    if (state.sourceEffects.applications.some(a => a.targetId === app.targetId && a.effect === "burned" && isSupportedEffect(state, a) && observationSurvivesCleaning(state, a.id, { playerId: a.targetId, effect: "clothes_charred" }))) clothesPersistentCharredPlayerIds.add(app.targetId);
     else clothesPersistentCharredPlayerIds.delete(app.targetId);
   }
   return { ...state, sourceEffects: { ...state.sourceEffects, hostBloodiedPlayerIds: [...hostBloodiedPlayerIds] }, playerEffects, clothesPersistentCharredPlayerIds, spiderCaughtBySource, nightTargetedPlayerIds, poisonTargetsBySource, illusionTargetsBySource, sourcedEffectTargets };
@@ -185,11 +187,17 @@ export function applySourceEffect(state: GMGameState, input: {
       ...(state.gameCyclePhase === "night" && input.source.playerId && !["caught", "caught_dog", "spied_on"].includes(input.effect) ? [{ playerId: input.source.playerId, effect: "acted_tonight" as const }] : []),
       ...(input.effect === "burned" ? [{ playerId: input.targetId, effect: "clothes_charred" as const }] : [])],
     requiredDeathIds: state.gameplay.deaths.consequences.filter(c => !c.reverted && c.kind === "inheritance" && c.mutations.some(m => (m.field === "collectorCopies" || m.field === "dogWolfStates") && m.key === input.source.playerId || m.field === "actorCopiedRole" && state.roleAssignments[input.source.playerId ?? ""] === "a04")).flatMap(c => c.deathIds) };
+  if (input.effect === "burned" && input.source.playerId) app.observations.push({ playerId: input.source.playerId, effect: "clothes_charred" });
+  if (["enemy", "enemy_dog", "immunity_cupid"].includes(input.effect)) app.observations.push({ playerId: input.targetId, effect: "clothes_damaged" });
+  if (["dug_up", "dug_up_dog", "dug_up_mime"].includes(input.effect)) {
+    app.observations.push({ playerId: input.targetId, effect: "clothes_stained" });
+    if (input.source.playerId) app.observations.push({ playerId: input.source.playerId, effect: "clothes_stained" });
+  }
   const applications = state.sourceEffects.applications;
   const observationBaseline = [...state.gameplay.attacks.observationBaseline];
+  const contributions = resolvedObservationContributions(state);
   for (const observation of app.observations) {
-    const tracked = applications.some(a => a.observations.some(o => o.playerId === observation.playerId && o.effect === observation.effect))
-      || state.gameplay.attacks.events.some(e => e.kind === "attack" && e.observations.some(o => o.playerId === observation.playerId && o.effect === observation.effect));
+    const tracked = contributions.some(c => c.observation.playerId === observation.playerId && c.observation.effect === observation.effect);
     const present = observation.effect === "targeted" ? state.nightTargetedPlayerIds.has(observation.playerId) : state.playerEffects[observation.playerId]?.has(observation.effect);
     if (!tracked && present && !observationBaseline.some(o => o.playerId === observation.playerId && o.effect === observation.effect)) observationBaseline.push(observation);
   }
@@ -201,7 +209,11 @@ export function transferPoison(state: GMGameState, source: AttackSource, from: s
   const applicationIds = currentApplications(state).filter(a => a.effect === "poison" && activeEffectTarget(state, a) === from).map(a => a.id);
   if (!applicationIds.length) return state;
   const transfer: PoisonTransfer = { id: createRandomId(), cycleId: state.gameplay.cycle.id, source, from, to, applicationIds, reverted: false };
-  return recordSourceProtection(projectSourceEffects({ ...state, sourceEffects: { ...state.sourceEffects, transfers: [...state.sourceEffects.transfers, transfer] } }));
+  const observationBaseline = [...state.gameplay.attacks.observationBaseline];
+  const contributions = resolvedObservationContributions(state);
+  for (const observation of transferObservations(transfer)) if (observation.effect !== "targeted" && state.playerEffects[observation.playerId]?.has(observation.effect)
+    && !contributions.some(c => c.observation.playerId === observation.playerId && c.observation.effect === observation.effect)) observationBaseline.push(observation);
+  return recordSourceProtection(projectSourceEffects({ ...state, gameplay: { ...state.gameplay, attacks: { ...state.gameplay.attacks, observationBaseline } }, sourceEffects: { ...state.sourceEffects, transfers: [...state.sourceEffects.transfers, transfer] } }));
 }
 
 export function removeSourceEffect(state: GMGameState, target: string, effect: EffectKind): GMGameState {

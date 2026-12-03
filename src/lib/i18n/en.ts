@@ -54,7 +54,7 @@ export const en: Translation = {
       "normal-v15": "The {Pyromaniac} wakes up. The players acquitted at the previous Tribunal are shown. By pointing at one of them or showing a thumbs-down, the {Pyromaniac} decides whether to set one of their homes on fire.",
       "normal-e02": "The {Evil Witch} wakes up and chooses a player to poison tonight.",
       "normal-v24": "The {Vintner} wakes up and chooses a player to poison; that player also receives immunity.",
-      "normal-v20": "The {Housemaid} wakes up and learns the distance to the poisoned player.",
+      "normal-v20": "The {Housemaid} wakes up and learns the distances to all poisoned players.",
       "normal-v12": "The {Gypsy} wakes up and indicates 3 neighboring players. If one of them is poisoned, that player loses the poison and the {Gypsy} becomes poisoned instead.",
       "normal-a06": "The {Illusionist} wakes up and indicates the player whose identity will be obscured.",
       "normal-e04": "(Someone died) The {Fortune Teller} wakes up and is shown the roles of those who died yesterday.",
@@ -110,6 +110,7 @@ export const en: Translation = {
   },
 
   ui: {
+    information: { nonePoisoned: "No poisoned players", confused: "Confused information", replace: "Replace this information" },
     actions,
     travellers: {
       joinTitle: "Join as a Traveller?",
@@ -124,6 +125,7 @@ export const en: Translation = {
       requestDescription: "{name} wants to join as a Traveller.",
       setupTitle: "Assign Traveller",
       alignmentVillager: "Villager",
+      chooseAlignment: "Starting alignment",
       alignmentEvil: "Evil Being",
       revealVillagerTitle: "You are a Villager",
       revealEvilTitle: "You are an Evil Being",
@@ -444,6 +446,7 @@ export const en: Translation = {
       errGraveRobberOnlyGhost: "The Grave Robber may only swap with permanently dead players.",
     },
     validations: {
+      spyNeedsAbsentRole: "The Spy requires at least one character to be absent from the game.",
       essentialMissing: "Missing {label}!",
       fewWerewolves: "Too few Werewolves ({n}/{expected})",
       duplicateRole: "Duplicate {label} ({n})!",
@@ -649,7 +652,7 @@ export const en: Translation = {
     nightScript: {
       dogArticle: "The",
       boyIllusion: "ILLUSION",
-      dogHousemaidDistance: "The {Dog} wakes up and learns the distance to the poisoned player",
+      dogHousemaidDistance: "The {Dog} wakes up and learns the distances to all poisoned players",
       mimeOnlyLines: {
         v10: {
           text: "The {Paranoid} wakes up and chooses a player to assassinate immediately.",

@@ -30,6 +30,8 @@ export function useGMGameState() {
       const before = active?.state ?? latest.current;
       const updated = { ...before, [key]: next };
       if (key === "nightNumber") {
+        updated.informationResults = [];
+        updated.phoneSessions = {};
         updated.gameplay = startGameplayCycle(updated.gameplay, updated.nightNumber);
         updated.relationships = { ...updated.relationships, actions: updated.relationships.actions.filter(a => a.cycleId === updated.gameplay.cycle.id), corrections: [],
           concealedLovers: updated.relationships.concealedLovers.filter(c => !updated.objectiveActions.some(a => a.targetId === c.playerId && !a.reverted && !c.objectiveActionIds.includes(a.id)))
@@ -37,6 +39,8 @@ export function useGMGameState() {
         updated.objectiveActions = updated.objectiveActions.filter(a => a.cycleId === updated.gameplay.cycle.id);
         updated.returnActions = updated.returnActions.filter(a => !a.reverted && (a.kind === "conversion" || !a.completed || a.dueNight >= updated.nightNumber));
         updated.sourceEffects = compactSourceEffects(updated);
+        const retainedContributionIds = new Set(updated.sourceEffects.applications.map(a => a.id));
+        updated.clothingCleanings = updated.clothingCleanings.map(c => ({ ...c, contributionIds: c.contributionIds.filter(id => retainedContributionIds.has(id)) })).filter(c => c.contributionIds.length);
         updated.sourceEffects = { ...updated.sourceEffects, applications: updated.sourceEffects.applications.map(a => ({ ...a, relationshipActionIds: [] })) };
       }
       if (key === "roleAssignments" || key === "permanentlyDead") {

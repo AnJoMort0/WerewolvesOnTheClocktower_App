@@ -2,7 +2,7 @@ import { isCollectorCopies, type CollectorCopy } from "@/lib/collector";
 import { EMPTY_ACTOR_POWER_STATE } from "@/lib/actor";
 import type { DogWolfStates } from "@/lib/dogWolf";
 import { normalizeStatusEffect, type PlayerStatus, type StatusEffect } from "@/lib/effects";
-import { isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
+import { hasSpyInformationPool, isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
 import { normalizeGameLogEvents, type GameLogEvent } from "@/lib/gameLog";
 import type { AutomaticWinKind } from "@/lib/victory";
 import type { Json } from "@/integrations/supabase/types";
@@ -12,13 +12,18 @@ import { isReturnActions, type ReturnAction } from "@/lib/returnActions";
 import { isObjectiveActions, type ObjectiveAction } from "@/lib/objectiveActions";
 import type { AlignmentObjective } from "@/lib/alignment";
 import { createRelationships, isRelationships } from "./relationships";
+import { isInformationResults, type InformationResult } from "./information";
+import { isSavedPhoneSessions, type PhoneSession } from "./phoneActions";
+import { isClothingCleanings, type ClothingCleaning } from "./observations";
 
 export function createGMGameState() {
   return {
     gameplay: createGameplayState(),
     relationships: createRelationships(),
     sourceEffects: createSourceEffects(),
-    spyResults: ({}) as Record<string, { cycleId: string; targetId: string; role: RoleId }>,
+    informationResults: [] as InformationResult[],
+    phoneSessions: {} as Record<string, PhoneSession>,
+    clothingCleanings: [] as ClothingCleaning[],
     powerAllocationIds: ({}) as Record<string, string>,
     returnActions: ([]) as ReturnAction[],
     roleAssignments: ({}) as Record<string, RoleId>,
@@ -42,7 +47,6 @@ export function createGMGameState() {
     killSources: ({}) as Record<string, string>,
     savedLoverSuicideIds: ([]) as string[],
     killSourcePlayerIds: ({}) as Record<string, string>,
-    fortuneTellerFakeMap: (null) as Record<string, string> | null,
     witchDeathNight: (null) as number | null,
     playerEffects: ({}) as Record<string, Set<StatusEffect>>,
     clothesPersistentCharredPlayerIds: new Set<string>(),
@@ -102,7 +106,7 @@ export function createGMGameState() {
 
 export type GMGameState = ReturnType<typeof createGMGameState>;
 
-const GM_CHECKPOINT_VERSION = 9;
+const GM_CHECKPOINT_VERSION = 10;
 const SET_FIELDS = [
   "permanentlyDead", "nightTargetedPlayerIds", "clothesPersistentCharredPlayerIds", "completedScriptLineKeys",
   "usedNightPowerKeys", "trackedActedTonightPlayerIds", "trackedAlertPlayerIds", "colossusUsedPlayerIds",
@@ -136,10 +140,11 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isStringList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every(item => typeof item === "string");
 
-/** New games only: every field is required in version 9; older formats are incompatible. */
+/** New games only: every field is required in version 10; older formats are incompatible. */
 export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
   if (!isRecord(checkpoint) || checkpoint.version !== GM_CHECKPOINT_VERSION || !isRecord(checkpoint.state)) return null;
   const wire = checkpoint.state;
+  if (!isInformationResults(wire.informationResults) || !isSavedPhoneSessions(wire.phoneSessions) || !isClothingCleanings(wire.clothingCleanings)) return null;
   if (!isRelationships(wire.relationships)) return null;
   const relationships = wire.relationships;
   if (!isObjectiveActions(wire.objectiveActions) || !isRecord(wire.objectiveSupportTargets)
@@ -180,9 +185,13 @@ export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
       || [dog.independentRole, dog.actorCopiedRole].some(role => role !== null && !isCopyableRole(role)))
     || Object.values(wire.playerEffects).filter(effects => Array.isArray(effects) && effects.includes("lover")).length > 2) return null;
 
-  if (!isRecord(wire.spyResults) || Object.values(wire.spyResults).some(r => !isRecord(r) || typeof r.cycleId !== "string" || typeof r.targetId !== "string" || !isRoleId(r.role))) return null;
 
   const gameplay = wire.gameplay;
+  if (!hasSpyInformationPool(Object.values(assignments) as RoleId[])) return null;
+  if (wire.informationResults.some(r => r.cycleId !== gameplay.cycle.id || !assignments[r.receiverId]
+    || r.targetIds.some(id => !assignments[id]) || r.requiredDeathIds.some(id => !gameplay.deaths.records.some(d => d.id === id)))
+    || Object.values(wire.phoneSessions).some(s => s.sourcePlayerId !== null && !assignments[s.sourcePlayerId]
+      || s.participantIds.some(id => !assignments[id]) || s.requiredDeathIds?.some(id => !gameplay.deaths.records.some(d => d.id === id)))) return null;
   if (wire.relationships.actions.some(a => [...a.before, ...a.added, ...a.removed].some(id => !assignments[id])
     || a.source?.playerId && !assignments[a.source.playerId]
     || a.requiredDeathIds.some(id => !gameplay.deaths.records.some(d => d.id === id)))

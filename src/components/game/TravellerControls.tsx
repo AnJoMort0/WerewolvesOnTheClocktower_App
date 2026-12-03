@@ -57,13 +57,15 @@ export function TravellerRequestPanel({ player, language, onAccept, onDeny }: {
   </aside>;
 }
 
-export function TravellerAssignmentCard({ player, roleId, alignment, language, onRoleChange, onConfirm }: {
+export function TravellerAssignmentCard({ player, roleId, alignment, language, onRoleChange, onAlignmentChange, onConfirm, pending = false }: {
   player: TravellerControlPlayer;
   roleId: RoleId;
   alignment: TravellerAlignment;
   language: Language;
   onRoleChange: (roleId: RoleId) => void;
+  onAlignmentChange: (alignment: TravellerAlignment) => void;
   onConfirm: () => void;
+  pending?: boolean;
 }) {
   const ui = getTranslation(language).ui;
   const copy = ui.travellers;
@@ -82,8 +84,16 @@ export function TravellerAssignmentCard({ player, roleId, alignment, language, o
         </p>
       </div>
     </div>
-    <RoleSelector value={roleId} onChange={onRoleChange} travellerOnly />
-    <Button type="button" className="w-full font-display" onClick={onConfirm}>
+    <RoleSelector value={roleId} onChange={onRoleChange} travellerOnly disabled={pending} />
+    <fieldset disabled={pending} className="space-y-2">
+      <legend className="text-xs text-muted-foreground">{copy.chooseAlignment}</legend>
+      <div className="flex flex-wrap gap-2">
+        {(["villager", "evil"] as const).map(value => <Button key={value} type="button" size="sm" disabled={pending}
+          variant={alignment === value ? "default" : "outline"} aria-pressed={alignment === value}
+          onClick={() => onAlignmentChange(value)}>{value === "evil" ? copy.alignmentEvil : copy.alignmentVillager}</Button>)}
+      </div>
+    </fieldset>
+    <Button type="button" disabled={pending} className="w-full font-display" onClick={onConfirm}>
       {ui.actions.confirm}
     </Button>
   </section>;

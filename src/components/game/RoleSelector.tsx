@@ -23,9 +23,10 @@ interface RoleSelectorProps {
   travellerOnly?: boolean;
   beginnerMode?: boolean;
   accentTextClass?: string;
+  disabled?: boolean;
 }
 
-export const RoleSelector = ({ value, onChange, advancedEnabled = true, travellerOnly = false, beginnerMode = false, accentTextClass }: RoleSelectorProps) => {
+export const RoleSelector = ({ value, onChange, advancedEnabled = true, travellerOnly = false, beginnerMode = false, accentTextClass, disabled = false }: RoleSelectorProps) => {
   const roleLabel = useRoleLabel();
   const { skinPackId } = useSkinPack();
   const filteredIds = travellerOnly
@@ -37,7 +38,7 @@ export const RoleSelector = ({ value, onChange, advancedEnabled = true, travelle
     ));
 
   return (
-    <Select value={value} onValueChange={(roleId) => { if (isRoleId(roleId)) onChange(roleId); }}>
+    <Select value={value} disabled={disabled} onValueChange={(roleId) => { if (isRoleId(roleId)) onChange(roleId); }}>
       <SelectTrigger className={`w-[190px] h-8 text-xs font-display ${accentTextClass ?? ""}`}>
         <SelectValue />
       </SelectTrigger>

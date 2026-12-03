@@ -91,6 +91,7 @@ export interface ToastStrings {
 }
 
 export interface ValidationWarningStrings {
+  spyNeedsAbsentRole: string;
   essentialMissing: string;     // "{label} em falta!"
   fewWerewolves: string;        // "Poucos Lobisomens ({n}/{expected})"
   duplicateRole: string;
@@ -274,6 +275,7 @@ interface TravellerUiStrings {
   requestDescription: string;
   setupTitle: string;
   alignmentVillager: string;
+  chooseAlignment: string;
   alignmentEvil: string;
   revealVillagerTitle: string;
   revealEvilTitle: string;
@@ -310,6 +312,7 @@ export interface CommonActionStrings {
 
 /** Static translatable UI strings. */
 export interface UIStrings {
+  information: { confused: string; replace: string; nonePoisoned: string };
   actions: CommonActionStrings;
   monkeyReveal: { noCard: string };
   foxReveal: {

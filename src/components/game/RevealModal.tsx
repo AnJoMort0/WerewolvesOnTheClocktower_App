@@ -16,12 +16,13 @@ interface RevealModalProps {
   dismissible?: boolean;
   actionLabel?: string;
   onRoleClick?: (roleId: RoleId) => void;
+  onReplace?: () => void;
 }
 
-export const RevealModal = ({ open, onClose, title, subtitle, cards, language = "pt", dismissible = true, actionLabel, onRoleClick }: RevealModalProps) => (
+export const RevealModal = ({ open, onClose, title, subtitle, cards, language = "pt", dismissible = true, actionLabel, onRoleClick, onReplace }: RevealModalProps) => (
   <GameModal open={open} onClose={onClose} title={title} subtitle={subtitle}
     closeLabel={getTranslation(language).ui.actions.close} dismissible={dismissible} wide={cards.length > 1}
-    footer={actionLabel ? <Button type="button" onClick={onClose} className="w-full font-display tracking-wider">
+    footer={onReplace ? <Button type="button" variant="outline" onClick={onReplace}>{getTranslation(language).ui.information.replace}</Button> : actionLabel ? <Button type="button" onClick={onClose} className="w-full font-display tracking-wider">
       {actionLabel}
     </Button> : undefined}>
     <RevealCardGallery cards={cards} language={language} onRoleClick={onRoleClick} />

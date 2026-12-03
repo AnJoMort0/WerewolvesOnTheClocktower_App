@@ -2,7 +2,8 @@ import { PHONE_MODE } from "@/lib/phoneActionModes";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useGMPhoneActions, usePlayerPhoneActions } from "@/hooks/usePhoneActions";
-import type { PhonePlayer, PhoneWorld } from "@/lib/phoneActions";
+import type { PhonePlayer, PhoneSession, PhoneWorld } from "@/lib/phoneActions";
+import type { InformationResult } from "@/lib/information";
 import { useGMPlayerActionMirrors, usePlayerActionMirror } from "@/hooks/usePlayerActionMirrors";
 
 const bus = vi.hoisted(() => {
@@ -58,6 +59,88 @@ const world: PhoneWorld = { packBlocked: false, players: [
 
 beforeEach(() => { vi.useFakeTimers(); window.localStorage.clear(); bus.dropStates(false); bus.sent.length = 0; });
 afterEach(() => { cleanup(); bus.receivers.clear(); vi.restoreAllMocks(); vi.useRealTimers(); });
+
+it("recovers committed eye information over the existing private topic after missed delivery, phone refresh and GM storage loss", () => {
+  const receipt: InformationResult = { id: "answer", receiverId: "victim", powerId: "private-power", cycleId: "cycle", role: "e04", revision: 1,
+    visible: true, cards: [{ roleId: "a06", name: "Secret target" }], targetIds: ["secret-target-id"], requiredDeathIds: [] };
+  const props = { roomId: "room", contextKey: "night:1", enabled: true, world, onAction: vi.fn(), informationResults: [] as InformationResult[] };
+  const gm = renderHook(p => useGMPhoneActions(p), { initialProps: props });
+  const victim = renderHook(() => usePlayerPhoneActions("room", "victim"));
+  const other = renderHook(() => usePlayerPhoneActions("room", "witch"));
+  bus.dropStates(true);
+  act(() => gm.rerender({ ...props, informationResults: [receipt] }));
+  expect(victim.result.current.information).toEqual([]);
+  bus.dropStates(false);
+  act(() => window.dispatchEvent(new Event("focus")));
+  expect(victim.result.current.information).toEqual([{ id: "answer", role: "e04", revision: 1, visible: true, cards: receipt.cards }]);
+  expect(other.result.current.information).toEqual([]);
+  const intended = bus.sent.filter(m => m.topic === "phone-room-victim" && m.event === "state");
+  expect(JSON.stringify(intended)).not.toContain("private-power");
+  expect(JSON.stringify(intended)).not.toContain("secret-target-id");
+  victim.unmount(); gm.unmount(); window.localStorage.clear();
+  renderHook(() => useGMPhoneActions({ ...props, informationResults: [receipt] }));
+  const refreshed = renderHook(() => usePlayerPhoneActions("room", "victim"));
+  expect(refreshed.result.current.information[0]?.cards).toEqual(receipt.cards);
+  act(() => window.dispatchEvent(new Event("focus")));
+  expect(refreshed.result.current.information).toHaveLength(1);
+  expect(props.onAction).not.toHaveBeenCalled();
+});
+
+it("restores a checkpoint's resolved phone result without browser cache or another action", () => {
+  const resolved: PhoneSession = { id: "committed", lineKey: "investigator-line", mode: PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK,
+    sourcePlayerId: "victim", participantIds: ["victim"], votes: {}, sequences: {}, visible: true,
+    investigatorReveal: { targetPlayerId: "witch", playerIds: ["victim", "witch", "wolf"], count: 2 } };
+  const observerWorld = { ...world, players: world.players.map(p => p.id === "victim" ? { ...p, abilityRole: "v29" as const } : p) };
+  const onAction = vi.fn();
+  const gm = renderHook(() => useGMPhoneActions({ roomId: "room", contextKey: "night:1", enabled: true, world: observerWorld, onAction, savedSessions: { result: resolved } }));
+  const phone = renderHook(() => usePlayerPhoneActions("room", "victim"));
+  expect(phone.result.current.session?.investigatorReveal?.count).toBe(2);
+  act(() => gm.result.current.close());
+  act(() => gm.result.current.toggle(PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK, "reopened-from-drag", "victim"));
+  expect(gm.result.current.session?.id).toBe("committed");
+  expect(phone.result.current.session?.investigatorReveal?.count).toBe(2);
+  expect(onAction).not.toHaveBeenCalled();
+});
+
+it("publishes the checkpoint's canonical answer when a failed-write retry resolved another local random candidate", async () => {
+  const observerWorld = { ...world, players: world.players.map(p => p.id === "victim" ? { ...p, abilityRole: "v29" as const, actingPoisoned: true } : p) };
+  let canonical: PhoneSession | null = null;
+  const commitAction = vi.fn(async (_action: unknown, session: PhoneSession) => {
+    if (!canonical) { canonical = session; return false; }
+    return canonical;
+  });
+  const gm = renderHook(() => useGMPhoneActions({ roomId: "room", contextKey: "night:1", enabled: true, world: observerWorld, onAction: vi.fn(), commitAction }));
+  const phone = renderHook(() => usePlayerPhoneActions("room", "victim"));
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  act(() => gm.result.current.toggle(PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK, "line", "victim"));
+  await act(async () => { phone.result.current.send("confirm", "witch"); await Promise.resolve(); });
+  expect(phone.result.current.session?.investigatorReveal).toBeUndefined();
+  vi.mocked(Math.random).mockReturnValue(.99);
+  await act(async () => { vi.advanceTimersByTime(2500); await Promise.resolve(); });
+  expect(commitAction).toHaveBeenCalledTimes(2);
+  expect(phone.result.current.session?.investigatorReveal).toEqual(canonical!.investigatorReveal);
+  expect(phone.result.current.pending).toBe(false);
+});
+
+it("waits for durable Priest approval before revealing or cleaning, and rejects duplicate approval while pending", async () => {
+  const priestWorld = { ...world, players: world.players.map(p => p.id === "victim" ? { ...p, abilityRole: "v25" as const } : p) };
+  let finish: (value: boolean) => void = () => undefined;
+  const commitAction = vi.fn(() => new Promise<boolean>(resolve => { finish = resolve; }));
+  const onAction = vi.fn();
+  const gm = renderHook(() => useGMPhoneActions({ roomId: "room", contextKey: "night:1", enabled: true, world: priestWorld, onAction, commitAction }));
+  act(() => gm.result.current.toggle(PHONE_MODE.PRIEST_CONFESSION, "priest", "victim"));
+  act(() => gm.result.current.sendGM("confirm", "witch"));
+  const session = gm.result.current.session!;
+  act(() => { gm.result.current.resolvePriest(session.id, "witch", true); gm.result.current.resolvePriest(session.id, "witch", true); });
+  expect(commitAction).toHaveBeenCalledTimes(1);
+  expect(gm.result.current.session?.priestReveal).toBeUndefined();
+  await act(async () => { finish(false); await Promise.resolve(); });
+  expect(gm.result.current.session?.priestReveal).toBeUndefined();
+  act(() => gm.result.current.resolvePriest(session.id, "witch", true));
+  await act(async () => { finish(true); await Promise.resolve(); });
+  expect(gm.result.current.session?.priestReveal?.roleId).toBe("e02");
+  expect(onAction).not.toHaveBeenCalled();
+});
 
 describe("phone synchronization across GM and player devices", () => {
   it("uses staggered slow idle recovery for fifty phones and cleans up every subscription", () => {

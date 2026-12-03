@@ -6,6 +6,7 @@ import {
   getExpectedWerewolfCount,
   getRoleMaximumCount,
   isWerewolfRole,
+  hasSpyInformationPool,
   type FamilyRoleId,
   type LinkedRoleId,
   type RoleId,
@@ -59,6 +60,8 @@ export function getDuplicateUniqueRoles(roleIds: readonly RoleId[]): Set<RoleId>
 export function validateRoleSelection(roleIds: readonly RoleId[], language: Language): string[] {
   const warnings: string[] = [];
   const counts = countRoles(roleIds);
+
+  if (!hasSpyInformationPool(roleIds)) warnings.push(getValidation("spyNeedsAbsentRole", language));
 
   for (const essential of ESSENTIAL_ROLES) {
     if (!counts.has(essential)) {
@@ -174,5 +177,6 @@ export function autoFixRoleSelection(roleIds: readonly RoleId[]): RoleId[] {
     // Keep the existing selection if there is no room to complete this family.
     if (placed === size) next = family;
   }
+  if (!hasSpyInformationPool(next)) next[next.indexOf("f02")] = "l01";
   return next;
 }

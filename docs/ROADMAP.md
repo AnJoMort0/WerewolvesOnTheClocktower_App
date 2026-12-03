@@ -28,6 +28,9 @@ Codex maintains implementation progress during development: tick an implementati
   * The Actor and Dog cannot select Travellers as copy targets; all other copying characters and indirect/nested copies must also exclude Traveller roles.
   * The Grave Robber may still exchange roles with a Traveller: this is a real role exchange, not a copy.
   * Implemented in [Phase 4B](gameplay-implementation-plan.md#4b-single-couple-and-copied-cupid-support), including selection, acquisition and regression coverage. Phase 4A's earlier copied-Traveller tests describe the previous rules and have been replaced with prohibited-copy and eligible-source coverage.
+* [x] Travellers cannot be executed
+* [x] Traveller's exile overides all types of the immunity
+* [x] When randomly assigning roles, the evil team should never have more than a third (rounded up) of the players, since they already get one confirmed kill per night, plus can use social skills to kill again during the day. A White Werewolf in this case is not considered an evil being, even if considered an werewolf, because his existance also threatens the werewolves. Since Flexible characters are hard to balance, since it's player decision based, let's say we can add one Flexible above this limit. Traveller alignement should also be possible to be changed by the GM at the moment the Traveller originally joins, just in case the game is very unbalanced and in that case the GM doesn't want the Traveller siding with an overly winning team
 
 ## Additions
 
@@ -46,7 +49,7 @@ Codex maintains implementation progress during development: tick an implementati
   * If the Werewolves, Hunter and White Werewolf successfully attack the same character, the Little Girl should be able to see all three distinct sources.
   * Unsuccessful attacks should not appear as successful killers to the Little Girl.
 
-* [ ] Ensure that attacks prevented by immunity are still recorded as attempted attacks.
+* [x] Ensure that attacks prevented by immunity are still recorded as attempted attacks.
   * These attacks should remain relevant to characters such as the Bunny Tamer and Washerwoman, according to their respective rules.
   * The game log should correctly distinguish attempted, prevented and successful attacks.
   * Prevented attacks should not apply red-X or appear as successful kills to the Little Girl.
@@ -139,39 +142,46 @@ Codex maintains implementation progress during development: tick an implementati
 
 ### Information and Illusions
 
-* [ ] Ensure that Illusionist-created information takes precedence over poisoned misinformation for every applicable information character.
+* [x] Ensure that Illusionist-created information takes precedence over poisoned misinformation for every applicable information character.
   * An illusion should be presented as the Illusionist where the character's rules require it, even when the receiving character is poisoned.
   * For a poisoned Fortune Teller receiving information about multiple dead characters, illusions should appear as the Illusionist, while the remaining characters should receive the appropriate randomly generated incorrect identities.
   * Resolve each individual piece of information according to its applicable illusion and poison rules, rather than replacing an entire multi-character reveal indiscriminately.
   * Verify normal and copied versions of all applicable information powers.
 
-* [ ] Audit every information character's interaction with the Illusionist.
+* [x] Audit every information character's interaction with the Illusionist.
   * Ensure that illusions influence all applicable information powers, rather than only a predefined subset of characters.
   * Adapt the interaction to the information that each character normally receives.
   * Characters receiving character identities, such as the Little Girl, Fortune Teller, Spider Tamer, Monkey Tamer and Priest, should receive the Illusionist's identity where the relevant player is an illusion and the interaction calls for it.
   * Characters receiving comparisons, relationships, counts, alignments or other indirect information should have their results affected in a manner consistent with the Illusionist's power.
-  * For example, the Swan Tamer's information should be affected when one of the selected players is an illusion.
+  * The Swan Tamer observes the village's adjacent Evil pairs; like Raven, only an illusion on a living Evil Being causes confusion. Non-Evil and dead illusion targets do not confuse this village-wide information.
   * The Priest should see the Illusionist when a confessing player is an illusion.
   * Verify other applicable information characters, including the Werewolf Seer, Lamplighter and Spy.
   * Do not assume that every information character should receive the same type of reveal or that every illusion interaction must be implemented identically.
   * Request clarification where a character's specific illusion interaction is not already established.
   * Ensure that the Illusionist's interactions also apply to copied information powers.
 
-* [ ] Verify that reopening or resending an information reveal does not unintentionally generate a different answer for the same resolved action.
+* [x] Verify that reopening or resending an information reveal does not unintentionally generate a different answer for the same resolved action.
   * Preserve the result of an already resolved information action.
   * Allow the GM to deliberately correct or replace an incorrect result.
   * Correcting or resending information should not unnecessarily consume another power charge.
   * Ensure that different characters receiving information independently receive the appropriate result for their own power and poisoned condition.
 
-* [ ] Verify Washerwoman interactions with multiple attacks, immunity, poison transfers, copied powers and reverted actions.
+* [x] Verify Housemaid's living-seat poison distances independently of illusions.
+  * Report every poisoned player's shortest distance from Housemaid's seat, counting living players only; illusions neither hide poisoned players nor block a direction.
+  * Keep equal distances for distinct people; count an opposite seat once.
+  * Illusions do not affect healthy or poisoned Housemaid information; poisoned information must still be wrong.
+
+* [x] Exclude Spy from a game containing every playable character identity, preserving its absent-card poisoned information.
+
+* [x] Verify Washerwoman interactions with multiple attacks, immunity, poison transfers, copied powers and reverted actions.
   * Clothing effects should reflect the actual events that occurred according to the Washerwoman's rules.
   * Attacks prevented by immunity should still produce the appropriate clothing information.
   * Reverting an erroneous action should remove clothing effects caused exclusively by that action.
   * Clothing effects caused by other legitimate actions should remain.
 
-* [ ] Verify that the Bunny Tamer correctly receives information about applicable attack attempts and poisoning, including attacks prevented by immunity and attacks subsequently saved by the Shaman.
+* [x] Verify that the Bunny Tamer correctly receives information about applicable attack attempts and poisoning, including attacks prevented by immunity and attacks subsequently saved by the Shaman.
 
-* [ ] Ensure that the Little Girl's information distinguishes all applicable successful kill sources.
+* [x] Ensure that the Little Girl's information distinguishes all applicable successful kill sources.
   * Collective Werewolf hunt.
   * Individual White Werewolf assassination.
   * Hunter and other individual assassinations.
@@ -565,6 +575,12 @@ Codex maintains implementation progress during development: tick an implementati
   * Request owner approval before introducing substantial changes to a character's player-facing explanation or revealing previously undisclosed gameplay interactions.
 
 ### Architecture and Implementation
+
+Progress, 3 December 2026 - Housemaid follow-up (D32): removed all illusion interaction from Housemaid. Illusions neither hide poisoned players nor block distance scans, including when Housemaid herself is an illusion or poisoned. Living-seat distances, equal distances for distinct players, opposite-seat deduplication and wrong poisoned information remain. Removed Housemaid's illusion sentence from the EN/PT/FR Illusionist summary. Revised the approved requirement above; its completion remains verified, with no checkbox reopened or owner item removed. See the [follow-up handoff](gameplay-implementation-plan.md#3-december-2026--housemaid-ignores-illusions-follow-up). Stop before Phase 6.
+
+Progress, 3 December 2026 - Swan follow-up (D31): narrowed Swan confusion to an illusion on a living Evil Being, matching Raven. Its village-wide count and independent poisoned results remain available for non-Evil/dead illusion targets; applicable Evil illusions retain precedence for original and copied powers. Updated the concise Illusionist summary in EN/PT/FR and the approved requirement above. Shared resolver and original/Mime/Actor/Dog script regressions passed. Existing implementation checkboxes remain complete; no checkbox reopened or owner item removed. See the [follow-up handoff](gameplay-implementation-plan.md#3-december-2026--swan-illusion-scope-follow-up). Stop before Phase 6.
+
+Progress, 3 December 2026 - Phase 5 delivered: checkpoint v10 saves independent information receipts and resolved phone results; private player topics replace seven room-wide reveal subscriptions. Originals and copies share calculations; deliberate replacement revises information without another use, Spy history or Mime acquisition. D24-D30 implement Monkey's current-character false pool, Washerwoman confusion/Gypsy exemption, Housemaid's living half-circle scans blocked by illusions, living-target defaults, Spy catalogue eligibility, Traveller execution/exile, random Evil/Flexible limits and initial Traveller alignment override. Event contributions now drive Bunny alerts, activity and Washerwoman clothes/cleaning/correction. Preserved the owner's concise Monkey/Washerwoman wording; summaries belong on Illusionist/general/Traveller entries. Twelve implementation entries above are checked; added explicit Housemaid/Spy requirements and corrected Swan's selected-group wording. No checked entry reopened or owner item removed. Final full suite: 74 files / 770 tests; typecheck/lint, app/rulebook/LAN builds, rulebook/touch and private-information/relationship/LAN browsers, and independent local hosted SQL/browser checks passed. Physical playtests and broader character/contextual audits remain unchecked. See the [Phase 5 handoff](gameplay-implementation-plan.md#3-december-2026--phase-5-information-observations-and-approved-balance). **Stop before Phase 6.**
 
 Progress, 3 December 2026 — Phase 4B: checkpoint v9 adds current-cycle relationship receipts, persistent Cupid support and the private cover information needed by a replaced Lover. D23 excludes Traveller targets/acquisitions across original and nested copies while preserving real Grave Robber exchanges, including the Actor-Dog exchange representation. Original and copied Cupid arrows use independent allocations and source-specific grants for both members of the sole pair. Phones identify the pair only for applicable Cupids; Secret Lover cannot discover protected identities, and the replaced Lover is not silently told about the replacement. Revert reconciles its own protection/use/log/dependent deaths, retains unrelated attacks/objective choices and requests GM review for an impossible third member. Support and membership survive legitimate access loss/return and night boundaries; both Lovers must survive to win. Five implementation entries are ticked above: Traveller-copy restriction; exactly one couple; protection/death/replacement consistency; relationship-preserving resurrection; lone-Lover victory exclusion. Broader character/information/contextual audits and every physical playtest remain unchecked. No checkbox reopened, item removed or new game rule chosen; concurrent owner Housemaid edits were preserved without implementing Phase 5. See the [Phase 4B handoff](gameplay-implementation-plan.md#3-december-2026--phase-4b-traveller-copy-eligibility-and-the-single-couple). **Stop before Phase 5.**
 

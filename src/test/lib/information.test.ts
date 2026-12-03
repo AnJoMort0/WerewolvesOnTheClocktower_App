@@ -1,0 +1,309 @@
+import { describe, expect, it, vi } from "vitest";
+import { createGMGameState, decodeGMCheckpoint, encodeGMCheckpoint, type GMGameState } from "@/lib/gmGameState";
+import { findInformation, resolveObservation, type ObservationPlayer, type EyeRole } from "@/lib/information";
+import { resolveEyeInformation, type InformationContext } from "@/lib/informationResolution";
+import { presentInformationCard } from "@/lib/informationPresentation";
+import { applyAttack, makeAttackObservations, revertAttackEvent, saveAttacks, projectAttackState } from "@/lib/attackState";
+import { applySourceEffect, effectSource, projectSourceEffects, revertSourceEffect, sourceHasHistory, transferPoison } from "@/lib/sourceEffects";
+import { toggleLover, revertRelationship } from "@/lib/relationships";
+import { cleanClothes } from "@/lib/observations";
+import { EMPTY_ACTOR_POWER_STATE } from "@/lib/actor";
+import { createDogWolfState } from "@/lib/dogWolf";
+import { resolveFoxReveal, resolveInvestigatorReveal, resolveMonkeyReveal, resolveWasherwomanReveal, resolveGypsyReveal, replacePhoneInformation, type PhoneWorld, type PhoneSession } from "@/lib/phoneActions";
+import { PHONE_MODE } from "@/lib/phoneActionModes";
+import type { RoleId } from "@/lib/roles";
+
+const roster = (ids: string[]) => ids.map((id, seat_position) => ({ id, name: id, seat_position }));
+function game(): GMGameState {
+  const state = createGMGameState();
+  state.roleAssignments = { source: "e04", copy: "a04", first: "e01", second: "v02", illusionist: "a06", hunter: "v08" };
+  state.actorCopiedRole = "e04";
+  state.lastNightDeadPlayerIds = ["first", "second"];
+  return state;
+}
+const context = (s: GMGameState, poisoned = false): InformationContext => ({ players: roster(Object.keys(s.roleAssignments)), abilities: s.roleAssignments, illusions: new Set(), poisoned, random: () => 0 });
+const restored = (s: GMGameState) => { const decoded = decodeGMCheckpoint(encodeGMCheckpoint(s)); expect(decoded).not.toBeNull(); return decoded!; };
+const observer = (id: string, seat_position: number, patch: Partial<ObservationPlayer> = {}): ObservationPlayer => ({ id, seat_position, dead: false, evil: false, poisoned: false, illusion: false, alert: false, ...patch });
+
+describe("shared information resolution", () => {
+  it("resolves mixed poisoned Fortune Teller cards per item, independently for an Actor, and preserves the committed result", () => {
+    let s = game(); const ctx = { ...context(s, true), illusions: new Set(["first"]) };
+    s = resolveEyeInformation(s, "source", "e04", ctx);
+    s = resolveEyeInformation(s, "copy", "e04", { ...ctx, poisoned: false });
+    expect(findInformation(s, "source", "e04")?.cards.map(c => c.roleId)).toEqual(["a06", "e04"]);
+    expect(findInformation(s, "copy", "e04")?.cards.map(c => c.roleId)).toEqual(["a06", "v02"]);
+    const result = findInformation(s, "source", "e04");
+    s = restored(s);
+    const random = vi.fn(() => .9);
+    s = resolveEyeInformation(s, "source", "e04", { ...ctx, random, poisoned: false, illusions: new Set() });
+    expect(findInformation(s, "source", "e04")).toEqual(result);
+    expect(random).not.toHaveBeenCalled();
+    s = resolveEyeInformation(s, "source", "e04", { ...ctx, poisoned: false, illusions: new Set() }, true);
+    expect(findInformation(s, "source", "e04")).toMatchObject({ id: result!.id, revision: 2, cards: [{ roleId: "e01" }, { roleId: "v02" }] });
+    expect(findInformation(s, "copy", "e04")?.revision).toBe(1);
+  });
+
+  it.each(["original", "Actor", "Dog", "Mime", "Collector", "Drunkard"])("uses the same information rules and durable identity for %s", variant => {
+    let s = game();
+    if (variant === "Actor") { s.roleAssignments.source = "a04"; s.actorCopiedRole = "e04"; }
+    if (variant === "Dog") { s.roleAssignments.source = "a02"; s.dogWolfStates.source = { ...createDogWolfState(), ownerPlayerId: "first" }; }
+    if (variant === "Mime") { s.roleAssignments.source = "a03"; s.mimeCopiedRole = "e04"; s.mimeMechanicalRole = "e04"; }
+    if (variant === "Collector") { s.roleAssignments.source = "t05"; s.collectorCopies.source = { id: "acquisition", playerId: "first", role: "e04", expiresAfterNight: 2, powerState: { ...EMPTY_ACTOR_POWER_STATE } }; }
+    if (variant === "Drunkard") { s.roleAssignments.source = "a01"; s.drunkardReplacementRole = "e04"; }
+    s = resolveEyeInformation(s, "source", "e04", { ...context(s, true), illusions: new Set(["first"]) });
+    const saved = findInformation(restored(s), "source", "e04")!;
+    expect(saved.cards[0].roleId).toBe("a06"); expect(saved.cards[1].roleId).not.toBe("v02");
+    const again = resolveEyeInformation(s, "source", "e04", context(s));
+    expect(findInformation(again, "source", "e04")).toEqual(saved);
+  });
+
+  it.each(["v02", "v03", "v05", "v28"] as const)("gives applicable illusion priority over poison to %s", role => {
+    const players = [observer("source", 0), observer("evil", 1, { evil: true, illusion: true, alert: true }), observer("other", 2)];
+    expect(resolveObservation(role, "source", true, players)).toEqual({ kind: "confused" });
+  });
+
+  it("limits Raven and Swan confusion to living Evil illusions while preserving their counts and poison", () => {
+    const players = [observer("source", 0), observer("good", 1, { illusion: true }), observer("evil", 2, { evil: true }), observer("other", 3, { evil: true })];
+    expect(resolveObservation("v03", "source", false, players)).toEqual({ kind: "count", value: 2 });
+    expect(resolveObservation("v03", "source", true, players)).toEqual({ kind: "count", value: 1 });
+    expect(resolveObservation("v28", "source", false, players)).toEqual({ kind: "count", value: 1 });
+    expect(resolveObservation("v28", "source", true, players)).toEqual({ kind: "count", value: 0 });
+    players[2].illusion = true;
+    for (const role of ["v03", "v28"] as const) {
+      expect(resolveObservation(role, "source", false, players)).toEqual({ kind: "confused" });
+      expect(resolveObservation(role, "source", true, players)).toEqual({ kind: "confused" });
+    }
+    players[2].dead = true; players[2].illusion = true;
+    expect(resolveObservation("v03", "source", false, players)).toEqual({ kind: "count", value: 1 });
+    expect(resolveObservation("v28", "source", false, players)).toEqual({ kind: "count", value: 0 });
+  });
+
+  it("reports every visible living Housemaid distance and is false even when everyone is poisoned", () => {
+    const players = Array.from({ length: 7 }, (_, i) => observer(String(i), i, { poisoned: true }));
+    expect(resolveObservation("v20", "0", false, players)).toEqual({ kind: "distances", values: [0, 1, 1, 2, 2, 3, 3] });
+    expect(resolveObservation("v20", "0", true, players)).toEqual({ kind: "distances", values: [1, 1, 2, 2, 3, 3] });
+    expect(resolveObservation("v20", "0", true, [players[0]])).toEqual({ kind: "distances", values: [] });
+  });
+
+  it("counts both living half-circles through illusions, omitting dead seats and retaining equal distances", () => {
+    const players = Array.from({ length: 11 }, (_, i) => observer(String(i), i));
+    for (const i of [1, 2, 4, 9]) players[i].poisoned = true;
+    players[3].illusion = true;
+    expect(resolveObservation("v20", "0", false, players)).toEqual({ kind: "distances", values: [1, 2, 2, 4] });
+    players[3].illusion = false;
+    expect(resolveObservation("v20", "0", false, players)).toEqual({ kind: "distances", values: [1, 2, 2, 4] });
+    players[3].dead = true; players[3].illusion = true;
+    expect(resolveObservation("v20", "0", false, players)).toEqual({ kind: "distances", values: [1, 2, 2, 3] });
+    players[1].dead = true;
+    expect(resolveObservation("v20", "0", false, players)).toEqual({ kind: "distances", values: [1, 2, 2] });
+  });
+
+  it("reports poison beyond an illusion and counts an opposite living player only once", () => {
+    const players = Array.from({ length: 10 }, (_, i) => observer(String(i), i));
+    players[2].illusion = true; players[3].poisoned = true;
+    expect(resolveObservation("v20", "0", false, players)).toEqual({ kind: "distances", values: [3] });
+    players[5].poisoned = true;
+    expect(resolveObservation("v20", "0", false, players)).toEqual({ kind: "distances", values: [3, 5] });
+    players[2].illusion = false;
+    expect(resolveObservation("v20", "0", false, players)).toEqual({ kind: "distances", values: [3, 5] });
+  });
+
+  it("ignores illusions on Housemaid and poisoned players, including when Housemaid is poisoned", () => {
+    const players = Array.from({ length: 7 }, (_, i) => observer(String(i), i, { illusion: true, poisoned: [0, 1, 3].includes(i) }));
+    expect(resolveObservation("v20", "0", false, players)).toEqual({ kind: "distances", values: [0, 1, 3] });
+    expect(resolveObservation("v20", "0", true, players)).toEqual({ kind: "distances", values: [1, 3] });
+    for (const player of players) player.poisoned = false;
+    expect(resolveObservation("v20", "0", false, players)).toEqual({ kind: "distances", values: [] });
+    expect(resolveObservation("v20", "0", true, players)).toEqual({ kind: "distances", values: [0] });
+  });
+
+  it("anchors a Prophet-retained Ghost's observation at their seat while counting only living targets", () => {
+    const players = [observer("source", 0, { dead: true }), observer("first", 1, { poisoned: true, evil: true }), observer("other", 2), observer("last", 3, { poisoned: true })];
+    expect(resolveObservation("v20", "source", false, players)).toEqual({ kind: "distances", values: [1, 1] });
+    expect(resolveObservation("v02", "source", false, players)).toEqual({ kind: "signal", value: true });
+  });
+
+  it.each(["v21", "v23", "f02", "m02"] as EyeRole[])("applies illusion before poisoned identity for %s and preserves resend targets", role => {
+    let s = game(); s.roleAssignments.source = role; s.roleAssignments.copy = "v02";
+    s.spiderCaughtBySource.source = ["first"]; s.shamanCharges = 1;
+    // Only the target has a limited power, and only the target is eligible for Spy.
+    const ctx = { ...context(s, true), illusions: new Set(["first"]), seerTargetId: "first",
+      players: roster(["source", "first"]), abilities: { first: "e03" as const } };
+    s = resolveEyeInformation(s, "source", role, ctx);
+    expect(findInformation(s, "source", role)?.cards[0].roleId).toBe("a06");
+    const saved = findInformation(s, "source", role);
+    const random = vi.fn(() => .9);
+    s = resolveEyeInformation(restored(s), "source", role, { ...ctx, random });
+    expect(findInformation(s, "source", role)).toEqual(saved); expect(random).not.toHaveBeenCalled();
+  });
+
+  it.each(["f02", "v21"] as const)("preserves an empty answer when %s has no living eligible target", role => {
+    let s = game(); s.roleAssignments.source = role; s.roleAssignments.first = "e03";
+    s.permanentlyDead = new Set(Object.keys(s.roleAssignments).filter(id => id !== "source"));
+    s = resolveEyeInformation(s, "source", role, context(s));
+    const result = findInformation(s, "source", role)!;
+    expect(result).toMatchObject({ cards: [], targetIds: [], observations: [] });
+    expect(s.sourceEffects.applications).toEqual([]);
+    expect(findInformation(resolveEyeInformation(restored(s), "source", role, context(s)), "source", role)).toEqual(result);
+  });
+
+  it("does not acquire or spend Mime's power when there is no eligible living character", () => {
+    const s = game(); s.roleAssignments.source = "a03";
+    expect(resolveEyeInformation(s, "source", "a03", { ...context(s), mimeCandidates: [] })).toBe(s);
+  });
+
+  it("resends Spy without advancing history, including after a deliberate correction", () => {
+    let s = game(); s.roleAssignments.source = "f02";
+    s = resolveEyeInformation(s, "source", "f02", context(s));
+    const result = findInformation(s, "source", "f02")!;
+    expect(sourceHasHistory(s, "source", result.targetIds[0], ["spied_on"])).toBe(true);
+    s = resolveEyeInformation(restored(s), "source", "f02", context(s), true);
+    expect(s.sourceEffects.applications.filter(a => a.effect === "spied_on")).toHaveLength(1);
+    expect(findInformation(s, "source", "f02")).toMatchObject({ id: result.id, revision: 2, targetIds: result.targetIds });
+  });
+
+  it("never rerolls Mime or resets spent copied state on resend or result replacement", () => {
+    let s = game(); s.roleAssignments.source = "a03";
+    s = resolveEyeInformation(s, "source", "a03", { ...context(s), mimeCandidates: [{ displayRole: "e03", mechanicalRole: "e03", cornerRole: null }] });
+    s.mimePowerState.shamanCharges = 2;
+    s = resolveEyeInformation(restored(s), "source", "a03", { ...context(s), mimeCandidates: [] });
+    s = resolveEyeInformation(s, "source", "a03", { ...context(s), mimeCandidates: [] }, true);
+    expect(s.mimeMechanicalRole).toBe("e03"); expect(s.mimePowerState.shamanCharges).toBe(2);
+    expect(findInformation(s, "source", "a03")?.revision).toBe(2);
+  });
+
+  it("shows every remaining successful killer, respecting per-source illusion and saved/prevented/reverted contributions", () => {
+    let s = game(); s.roleAssignments.source = "v01";
+    for (const [role, actor, blocked] of [["e01", null, false], ["v08", "hunter", false], ["s02", "first", false], ["e01", null, true]] as const) {
+      s = applyAttack(s, { source: { kind: actor ? "player" : "pack", playerId: actor, powerId: role, mechanicalRole: role, label: role }, attackKind: actor ? "individual" : "group-hunt", targetId: "second", selectedTargetId: "second", blocked, intrinsicProtection: false, bypassProtection: false, observations: [] }).state;
+    }
+    s = resolveEyeInformation(s, "source", "v01", { ...context(s), illusions: new Set(["hunter"]) });
+    expect(findInformation(s, "source", "v01")?.cards.map(c => c.roleId)).toEqual(["e01", "a06", "s02"]);
+    s = revertAttackEvent(s, s.gameplay.attacks.events[0].id);
+    // Already-delivered information stays frozen until a deliberate replacement.
+    s = resolveEyeInformation(s, "source", "v01", context(s));
+    expect(findInformation(s, "source", "v01")?.cards).toHaveLength(3);
+    s = resolveEyeInformation(s, "source", "v01", context(s), true);
+    expect(findInformation(s, "source", "v01")?.cards).toHaveLength(2);
+    s = saveAttacks(s, "second", effectSource(s, "source", "e03"));
+    s = resolveEyeInformation(s, "source", "v01", context(s), true);
+    expect(findInformation(s, "source", "v01")?.cards).toEqual([]);
+    expect(presentInformationCard({ roleId: "t02", answer: "suicide" }, "en").label).toBe("Suicide");
+  });
+});
+
+describe("information from resolved contributions", () => {
+  it("removes only a corrected Shaman save's clothing and preserves the independent attack's clothing", () => {
+    let s = game(); s.roleAssignments.source = "e03";
+    const source = effectSource(s, "hunter", "v08");
+    s = applyAttack(s, { source, attackKind: "individual", targetId: "second", selectedTargetId: "second", blocked: false, intrinsicProtection: false, bypassProtection: false,
+      observations: makeAttackObservations("second", source, "individual", true) }).state;
+    s = saveAttacks(s, "second", effectSource(s, "source", "e03"), false, true);
+    expect(s.playerEffects.source.has("clothes_bloodied")).toBe(true);
+    s = revertAttackEvent(restored(s), s.gameplay.attacks.events[s.gameplay.attacks.events.length - 1].id);
+    expect(s.playerEffects.source.has("clothes_bloodied")).toBe(false);
+    expect(s.playerEffects.second.has("clothes_bloodied")).toBe(true);
+  });
+
+  it("derives Gypsy's stains from the transfer without clearing an independent poison's stains", () => {
+    let s = game(); s.roleAssignments.source = "v12";
+    s = applySourceEffect(s, { source: effectSource(s, "hunter", "e02"), targetId: "first", effect: "poison", observations: [{ playerId: "first", effect: "clothes_stained" }] });
+    s = transferPoison(s, effectSource(s, "source", "v12"), "first", "source");
+    const transfer = s.sourceEffects.transfers[0].id;
+    expect(s.playerEffects.source.has("clothes_stained")).toBe(true);
+    s = applySourceEffect(s, { source: effectSource(s, "copy", "e02"), targetId: "source", effect: "poison", observations: [{ playerId: "source", effect: "clothes_stained" }] });
+    const independent = s.sourceEffects.applications[s.sourceEffects.applications.length - 1].id;
+    s = revertSourceEffect(restored(s), transfer);
+    expect(s.playerEffects.source.has("clothes_stained")).toBe(true);
+    s = revertSourceEffect(s, independent);
+    expect(s.playerEffects.source.has("clothes_stained")).toBe(false);
+    expect(s.playerEffects.first.has("clothes_stained")).toBe(true);
+  });
+
+  it("keeps Lamp and Monkey observations durable through manual counter edits and cleans them without restaining on resend", () => {
+    let s = game(); s.roleAssignments.source = "v21";
+    s = resolveEyeInformation(s, "source", "v21", { ...context(s), abilities: { first: "e03" } });
+    s = projectSourceEffects(s); expect(s.playerEffects.source.has("clothes_charred")).toBe(true);
+    s = projectSourceEffects(resolveEyeInformation(cleanClothes(restored(s), "source"), "source", "v21", context(s)));
+    expect(s.playerEffects.source.has("clothes_charred")).toBe(false);
+    s.nightNumber = 2; s.gameplay.cycle.nightNumber = 2;
+    s.phoneSessions.monkey = { id: "monkey-result", lineKey: "monkey", sourcePlayerId: "copy", mode: PHONE_MODE.MONKEY_TAMER_REVEAL, participantIds: ["copy"], votes: {}, sequences: {}, monkeyReveal: { targetPlayerId: "first", roleId: "e01", evil: true } };
+    s = projectSourceEffects(s); expect(s.playerEffects.copy.has("clothes_bloodied")).toBe(true);
+    s.monkeyDisabled = false; s = projectSourceEffects(restored(s)); expect(s.playerEffects.copy.has("clothes_bloodied")).toBe(true);
+    s = projectSourceEffects(cleanClothes(s, "copy")); expect(s.playerEffects.copy.has("clothes_bloodied")).toBe(false);
+  });
+
+  it("derives Lover damage from its relationship action while preserving an independent attack", () => {
+    let s = game(); s.roleAssignments.source = "s01";
+    s = projectSourceEffects(toggleLover(s, "second", "source"));
+    const relationship = s.relationships.actions[0].id;
+    expect(s.playerEffects.second.has("clothes_damaged")).toBe(true);
+    const source = effectSource(s, "hunter", "v08");
+    const hit = applyAttack(s, { source, attackKind: "individual", targetId: "second", selectedTargetId: "second", blocked: true, intrinsicProtection: false, bypassProtection: false,
+      observations: makeAttackObservations("second", source, "individual", true) });
+    s = projectSourceEffects(revertRelationship(hit.state, relationship));
+    expect(s.playerEffects.second.has("clothes_damaged")).toBe(true);
+    s = revertAttackEvent(s, hit.attack.id); expect(s.playerEffects.second.has("clothes_damaged")).toBe(false);
+  });
+
+  it("keeps Bunny's group-hunt attempt through prevention and save, excluding individual attacks and Vintner poison", () => {
+    let s = game(); const source = effectSource(s, "first", "s02");
+    const hunt = applyAttack(s, { source: { ...source, kind: "pack", playerId: null }, attackKind: "group-hunt", targetId: "second", selectedTargetId: "second", blocked: true, intrinsicProtection: false, bypassProtection: false, observations: makeAttackObservations("second", source, "group-hunt", true) }); s = hunt.state;
+    expect(s.playerEffects.second.has("alert")).toBe(true);
+    s = applySourceEffect(s, { source: effectSource(s, "source", "v24"), targetId: "second", effect: "poison" });
+    s = revertAttackEvent(s, hunt.attack.id);
+    expect(s.playerEffects.second.has("alert")).toBe(false);
+    s = applyAttack(s, { source, attackKind: "individual", targetId: "second", selectedTargetId: "second", blocked: false, intrinsicProtection: false, bypassProtection: false, observations: makeAttackObservations("second", source, "individual", true) }).state;
+    expect(s.playerEffects.second.has("alert")).toBe(false);
+    s = applySourceEffect(s, { source: effectSource(s, "hunter", "e02"), targetId: "second", effect: "poison", observations: [{ playerId: "second", effect: "alert" }] });
+    expect(s.playerEffects.second.has("alert")).toBe(true);
+    s = revertSourceEffect(s, s.sourceEffects.applications[s.sourceEffects.applications.length - 1].id);
+    expect(s.playerEffects.second.has("alert")).toBe(false);
+  });
+
+  it("retains independent clothes through correction, confession, refresh and later actions", () => {
+    let s = game();
+    s = applySourceEffect(s, { source: effectSource(s, "source", "v15"), targetId: "second", effect: "burned" });
+    const burn = s.sourceEffects.applications[0].id;
+    const hit = () => { const source = effectSource(s, "hunter", "v08"); const result = applyAttack(s, { source, attackKind: "individual", targetId: "second", selectedTargetId: "second", blocked: true, intrinsicProtection: false, bypassProtection: false, observations: makeAttackObservations("second", source, "individual", true) }); s = result.state; return result.attack.id; };
+    const first = hit(), second = hit();
+    s = revertAttackEvent(s, first); expect(s.playerEffects.second.has("clothes_damaged")).toBe(true);
+    s = cleanClothes(s, "second"); s = projectSourceEffects(projectAttackState(restored(s)));
+    expect([...s.playerEffects.second].filter(e => e.startsWith("clothes_"))).toEqual([]);
+    expect(s.playerEffects.second.has("burned")).toBe(true); expect(s.clothesPersistentCharredPlayerIds.has("second")).toBe(false);
+    const later = hit(); expect(s.playerEffects.second.has("clothes_damaged")).toBe(true);
+    s = revertAttackEvent(s, later); expect(s.playerEffects.second.has("clothes_damaged")).toBe(false);
+    s = revertAttackEvent(s, second); s = revertSourceEffect(s, burn);
+    expect([...s.playerEffects.second].filter(e => e.startsWith("clothes_"))).toEqual([]);
+  });
+});
+
+describe("selected phone information", () => {
+  const world = (): PhoneWorld => ({ packBlocked: false, players: roster(["source", "one", "two"]).map(p => ({ ...p, dead: false, redX: false, werewolfTurned: false, evil: p.id !== "source", mime: false, canWake: true, powerless: false, abilityRole: p.id === "source" ? "v26" : "e01", displayRole: p.id === "source" ? "v26" : p.id === "one" ? "e01" : "e02" })) });
+  it("uses any other current character, including Evil Ghosts, for a poisoned Monkey self-inspection", () => {
+    const w = world(); w.players[0].actingPoisoned = true; w.players[1].dead = true; w.players[2].dead = true;
+    const result = resolveMonkeyReveal("source", "source", w)!;
+    expect(["e01", "e02"]).toContain(result.roleId); expect(result.evil).toBe(true);
+    w.players[1].illusion = true;
+    expect(resolveMonkeyReveal("source", "one", w)?.roleId).toBe("a06");
+  });
+  it("confuses Fox, Investigator and Washerwoman before poison while Gypsy ignores illusions", () => {
+    const w = world(); w.players[0].actingPoisoned = true; w.players[1].illusion = true; w.players[1].poisoned = true;
+    expect(resolveFoxReveal("source", "one", w)?.result).toBe("confused");
+    expect(resolveInvestigatorReveal("source", "one", w)).toMatchObject({ confused: true });
+    expect(resolveWasherwomanReveal("source", "one", w)).toMatchObject({ confused: true, numbers: [] });
+    expect(resolveGypsyReveal("one", w)?.reveal.poisoned).toBe(true);
+    const session: PhoneSession = { id: "resolved", lineKey: "line", mode: PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK, sourcePlayerId: "source", participantIds: ["source"], votes: {}, sequences: {}, investigatorReveal: { targetPlayerId: "one", playerIds: ["source", "one", "two"], count: 1 } };
+    expect(replacePhoneInformation(session, w)).toMatchObject({ id: "resolved", resultRevision: 2, investigatorReveal: { confused: true } });
+  });
+
+  it("rejects malformed durable results and phone sessions at the application boundary", () => {
+    const s = resolveEyeInformation(game(), "source", "e04", context(game()));
+    for (const change of [(v: GMGameState) => { v.informationResults[0].cards[0].roleId = "unknown" as RoleId; },
+      (v: GMGameState) => { v.informationResults[0].revision = 0; },
+      (v: GMGameState) => { v.phoneSessions.bad = { id: "bad" } as PhoneSession; }]) {
+      const draft = structuredClone(s); change(draft); expect(decodeGMCheckpoint(encodeGMCheckpoint(draft))).toBeNull();
+    }
+    expect(decodeGMCheckpoint({ ...encodeGMCheckpoint(s) as object, version: 9 })).toBeNull();
+  });
+});

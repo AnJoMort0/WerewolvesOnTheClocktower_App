@@ -54,7 +54,7 @@ export const pt: Translation = {
       "normal-v15": "O {Piromaníaco} acorda. São-lhe mostradas as pessoas inocentadas no último tribunal. Ele decide, ao indicar ou mostrar o polegar para baixo, se quer ou não incendiar a casa de uma delas.",
       "normal-e02": "A {Bruxa Malvada} acorda e escolhe um jogador que irá envenenar esta noite.",
       "normal-v24": "O {Vinicultor} acorda e escolhe um jogador que irá envenenar mas que recebe imunidade.",
-      "normal-v20": "A {Empregada} acorda e é-lhe revelada a distância até a pessoa envenenada.",
+      "normal-v20": "A {Empregada} acorda e são-lhe reveladas as distâncias a todos os jogadores envenenados.",
       "normal-v12": "A {Cigana} acorda e indica 3 vizinhos. Se um deles estiver envenenado, ele perde o veneno e a {Cigana} passa a estar envenenada.",
       "normal-a06": "O {Ilusionista} acorda e indica o jogador cuja a identidade será obstruída.",
       "normal-e04": "(Alguém morreu) A {Vidente} acorda e é-lhe revelado o papel dos mortos de ontem.",
@@ -110,6 +110,7 @@ export const pt: Translation = {
   },
 
   ui: {
+    information: { nonePoisoned: "Nenhum jogador envenenado", confused: "Informação confusa", replace: "Substituir esta informação" },
     actions,
     travellers: {
       joinTitle: "Entrar como Viajante?",
@@ -124,6 +125,7 @@ export const pt: Translation = {
       requestDescription: "{name} quer entrar como Viajante.",
       setupTitle: "Atribuir Viajante",
       alignmentVillager: "Aldeão",
+      chooseAlignment: "Alinhamento inicial",
       alignmentEvil: "Criatura Malvada",
       revealVillagerTitle: "És um Aldeão",
       revealEvilTitle: "És uma Criatura Malvada",
@@ -444,6 +446,7 @@ export const pt: Translation = {
       errGraveRobberOnlyGhost: "O Rouba-Túmulos só pode trocar com jogadores permanentemente mortos.",
     },
     validations: {
+      spyNeedsAbsentRole: "O Espião exige que pelo menos uma personagem não esteja em jogo.",
       essentialMissing: "{label} em falta!",
       fewWerewolves: "Poucos Lobisomens ({n}/{expected})",
       duplicateRole: "{label} duplicado ({n})!",
@@ -649,7 +652,7 @@ export const pt: Translation = {
     nightScript: {
       dogArticle: "O",
       boyIllusion: "ILUSÃO",
-      dogHousemaidDistance: "O {Cão} acorda e é-lhe revelada a distância até à pessoa envenenada",
+      dogHousemaidDistance: "O {Cão} acorda e são-lhe reveladas as distâncias a todos os jogadores envenenados",
       mimeOnlyLines: {
         v10: {
           text: "O {Paranoico} acorda e escolhe um jogador para assassinar imediatamente.",

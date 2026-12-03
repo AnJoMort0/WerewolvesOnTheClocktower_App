@@ -82,26 +82,6 @@ export function getGuaranteedWrongCount(actual: number): number {
   return actual === 0 ? 1 : actual - 1;
 }
 
-/** Use distinct incorrect roles while possible, then allow repeats. */
-export function getFortuneTellerFalseRoles(
-  deadPlayerIds: readonly string[],
-  roleAssignments: Readonly<Record<string, RoleId>>,
-  random = Math.random,
-): Record<string, RoleId> {
-  const actualRoles = new Set(deadPlayerIds.map((id) => roleAssignments[id]));
-  const candidates = [...new Set(Object.values(roleAssignments))]
-    .filter((role) => role !== "e04" && !actualRoles.has(role));
-  if (candidates.length === 0) return {};
-  const unused = [...candidates];
-  return Object.fromEntries(deadPlayerIds.map((id) => {
-    const pool = unused.length > 0 ? unused : candidates;
-    const index = Math.floor(random() * pool.length);
-    const role = pool[index];
-    if (unused.length > 0) unused.splice(index, 1);
-    return [id, role];
-  }));
-}
-
 /** The selected player and their nearest eligible seats in each direction. */
 export function getLivingSeatGroup<Player extends { id: string; seat_position: number | null }>(
   players: readonly Player[],

@@ -64,9 +64,22 @@ describe("Swan Tamer night information", () => {
       dogWolfPlayerIds: ["dog"], dogWolfStates: { dog: createDogWolfState("swan") },
       players: ["swan", "actor", "mime", "dog", "wolfA", "wolfB"].map((id, seat_position) => ({ id, name: id, seat_position })),
       poisonedPlayerIds: new Set(["mime"]) };
-    const { container } = render(<LanguageContext.Provider value="en"><NightScript {...props} /></LanguageContext.Provider>);
+    const { container, rerender } = render(<LanguageContext.Provider value="en"><NightScript {...props} /></LanguageContext.Provider>);
     expect(container.textContent?.match(/Village: 1/g)).toHaveLength(3);
     expect(container.textContent?.match(/Village: 0/g)).toHaveLength(1);
+
+    rerender(<LanguageContext.Provider value="en"><NightScript {...props} illusionPlayerIds={new Set(["swan"])} /></LanguageContext.Provider>);
+    expect(container.textContent?.match(/Village: 1/g)).toHaveLength(3);
+    expect(container.textContent?.match(/Village: 0/g)).toHaveLength(1);
+
+    rerender(<LanguageContext.Provider value="en"><NightScript {...props} illusionPlayerIds={new Set(["wolfA"])} /></LanguageContext.Provider>);
+    expect(container.textContent?.match(/Confused/g)).toHaveLength(4);
+    expect(container.textContent).not.toMatch(/Village: [01]/);
+
+    rerender(<LanguageContext.Provider value="en"><NightScript {...props} illusionPlayerIds={new Set(["wolfA"])} permanentlyDead={new Set(["wolfA"])} /></LanguageContext.Provider>);
+    expect(container.textContent).not.toContain("Confused");
+    expect(container.textContent?.match(/Village: 0/g)).toHaveLength(3);
+    expect(container.textContent?.match(/Village: 1/g)).toHaveLength(1);
   });
 });
 
@@ -786,7 +799,7 @@ describe("NightScript conditional behavior", () => {
     expect(container.textContent).toContain("O Urso não rosna.");
   });
 
-  it("confuses the Raven for any living Illusion and the Bunnies when their tamer is the Illusion", () => {
+  it("confuses the Raven only for living Evil illusions and the Bunnies when their tamer is the Illusion", () => {
     const common = {
       ...baseProps,
       players: [
@@ -802,6 +815,9 @@ describe("NightScript conditional behavior", () => {
           roleAssignments={{ tamer: "v03", villager: "v01", other: "v01" }} />
       </LanguageContext.Provider>,
     );
+    expect(container.textContent).not.toContain("The Raven is confused.");
+    rerender(<LanguageContext.Provider value="en"><NightScript {...common} activeRoles={new Set(["v03", "e01"])}
+      roleAssignments={{ tamer: "v03", villager: "e01", other: "v01" }} poisonedPlayerIds={new Set(["tamer"])} /></LanguageContext.Provider>);
     expect(container.textContent).toContain("The Raven is confused.");
 
     rerender(

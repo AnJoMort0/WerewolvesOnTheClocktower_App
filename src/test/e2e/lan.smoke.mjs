@@ -146,8 +146,14 @@ try {
   await cdp.wait(gm, "[...document.querySelectorAll('[role=option]')].some(option => option.textContent.includes(\"t07. Gangster\"))");
   await cdp.evaluate(gm, `[...document.querySelectorAll('[role=option]')].find(option => option.textContent.includes("t07. Gangster")).click()`);
   await cdp.wait(gm, `document.body.innerText.includes("t07. Gangster")`);
+  const chosenAlignment = unassignedTraveller.traveller_alignment === "evil" ? "villager" : "evil";
+  const chosenLabel = chosenAlignment === "evil" ? "Evil Being" : "Villager";
+  await cdp.wait(gm, `(() => {const section=[...document.querySelectorAll('h3')].find(h=>h.textContent==='Late Traveller')?.closest('section'); const b=[...section?.querySelectorAll('button')??[]].find(b=>b.textContent.trim()===${JSON.stringify(chosenLabel)}); if(!b||b.disabled)return false;b.click();return true;})()`);
+  await cdp.wait(gm, `(() => {const section=[...document.querySelectorAll('h3')].find(h=>h.textContent==='Late Traveller')?.closest('section'); return [...section?.querySelectorAll('button')??[]].some(b=>b.textContent.trim()===${JSON.stringify(chosenLabel)}&&b.getAttribute('aria-pressed')==='true');})()`);
+  await cdp.call("Page.reload", {}, gm);
+  await cdp.wait(gm, `(() => {const section=[...document.querySelectorAll('h3')].find(h=>h.textContent==='Late Traveller')?.closest('section'); return [...section?.querySelectorAll('button')??[]].some(b=>b.textContent.trim()===${JSON.stringify(chosenLabel)}&&b.getAttribute('aria-pressed')==='true');})()`);
   await cdp.click(gm, "Confirm");
-  await cdp.wait(travellerPhone, "document.body.innerText.includes('You are a Villager') || document.body.innerText.includes('You are an Evil Being')");
+  await cdp.wait(travellerPhone, `document.body.innerText.includes(${JSON.stringify(chosenAlignment === "evil" ? "You are an Evil Being" : "You are a Villager")})`);
   await cdp.click(travellerPhone, "I understand");
   await cdp.wait(gm, "document.body.innerText.includes('Drag this Traveller between two players to seat them.')");
   await cdp.evaluate(gm, `(() => {
@@ -176,10 +182,11 @@ try {
   assert.equal(traveller?.traveller_state, "placed");
   assert.equal(traveller?.seat_position, 3);
   assert.equal(traveller?.traveller_role, "t07");
+  assert.equal(traveller?.traveller_alignment, chosenAlignment);
   const travellerRoleNames = { t07: "Gangster" };
   await cdp.click(phones[1], "Hide Role");
   await cdp.wait(phones[1], `!!document.querySelector(${JSON.stringify(`button[aria-label="${travellerRoleNames[traveller.traveller_role]}"]`)})`);
-  console.log("Late Traveller request, approval, secret alignment reveal, public role and circle placement worked through the real LAN transport.");
+  console.log("Late Traveller request, GM starting-alignment override and refresh, private matching reveal, public role and circle placement worked through the real LAN transport.");
 
   await cdp.wait(gm, "!!document.querySelector('button[aria-label=\"Monkey Tamer\"]')");
   await cdp.evaluate(gm, "document.querySelector('button[aria-label=\"Monkey Tamer\"]').click()");

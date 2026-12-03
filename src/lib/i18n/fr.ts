@@ -54,7 +54,7 @@ export const fr: Translation = {
       "normal-v15": "Le {Pyromane} se réveille. Les personnes innocentées au dernier Tribunal lui sont montrées. Il décide, en pointant ou en montrant le pouce vers le bas, s'il veut ou non incendier la maison de l'une d'elles.",
       "normal-e02": "La {Méchante Sorcière} se réveille et choisit un joueur qu'elle empoisonnera cette nuit.",
       "normal-v24": "Le {Vigneron} se réveille et indique quel joueur il souhaite empoisonner. Le joueur reçoit également immunité.",
-      "normal-v20": "La {Domestique} se réveille et la distance jusqu'à la personne empoisonnée lui est révélée.",
+      "normal-v20": "La {Domestique} se réveille et les distances jusqu'à tous les joueurs empoisonnés lui sont révélées.",
       "normal-v12": "La {Gitane} se réveille et indique 3 voisins. Si l'un d'eux est empoisonné, il perd le poison et la {Gitane} devient empoisonnée.",
       "normal-a06": "L'{Illusionniste} se réveille et indique le joueur dont l'identité sera obstruée.",
       "normal-e04": "(Quelqu'un est mort) La {Voyante} se réveille et les rôles des morts d'hier lui sont révélés.",
@@ -110,6 +110,7 @@ export const fr: Translation = {
   },
 
   ui: {
+    information: { nonePoisoned: "Aucun joueur empoisonné", confused: "Information confuse", replace: "Remplacer cette information" },
     actions,
     travellers: {
       joinTitle: "Rejoindre comme Voyageur ?",
@@ -124,6 +125,7 @@ export const fr: Translation = {
       requestDescription: "{name} souhaite rejoindre comme Voyageur.",
       setupTitle: "Attribuer le Voyageur",
       alignmentVillager: "Villageois",
+      chooseAlignment: "Alignement initial",
       alignmentEvil: "Créature Maléfique",
       revealVillagerTitle: "Tu es Villageois",
       revealEvilTitle: "Tu es une Créature Maléfique",
@@ -444,6 +446,7 @@ export const fr: Translation = {
       errGraveRobberOnlyGhost: "Le Pilleur de Tombes ne peut échanger qu'avec des joueurs définitivement morts.",
     },
     validations: {
+      spyNeedsAbsentRole: "L'Espion exige qu'au moins un personnage soit absent de la partie.",
       essentialMissing: "{label} manquant !",
       fewWerewolves: "Trop peu de Loups-garous ({n}/{expected})",
       duplicateRole: "{label} en double ({n}) !",
@@ -649,7 +652,7 @@ export const fr: Translation = {
     nightScript: {
       dogArticle: "Le",
       boyIllusion: "ILLUSION",
-      dogHousemaidDistance: "Le {Chien} se réveille et la distance jusqu'à la personne empoisonnée lui est révélée",
+      dogHousemaidDistance: "Le {Chien} se réveille et les distances jusqu'à tous les joueurs empoisonnés lui sont révélées",
       mimeOnlyLines: {
         v10: {
           text: "Le {Paranoïaque} se réveille et choisit un joueur à assassiner immédiatement.",

@@ -368,6 +368,8 @@ São permitidos pequenos ruídos para confundir outros jogadores, desde que não
 
 Um jogador morto durante a noite só morre de manhã. Até lá, ainda pode usar os seus poderes, e os poderes de informação continuam a considerá-lo vivo (por exemplo, ao verificar os vizinhos).
 
+Salvo indicação em contrário, os poderes apenas têm em conta jogadores vivos.
+
 Os jogadores mortos tornam-se Fantasmas e mantêm o seu objetivo original. Podem continuar a circular e conversar durante o dia, mas não podem falar, acusar ou votar no Tribunal. Perdem os poderes, salvo indicação em contrário na sua carta.`
             },
             {
@@ -537,6 +539,8 @@ Les petits bruits destinés à tromper les autres joueurs sont autorisés, à co
 
 Un joueur tué pendant la nuit ne meurt qu'au matin. Jusque-là, il peut encore utiliser ses pouvoirs, et les pouvoirs d'information le considèrent toujours comme vivant (par exemple, lorsqu'ils vérifient les voisins).
 
+Sauf indication contraire, les pouvoirs ne prennent en compte que les joueurs vivants.
+
 Les joueurs morts deviennent des Fantômes et conservent leur objectif d'origine. Ils peuvent continuer à se déplacer et à parler pendant la journée, mais ne peuvent ni parler, ni accuser, ni voter au Tribunal. Ils perdent leurs pouvoirs, sauf indication contraire sur leur carte.`
             },
             {
@@ -705,6 +709,8 @@ Small noises to confuse other players are allowed, provided they do not disturb 
                 text: `There are two types of death: **execution**, a sentence passed by the village at the Tribunal, and **assassination**, a death caused by a character's power. A power may specify a particular kind, such as "assassination by a Werewolf". Suicide counts as assassination. Read these distinctions carefully on character cards.
 
 A player killed at night does not die until morning. Until then, they may still use their powers, and information powers still treat them as alive (for example, when checking neighbours).
+
+Unless stated otherwise, powers only consider living players.
 
 Dead players become Ghosts and keep their original objective. They may still move around and talk during the day, but cannot speak, nominate, or vote at the Tribunal. They lose their powers unless their card says otherwise.`
             },
@@ -2013,15 +2019,15 @@ export const RULEBOOK_CHARACTERS = {
         name: { pt: "Empregada", fr: "Domestique", en: "Housemaid" },
         mainDescription: {
             pt: [
-                `<red>Cada noite</red>, é revelada à Empregada a distância até à pessoa envenenada.`,
+                `<red>Cada noite</red>, são reveladas à Empregada as distâncias a todos os jogadores envenenados.`,
                 `(Ex.: 3 = a terceira pessoa à esquerda ou à direita).`,
             ],
             fr: [
-                `<red>Chaque nuit</red>, le Meneur révèle à la Domestique la distance qui la sépare de la personne empoisonnée.`,
+                `<red>Chaque nuit</red>, le Meneur révèle à la Domestique les distances qui la séparent de tous les joueurs empoisonnés.`,
                 `(Ex. : 3 = la troisième personne à droite ou à gauche).`,
             ],
             en: [
-                `<red>Each night</red>, the Housemaid learns the distance to the poisoned player.`,
+                `<red>Each night</red>, the Housemaid learns the distances to all poisoned players.`,
                 `(Example: 3 means the third player to the left or right.)`
             ]
         },
@@ -3178,9 +3184,11 @@ export const RULEBOOK_CHARACTERS = {
             pt: [
                 `O Ilusionista <red>NÃO</red> ACORDA COM OS LOBISOMENS.`,
                 `<red>Cada noite</red>, escolhe um jogador (pode ser a si próprio). Esse jogador estará escondido por uma Ilusão.`,
-                `Se a Vidente, o Lobisomem Vidente, o Domador da Aranha, o Faroleiro ou o Espião virem uma Ilusão, verão o papel “Ilusionista”.`,
+                `Se a Vidente, o Lobisomem Vidente, o Domador da Aranha, o Domador do Macaco, o Padre, o Faroleiro ou o Espião virem uma Ilusão, verão o papel “Ilusionista”.`,
                 `Se o Mimo copia uma Ilusão, ele copia o Ilusionista.`,
-                `Se o alvo de um dos Domadores de Animais for uma Ilusão, o animal ficará confuso. No caso do Domador da Aranha, se o jogador com a teia de aranha for uma Ilusão, a aranha estará confusa.`,
+                `O Urso, o Coelho e a Raposa ficam confusos com Ilusões.`,
+                `O Corvo e o Cisne ficam confusos se uma Criatura Malvada for uma Ilusão.`,
+                `Se o alvo da Lavadeira ou do Detetive Privado for uma Ilusão, ficam confusos.`,
                 `Se o assassino da vítima escolhida pela Menina for uma Ilusão, a Menina verá o papel “Ilusionista”.`,
                 `Se o jogador acusado pelo Pedro for uma Ilusão, o Pedro recebe como informação que esse jogador não é Lobisomem, mesmo se for.`,
                 `Se o Apostador apostar num papel escondido por uma Ilusão, o Apostador perde a aposta. Se apostar que um jogador é o Ilusionista, e um dos jogadores está sobre o efeito de uma Ilusão, o Apostador ganha a aposta.`,
@@ -3188,9 +3196,11 @@ export const RULEBOOK_CHARACTERS = {
             fr: [
                 `L'Illusionniste <red>NE</red> SE RÉVEILLE <red>PAS</red> AVEC LES LOUPS-GAROUS.`,
                 `<red>Chaque nuit</red>, il choisit un joueur (qui peut être soi-même). Celui-ci sera offusqué par une Illusion.`,
-                `Si la Voyante, le Loup-garou Voyant, le Maître de l'Araignée, le Falotier ou l’Espion voit une Illusion, ils verront le rôle “Illusionniste”.`,
+                `Si la Voyante, le Loup-garou Voyant, le Maître de l'Araignée, le Maître du Singe, le Prêtre, le Falotier ou l’Espion voit une Illusion, ils verront le rôle “Illusionniste”.`,
                 `Si le Mime copie une Illusion, il copiera l'Illusionniste.`,
-                `Si l'une des cibles des Maîtres des Animaux est une Illusion, l'animal sera confus. Dans le cas du Maître de l'Araignée, si le joueur pris dans la toile est une Illusion, l'araignée sera confuse.`,
+                `L'Ours, le Lapin et le Renard sont confus par les Illusions.`,
+                `Le Corbeau et le Cygne seront confus si une Créature Maléfique est une Illusion.`,
+                `Si la cible de la Lavandière ou du Détective Privé est une Illusion, ils seront confus.`,
                 `Si l’assassin de la victime choisie par la Petite Fille est une Illusion, la Petite Fille verra le rôle « Illusionniste ».`,
                 `Si le joueur accusé par l’Enfant est une Illusion, l’Enfant apprendra que ce joueur n’était pas un Loup-garou, même si c’était le cas.`,
                 `Si le Parieur parie sur un rôle caché par une Illusion, il perd son pari. S’il parie qu’un joueur est l’Illusionniste, et qu’un des joueurs est sous l’effet d’une Illusion, le Parieur gagne son pari.`,
@@ -3198,9 +3208,11 @@ export const RULEBOOK_CHARACTERS = {
             en: [
                 `The Illusionist <red>DOES NOT</red> WAKE UP WITH THE WEREWOLVES.`,
                 `<red>Each night</red>, he chooses a player, possibly himself. That player is hidden by an Illusion.`,
-                `If the Fortune Teller, Werewolf Seer, Spider Tamer, Lamplighter, or Spy sees an Illusion, that character sees the “Illusionist” role.`,
+                `If the Fortune Teller, Werewolf Seer, Spider Tamer, Monkey Tamer, Priest, Lamplighter, or Spy sees an Illusion, that character sees the “Illusionist” role.`,
                 `If the Mime copies an Illusion, the Mime copies the Illusionist.`,
-                `If a target of an Animal Tamer is an Illusion, the animal becomes confused. For the Spider Tamer, the spider becomes confused if the webbed player is an Illusion.`,
+                `The Bear, Bunny and Fox are confused by Illusions.`,
+                `The Raven and Swan are confused if an Evil Being is an Illusion.`,
+                `If the target of the Washerwoman or Private Investigator is an Illusion, they are confused.`,
                 `If the killer of the victim selected by the Little Girl is an Illusion, the Little Girl sees the “Illusionist” role.`,
                 `If the player accused by the Boy is an Illusion, the Boy is told that the player was not a Werewolf, even when they were.`,
                 `If the Player bet by the Gambler is an Illusion, the Gambler loses the bet. If the Gambler bets that a player is the Illusionist, and one of the players is under the effect of an Illusion, the Gambler wins the bet.`
@@ -3960,21 +3972,21 @@ export const RULEBOOK_CHARACTER_TYPES = {
                 `Personagens poderosas e simples, destinadas a jogadores que chegam atrasados ou entram na partida mais tarde. Toda a Aldeia conhece a personagem do Viajante, mas não o seu alinhamento: cada Viajante tem **50% de probabilidade** de pertencer aos **Aldeões** ou às **Criaturas Malvadas**.`,
                 `Um Viajante alinhado com as Criaturas Malvadas descobre quem são os Lobisomens.`,
                 `Nenhuma personagem pode copiar um Viajante. O Ator e o Cão não podem escolher Viajantes como Ídolos ou donos. O Rouba-Túmulos pode trocar personagens com um Viajante, pois esta é uma troca real, não uma cópia. Um Viajante pode copiar uma personagem que não seja Viajante.`,
-                `Durante o Tribunal, qualquer jogador vivo ou Fantasma pode nomear um Viajante para exílio. Para o exilar, são necessários os votos de metade de todos os jogadores, vivos ou mortos, com o resultado arredondado para cima.`,
+                `Durante o Tribunal, qualquer jogador vivo ou Fantasma pode nomear um Viajante para exílio. Para o exilar, são necessários os votos de metade de todos os jogadores, vivos ou mortos, com o resultado arredondado para cima. Os Viajantes não podem ser executados; o exílio ignora todas as imunidades.`,
                 `Um Viajante exilado perde o poder e continua a jogar como **Fantasma**. O exílio não conta como assassinato nem como execução.`
             ],
             fr: [
                 `Personnages puissants et simples, destinés aux joueurs qui arrivent en retard ou rejoignent la partie plus tard. Tout le Village connaît le personnage du Voyageur, mais pas son alignement : chaque Voyageur a 50 % de chances de rejoindre les **Villageois** ou les **Créatures Maléfiques**.`,
                 `Un Voyageur aligné avec les Créatures Maléfiques découvre qui sont les Loups-garous.`,
                 `Aucun personnage ne peut copier un Voyageur. Le Comédien et le Chien ne peuvent pas choisir de Voyageurs comme Idoles ou maîtres. Le Pilleur de Tombes peut échanger son personnage avec un Voyageur : c'est un véritable échange, pas une copie. Un Voyageur peut copier un personnage qui n'est pas Voyageur.`,
-                `Pendant le Tribunal, tout joueur vivant ou Fantôme peut nommer un Voyageur pour l'exil. Pour l'exiler, il faut un nombre de voix égal à la moitié de tous les joueurs, vivants ou morts, arrondie à l'entier supérieur.`,
+                `Pendant le Tribunal, tout joueur vivant ou Fantôme peut nommer un Voyageur pour l'exil. Pour l'exiler, il faut un nombre de voix égal à la moitié de tous les joueurs, vivants ou morts, arrondie à l'entier supérieur. Les Voyageurs ne peuvent pas être exécutés ; l'exil ignore toutes les immunités.`,
                 `Un Voyageur exilé perd son pouvoir et continue à jouer comme **Fantôme**. L'exil ne compte ni comme assassinat ni comme exécution.`
             ],
             en: [
                 `Powerful, simple characters designed for players who arrive late or join the game after it has begun. The entire Village knows the Traveller's character, but not the Traveller's alignment: each Traveller has a 50% chance of joining the **Villagers** or the **Evil Beings**.`,
                 `A Traveller aligned with the Evil Beings learns who the Werewolves are.`,
                 `No character may copy a Traveller. The Actor and Dog cannot choose Travellers as Idols or owners. The Grave Robber may exchange characters with a Traveller, because this is a real exchange rather than a copy. A Traveller may copy a non-Traveller character.`,
-                `During the Tribunal, any living player or Ghost may nominate a Traveller for exile. Exile requires votes from half of all players, living or dead, rounded up.`,
+                `During the Tribunal, any living player or Ghost may nominate a Traveller for exile. Exile requires votes from half of all players, living or dead, rounded up. Travellers cannot be executed; exile ignores all immunity.`,
                 `An exiled Traveller loses the character's power and continues playing as a **Ghost**. Exile does not count as assassination or execution.`
             ]
         },
@@ -4539,9 +4551,9 @@ export const RULEBOOK_NIGHT_SCRIPT = {
             id: "normal-v20",
             refs: ["v20"],
             text: {
-                pt: `A Empregada acorda e é-lhe revelada a distância até a pessoa envenenada.`,
-                fr: `La Domestique se réveille et la distance de la personne empoisonnée lui est révélée.`,
-                en: `The Housemaid wakes up and learns the distance to the poisoned player.`
+                pt: `A Empregada acorda e são-lhe reveladas as distâncias a todos os jogadores envenenados.`,
+                fr: `La Domestique se réveille et les distances jusqu'à tous les joueurs empoisonnés lui sont révélées.`,
+                en: `The Housemaid wakes up and learns the distances to all poisoned players.`
             }
         },
         {
