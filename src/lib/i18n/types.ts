@@ -496,6 +496,15 @@ export interface UIStrings {
   attackSave: string;
   attackOutcomes: Record<"prevented" | "successful" | "saved" | "reverted", string>;
   manualOverride: string;
+  contextActions: string;
+  contextManual: string;
+  contextPermaKill: string;
+  contextProtection: string;
+  contextRelationship: string;
+  contextEffects: string;
+  contextCopy: string;
+  contextObjective: string;
+  contextTribunal: string;
   revertAction: string;
   executionRedHoodContext: string;
   finalizedCorrectionPending: string;

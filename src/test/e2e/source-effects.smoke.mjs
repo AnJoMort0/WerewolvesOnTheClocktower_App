@@ -94,8 +94,8 @@ try {
   await drag("Evil Cupid", "Villager");
   await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.playerEffects[${JSON.stringify(players.find(p=>p.name==='Villager').id)}]?.includes('enemy'))`);
   await cdp.evaluate(gm, `([...document.querySelectorAll('div.bg-card.border.rounded-lg.p-2')].find(r=>r.textContent.includes('Target'))).click()`);
-  assert.equal(await cdp.evaluate(gm, "[...document.querySelectorAll('[data-radix-popper-content-wrapper] button')].some(b=>b.textContent.trim()==='Poison')"), false);
-  await cdp.click(gm, "Kill");
+  assert.equal(await cdp.evaluate(gm, "[...document.querySelectorAll('[data-context-action]')].some(b=>b.dataset.contextAction.includes('poison')&&b.dataset.contextAction.includes('manual'))"), false);
+  await cdp.contextAction(gm, "manual-kill::manual");
   await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.playerStatuses[${JSON.stringify(targetId)}]==='dead-this-night')`);
   await cdp.click(gm, "End Night 3");
   await cdp.click(gm, "Start Tribunal");

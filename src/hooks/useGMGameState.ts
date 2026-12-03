@@ -30,6 +30,7 @@ export function useGMGameState() {
       const before = active?.state ?? latest.current;
       const updated = { ...before, [key]: next };
       if (key === "nightNumber") {
+        updated.selectionActions = [];
         updated.informationResults = [];
         updated.phoneSessions = {};
         updated.gameplay = startGameplayCycle(updated.gameplay, updated.nightNumber);

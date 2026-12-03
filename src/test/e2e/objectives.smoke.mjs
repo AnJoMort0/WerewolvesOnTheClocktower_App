@@ -56,9 +56,9 @@ try {
       ${row(target)}.dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer})); })()`);
   };
   const permanentKill = async name => {
-    await status(name); await cdp.click(gm, "Kill");
+    await status(name); await cdp.contextAction(gm, "manual-kill::manual");
     await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.playerStatuses[${JSON.stringify(id(name))}]==='dead-this-night')`);
-    await status(name); await cdp.click(gm, "Permanent Death");
+    await status(name); await cdp.contextAction(gm, "manual-permanent::manual");
     await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.permanentlyDead.includes(${JSON.stringify(id(name))}))`);
   };
   await cdp.wait(gm, `(${read}).then(r=>{ if(r.checkpoint.state.gameCyclePhase==='day') return true;
@@ -115,7 +115,7 @@ try {
   await cdp.wait(gm, "document.body.innerText.includes('No, continue')");
   await cdp.click(gm, "No, continue");
   // A legitimate return is another relevant permanent-life change.
-  await status("Dog"); await cdp.click(gm, "Resurrect");
+  await status("Dog"); await cdp.contextAction(gm, "manual-resurrect::manual");
   await cdp.wait(gm, "document.body.innerText.includes('No, continue')");
   await cdp.click(gm, "Yes, end it");
   await cdp.wait(dogPhone, "document.body.innerText.includes('Victory!')");

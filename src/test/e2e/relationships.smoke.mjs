@@ -78,12 +78,22 @@ try {
     await cdp.click(secretPhone, "Confirm");
     await cdp.wait(secretPhone, `!![...document.querySelectorAll('[role=status] strong')].find(s=>s.textContent===${JSON.stringify(expected)})`);
     await cdp.evaluate(gm, "document.querySelector('[role=dialog] button[aria-label=Close]')?.click()");
+    await cdp.wait(gm, `JSON.parse(localStorage.getItem(${JSON.stringify(`wotct_phone_${roomId}`)}) ?? '{}').session === null`);
+    await cdp.wait(secretPhone, "!document.querySelector('[role=dialog]')");
   };
   await cdp.wait(otherPhone, "!!document.querySelector('button[aria-label^=\"Current objective\"]')");
   assert.equal(await cdp.evaluate(otherPhone, "!!document.querySelector('[data-cupid-couple]')"), false);
   await cdp.wait(gm, `(${read}).then(r=>{ if(r.checkpoint.state.gameCyclePhase==='day') return true; [...document.querySelectorAll('button')].find(b=>!b.disabled&&b.textContent.trim()==='End Night 1')?.click(); return false; })`);
   await cdp.click(gm, "Start Tribunal"); await cdp.click(gm, "Next Night"); await cdp.wait(gm, "document.body.innerText.includes('End Night 2')");
-  const clickArrow = async name => cdp.evaluate(gm, `${row(name)}.querySelector('[role=checkbox][aria-label^="Cupid Immunity"]').click()`);
+  for (const name of ["Cupid", "Dog"]) {
+    await cdp.evaluate(gm, `${row(name)}.querySelector('[role=checkbox][aria-label^="Cupid Immunity"]').click()`);
+    await cdp.wait(gm, `(${read}).then(r=>${name === "Cupid" ? "r.checkpoint.state.cupidCharges" : `r.checkpoint.state.dogWolfStates[${JSON.stringify(id(name))}].powerState.cupidCharges`}===1)`);
+    assert.equal((await saved()).sourceEffects.applications.some(a => a.effect === "immunity_cupid"), false,
+      "A usage checkbox silently applied a protective arrow");
+    await cdp.evaluate(gm, `${row(name)}.querySelector('[role=checkbox][aria-label^="Cupid Immunity"]').click()`);
+    await cdp.wait(gm, `(${read}).then(r=>${name === "Cupid" ? "r.checkpoint.state.cupidCharges" : `r.checkpoint.state.dogWolfStates[${JSON.stringify(id(name))}].powerState.cupidCharges`}===0)`);
+  }
+  const clickArrow = async name => { await status("Lover A"); await cdp.contextAction(gm, `cupid-protect:immunity_cupid:${id(name)}`); };
   fail = true; await clickArrow("Cupid"); await cdp.wait(gm, "document.body.innerText.includes('The room could not be updated.')");
   assert.equal((await saved()).cupidCharges, 0);
   fail = false; await clickArrow("Cupid"); await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.cupidCharges===1)`);
@@ -111,11 +121,11 @@ try {
   await cdp.call("Page.reload", {}, dogPhone); await cdp.wait(dogPhone, "document.querySelector('[data-cupid-couple]')?.textContent.includes('Lover B')");
   await dismiss(); await cdp.click(gm, "End Night 2"); await cdp.wait(gm, "document.body.innerText.includes('Start Tribunal')");
   const markPending = async name => {
-    await status(name); await cdp.click(gm, "Kill");
+    await status(name); await cdp.contextAction(gm, "manual-kill::manual");
     await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.playerStatuses[${JSON.stringify(id(name))}]==='dead-this-night')`);
   };
   const finalize = async name => {
-    await status(name); await cdp.click(gm, "Permanent Death");
+    await status(name); await cdp.contextAction(gm, "manual-permanent::manual");
     await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.permanentlyDead.includes(${JSON.stringify(id(name))}))`);
   };
   await markPending("Cupid"); await finalize("Cupid"); await drag("Collector", "Cupid");
@@ -126,7 +136,7 @@ try {
   for (const phone of [actorPhone, collectorPhone]) await cdp.wait(phone, "document.querySelector('[data-cupid-couple]')?.textContent.includes('Lover B')");
   await clickArrow("Actor"); await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.actorPowerState.cupidCharges===1)`);
   await clickArrow("Collector"); await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.collectorCopies[${JSON.stringify(id("Collector"))}]?.powerState.cupidCharges===1)`);
-  await status("Cupid"); await cdp.click(gm, "Resurrect");
+  await status("Cupid"); await cdp.contextAction(gm, "manual-resurrect::manual");
   await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.actorCopiedRole===null && !r.checkpoint.state.collectorCopies[${JSON.stringify(id("Collector"))}])`);
   for (const phone of [actorPhone, collectorPhone]) await cdp.wait(phone, "document.querySelector('[data-cupid-couple]')?.textContent.includes('Lover A')");
   state = await saved();
@@ -136,7 +146,7 @@ try {
   await markPending("Traveller"); await drag("Robber", "Traveller");
   await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.playerEffects[${JSON.stringify(id("Traveller"))}]?.includes('dug_up'))`);
   await finalize("Traveller"); await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.roleAssignments[${JSON.stringify(id("Robber"))}]==='t08' && r.checkpoint.state.roleAssignments[${JSON.stringify(id("Traveller"))}]==='a05')`);
-  await status("Traveller"); await cdp.click(gm, "Resurrect");
+  await status("Traveller"); await cdp.contextAction(gm, "manual-resurrect::manual");
   await cdp.wait(gm, `(${read}).then(r=>!r.checkpoint.state.permanentlyDead.includes(${JSON.stringify(id("Traveller"))}))`);
   await cdp.call("Page.reload", {}, gm); await cdp.wait(gm, "document.body.innerText.includes('End Night 3')");
   assert.equal((await saved()).roleAssignments[id("Robber")], "t08");

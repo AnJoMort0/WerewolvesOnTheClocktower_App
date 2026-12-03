@@ -14,7 +14,7 @@ export type AttackSource = {
 };
 export type AttackObservation = { playerId: string; effect: StatusEffect | "targeted"; requiresSuccess?: boolean };
 export type AttackCost = { path: string[]; before: number | boolean; after: number | boolean; allocationId?: string | null };
-type EventBase = { id: string; reverted: boolean };
+type EventBase = { id: string; reverted: boolean; companionIds?: string[] };
 export type Attack = EventBase & {
   kind: "attack";
   attackKind: AttackKind;
@@ -144,8 +144,12 @@ export function isAttackLedger(v: unknown): v is AttackLedger {
   if (!object(v) || !Array.isArray(v.events) || !Array.isArray(v.observationBaseline) || !v.observationBaseline.every(observation)
     || !strings(v.finalizedIds) || new Set(v.finalizedIds).size !== v.finalizedIds.length) return false;
   const seen = new Set<string>(), attacks = new Set<string>();
+  const allEvents = v.events;
   for (const e of v.events) {
-    if (!object(e) || !id(e.id) || seen.has(e.id) || typeof e.reverted !== "boolean" || !id(e.targetId)) return false;
+    if (!object(e) || !id(e.id) || seen.has(e.id) || typeof e.reverted !== "boolean" || !id(e.targetId)
+      || e.companionIds !== undefined && (!strings(e.companionIds) || e.companionIds.includes(e.id)
+        || new Set(e.companionIds).size !== e.companionIds.length
+        || e.companionIds.some(other => !allEvents.some(candidate => object(candidate) && candidate.id === other && candidate.kind !== "protection")))) return false;
     seen.add(e.id);
     if (e.kind === "protection") {
       if ((e.effectApplications !== undefined && !strings(e.effectApplications)) || !strings(e.shields) || !strings(e.changed) || ![...e.shields, ...e.changed].every(s => ATTACK_SHIELDS.some(known => known === s))) return false;
@@ -169,5 +173,12 @@ export function isAttackLedger(v: unknown): v is AttackLedger {
       attacks.add(e.id);
     } else return false;
   }
-  return v.finalizedIds.every(a => attacks.has(a));
+  return v.finalizedIds.every(a => attacks.has(a)) && allEvents.every(e => {
+    if (!object(e) || e.companionIds === undefined) return true;
+    const actor = object(e.source) ? e.source.playerId : null;
+    return e.kind !== "protection" && object(e.source) && e.source.mechanicalRole === "l06" && strings(e.companionIds)
+      && e.companionIds.every(otherId => allEvents.some(other => object(other) && other.id === otherId && other.kind !== "protection"
+        && object(other.source) && other.source.mechanicalRole === "l06" && other.source.playerId === actor
+        && strings(other.companionIds) && other.companionIds.includes(String(e.id))));
+  });
 }

@@ -11,6 +11,24 @@ import { resolveObjectives } from "@/lib/objectives";
 import { toggleLover, protectCouple, reconcileRelationships, revertRelationship, replaceLover } from "@/lib/relationships";
 import { projectGMCharacters } from "@/lib/gmRosterProjection";
 import { parsePlayerCharacterMetadata } from "@/lib/playerCharacter";
+import { sealSelection, revertSelection } from "@/lib/selectionActions";
+import { createDogWolfState } from "@/lib/dogWolf";
+
+it("closes selection reversions at next night without losing the chosen owner", () => {
+  const { result } = renderHook(useGMGameState);
+  const { getState, replaceState, setters } = result.current;
+  act(() => {
+    setters.roleAssignments({ dog: "a02", witch: "e02" });
+    const before = getState();
+    replaceState(sealSelection(before, { ...before, dogWolfStates: { dog: createDogWolfState("witch") } }, "role-a02", "dog", "witch", () => null));
+  });
+  const id = getState().selectionActions[0].id;
+  act(() => setters.nightNumber(2));
+  expect(getState().selectionActions).toEqual([]);
+  expect(getState().dogWolfStates.dog.ownerPlayerId).toBe("witch");
+  expect(revertSelection(getState(), id)).toBe(getState());
+  expect(decodeGMCheckpoint(encodeGMCheckpoint(getState()))).not.toBeNull();
+});
 
 it.each([false, true])("retains Secret Lover concealment or later GM disclosure=%s across the next night", disclosed => {
   const { result } = renderHook(useGMGameState);

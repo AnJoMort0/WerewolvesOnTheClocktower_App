@@ -1,3 +1,4 @@
+import { isSelectionActions, type SelectionAction } from "./selectionActions";
 import { isCollectorCopies, type CollectorCopy } from "@/lib/collector";
 import { EMPTY_ACTOR_POWER_STATE } from "@/lib/actor";
 import type { DogWolfStates } from "@/lib/dogWolf";
@@ -19,6 +20,7 @@ import { isClothingCleanings, type ClothingCleaning } from "./observations";
 export function createGMGameState() {
   return {
     gameplay: createGameplayState(),
+    selectionActions: [] as SelectionAction[],
     relationships: createRelationships(),
     sourceEffects: createSourceEffects(),
     informationResults: [] as InformationResult[],
@@ -106,7 +108,7 @@ export function createGMGameState() {
 
 export type GMGameState = ReturnType<typeof createGMGameState>;
 
-const GM_CHECKPOINT_VERSION = 10;
+const GM_CHECKPOINT_VERSION = 11;
 const SET_FIELDS = [
   "permanentlyDead", "nightTargetedPlayerIds", "clothesPersistentCharredPlayerIds", "completedScriptLineKeys",
   "usedNightPowerKeys", "trackedActedTonightPlayerIds", "trackedAlertPlayerIds", "colossusUsedPlayerIds",
@@ -140,7 +142,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isStringList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every(item => typeof item === "string");
 
-/** New games only: every field is required in version 10; older formats are incompatible. */
+/** New games only: every field is required in version 11; older formats are incompatible. */
 export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
   if (!isRecord(checkpoint) || checkpoint.version !== GM_CHECKPOINT_VERSION || !isRecord(checkpoint.state)) return null;
   const wire = checkpoint.state;
@@ -156,6 +158,7 @@ export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
       || (role === "s02" || role === "as01b") && !supportTargets[id])) return null;
   if (!isReturnActions(wire.returnActions) || !isRecord(wire.powerAllocationIds)
     || Object.values(wire.powerAllocationIds).some(id => typeof id !== "string" || !id.length)) return null;
+  if (!isSelectionActions(wire.selectionActions)) return null;
   if (!isCollectorCopies(wire.collectorCopies) || !isSourceEffects(wire.sourceEffects) || !isGameplayState(wire.gameplay, wire.nightNumber)) return null;
   const defaults = createGMGameState();
   for (const [key, sample] of Object.entries(defaults)) {
@@ -187,7 +190,13 @@ export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
 
 
   const gameplay = wire.gameplay;
+  const savedEffects = wire.sourceEffects;
   if (!hasSpyInformationPool(Object.values(assignments) as RoleId[])) return null;
+  if (wire.selectionActions.some(a => a.cycleId !== gameplay.cycle.id || a.targetId !== null && !assignments[a.targetId]
+    || !a.source.playerId || !assignments[a.source.playerId]
+    || a.revivedDeathIds.some(id => !gameplay.deaths.records.some(d => d.id === id))
+    || a.consequenceIds.some(id => !gameplay.deaths.consequences.some(c => c.id === id))
+    || a.endedEffectIds.some(id => !savedEffects.applications.some(e => e.id === id)))) return null;
   if (wire.informationResults.some(r => r.cycleId !== gameplay.cycle.id || !assignments[r.receiverId]
     || r.targetIds.some(id => !assignments[id]) || r.requiredDeathIds.some(id => !gameplay.deaths.records.some(d => d.id === id)))
     || Object.values(wire.phoneSessions).some(s => s.sourcePlayerId !== null && !assignments[s.sourcePlayerId]
@@ -210,7 +219,8 @@ export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
     || a.requiredDeathIds.some(id => !gameplay.deaths.records.some(d => d.id === id))
     || a.kind === "angel" && !gameplay.deaths.records.some(d => d.id === a.deathId && d.playerId === a.targetId)
     || a.kind === "conversion" && a.cycleId === gameplay.cycle.id && a.saveIds.some(id => !gameplay.attacks.events.some(e => e.id === id && e.kind === "save")))) return null;
-  if (applications.some(a => a.requiredDeathIds.some(id => !gameplay.deaths.records.some(d => d.id === id)))
+  if (applications.some(a => a.requiredDeathIds.some(id => !gameplay.deaths.records.some(d => d.id === id))
+    || a.endedByDeathId !== undefined && !gameplay.deaths.records.some(d => d.id === a.endedByDeathId && d.playerId === a.targetId))
     || applications.some(a => a.relationshipActionIds?.some(id => !relationships.actions.some(r => r.id === id)))
     || gameplay.attacks.events.some(e => e.kind === "protection" && e.effectApplications?.some(id => !appIds.has(id)))) return null;
 

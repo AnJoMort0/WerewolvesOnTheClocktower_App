@@ -7,7 +7,7 @@ import { CHARACTER_ACCENT, getCharacterAffiliation } from "@/lib/characterAccent
 import { useRoleLabel, useT, useLanguage, getEffectLabel, getToast } from "@/lib/i18n";
 import { resolveRoleImage } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
-import { PlayerStatusPopover, type AttackCorrection } from "./PlayerStatusPopover";
+import { PlayerStatusPopover, type AttackCorrection, type ContextAction } from "./PlayerStatusPopover";
 import type { PlayerStatus, StatusEffect } from "@/lib/effects";
 import { POISON_STATUS_CLASS, STATUS_EFFECT_ICONS } from "@/lib/effectPresentation";
 import poisonedIcon from "@/assets/display/icons/poisoned.webp";
@@ -63,17 +63,14 @@ interface PlayerCircleProps {
   objectiveRoleAssignments?: Record<string, RoleId>;
   playerStatuses?: Record<string, PlayerStatus>;
   permanentlyDead?: Set<string>;
-  onPlayerStatusChange?: (playerId: string, status: PlayerStatus, source?: string) => void;
   attackCorrections?: (playerId: string) => AttackCorrection[];
+  contextualActions?: (playerId: string) => ContextAction[];
   isPlaying?: boolean;
   poisonedPlayerId?: string | null;
   poisonedPlayerIds?: Set<string>;
   actingPoisonedPlayerIds?: Set<string>;
   illusionPlayerId?: string | null;
   illusionPlayerIds?: Set<string>;
-  onSetIllusion?: (playerId: string) => void;
-  isWitchPermaDead?: boolean;
-  isPuppeteer?: boolean;
   shamanCharges?: number;
   onShamanChargeToggle?: (index: number) => void;
   compact?: boolean;
@@ -101,15 +98,10 @@ interface PlayerCircleProps {
   vampireRetentions?: Record<string, boolean>;
   onVampireVictimToggle?: (playerId: string) => void;
   playerEffects?: Record<string, Set<StatusEffect>>;
-  availableEffects?: (playerId: string) => StatusEffect[];
-  onToggleEffect?: (playerId: string, effect: StatusEffect) => void;
   alignmentOptions?: readonly { objective: AlignmentObjective; playerId?: string; playerName?: string }[];
   alignmentSupportTargets?: Record<string, string>;
   alignmentOverrides?: Record<string, RoleId>;
   onSetAlignment?: (playerId: string, objective: AlignmentObjective | null, supportedPlayerId?: string) => void;
-  onStopCopying?: (playerId: string) => void;
-  onExecute?: (playerId: string) => void;
-  onExile?: (playerId: string) => void;
   exiledPlayerIds?: Set<string>;
   allowSeatDrag?: boolean;
   insertionPlayerId?: string | null;
@@ -150,17 +142,14 @@ export const PlayerCircle = ({
   objectiveRoleAssignments,
   playerStatuses = {},
   permanentlyDead = new Set(),
-  onPlayerStatusChange,
   attackCorrections,
+  contextualActions,
   isPlaying,
   poisonedPlayerId,
   poisonedPlayerIds = poisonedPlayerId ? new Set([poisonedPlayerId]) : new Set(),
   actingPoisonedPlayerIds = poisonedPlayerIds,
   illusionPlayerId,
   illusionPlayerIds = illusionPlayerId ? new Set([illusionPlayerId]) : new Set(),
-  onSetIllusion,
-  isWitchPermaDead = false,
-  isPuppeteer = false,
   shamanCharges = 0,
   onShamanChargeToggle,
   compact = false,
@@ -188,15 +177,10 @@ export const PlayerCircle = ({
   vampireRetentions = {},
   onVampireVictimToggle,
   playerEffects: _playerEffects = {},
-  availableEffects: _availableEffects,
-  onToggleEffect: _onToggleEffect,
   alignmentOptions,
   alignmentSupportTargets,
   alignmentOverrides,
   onSetAlignment,
-  onStopCopying,
-  onExecute: _onExecute,
-  onExile: _onExile,
   exiledPlayerIds = new Set(),
   allowSeatDrag = false,
   insertionPlayerId = null,
@@ -471,70 +455,17 @@ export const PlayerCircle = ({
           ...Array.from(effects).filter((effect) => !defaultObjectiveEffects.includes(effect)),
         ];
 
-        const showPoison = false;
-        const showIllusion = isPuppeteer;
-        const availableEffectsForPlayer = seated && _availableEffects ? _availableEffects(seated.id) : [];
-
-        const showStatusPopover = seated && !onPlayerClick && !hideSensitiveInfo && isGM && isPlaying && onPlayerStatusChange;
+        const showStatusPopover = seated && !onPlayerClick && !hideSensitiveInfo && isGM && isPlaying && contextualActions;
         const wrapStatusControl = (control: React.ReactNode) => seated && showStatusPopover ? (
           <PlayerStatusPopover
             attackCorrections={attackCorrections?.(seated.id)}
-            onManualOverride={() => onPlayerStatusChange(seated.id, "dead-this-night", "override")}
-            status={status}
-            isPermanentlyDead={isPermanentlyDead}
-            isPoisoned={isThisPoisoned}
+            actions={contextualActions?.(seated.id) ?? []}
             open={openPopoverId === seated.id}
             onOpenChange={(open) => setOpenPopoverId(open ? seated.id : null)}
-            showPoison={showPoison}
-            showIllusion={showIllusion}
-            isIllusion={isThisIllusion}
-            poisonDisabled={isWitchPermaDead}
-            activeEffects={effects}
-            availableEffects={availableEffectsForPlayer}
             alignmentOptions={alignmentOptions}
             alignmentOverride={alignmentOverrides?.[seated.id]}
             alignmentSupportTarget={alignmentSupportTargets?.[seated.id]}
-            onSetAlignment={onSetAlignment ? (objective, supportedPlayerId) => {
-              onSetAlignment(seated.id, objective, supportedPlayerId);
-              setOpenPopoverId(null);
-            } : undefined}
-            onSetPoisoned={() => {
-              onPlayerStatusChange(seated.id, "poisoned");
-              setOpenPopoverId(null);
-            }}
-            onSetDead={() => {
-              onPlayerStatusChange(seated.id, "dead-this-night");
-              setOpenPopoverId(null);
-            }}
-            onSetAlive={() => {
-              onPlayerStatusChange(seated.id, "alive");
-              setOpenPopoverId(null);
-            }}
-            onSetPermaDead={() => {
-              onPlayerStatusChange(seated.id, "dead");
-              setOpenPopoverId(null);
-            }}
-            onSetIllusion={() => {
-              onSetIllusion?.(seated.id);
-              setOpenPopoverId(null);
-            }}
-            onSetExecuted={() => {
-              _onExecute?.(seated.id);
-              setOpenPopoverId(null);
-            }}
-            isTraveller={!!seated.is_traveller}
-            onSetExiled={seated.is_traveller && _onExile ? () => {
-              _onExile?.(seated.id);
-              setOpenPopoverId(null);
-            } : undefined}
-            onToggleEffect={(effect) => {
-              _onToggleEffect?.(seated.id, effect);
-              setOpenPopoverId(null);
-            }}
-            onStopCopying={isBoneCollector && role !== "t05" ? () => {
-              onStopCopying?.(seated.id);
-              setOpenPopoverId(null);
-            } : undefined}
+            onSetAlignment={onSetAlignment ? (objective, supportedPlayerId) => onSetAlignment(seated.id, objective, supportedPlayerId) : undefined}
           >
             {control}
           </PlayerStatusPopover>

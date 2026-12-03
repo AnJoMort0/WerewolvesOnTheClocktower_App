@@ -200,7 +200,7 @@ describe("PlayerCircle drag and power controls", () => {
     const { getAllByRole, rerender } = render(<PlayerCircle isGM isPlaying totalSlots={2}
       players={[{ id: "monkey", name: "Monkey", seat_position: 0, character: "v26", is_alive: true },
         { id: "actor", name: "Actor", seat_position: 1, character: "a04:v26", is_alive: true }]}
-      onDropPlayer={vi.fn()} onPlayerStatusChange={onPlayerStatusChange}
+      onDropPlayer={vi.fn()} contextualActions={() => [{ id: "manual-kill", category: "Kill", label: "Kill", onSelect: onPlayerStatusChange }]}
       roleAssignments={{ monkey: "v26", actor: "v26" }} baseRoleAssignments={{ monkey: "v26", actor: "a04" }}
       monkeyDisabled onMonkeyDisabledToggle={onMonkeyDisabledToggle}
       independentPowerStates={{ actor: { ...EMPTY_ACTOR_POWER_STATE, monkeyDisabled: true } }}

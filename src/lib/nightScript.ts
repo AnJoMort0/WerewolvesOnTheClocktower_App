@@ -149,3 +149,8 @@ export function getScriptOrderIndex(roleId: RoleId): number {
   const index = steps.findIndex((step) => step.requires?.includes(roleId));
   return index < 0 ? steps.length : index;
 }
+
+/** Contextual new actions follow the same first-night power availability as the script. */
+export function hasFirstNightAction(roleId: RoleId): boolean {
+  return (NIGHT_SCRIPT_STEPS.firstNight as readonly ScriptDefinition[]).some(step => step.requires?.includes(roleId));
+}

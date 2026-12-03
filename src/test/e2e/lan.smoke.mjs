@@ -420,11 +420,11 @@ try {
     })()`);
   };
   await openTargetStatus();
-  await cdp.click(gm, "Kill");
+  await cdp.contextAction(gm, "manual-kill::manual");
   await cdp.wait(gm, `(${readCheckpoint}).then(saved => saved.checkpoint.state.gameplay.attacks.events.some(event =>
     event.kind === 'attack' && event.targetId === ${JSON.stringify(targetId)} && event.source.label === 'manual'))`);
   await openTargetStatus();
-  await cdp.click(gm, "Permanent Death");
+  await cdp.contextAction(gm, "manual-permanent::manual");
   await cdp.wait(gm, `(${readCheckpoint}).then(saved => saved.checkpoint.state.permanentlyDead.includes(${JSON.stringify(targetId)}))`);
   assert.equal((await query({ table: "players", filters: [["id", targetId]], cardinality: "single" })).is_alive, false);
   await cdp.call("Page.reload", {}, gm);
@@ -445,6 +445,13 @@ try {
     event.kind === 'attack' && event.targetId === targetId && event.source.label === 'manual');
   await openTargetStatus();
   await cdp.evaluate(gm, `document.querySelector('[data-attack-id="${manualAttack.id}"]').click()`);
+  await cdp.wait(gm, `(${readCheckpoint}).then(saved => saved.checkpoint.state.gameplay.attacks.events.find(a=>a.id===${JSON.stringify(manualAttack.id)})?.reverted)`);
+  assert.equal((await cdp.evaluate(gm, readCheckpoint)).checkpoint.state.permanentlyDead.includes(targetId), true,
+    "Reverting Manual Kill erased the separate Perma-Kill cause");
+  const permanentAttack = (await cdp.evaluate(gm, readCheckpoint)).checkpoint.state.gameplay.attacks.events.find(event =>
+    event.kind === 'attack' && event.attackKind === 'permanent' && event.targetId === targetId && !event.reverted);
+  await openTargetStatus();
+  await cdp.evaluate(gm, `document.querySelector('[data-attack-id="${permanentAttack.id}"]').click()`);
   await cdp.wait(gm, `(${readCheckpoint}).then(saved => saved.checkpoint.state.playerStatuses[${JSON.stringify(targetId)}] === 'alive'
     && !saved.checkpoint.state.permanentlyDead.includes(${JSON.stringify(targetId)}))`);
   assert.equal((await query({ table: "players", filters: [["id", targetId]], cardinality: "single" })).is_alive, true);

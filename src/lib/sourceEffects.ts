@@ -23,6 +23,7 @@ export type EffectApplication = {
   relationshipActionIds?: string[];
   costs: EffectCost[];
   allocationId: string | null;
+  endedByDeathId?: string;
 };
 export type PoisonTransfer = { id: string; cycleId: string; source: AttackSource; from: string; to: string; applicationIds: string[]; reverted: boolean };
 export type SourceEffects = { applications: EffectApplication[]; transfers: PoisonTransfer[]; hostBloodiedPlayerIds: string[] };
@@ -52,7 +53,7 @@ export const isSupportedEffect = (state: GMGameState, a: EffectApplication) => !
 
 export function currentApplications(state: GMGameState): EffectApplication[] {
   const active = state.sourceEffects.applications.filter(a => !a.ended && isSupportedEffect(state, a));
-  return active.filter((a, index) => ["caught", "caught_dog", "burned", "accused_next", "accused_next_dog", "accused", "accused_dog", "spied_on", "devil_advocate_used", "devil_advocate_used_dog"].includes(a.effect)
+  return active.filter((a, index) => ["enemy", "caught", "caught_dog", "burned", "accused_next", "accused_next_dog", "accused", "accused_dog", "spied_on", "devil_advocate_used", "devil_advocate_used_dog"].includes(a.effect)
     || !active.slice(index + 1).some(later => later.source.powerId === a.source.powerId && effectSlot(later.effect) === effectSlot(a.effect)
       && (a.effect !== "immunity_cupid" || later.targetId === a.targetId)));
 }
@@ -90,6 +91,19 @@ export function effectSource(state: GMGameState, playerId: string, role: RoleId)
 
 /** Compatibility maps and status icons are views, never a second effect authority. */
 export function projectSourceEffects(state: GMGameState): GMGameState {
+  const applications = state.sourceEffects.applications.map(a => {
+    if (a.effect !== "enemy" || a.reverted) return a;
+    if (a.endedByDeathId && state.gameplay.deaths.records.some(d => d.id === a.endedByDeathId && d.revoked)) {
+      const { endedByDeathId: _cause, ...rest } = a;
+      return { ...rest, ended: false };
+    }
+    if (!a.ended && state.permanentlyDead.has(a.targetId)) {
+      const death = [...state.gameplay.deaths.records].reverse().find(d => d.playerId === a.targetId && d.finalized && !d.returned && !d.revoked);
+      if (death) return { ...a, ended: true, endedByDeathId: death.id };
+    }
+    return a;
+  });
+  state = { ...state, sourceEffects: { ...state.sourceEffects, applications } };
   const playerEffects = { ...state.playerEffects };
   const clear = (id: string, effect: StatusEffect) => { const flags = new Set(playerEffects[id]); flags.delete(effect); playerEffects[id] = flags; };
   for (const app of state.sourceEffects.applications) {
@@ -221,6 +235,12 @@ export function removeSourceEffect(state: GMGameState, target: string, effect: E
     !a.ended && !a.reverted && a.effect === effect && activeEffectTarget(state, a) === target ? { ...a, ended: true } : a) } }));
 }
 
+/** Ordinary source-specific correction of an older effect, without rewriting history or refunding uses. */
+export function endSourceEffect(state: GMGameState, id: string): GMGameState {
+  return recordSourceProtection(projectSourceEffects({ ...state, sourceEffects: { ...state.sourceEffects,
+    applications: state.sourceEffects.applications.map(a => a.id === id && !a.reverted ? { ...a, ended: true } : a) } }));
+}
+
 export function expireSourceEffects(state: GMGameState, boundary: "dawn" | "night" | "turn", night: number, passedRoles: readonly RoleId[] = []): GMGameState {
   return recordSourceProtection(projectSourceEffects({ ...state, sourceEffects: { ...state.sourceEffects, applications: state.sourceEffects.applications.map(a => {
     const inactive = a.source.playerId && (state.permanentlyDead.has(a.source.playerId) || effectSource(state, a.source.playerId, a.source.mechanicalRole as RoleId).powerId !== a.source.powerId);
@@ -309,6 +329,7 @@ export function isSourceEffects(v: unknown): v is SourceEffects {
   for (const a of v.applications) {
     if (!object(a) || !identity(a.id) || !id(a.actionId) || !id(a.cycleId) || !source(a.source) || !id(a.targetId) || !id(a.selectedTargetId)
       || a.allocationId !== null && !id(a.allocationId)
+      || a.endedByDeathId !== undefined && !id(a.endedByDeathId)
       || a.relationshipActionIds !== undefined && (!Array.isArray(a.relationshipActionIds) || !a.relationshipActionIds.every(id))
       || typeof a.effect !== "string" || !["poison", "illusion"].includes(a.effect) && normalizeStatusEffect(a.effect) !== a.effect
       || !Array.isArray(a.requiredDeathIds) || !a.requiredDeathIds.every(id) || typeof a.ended !== "boolean" || typeof a.reverted !== "boolean" || !Array.isArray(a.observations)

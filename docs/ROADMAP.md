@@ -284,7 +284,7 @@ Codex maintains implementation progress during development: tick an implementati
 
 ### Contextual GM Status Controls
 
-* [ ] Expand the existing GM character status menu to support source-specific character actions and corrections.
+* [x] Expand the existing GM character status menu to support source-specific character actions and corrections.
   * Retain the existing compact status menu as the primary interface.
   * Status categories with multiple available actions should display an arrow indicating an expandable submenu.
   * Submenus should open through hover or click on desktop and through tapping on touchscreens.
@@ -295,7 +295,7 @@ Codex maintains implementation progress during development: tick an implementati
   * Avoid displaying irrelevant character-specific actions that cannot currently occur.
   * Keep applicable Revert actions available for existing current-cycle actions, even if their originating character subsequently dies, changes role or loses access to the power.
 
-* [ ] Introduce source-specific Kill actions.
+* [x] Introduce source-specific Kill actions.
   * Kill - Manual.
   * Kill - Werewolves.
   * Kill - Hunter.
@@ -306,14 +306,14 @@ Codex maintains implementation progress during development: tick an implementati
   * Kill - Manual should respect applicable immunity.
   * When relevant immunities are present, provide Kill - Manual Override to deliberately bypass immunity.
 
-* [ ] Introduce a separate Perma-Kill status category.
+* [x] Introduce a separate Perma-Kill status category.
   * Perma-Kill - Manual.
   * Perma-Kill Override when applicable immunity needs to be bypassed.
   * Keep permanent death controls separate from ordinary red-X Kill actions.
   * Do not require a submenu when only one action is available.
   * Preserve the distinction between killing, executing, exiling and permanently killing a character.
 
-* [ ] Introduce source-specific Poison actions.
+* [x] Introduce source-specific Poison actions.
   * Evil Witch.
   * Vintner.
   * Actor.
@@ -326,7 +326,7 @@ Codex maintains implementation progress during development: tick an implementati
   * Do not provide Manual Poison.
   * Allow individual poison sources to be applied and reverted without removing other active poison sources.
 
-* [ ] Introduce equivalent contextual controls for immunities, relationships and other applicable character effects.
+* [x] Introduce equivalent contextual controls for immunities, relationships and other applicable character effects.
   * Identify the originating character or copied power.
   * Identify the affected target or relationship.
   * Allow the GM to correct the relevant source, target or effect.
@@ -352,7 +352,7 @@ Codex maintains implementation progress during development: tick an implementati
 
 ### Reverting Character Actions
 
-* [ ] Allow applicable character actions to be reverted during the current game cycle.
+* [x] Allow applicable character actions to be reverted during the current game cycle.
   * Once an action has been applied, its corresponding menu option should become a Revert action.
   * For example, Kill - Werewolves becomes Revert Kill - Werewolves.
   * Reverting an action should remove the specific action and its dependent effects.
@@ -361,14 +361,14 @@ Codex maintains implementation progress during development: tick an implementati
   * Ensure that multiple actions from the same source can be distinguished where necessary, including repeated attacks against the same character.
   * Reverting one action should not unintentionally revert every action originating from the same character.
 
-* [ ] Allow unsuccessful attacks to be reverted.
+* [x] Allow unsuccessful attacks to be reverted.
   * An attack prevented by immunity should still have an applicable Revert Attack action.
   * Reverting the attack should remove the attempted attack from gameplay tracking.
   * Restore any immunity consumed exclusively by that attack.
   * Reconcile subsequent affected actions where necessary.
   * Remove associated clothing effects or other dependent information caused exclusively by that attack.
 
-* [ ] Synchronise contextual actions and reversions with the existing power usage checkboxes.
+* [x] Synchronise contextual actions and reversions with the existing power usage checkboxes.
   * Applying a limited-use power should automatically consume the appropriate charge or tick the corresponding usage checkbox.
   * Reverting the action should restore the appropriate charge or untick the corresponding checkbox.
   * Do not consume or restore unrelated charges.
@@ -376,21 +376,21 @@ Codex maintains implementation progress during development: tick an implementati
   * Retain the existing manual power usage checkboxes where they already work as intended.
   * Ensure that actions resolved through the normal character interface and actions applied through contextual GM controls use the same authoritative power usage state.
 
-* [ ] Synchronise action reversions with the game log.
+* [x] Synchronise action reversions with the game log.
   * Reverting an erroneous action should remove its corresponding log entry.
   * Remove dependent log entries caused exclusively by the reverted action.
   * Preserve unrelated legitimate log entries.
   * Do not record an erroneous action as a legitimate gameplay event followed by an artificial reversal.
   * Legitimate resurrection, protection and other gameplay actions should continue to be recorded normally.
 
-* [ ] Limit direct action reversions to the current game cycle.
+* [x] Limit direct action reversions to the current game cycle.
   * Do not introduce a historical rollback system for previous cycles.
   * Older mistakes can be corrected using existing GM controls, such as Manual Kill or Resurrect, and communicated verbally to the players.
   * Preserve the distinction between correcting a previous mistake and erasing a current-cycle action that should never have occurred.
   * Use a consistent definition of the current game cycle across all character actions and GM controls.
   * Confirm the exact cycle boundary with the owner if it is not already established.
 
-* [ ] Ensure that applying and reverting character actions remains consistent with durable GM recovery.
+* [x] Ensure that applying and reverting character actions remains consistent with durable GM recovery.
   * Persist the information required to identify actions, their sources and dependent effects.
   * Recover the same available Revert controls after refreshing or reopening the GM room.
   * Prevent duplicate application or duplicate charge consumption.
@@ -576,6 +576,8 @@ Codex maintains implementation progress during development: tick an implementati
 
 ### Architecture and Implementation
 
+Progress, 3 December 2026 - Phase 6: shared source-specific circle/list controls now provide compact hover/click/tap categories, direct single choices, protected Manual Kill and separate Perma-Kill/Overrides, source poison/protection/relationship/effect choices and retained current-cycle corrections. Dedicated selection receipts cover ownership, Idol/acquired copies, copied Enemy/parent choices and Archangel returns; correcting an Idol retains the Idol's legitimate death, and Servant save/sacrifice correct together. Original Enemy applications retain source/death provenance. Big Bad Wolf/Cupid usage boxes only track uses; their explicit actions and Revert share the authoritative charge state. Checkpoint v11 rejects older formats in the app; both backends retain the stable storage envelope. Eleven narrow control/reversion entries above are checked after automated verification. The every-character control/lifecycle audit and physical playtests remain unchecked for Phase 7; existing sufficient script/reveal/voting controls are identified in the [Phase 6 handoff](gameplay-implementation-plan.md#3-december-2026--phase-6-contextual-controls-and-current-cycle-corrections). No gameplay ruling changed or completed entry reopened. Concurrent owner ROADMAP edits were preserved; this phase removed no owner items or playtest notes. **Stop before Phase 7.**
+
 Progress, 3 December 2026 - Housemaid follow-up (D32): removed all illusion interaction from Housemaid. Illusions neither hide poisoned players nor block distance scans, including when Housemaid herself is an illusion or poisoned. Living-seat distances, equal distances for distinct players, opposite-seat deduplication and wrong poisoned information remain. Removed Housemaid's illusion sentence from the EN/PT/FR Illusionist summary. Revised the approved requirement above; its completion remains verified, with no checkbox reopened or owner item removed. See the [follow-up handoff](gameplay-implementation-plan.md#3-december-2026--housemaid-ignores-illusions-follow-up). Stop before Phase 6.
 
 Progress, 3 December 2026 - Swan follow-up (D31): narrowed Swan confusion to an illusion on a living Evil Being, matching Raven. Its village-wide count and independent poisoned results remain available for non-Evil/dead illusion targets; applicable Evil illusions retain precedence for original and copied powers. Updated the concise Illusionist summary in EN/PT/FR and the approved requirement above. Shared resolver and original/Mime/Actor/Dog script regressions passed. Existing implementation checkboxes remain complete; no checkbox reopened or owner item removed. See the [follow-up handoff](gameplay-implementation-plan.md#3-december-2026--swan-illusion-scope-follow-up). Stop before Phase 6.
@@ -621,7 +623,9 @@ Progress, 1 December 2026: [Phase 0 baseline and 69-role scenario inventory](gam
   * Establish a consistent visual language throughout the application without unnecessarily redesigning elements that already work well.
   * Prioritise the different purposes of each interface:
     * **GM:** Readability, efficiency, information density and precise gameplay control.
-    * **Players:** Clarity, immersion and personal gameplay information.
+    * **Player character page:** Clear personal character information, with restrained atmospheric styling.
+    * **Player action modals:** Functional, stable interfaces for performing actions.
+    * **Player hidden screen:** An immersive mobile public display, suitable for showing to other players without revealing private information.
     * **Shared Display:** Atmosphere, collective gameplay experience and presentation of public information.
     * **Rulebook:** Comfortable reading, navigation and discovery.
   * Perform the visual audit using actual browser rendering and interaction, rather than relying exclusively on source code inspection.
@@ -638,7 +642,7 @@ Progress, 1 December 2026: [Phase 0 baseline and 69-role scenario inventory](gam
     * Ensure that reconnecting devices cannot unintentionally resume the closed game.
   * **Reset:**
     * Start a fresh room with a new room identity.
-    * Retain player names, device connections, seating positions and room configuration.
+    * Retain player names, device connections, seating positions, individual Beginner Player settings and room configuration.
     * Discard previous character assignments, gameplay progress, effects, action history, logs and other game-specific state.
     * Where possible, automatically migrate the GM and connected players to the new room without requiring everyone to manually rejoin.
     * Account for temporarily disconnected or sleeping devices when migrating the room.
@@ -722,6 +726,61 @@ Progress, 1 December 2026: [Phase 0 baseline and 69-role scenario inventory](gam
   * Preserve responsive and precise drag-and-drop behaviour on desktop and touchscreen devices.
   * Avoid animations that delay further interactions or make seating changes feel sluggish.
 
+### Individual Beginner Players and Character Assignment
+
+* [ ] Add an individual Beginner Player toggle beside each player in the GM waiting room roster.
+  * Use a baby icon with clearly distinguishable enabled and disabled states.
+  * Hide the individual toggles when room-wide Beginner Mode is enabled; preserve the existing independent room-wide Beginner Mode rules.
+  * Allow individual Beginner Players in ordinary rooms and rooms with Advanced Characters enabled.
+  * Preserve the setting through seating changes, reconnection, GM recovery and room resets with the same players.
+  * Apply the restriction to automatic character assignment, not to legitimate character changes during gameplay.
+  * Allow the GM to manually assign a character outside the eligible list, with a discreet warning.
+* [ ] Establish a centrally maintained, owner-editable Beginner Player eligibility array with the following initial character identifiers (map to canonical repository identifiers where necessary):
+
+  ```text
+  [
+    "e.1", "e.2", "e.3", "e.4",
+    "f.1", "f.2",
+    "l.1", "l.2", "l.3", "l.4", "l.5", "l.6",
+    "m.1", "m.2", "m.4", "m.5", "m.6", "m.8",
+    "s.2",
+    "v.1", "v.2", "v.3", "v.5", "v.7", "v.8",
+    "v.08b", "v.10", "v.11", "v.13", "v.14",
+    "v.17", "v.18", "v.19", "v.20", "v.21",
+    "v.22", "v.23", "v.24", "v.26", "v.27",
+    "v.28", "v.29",
+    "t.1", "t.3", "t.4", "t.6", "t.7", "t.8", "t.9"
+  ]
+  ```
+
+  * The owner maintains eligibility arrays for Beginner Players, room-wide Beginner Mode, Mime-copyable characters and similar character categories. Implementations must automatically respect edits to the relevant arrays without requiring changes to assignment logic or duplicated lists.
+  * Do not infer eligibility from character names, difficulty or newly added characters independently of the owner-maintained arrays.
+* [ ] Integrate individual beginner eligibility into balanced roster generation and automatic assignment.
+  * Treat beginner eligibility as a hard constraint for marked players while preserving existing balance, compatibility and room configuration rules.
+  * Generate enough eligible characters for the marked players and ensure that the resulting roster can actually be assigned under all applicable constraints.
+  * For manually selected rosters that cannot satisfy the restrictions, explain the conflict and prevent automatic assignment until it is resolved.
+  * Allow the GM to resolve conflicts by changing the roster, changing beginner settings or manually assigning characters.
+  * Never silently relax eligibility or balance rules to complete automatic generation or assignment.
+* [ ] Support Beginner Players joining as Travellers during gameplay.
+  * Add the baby toggle next to the automatically assigned Traveller character in the GM interface.
+  * When enabled, retain the assigned character if eligible; otherwise reroll to an eligible Traveller character.
+  * Prefer eligible Traveller characters not already in play, following the existing Traveller selection rules.
+  * If all eligible Beginner Traveller characters are already in play, randomly repeat an eligible Beginner Traveller character.
+  * Preserve the GM's ability to manually override the assignment with a discreet warning.
+  * Apply this to the Traveller assignment flow, not to subsequent gameplay-driven character changes.
+* [ ] Add an **Add Preferred Role** control in the GM waiting room.
+  * Open a dropdown or equivalent selection interface listing all characters and allow the GM to select multiple preferred characters.
+  * Display the selected preferences and allow their removal before generation.
+  * Attempt to include preferred characters in randomly generated balanced rosters where compatible with existing rules, room configuration and individual beginner restrictions.
+  * Treat preferences as optional, never as forced inclusions or exceptions to balance and eligibility rules.
+  * Preserve randomness among valid alternatives and avoid unnecessary generation failures merely because a preference cannot be satisfied.
+* [ ] Add a **Reroll** control after automatic character assignment and before assignments are sent to players.
+  * Allow the GM to generate another result if dissatisfied with the current assignment.
+  * Respect the current room configuration, beginner restrictions, preferred characters and existing generation rules.
+  * Do not send character information, start gameplay or modify already confirmed assignments when rerolling.
+  * Clarify whether rerolling regenerates the character selection as well as the player-to-character mapping, particularly for manually selected rosters.
+* [ ] Verify the new assignment features independently of the visual changes, including mixed-experience rooms, manually selected rosters, preferred character conflicts, repeated rerolls, Traveller exhaustion, recovery and both hosted and LAN modes.
+
 ### Development Mode
 
 * [ ] Introduce a discreet development mode for development and gameplay testing utilities.
@@ -738,6 +797,15 @@ Progress, 1 December 2026: [Phase 0 baseline and 69-role scenario inventory](gam
   * Repeated activation should allow convenient testing of larger rooms.
   * Reuse the existing test-player generation and seating behaviour where appropriate.
   * Keep the control visually discreet while clearly indicating its purpose.
+
+* [ ] Add a **See Player's Device** option to the GM player popover when development mode is enabled.
+  * Open a separate window or tab displaying the selected player's actual responsive interface, including for test players without a connected device.
+  * Prefer reusing the existing player interface and player identity routing rather than maintaining a separate visual simulation.
+  * Reflect the selected player's current gameplay state and information using the existing mechanisms.
+  * Preserve normal player connection identity, reconnection and recovery through an existing URL or rejoining with the previous name.
+  * Opening or closing a development preview must not displace a real player, create a duplicate player, change seating or invalidate their recovery link.
+  * Clarify whether the preview should permit submitting real player actions or remain observational, and verify the behaviour with both connected and disconnected players.
+  * Keep this utility behind development mode without introducing a separate authentication system.
 
 ### GM Controls
 
@@ -824,6 +892,23 @@ Progress, 1 December 2026: [Phase 0 baseline and 69-role scenario inventory](gam
   * Restrict the gameplay effect glow system to the GM interface.
   * Do not introduce additional effect disclosures to player devices or the Shared Display.
 
+### Player Interface Presentation
+
+* [ ] Distinguish the three existing player interface contexts according to their purposes.
+  * **Character page:** Keep the character card, personal information and action controls clear and comparatively sober. Apply phase-dependent styling primarily to the surrounding page background while preserving the readability of the character information box.
+  * **Action modals:** Prioritise functional interaction, clear instructions, target selection and confirmation. Keep modal styling stable and avoid unnecessary decorative effects or animations.
+  * **Hidden screen:** Develop this into a mobile counterpart of the Shared Display, with the public seating circle, timer, Village Chronicle, phase atmosphere and appropriate ambient effects.
+  * Allow vertical scrolling on player devices; do not force all public information into a single viewport at the expense of readability.
+  * Keep the hidden screen free of private character information, character-specific notifications and other private indicators so players can freely show it to one another.
+  * Preserve the existing separation between public and private information and the ordinary screen-switching flow.
+* [ ] Reduce accidental character reveals when leaving the hidden screen.
+  * Require a short press-and-hold of approximately 1.5–2 seconds on the reveal character control before switching to the private character page.
+  * Provide continuous visual feedback during the hold, such as a progress ring or filling button and a slight enlargement of the control.
+  * Cancel and reset progress if the hold is interrupted before completion; do not reveal private information prematurely.
+  * Support touchscreen and pointer interaction and ensure ordinary scrolling does not accidentally reveal the character.
+  * Keep switching into the hidden screen immediate and avoid unnecessary friction.
+  * Treat this as accidental-disclosure prevention, not an authentication or security boundary.
+
 ### Dynamic Phase Atmosphere
 
 * [ ] Introduce phase-dependent atmospheric presentation for the player interfaces and Shared Display.
@@ -836,6 +921,8 @@ Progress, 1 December 2026: [Phase 0 baseline and 69-role scenario inventory](gam
   * Use appropriate combinations of colours, backgrounds, gradients, accents and existing interface elements.
   * Preserve the structure, readability and functionality of the underlying interfaces.
   * The atmospheric presentation must not make player actions harder to understand or perform.
+  * Apply the atmosphere primarily to the character page background, with stable functional action modals.
+  * Give the hidden screen most of the immersive features of the Shared Display, adapted to mobile layout and performance.
 
 * [ ] Keep the GM interface primarily stable and practical throughout the different phases.
   * Allow the existing phase indicator and timer to reflect the full atmospheric variations.
@@ -858,7 +945,7 @@ Progress, 1 December 2026: [Phase 0 baseline and 69-role scenario inventory](gam
   * Preserve the possibility of incorporating dedicated artist-created background artwork in the future, particularly for the Shared Display.
   * Dedicated phase artwork is not currently required.
 
-### Shared Display Overhaul
+### Shared Display and Player Hidden Screen Overhaul
 
 * [ ] Transform the Shared Display into an atmospheric public presentation of the ongoing game rather than simply displaying the player circle and timer.
   * Retain the seating circle and other existing useful public gameplay information.
@@ -868,6 +955,8 @@ Progress, 1 December 2026: [Phase 0 baseline and 69-role scenario inventory](gam
   * Ensure that the display remains readable from a distance, including when displayed on a television.
   * Adapt the layout appropriately to different screen sizes and orientations.
   * Avoid overcrowding the display with information that is not useful to the players.
+  * Adapt the same public presentation to the player hidden screen, using vertical scrolling and responsive layout where appropriate.
+  * Share public event projection, timer presentation and atmospheric mechanisms between the two interfaces rather than maintaining divergent implementations.
 
 * [ ] Improve the visual presentation of the Shared Display timer.
   * Make the timer a prominent and atmospheric element of the display.
@@ -895,8 +984,9 @@ Progress, 1 December 2026: [Phase 0 baseline and 69-role scenario inventory](gam
   * Only display information once it has legitimately become public.
   * Ensure that corrected or reverted events are reflected appropriately without exposing private correction details.
   * Preserve the existing separate GM-controlled shared game log functionality.
+  * Make the same curated public chronicle available on the player hidden screen, with a mobile-friendly layout.
 
-* [ ] Give the Shared Display more pronounced atmospheric variations than the player devices.
+* [ ] Give the Shared Display the strongest atmospheric presentation, with most of its whimsical features also available on the player hidden screen and restrained styling on the character page.
   * Explore tasteful ambient visual elements appropriate to each phase, such as:
     * Twinkling stars or moonlit elements during the night.
     * A rising sun, warmer light or brighter accents during the day.
@@ -916,7 +1006,7 @@ Progress, 1 December 2026: [Phase 0 baseline and 69-role scenario inventory](gam
   * Consider stronger atmospheric variations following particularly deadly nights.
   * During the Tribunal, progressively amplify the tense or ominous atmosphere as more players are publicly executed by the village during that Tribunal.
   * Reset or transition the relevant modifiers appropriately when entering the next gameplay phase or cycle.
-  * Give the Shared Display more pronounced atmospheric responses while keeping player-device variations comparatively restrained.
+  * Give the Shared Display the strongest atmospheric responses, retain immersive modifiers on the player hidden screen, and keep the character page background variations comparatively restrained.
   * Allow the GM phase indicator and timer to reflect these variations without changing the rest of the GM interface.
   * Determine appropriate visual intensity and thresholds through actual visual testing.
   * Use only publicly available, authoritative gameplay events.
@@ -956,6 +1046,9 @@ Progress, 1 December 2026: [Phase 0 baseline and 69-role scenario inventory](gam
 * [ ] Perform an overall visual review of the complete application after the individual improvements have been implemented.
   * Review the home screen, room creation, waiting room, GM gameplay interface, player interfaces, Shared Display, rulebook and game conclusion screens.
   * Identify awkward alignments, overlaps, inconsistent spacing, visual hierarchy problems, unclear interactions and other noticeable presentation issues.
+  * Check that pages and their main content are appropriately centred and that text remains within its intended containers.
+  * Resolve responsive and translation-related layout problems case by case, choosing appropriate text sizing, wrapping, container dimensions or spacing while preserving readability and visual hierarchy. Avoid blanket font-size reductions or rigid fixes that create problems in other languages or screen sizes.
+  * Review the character page, action modals and hidden screen separately, including interrupted reveal holds and the public-only nature of the hidden screen.
   * Review the application at representative desktop, tablet and phone sizes, including relevant landscape layouts.
   * Verify actual touchscreen interactions, particularly seating rearrangement, contextual menus and important gameplay controls.
   * Check that English, European Portuguese and French text remains appropriately presented without unnecessary clipping or overflow.
@@ -975,7 +1068,7 @@ Progress, 1 December 2026: [Phase 0 baseline and 69-role scenario inventory](gam
   * Reuse suitable existing visual components and presentation mechanisms.
   * Identify shared visual foundations before independently redesigning multiple screens.
   * Implement coherent, independently verifiable improvements rather than attempting to redesign the entire application simultaneously.
-  * Separate functional room-lifecycle changes from presentation-only work.
+  * Separate functional room-lifecycle changes, character generation and assignment features, and development preview behaviour from presentation-only work.
   * Implement the base phase atmosphere before additional atmospheric modifiers.
   * Defer artwork-dependent victory presentation until the corresponding artwork is available.
   * Allow unrelated improvements to proceed while artwork-dependent tasks remain pending.
@@ -994,16 +1087,11 @@ Progress, 1 December 2026: [Phase 0 baseline and 69-role scenario inventory](gam
   * Update AGENTS.md with relevant permanent development guidance where appropriate.
   * Keep detailed implementation-specific information in suitable internal documentation rather than unnecessarily expanding AGENTS.md.
   * Preserve creative flexibility for future artwork, atmospheric improvements and additional gameplay features.
+  * Document the owner-maintained character eligibility arrays and ensure future implementations consume their current contents without duplicating or independently redefining them.
   
 ## Future Plans
 
-* [ ] Add the new 25th aniversary WoMH cards
-  * [x] Singe Savant
-  * [ ] Marionnettiste
-  * [x] Colosse
-  * [x] Puissante Mère des Loups
-* [ ] New characters as the art is created
-* [ ] Small beautifying of the page: Make all the pages (GM and Players) change colours during the day/night (at night keep the current dark theme, during the day change it to light theme but in the same aesthetic and during the Tribunal change it to a more mysterious late of day type vibe), make the code future proof so we can also add small features to it in the future (for example, if there are no deaths in the morning, it's more bright, but if there were deaths in the morning, it becomes more dark/bloodied/bad weather, stuff like that, to make it fun and dynamic)
+* [ ]
 
 ## Human Playtest Notes
 

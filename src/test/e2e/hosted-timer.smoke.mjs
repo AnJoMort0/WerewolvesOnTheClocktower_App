@@ -306,7 +306,7 @@ try {
   if (infoState.permanentlyDead.includes(infoSource)) {
     const name = roster.find(p => p.id === infoSource).name;
     await cdp.evaluate(recoveredGM, `(() => { const row=[...document.querySelectorAll('div.bg-card.border.rounded-lg.p-2')].find(r=>r.querySelector('span.font-body.text-sm.flex-1')?.textContent===${JSON.stringify(name)}); row?.click(); })()`);
-    await cdp.click(recoveredGM, "Resurrect");
+    await cdp.contextAction(recoveredGM, "manual-resurrect::manual");
     for (let attempt = 0; attempt < 100; attempt++) {
       infoState = (await readCheckpoint()).checkpoint.state;
       if (!infoState.permanentlyDead.includes(infoSource)) break;

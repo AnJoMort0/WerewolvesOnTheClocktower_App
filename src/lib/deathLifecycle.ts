@@ -153,6 +153,16 @@ const keyed = (field: DeathField) => ["roleAssignments", "collectorCopies", "dog
 /** Journal only mutations made by a specific death-dependent operation. */
 export function linkDeathConsequence(before: GMGameState, after: GMGameState, deathIds: string[], kind: DeathConsequence["kind"]): GMGameState {
   if (!deathIds.length) return after;
+  const mutations = captureGameplayMutations(before, after);
+  const logIds = after.gameLogEvents.filter(e => !before.gameLogEvents.some(old => old.id === e.id)).map(e => e.id);
+  if (!mutations.length && !logIds.length) return after;
+  const consequence: DeathConsequence = { id: createRandomId(), kind, deathIds, mutations, logIds, reverted: false };
+  return { ...after, gameplay: { ...after.gameplay, deaths: { ...after.gameplay.deaths,
+    consequences: [...after.gameplay.deaths.consequences, consequence] } } };
+}
+
+/** Selective deltas shared by death consequences and explicit selection corrections. */
+export function captureGameplayMutations(before: GMGameState, after: GMGameState): DeathMutation[] {
   const mutations: DeathMutation[] = [];
   for (const field of DEATH_FIELDS) {
     if (field === "usedTravellerPowerIds" || field === "colossusUsedPlayerIds") {
@@ -170,14 +180,10 @@ export function linkDeathConsequence(before: GMGameState, after: GMGameState, de
       }
     } else if (!equal(before[field], after[field])) mutations.push({ field, key: null, before: json(before[field]), after: json(after[field]) });
   }
-  const logIds = after.gameLogEvents.filter(e => !before.gameLogEvents.some(old => old.id === e.id)).map(e => e.id);
-  if (!mutations.length && !logIds.length) return after;
-  const consequence: DeathConsequence = { id: createRandomId(), kind, deathIds, mutations, logIds, reverted: false };
-  return { ...after, gameplay: { ...after.gameplay, deaths: { ...after.gameplay.deaths,
-    consequences: [...after.gameplay.deaths.consequences, consequence] } } };
+  return mutations;
 }
 
-function undoMutation(state: GMGameState, m: DeathMutation, consequence: DeathConsequence): { state: GMGameState; conflict: boolean } {
+export function undoGameplayMutation(state: GMGameState, m: DeathMutation, consequence: DeathConsequence): { state: GMGameState; conflict: boolean } {
   const { field, key } = m;
   if ((field === "usedTravellerPowerIds" || field === "colossusUsedPlayerIds") && key) {
     const uses = new Set(state[field]); if (m.before) uses.add(key); else uses.delete(key);
@@ -249,12 +255,12 @@ export function reconcileDeaths(state: GMGameState): GMGameState {
     for (let i = consequences.length - 1; i >= 0; i--) {
       const c = consequences[i];
       if (c.reverted && c.kind === "knight-trigger" && c.deathIds.some(id => !unsupported.has(id))) {
-        for (const m of c.mutations) next = undoMutation(next, { ...m, before: m.after, after: m.before }, c).state;
+        for (const m of c.mutations) next = undoGameplayMutation(next, { ...m, before: m.after, after: m.before }, c).state;
         consequences[i] = { ...c, reverted: false }; changed = true; continue;
       }
       if (c.reverted || c.deathIds.some(id => !unsupported.has(id))) continue;
       for (const m of [...c.mutations].reverse()) {
-        const undone = undoMutation(next, m, c); next = undone.state;
+        const undone = undoGameplayMutation(next, m, c); next = undone.state;
         if (undone.conflict) corrections.add(c.id);
       }
       next = { ...next, gameLogEvents: next.gameLogEvents.filter(e => !c.logIds.includes(e.id) && e.actionId !== c.id) };

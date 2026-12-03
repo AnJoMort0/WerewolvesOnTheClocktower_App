@@ -164,8 +164,19 @@ class CDP {
     await this.wait(session, `(() => {
       const button = ${expression};
       if (!button) return false;
+      const collapsed = button.closest('[hidden]');
+      if (collapsed) { collapsed.previousElementSibling.click(); return false; }
       button.click();
       return true;
+    })()`);
+  }
+  async contextAction(session, id) {
+    await this.wait(session, `(() => {
+      const button = [...document.querySelectorAll('[data-context-action]')].find(b => b.dataset.contextAction === ${JSON.stringify(id)});
+      if (!button || button.disabled || document.querySelector('[aria-busy="true"]')) return false;
+      const collapsed = button.closest('[hidden]');
+      if (collapsed) { collapsed.previousElementSibling.click(); return false; }
+      button.click(); return true;
     })()`);
   }
   async page(url, sharedWith) {

@@ -150,7 +150,9 @@ export function sealAttackCommand(before: GMGameState, state: GMGameState,
         ? e.kind === "attack" && e.source.mechanicalRole === "v10" : cost.path.includes(e.source.playerId ?? ""));
       return (candidates[candidates.length - 1] ?? added[added.length - 1]).id === event.id;
     });
-    return { ...event, costs: assignedCosts.map(cost => ({ ...cost, allocationId: event.source.playerId ? state.powerAllocationIds[event.source.playerId] ?? null : null })),
+    const companions = added.filter(e => e.id !== event.id && e.source.playerId === event.source.playerId
+      && e.source.mechanicalRole === "l06" && event.source.mechanicalRole === "l06");
+    return { ...event, ...(companions.length ? { companionIds: companions.map(e => e.id) } : {}), costs: assignedCosts.map(cost => ({ ...cost, allocationId: event.source.playerId ? state.powerAllocationIds[event.source.playerId] ?? null : null })),
       logIds: [...existing, ...linked.filter(log => log.actionId === event.id)].map(log => log.id) };
   });
   // Explicit ancillary logs emitted by this same action are corrected with it.
@@ -162,6 +164,14 @@ export function sealAttackCommand(before: GMGameState, state: GMGameState,
 
 /** Caller reconciles finalized death dependencies in the same checkpoint command. */
 export function revertAttackEvent(state: GMGameState, eventId: string, unsupported = false): GMGameState {
+  const ids = new Set([eventId]);
+  for (const id of ids) for (const companion of state.gameplay.attacks.events.find(e => e.id === id)?.companionIds ?? []) ids.add(companion);
+  let next = state;
+  for (const id of ids) next = revertOneAttackEvent(next, id, unsupported);
+  return next;
+}
+
+function revertOneAttackEvent(state: GMGameState, eventId: string, unsupported: boolean): GMGameState {
   const event = state.gameplay.attacks.events.find(e => e.id === eventId);
   if (!event || event.kind === "protection" || event.reverted) return state;
   const next = adjustAttackCosts(state, event, -1);

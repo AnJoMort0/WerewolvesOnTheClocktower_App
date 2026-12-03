@@ -52,9 +52,9 @@ try {
   // Both Judge charges are consumed before the legitimate return.
   await cdp.evaluate(gm, `${row("Judge")}.querySelectorAll('button[role=checkbox]')[1].click()`);
   await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.judgeCharges===2)`);
-  await status("Judge"); await cdp.click(gm, "Kill");
+  await status("Judge"); await cdp.contextAction(gm, "manual-kill::manual");
   await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.playerStatuses[${JSON.stringify(judge.id)}]==='dead-this-night')`);
-  await status("Judge"); await cdp.click(gm, "Permanent Death");
+  await status("Judge"); await cdp.contextAction(gm, "manual-permanent::manual");
   await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.permanentlyDead.includes(${JSON.stringify(judge.id)}))`);
   const phone = await cdp.page(`${base}/play/${angel.id}`);
   await cdp.wait(phone, "document.body.innerText.includes('Resurrect')");

@@ -41,9 +41,7 @@ it("lets the GM choose a Traveller's initial alignment and prevents confirmation
 
 it("offers exile through every shield and never execution for a Traveller", () => {
   const execute = vi.fn(), exile = vi.fn();
-  render(<LanguageContext.Provider value="en"><PlayerStatusPopover status="alive" open isTraveller
-    activeEffects={new Set(["immunity_full", "immunity_cupid", "immunity_onetime", "immunity_execution", "immunity_werewolf"])}
-    onSetPoisoned={vi.fn()} onSetDead={vi.fn()} onSetAlive={vi.fn()} onSetExecuted={execute} onSetExiled={exile}>
+  render(<LanguageContext.Provider value="en"><PlayerStatusPopover open actions={[{ id: "exile", category: "Tribunal", label: "Exile", onSelect: exile }]}>
     <button type="button">Traveller</button>
   </PlayerStatusPopover></LanguageContext.Provider>);
   expect(screen.queryByRole("button", { name: "Execute" })).not.toBeInTheDocument();
