@@ -1,5 +1,6 @@
 import { isRoleId, type RoleId } from "@/lib/roles";
 import { normalizeStatusEffect } from "@/lib/effects";
+import { isObjectiveRef, type EffectiveObjective } from "./objectives";
 
 const METADATA_SEPARATOR = "|";
 const OWNER_ROLE_KEY = "owner";
@@ -21,6 +22,8 @@ function isObjectiveEffect(effect: unknown): effect is ObjectiveEffectId {
 }
 
 export type PlayerCharacterMetadata = {
+  effectiveObjective?: EffectiveObjective;
+  objectiveSourceName?: string;
   powersDisabled?: boolean;
   advancedEnabled?: boolean;
   ownerRole: RoleId | null;
@@ -51,6 +54,15 @@ export function parsePlayerCharacterMetadata(character: string | null | undefine
   if (!character?.includes(METADATA_SEPARATOR)) return metadata;
   const rawMetadata = character.slice(character.indexOf(METADATA_SEPARATOR) + 1);
   const params = new URLSearchParams(rawMetadata);
+  const objectiveValue = params.get("objective");
+  if (objectiveValue) {
+    try {
+      const value: unknown = JSON.parse(objectiveValue);
+      if (value && typeof value === "object" && "ref" in value && isObjectiveRef(value.ref)
+        && "supporter" in value && typeof value.supporter === "boolean") metadata.effectiveObjective = { ref: value.ref, supporter: value.supporter };
+    } catch { /* Ignore malformed optional phone metadata. */ }
+  }
+  metadata.objectiveSourceName = params.get("objectiveSource") ?? undefined;
   if (params.has("powersDisabled")) metadata.powersDisabled = params.get("powersDisabled") === "1";
   if (params.has("advanced")) metadata.advancedEnabled = params.get("advanced") === "1";
   const ownerRole = params.get(OWNER_ROLE_KEY);
@@ -79,6 +91,8 @@ export function encodePlayerCharacterMetadata(
   metadata: Partial<PlayerCharacterMetadata>,
 ): string {
   const params = new URLSearchParams();
+  if (metadata.effectiveObjective) params.set("objective", JSON.stringify(metadata.effectiveObjective));
+  if (metadata.objectiveSourceName) params.set("objectiveSource", metadata.objectiveSourceName);
   if (metadata.powersDisabled) params.set("powersDisabled", "1");
   if (metadata.advancedEnabled) params.set("advanced", "1");
   if (metadata.ownerRole) params.set(OWNER_ROLE_KEY, metadata.ownerRole);

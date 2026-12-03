@@ -9,6 +9,8 @@ import type { Json } from "@/integrations/supabase/types";
 import { createSourceEffects, isSourceEffects } from "@/lib/sourceEffects";
 import { createGameplayState, isGameplayState } from "@/lib/gameplayActions";
 import { isReturnActions, type ReturnAction } from "@/lib/returnActions";
+import { isObjectiveActions, type ObjectiveAction } from "@/lib/objectiveActions";
+import type { AlignmentObjective } from "@/lib/alignment";
 
 export function createGMGameState() {
   return {
@@ -59,7 +61,9 @@ export function createGMGameState() {
     spiderDayChangeUsed: false,
     motherCurseChangeUsed: false,
     packHuntTargets: ([]) as string[],
-    alignmentOverrides: ({}) as Record<string, RoleId>,
+    alignmentOverrides: ({}) as Record<string, AlignmentObjective>,
+    objectiveSupportTargets: ({}) as Record<string, string>,
+    objectiveActions: ([]) as ObjectiveAction[],
     travellerUses: ({}) as Record<string, number>,
     cubSecondHunt: false,
     astronomerBlocksWerewolvesTonight: false,
@@ -96,7 +100,7 @@ export function createGMGameState() {
 
 export type GMGameState = ReturnType<typeof createGMGameState>;
 
-const GM_CHECKPOINT_VERSION = 7;
+const GM_CHECKPOINT_VERSION = 8;
 const SET_FIELDS = [
   "permanentlyDead", "nightTargetedPlayerIds", "clothesPersistentCharredPlayerIds", "completedScriptLineKeys",
   "usedNightPowerKeys", "trackedActedTonightPlayerIds", "trackedAlertPlayerIds", "colossusUsedPlayerIds",
@@ -130,10 +134,17 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isStringList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every(item => typeof item === "string");
 
-/** New games only: every field is required in version 7; older formats are incompatible. */
+/** New games only: every field is required in version 8; older formats are incompatible. */
 export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
   if (!isRecord(checkpoint) || checkpoint.version !== GM_CHECKPOINT_VERSION || !isRecord(checkpoint.state)) return null;
   const wire = checkpoint.state;
+  if (!isObjectiveActions(wire.objectiveActions) || !isRecord(wire.objectiveSupportTargets)
+    || !isRecord(wire.alignmentOverrides) || !isRecord(wire.roleAssignments)) return null;
+  const supportTargets = wire.objectiveSupportTargets, overrides = wire.alignmentOverrides, assignments = wire.roleAssignments;
+  if (Object.entries(supportTargets).some(([id, target]) => typeof target !== "string" || !target.length || target.length > 200
+    || !assignments[id] || !assignments[target] || !["s02", "as01b"].includes(String(overrides[id])))
+    || Object.entries(overrides).some(([id, role]) => !assignments[id] || !["v01", "e02", "s01", "s02", "as01b"].includes(String(role))
+      || (role === "s02" || role === "as01b") && !supportTargets[id])) return null;
   if (!isReturnActions(wire.returnActions) || !isRecord(wire.powerAllocationIds)
     || Object.values(wire.powerAllocationIds).some(id => typeof id !== "string" || !id.length)) return null;
   if (!isCollectorCopies(wire.collectorCopies) || !isSourceEffects(wire.sourceEffects) || !isGameplayState(wire.gameplay, wire.nightNumber)) return null;
@@ -167,6 +178,11 @@ export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
   const gameplay = wire.gameplay;
   const applications = wire.sourceEffects.applications;
   const appIds = new Set(applications.map(a => a.id));
+  if (wire.objectiveActions.some(a => !assignments[a.targetId] || !assignments[a.selectedTargetId]
+    || a.source?.playerId && !assignments[a.source.playerId]
+    || a.requiredDeathIds.some(id => !gameplay.deaths.records.some(d => d.id === id))
+    || [a.before, a.after].some(s => s.supportedPlayerId && !assignments[s.supportedPlayerId])
+    || a.effectIds.some(id => !applications.some(effect => effect.id === id && effect.actionId === a.id)))) return null;
   if (wire.returnActions.some(a => a.effectIds.some(id => !appIds.has(id))
     || a.requiredDeathIds.some(id => !gameplay.deaths.records.some(d => d.id === id))
     || a.kind === "angel" && !gameplay.deaths.records.some(d => d.id === a.deathId && d.playerId === a.targetId)

@@ -25,8 +25,8 @@ const hunt = (): PhoneSession => ({
 describe("Harlot phone choice", () => {
   it("reports no change when Harlot and target share the same Solo objective", () => {
     const world: PhoneWorld = { packBlocked: false, players: [
-      phonePlayer("harlot", "t08", { objectiveRole: "s02", evil: true }),
-      phonePlayer("target", "v02", { objectiveRole: "s02", evil: true }),
+      phonePlayer("harlot", "t08", { objectiveRole: "s02", evil: true, effectiveObjective: { ref: { kind: "whiteWolf", playerId: "white" }, supporter: true } }),
+      phonePlayer("target", "v02", { objectiveRole: "s02", evil: true, effectiveObjective: { ref: { kind: "whiteWolf", playerId: "white" }, supporter: true } }),
     ] };
     const session: PhoneSession = { ...hunt(), mode: PHONE_MODE.HARLOT_CONVERT, sourcePlayerId: "harlot", participantIds: ["harlot"] };
     const confirmed = applyPhoneCommand(session, "harlot", { id: "confirm", sessionId: session.id, sequence: 1, type: "confirm", targetPlayerId: "target" }, world);

@@ -40,7 +40,7 @@ describe("legitimate allocations", () => {
 
   it("restores a burned Lover alone, preserving turn, relationship, objective and original death", () => {
     let s = game(); s.playerEffects.target = new Set(["lover", "werewolf_turned"]); s.playerEffects.other = new Set(["lover"]);
-    s.alignmentOverrides.target = "s02";
+    s.alignmentOverrides.target = "s02"; s.objectiveSupportTargets.target = "wolf";
     s = applySourceEffect(s, { source: effectSource(s, "angel", "v15"), targetId: "target", effect: "burned" });
     s = kill(kill(s, "target"), "other"); const original = currentDeath(s, "target")!.id;
     s = projectSourceEffects(returnFromDeath(s, "target"));
@@ -174,7 +174,7 @@ describe("approved return actions", () => {
     s = attack(attack(s, "dog", true).state, "other", true).state;
     s = convertVampireTarget(s, "vampire", "dog"); s = convertVampireTarget(s, "actor", "other");
     expect(readPowerState(s, "dog").judgeCharges).toBe(0); expect(s.dogWolfStates.dog.ownerPlayerId).toBe("target");
-    s = setConversionRetention(s, "dog", false); s.alignmentOverrides.other = "s02";
+    s = setConversionRetention(s, "dog", false); s.alignmentOverrides.other = "s02"; s.objectiveSupportTargets.other = "wolf";
     s = recover(returnFromDeath(returnFromDeath(kill(kill(s, "dog"), "other"), "dog"), "other"));
     expect(conversionDisablesPower(s, "dog")).toBe(true); expect(conversionDisablesPower(s, "other")).toBe(false);
     expect(s.playerEffects.dog.has("werewolf_turned")).toBe(true); expect(s.alignmentOverrides.other).toBe("s02");
@@ -198,7 +198,7 @@ describe("approved return actions", () => {
     let s = game(); s.judgeCharges = 2; s.actorCopiedRole = "m03";
     s = attack(attack(attack(s, "target", true).state, "target").state, "other", true).state;
     s = convertVampireTarget(s, "vampire", "target"); s = convertVampireTarget(s, "actor", "other");
-    s.alignmentOverrides.target = "s02"; s.judgeCharges = 1;
+    s.alignmentOverrides.target = "s02"; s.objectiveSupportTargets.target = "wolf"; s.judgeCharges = 1;
     s = recover(revertReturnAction(s, s.returnActions[0].id));
     expect(s.vampireWolfUsed).toBe(false); expect(s.actorPowerState.vampireWolfUsed).toBe(true);
     expect(s.judgeCharges).toBe(2); expect(s.playerStatuses.target).toBe("dead-this-night");

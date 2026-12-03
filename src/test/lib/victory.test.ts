@@ -10,11 +10,12 @@ const player = (
 ): VictoryPlayer => ({ id, role, alive, effects });
 
 describe("detectAutomaticVictory", () => {
-  it.each(["s01", "s02", "as01b"] as const)("keeps an explicit %s objective out of faction victories despite retained Werewolf powers", role => {
-    const converted = { ...player("converted", role, true, ["werewolf_turned"]), soloObjectiveOverride: true };
+  it("keeps Solo supporters out of faction victories despite retained Werewolf powers", () => {
+    const converted: VictoryPlayer = { ...player("converted", "v02", true, ["werewolf_turned"]),
+      objective: { ref: { kind: "whiteWolf", playerId: "white" }, supporter: true } };
     expect(playerWinsVictoryGroup(converted, "werewolves")).toBe(false);
     expect(playerWinsVictoryGroup(converted, "village")).toBe(false);
-    expect(playerWinsVictoryGroup(converted, role === "s01" ? "lovers" : role === "s02" ? "whiteWolf" : "secretLover")).toBe(true);
+    expect(playerWinsVictoryGroup(converted, "whiteWolf")).toBe(false);
   });
   it("uses the same normalized effects for all victory checks in one evaluation", () => {
     const lover: VictoryPlayer = { ...player("lover", "v01"), effects: ["namorado"].values() };
@@ -27,10 +28,11 @@ describe("detectAutomaticVictory", () => {
     expect(playerWinsVictoryGroup(goodWolf, "village")).toBe(true);
     expect(detectAutomaticVictory([goodWolf, player("evil", "e01")])).toBeNull();
   });
-  it("requires a Harlot with the White Werewolf objective to be the final survivor", () => {
-    const harlot = { ...player("harlot", "s02"), soloMustBeLast: true };
-    expect(detectAutomaticVictory([harlot, player("wolf", "s02")])).toBeNull();
-    expect(detectAutomaticVictory([harlot])).toBe("whiteWolf");
+  it("allows optional Harlot survival only with its supported White Werewolf", () => {
+    const harlot: VictoryPlayer = { ...player("harlot", "t08"), objective: { ref: { kind: "whiteWolf", playerId: "wolf" }, supporter: true } };
+    expect(detectAutomaticVictory([harlot, player("wolf", "s02")])).toBe("whiteWolf");
+    expect(detectAutomaticVictory([harlot])).toBeNull();
+    expect(playerWinsVictoryGroup(harlot, "whiteWolf", [harlot, player("wolf", "s02", false)])).toBe(false);
   });
 
   it("detects village victory when no living werewolf remains", () => {
@@ -115,19 +117,22 @@ describe("detectAutomaticVictory", () => {
   it("lets a Dog-Wolf sharing the White Werewolf objective win with its owner", () => {
     expect(detectAutomaticVictory([
       player("white", "s02"),
-      player("dog", "s02"),
+      { ...player("dog", "a02"), objective: { ref: { kind: "whiteWolf", playerId: "white" }, supporter: true } },
       player("other", "v02", false),
     ])).toBe("whiteWolf");
   });
 
-  it("awards a copied solo victory to both the original solo role and Actor", () => {
+  it("keeps independent White Werewolf objectives distinct until only one survives", () => {
     const whiteWolf = player("white", "s02");
     const actor = player("actor", "s02");
     const players = [whiteWolf, actor];
 
+    expect(detectAutomaticVictory(players)).toBeNull();
+    expect(playerWinsVictoryGroup(whiteWolf, "whiteWolf", players)).toBe(false);
+    expect(playerWinsVictoryGroup(actor, "whiteWolf", players)).toBe(false);
+    actor.alive = false;
     expect(detectAutomaticVictory(players)).toBe("whiteWolf");
-    expect(playerWinsVictoryGroup(whiteWolf, "whiteWolf", players)).toBe(true);
-    expect(playerWinsVictoryGroup(actor, "whiteWolf", players)).toBe(true);
+    expect(playerWinsVictoryGroup(actor, "whiteWolf", players)).toBe(false);
   });
 
   it("blocks werewolf victory until the White Werewolf dies", () => {
@@ -157,7 +162,7 @@ describe("detectAutomaticVictory", () => {
   it("allows a Dog-Wolf sharing the Secret Lover objective in that endgame", () => {
     expect(detectAutomaticVictory([
       player("secret", "as01b"),
-      player("dog", "as01b"),
+      { ...player("dog", "a02"), objective: { ref: { kind: "secretLover", playerId: "secret" }, supporter: true } },
       player("lover", "v02", true, ["lover"]),
     ])).toBe("secretLover");
   });
@@ -185,7 +190,7 @@ describe("detectAutomaticVictory", () => {
     const wolf = player("wolf", "e01");
 
     expect(playerWinsAnyVictoryGroup(lover, [])).toBe(false);
-    expect(playerWinsAnyVictoryGroup(lover, ["lovers"])).toBe(true);
+    expect(playerWinsAnyVictoryGroup(lover, ["lovers"], [lover, player("partner", "v03", true, ["lover"])])).toBe(true);
     expect(playerWinsAnyVictoryGroup(lover, ["secretLover"], [lover])).toBe(false);
     expect(playerWinsAnyVictoryGroup(wolf, ["village", "werewolves"])).toBe(true);
   });

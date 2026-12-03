@@ -1,8 +1,9 @@
 import { applySourceEffect, createSourceEffects, projectSourceEffects, removeSourceEffect, expireSourceEffects, transferPoison, revertSourceEffect, sourceHasHistory, enemyDiedSinceLastNight, effectSource, sealSourceEffects } from "@/lib/sourceEffects";
 import { queueAngelReturn, resolveAngelReturns, convertVampireTarget, conversionFor, conversionDisablesPower, setConversionRetention, revertReturnAction, reconcileReturnActions, sealReturnActions } from "@/lib/returnActions";
 import { readPowerState, resetPowerUses, powerRoles } from "@/lib/powerUsage";
-import { resolveHarlotChange } from "@/lib/harlot";
-import { applyPlayerAlignment, getAlignmentOptions, isSoloObjective, projectAlignmentEffects, type AlignmentObjective } from "@/lib/alignment";
+import { resolveObjectives, objectiveRole } from "@/lib/objectives";
+import { changeObjective, applyHarlotObjective, revertObjectiveAction, sealObjectiveActions, reconcileObjectiveActions } from "@/lib/objectiveActions";
+import { getAlignmentOptions, type AlignmentObjective } from "@/lib/alignment";
 import { chooseArchangelGhost } from "@/lib/archangel";
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useParams } from "react-router-dom";
@@ -113,7 +114,6 @@ import {
   advanceDogWolfStateForNight,
   createDogWolfState,
   getDogWolfPlayerIds,
-  getDogWolfObjectiveRoleAssignments,
   type DogWolfStates,
 } from "@/lib/dogWolf";
 import {
@@ -685,13 +685,16 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     drunkardReplacementRole, collectorCopies, dogWolfStates, permanentlyDead, mimeMechanicalRole }, prophecyPowerPlayerIds),
     [roleAssignments, effectiveActorCopiedRole, drunkardReplacementRole, collectorCopies, dogWolfStates, permanentlyDead, mimeMechanicalRole, prophecyPowerPlayerIds]);
 
-  const objectiveRoleAssignments = useMemo(() => {
-    const assignments = { ...effectiveRoleAssignments };
-    if (drunkardPlayerId) assignments[drunkardPlayerId] = "a01";
-    if (actorPlayerId && effectiveActorCopiedRole === "a01") assignments[actorPlayerId] = "a01";
-    if (mimePlayerId) assignments[mimePlayerId] = "a03";
-    return { ...getDogWolfObjectiveRoleAssignments({ ...assignments, ...alignmentOverrides }, dogWolfStates), ...alignmentOverrides };
-  }, [alignmentOverrides, actorPlayerId, dogWolfStates, drunkardPlayerId, effectiveActorCopiedRole, effectiveRoleAssignments, mimePlayerId]);
+  const effectiveObjectives = useMemo(() => resolveObjectives(gmGameState, players), [gmGameState, players]);
+  const objectiveRoleAssignments = useMemo(() => Object.fromEntries(
+    Object.entries(effectiveObjectives).map(([id, objective]) => [id, objectiveRole(objective)]),
+  ), [effectiveObjectives]);
+  const resolvedVictoryPlayers = useMemo<VictoryPlayer[]>(() => players
+    .filter(player => player.seat_position !== null && !!effectiveObjectives[player.id])
+    .map(player => ({ id: player.id, role: objectiveRoleAssignments[player.id],
+      characterRole: abilityRoleAssignments[player.id], objective: effectiveObjectives[player.id],
+      alive: !permanentlyDead.has(player.id), effects: playerEffects[player.id] })),
+  [players, effectiveObjectives, objectiveRoleAssignments, abilityRoleAssignments, permanentlyDead, playerEffects]);
   const poisonedPlayerIds = useMemo(
     () => new Set(Object.values(poisonTargetsBySource)),
     [poisonTargetsBySource],
@@ -1079,20 +1082,15 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       effects.add("owner");
       next[ownerPlayerId] = effects;
     }
-    for (const [dogPlayerId, dogState] of Object.entries(dogWolfStates)) {
-      const ownerPlayerId = dogState.ownerPlayerId;
-      if (!ownerPlayerId || dogState.objectiveRoleOverride) continue;
-      const ownerEffects = next[ownerPlayerId] ?? new Set<StatusEffect>();
-      const ownerObjectiveRole = objectiveRoleAssignments[ownerPlayerId];
-      if (!ownerEffects.has("evil_being")
-        && !ownerEffects.has("werewolf_turned")
-        && !(ownerObjectiveRole && EVIL_ROLES.includes(ownerObjectiveRole))) continue;
-      const dogEffects = new Set(next[dogPlayerId] ?? []);
-      dogEffects.add("evil_being");
-      next[dogPlayerId] = dogEffects;
+    for (const [id, objective] of Object.entries(effectiveObjectives)) {
+      const effects = new Set(next[id]);
+      effects.delete("evil_being"); effects.delete("villager_aligned");
+      if (objective.ref.kind === "werewolves") effects.add("evil_being");
+      if (objective.ref.kind === "village") effects.add("villager_aligned");
+      next[id] = effects;
     }
     return next;
-  }, [activeDogOwnerPlayerIds, dogWolfStates, objectiveRoleAssignments, playerEffects]);
+  }, [activeDogOwnerPlayerIds, effectiveObjectives, playerEffects]);
 
   const setDogWolfOwner = useCallback((dogPlayerId: string, ownerPlayerId: string | null) => {
     if (!dogWolfPlayerIds.includes(dogPlayerId)) return;
@@ -1123,10 +1121,17 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const rolesConfirmed = rolesAssigned && room?.status === "playing";
   const alignmentOptions = useMemo(() => getAlignmentOptions([
     ...Object.values(effectiveRoleAssignments), ...Object.values(abilityRoleAssignments),
-  ]), [abilityRoleAssignments, effectiveRoleAssignments]);
-  const setPlayerAlignment = useCallback((playerId: string, objective: AlignmentObjective | null) => {
-    replaceState(applyPlayerAlignment(getState(), playerId, objective));
-  }, [getState, replaceState]);
+  ]).flatMap<{ objective: AlignmentObjective; playerId?: string; playerName?: string }>(objective => objective === "s02" || objective === "as01b"
+    ? Object.entries(effectiveObjectives).filter(([id, value]) => value.ref.kind === (objective === "s02" ? "whiteWolf" : "secretLover")
+      && "playerId" in value.ref && value.ref.playerId === id && !value.supporter)
+      .map(([id]) => ({ objective, playerId: id, playerName: players.find(p => p.id === id)?.name }))
+    : [{ objective }]), [abilityRoleAssignments, effectiveRoleAssignments, effectiveObjectives, players]);
+  const objectiveCommandRef = useRef<(operation: () => void, intentId: string) => void>(() => undefined);
+  const setPlayerAlignment = useCallback((playerId: string, objective: AlignmentObjective | null, supportedPlayerId?: string) => {
+    const operation = () => replaceState(changeObjective(getState(), playerId, objective, supportedPlayerId));
+    if (planning()) operation();
+    else objectiveCommandRef.current(operation, `objective:${playerId}:${objective}:${supportedPlayerId ?? ""}`);
+  }, [getState, replaceState, planning]);
 
   // Get available status effects for a player based on active roles
   const getAvailableEffects = useCallback((playerId: string): StatusEffect[] => {
@@ -1615,8 +1620,9 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
             poisoned: Object.values(state.poisonTargetsBySource).includes(id), illusion: Object.values(state.illusionTargetsBySource).includes(id),
             effects: [...(state.playerEffects[id] ?? [])] } : null;
         };
-        const effects = sealSourceEffects(before, reconcileReturnActions(getState()), snapshot);
-        const returns = sealReturnActions(before, effects, snapshot);
+        const effects = sealSourceEffects(before, reconcileObjectiveActions(reconcileReturnActions(getState())), snapshot);
+        const returns = sealObjectiveActions(before, sealReturnActions(before, effects, snapshot), snapshot,
+          role => getRoleLabel(role, coerceLanguage(room?.language)));
         const next = sealDeathCommand(before, sealAttackCommand(before, returns, snapshot), snapshot,
           id => isRoleId(id) ? getRoleLabel(id, coerceLanguage(room?.language)) : id);
         replaceState(next);
@@ -1625,6 +1631,14 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           if (mutation.field === "roleAssignments" && mutation.key) afterCommit(() => suppressedRoleLogIdsRef.current.add(mutation.key!));
           if (mutation.field === "playerEffects" && mutation.key) {
             for (const effect of next.playerEffects[mutation.key] ?? []) afterCommit(() => suppressedEffectLogAddsRef.current.add(`${mutation.key}:${effect}`));
+          }
+        }
+        for (const action of next.objectiveActions) {
+          if (before.objectiveActions.some(old => old.id === action.id && old.reverted === action.reverted)) continue;
+          for (const effect of ["evil_being", "villager_aligned"] as const) {
+            if (next.playerEffects[action.targetId]?.has(effect) && !before.playerEffects[action.targetId]?.has(effect)) {
+              afterCommit(() => suppressedEffectLogAddsRef.current.add(`${action.targetId}:${effect}`));
+            }
           }
         }
         writeRoster(players.flatMap(player => {
@@ -1989,6 +2003,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     setSpiderDayChangeUsed(false);
     setMotherCurseChangeUsed(false);
     setAlignmentOverrides({});
+    gmSet.objectiveSupportTargets({});
+    gmSet.objectiveActions([]);
     setTravellerUses({});
     setAlignmentOverrides({});
     setTravellerUses({});
@@ -2136,32 +2152,14 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   };
 
   const getGameOverOutcome = useCallback((kind: WinKind, playerId: string): "victory" | "defeat" => {
-    const allVictoryPlayers = players.flatMap<VictoryPlayer>((player) => {
-      const role = objectiveRoleAssignments[player.id];
-      if (!role) return [];
-      const effects = new Set<StatusEffect>(playerEffects[player.id] || []);
-      if (!alignmentOverrides[player.id] && player.traveller_alignment === "evil") effects.add("evil_being");
-      const dogState = dogWolfStates[player.id];
-      const ownerPlayerId = dogState?.ownerPlayerId;
-      const alignmentOverride = alignmentOverrides[player.id] ?? (ownerPlayerId && !dogState.objectiveRoleOverride ? alignmentOverrides[ownerPlayerId] : undefined);
-      if (ownerPlayerId && !dogState.objectiveRoleOverride) {
-        for (const effect of playerEffects[ownerPlayerId] || []) effects.add(effect);
-      }
-      return [{
-        id: player.id,
-        role,
-        soloObjectiveOverride: isSoloObjective(alignmentOverride),
-        alive: !permanentlyDead.has(player.id),
-        effects: projectAlignmentEffects(effects, alignmentOverride),
-      }];
-    });
+    const allVictoryPlayers = resolvedVictoryPlayers;
     const victoryPlayer = allVictoryPlayers.find((player) => player.id === playerId);
     if (!victoryPlayer) return "defeat";
     const winnerGroups: AutomaticWinKind[] = kind === "tie" ? Array.from(tieWinnerGroups) : [kind];
     return playerWinsAnyVictoryGroup(victoryPlayer, winnerGroups, allVictoryPlayers)
       ? "victory"
       : "defeat";
-  }, [alignmentOverrides, dogWolfStates, objectiveRoleAssignments, permanentlyDead, playerEffects, players, tieWinnerGroups]);
+  }, [resolvedVictoryPlayers, tieWinnerGroups]);
 
   const sendGameOver = async (kind: WinKind) => {
     if (!roomId || cannotChangeRoomLifecycle()) return;
@@ -2731,7 +2729,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     const state = getState();
     // Fire's attack and immunity consumption are resolved once in this command.
     for (const [id, effects] of Object.entries(state.playerEffects)) {
-      const wolf = WEREWOLF_ROLES.includes(objectiveRoleAssignments[id]) || effects.has("werewolf_turned");
+      const wolf = WEREWOLF_ROLES.includes(powerRoles(state)[id]) || effects.has("werewolf_turned");
       if (!wolf || !effects.has("burned") || state.permanentlyDead.has(id)) continue;
       if (state.gameplay.attacks.events.some(e => e.kind === "attack" && e.attackKind === "fire" && e.targetId === id)) continue;
       const sourceId = Object.entries(state.sourcedEffectTargets).find(([, targets]) => targets.burned === id)?.[0];
@@ -2767,6 +2765,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     } else executeWithContext(playerId);
   }, [abilityRoleAssignments, executeWithContext]);
 
+  objectiveCommandRef.current = (operation, intentId) => { void runGameCommand(operation, {}, intentId); };
+
   const revertCurrentAttack = useCallback((id: string) => {
     void runGameCommand(() => replaceState(reconcileDeaths(revertAttackEvent(getState(), id))), {}, `revert:${id}`);
   }, [getState, replaceState, runGameCommand]);
@@ -2774,9 +2774,15 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     const state = getState();
     const ui = getTranslation(coerceLanguage(room?.language)).ui;
     const outcomes = replayAttacks(state.gameplay.attacks).outcomes;
-    const ownedEffects = new Set(state.returnActions.flatMap(a => a.effectIds));
+    const ownedEffects = new Set([...state.returnActions, ...state.objectiveActions].flatMap(a => a.effectIds));
     const ownedSaves = new Set(state.returnActions.flatMap(a => a.kind === "conversion" ? a.saveIds : []));
-    return [...state.returnActions.filter(a => a.cycleId === state.gameplay.cycle.id && !a.reverted && a.targetId === playerId).map(a => ({
+    return [...state.objectiveActions.filter(a => a.cycleId === state.gameplay.cycle.id && !a.reverted && a.targetId === playerId).map((a, index) => ({
+      id: a.id, label: [`#${index + 1}`, players.find(p => p.id === a.source?.playerId)?.name,
+        a.source ? getRoleLabel("t08", coerceLanguage(room?.language)) : t("currentObjective", coerceLanguage(room?.language)).replace("{objective}", ""),
+        a.after.role ? getRoleLabel(a.after.role, coerceLanguage(room?.language)) : t("removeAlignmentChange", coerceLanguage(room?.language)),
+        players.find(p => p.id === a.after.supportedPlayerId)?.name].filter(Boolean).join(" \u00b7 "), disabled: false,
+      onRevert: () => { void runGameCommand(() => replaceState(revertObjectiveAction(getState(), a.id)), {}, `revert-objective:${a.id}`); },
+    })), ...state.returnActions.filter(a => a.cycleId === state.gameplay.cycle.id && !a.reverted && a.targetId === playerId).map(a => ({
       id: a.id, label: [players.find(p => p.id === a.source.playerId)?.name, getRoleLabel(a.kind === "angel" ? "v18" : "m03", coerceLanguage(room?.language)), a.kind === "angel" ? t("angelReturnQueued", coerceLanguage(room?.language)) : null].filter(Boolean).join(" ? "), disabled: false,
       onRevert: () => { void runGameCommand(() => replaceState(revertReturnAction(getState(), a.id)), {}, `revert-return:${a.id}`); },
     })), ...state.sourceEffects.applications.filter(a => !ownedEffects.has(a.id) && a.cycleId === state.gameplay.cycle.id && !a.reverted && a.targetId === playerId && state.sourceEffects.applications.find(first => first.actionId === a.actionId && first.targetId === playerId) === a).map((a, index) => ({
@@ -3924,18 +3930,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       const poisoned = isPlayerActingPoisoned(sourcePlayerId);
       recordSpiderCatch(targetPlayerId, sourcePlayerId);
       markScriptRoleAction("t08", sourcePlayerId);
-      const alignmentOf = (id: string) => {
-        const objectiveRole = objectiveRoleAssignments[id];
-        return { id, objectiveRole, evil: !playerEffects[id]?.has("villager_aligned")
-          && (EVIL_ROLES.includes(objectiveRole) || WEREWOLF_ROLES.includes(objectiveRole)
-            || !!playerEffects[id]?.has("evil_being") || !!playerEffects[id]?.has("werewolf_turned")
-            || (!alignmentOverrides[id] && players.find(player => player.id === id)?.traveller_alignment === "evil")) };
-      };
-      const { playerId: changedId, objective } = resolveHarlotChange(alignmentOf(sourcePlayerId), alignmentOf(targetPlayerId), poisoned);
-      setUsedTravellerPowerIds(previous => new Set(previous).add(sourcePlayerId));
-      setPlayerAlignment(changedId, objective);
-      recordGameEvent({ action: "role_action", actorRole: "t08", actor: getPlayerLogSnapshot(sourcePlayerId),
-        target: getPlayerLogSnapshot(changedId), detail: getRoleLabel(objective, coerceLanguage(room?.language)) });
+      replaceState(applyHarlotObjective(getState(), sourcePlayerId, targetPlayerId, poisoned, players));
       return;
     }
     if (actionRole === "t07") {
@@ -4511,7 +4506,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       && (!dogEvilCupidState || nextDogEnemyCount >= 2)) {
       markScriptRoleAction(actionRole, sourcePlayerId);
     }
-  }, [washerwomanInGame, lastNightDeadPlayerIds, setPlayerAlignment, mimePlayerId, mimeMechanicalRole, gameCyclePhase, playerEffects, independentPowerStates, getStoredDogWolfFallbackState, roleAssignments, dogWolfStates, recordSpiderCatch, markScriptRoleAction, astronomerBlocksWerewolvesTonight, isPlayerActingPoisoned, werewolfPackPoisoned, packHuntTargets, logCubHunt, setPackHuntTargets, markClothes, room?.language, room?.status, abilityRoleAssignments, permanentlyDead, handleIndependentPowerStateChange, travellerUses, players, recordGameEvent, getPlayerLogSnapshot, setTravellerUses, handlePlayerStatusChange, usedTravellerPowerIds, playerStatuses, setUsedTravellerPowerIds, setPlayerEffects, objectiveRoleAssignments, alignmentOverrides, recordTravellerPowerEvent, pickRandomPlayer, beginBoneCollectorCopy, applySourcedEffect, colossusReadyPlayerIds, setColossusUsedPlayerIds, toggleEffect, nightNumber, poisonTargetsBySource, handleShamanDrop, getRolePlayerId, illusionTargetsBySource, handleSetIllusion, dogWolfPlayerIds, activeDogWolfPlayerIds, setDogWolfOwner, setDogWolfStates, actorPlayerId, actorIdolUses, effectiveActorCopiedRole, actorIdolPlayerId, sourcedEffectTargets, afterCommit, setSaviourLastTarget, setVillageElderLastTarget, gmSnapshotLoaded, angelCharges, setParanoidKillName, setDayKilledPlayerIds, spiderWebbedDied, spiderDayChangeUsed, setSpiderDayChangeUsed, motherCurseChangeUsed, setMotherCurseChangeUsed, dayPhase, getState, planning, replaceState, attackSource]);
+  }, [washerwomanInGame, lastNightDeadPlayerIds, mimePlayerId, mimeMechanicalRole, gameCyclePhase, playerEffects, independentPowerStates, getStoredDogWolfFallbackState, roleAssignments, dogWolfStates, recordSpiderCatch, markScriptRoleAction, astronomerBlocksWerewolvesTonight, isPlayerActingPoisoned, werewolfPackPoisoned, packHuntTargets, logCubHunt, setPackHuntTargets, markClothes, room?.language, room?.status, abilityRoleAssignments, permanentlyDead, handleIndependentPowerStateChange, travellerUses, players, recordGameEvent, getPlayerLogSnapshot, setTravellerUses, handlePlayerStatusChange, usedTravellerPowerIds, playerStatuses, setUsedTravellerPowerIds, setPlayerEffects, recordTravellerPowerEvent, pickRandomPlayer, beginBoneCollectorCopy, applySourcedEffect, colossusReadyPlayerIds, setColossusUsedPlayerIds, toggleEffect, nightNumber, poisonTargetsBySource, handleShamanDrop, getRolePlayerId, illusionTargetsBySource, handleSetIllusion, dogWolfPlayerIds, activeDogWolfPlayerIds, setDogWolfOwner, setDogWolfStates, actorPlayerId, actorIdolUses, effectiveActorCopiedRole, actorIdolPlayerId, sourcedEffectTargets, afterCommit, setSaviourLastTarget, setVillageElderLastTarget, gmSnapshotLoaded, angelCharges, setParanoidKillName, setDayKilledPlayerIds, spiderWebbedDied, spiderDayChangeUsed, setSpiderDayChangeUsed, motherCurseChangeUsed, setMotherCurseChangeUsed, dayPhase, getState, planning, replaceState, attackSource]);
 
   const handleDragAction = useCallback((...args: Parameters<typeof applyDragAction>) => {
     const originalParanoid = args[0] === "role-v10" && roleAssignments[args[2] ?? getRolePlayerId("v10") ?? ""] === "v10";
@@ -4531,7 +4526,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         id: player.id, name: player.name, seat_position: player.seat_position,
         dead, redX: playerStatuses[player.id] === "dead-this-night",
         huntVictim: replayAttacks(gmGameState.gameplay.attacks).successful.some(a => a.targetId === player.id && a.attackKind === "group-hunt"),
-        abilityRole: abilityRoleAssignments[player.id], objectiveRole,
+        abilityRole: abilityRoleAssignments[player.id], objectiveRole, effectiveObjective: effectiveObjectives[player.id],
         // Information powers see the card a player was dealt. Copying changes
         // their ability, never the identity shown to another character.
         displayRole: roleAssignments[player.id], actingPoisoned: isPlayerActingPoisoned(player.id),
@@ -4558,7 +4553,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         powerless: powerlessPlayerIds.has(player.id),
       };
     }),
-  }), [alignmentOverrides, usedTravellerPowerIds, packHuntTargets, astronomerBlocksWerewolvesTonight, colossusReadyPlayerIds, abilityRoleAssignments, dogWolfStates, foxDisabled, illusionPlayerIds, independentPowerStates, isPlayerActingPoisoned, mimePlayerId, monkeyDisabled, nightNumber, objectiveRoleAssignments, permanentlyDead, playerEffects, playerStatuses, players, poisonedPlayerIds, powerlessPlayerIds, prophecyGhostPlayerIds, roleAssignments, sourcedEffectTargets, gmGameState.gameplay.attacks]);
+  }), [effectiveObjectives, alignmentOverrides, usedTravellerPowerIds, packHuntTargets, astronomerBlocksWerewolvesTonight, colossusReadyPlayerIds, abilityRoleAssignments, dogWolfStates, foxDisabled, illusionPlayerIds, independentPowerStates, isPlayerActingPoisoned, mimePlayerId, monkeyDisabled, nightNumber, objectiveRoleAssignments, permanentlyDead, playerEffects, playerStatuses, players, poisonedPlayerIds, powerlessPlayerIds, prophecyGhostPlayerIds, roleAssignments, sourcedEffectTargets, gmGameState.gameplay.attacks]);
   const applyPhoneAction = useCallback(({ action, targetPlayerId, targetPlayerIds, sourcePlayerId, monkeyReveal, foxReveal, investigatorReveal, washerwomanReveal, gamblerReveal }: PhoneAction) => {
     if (action === PHONE_MODE.WEREWOLF_SEER_SAVE && sourcePlayerId) {
       seerActionRef.current(targetPlayerId, sourcePlayerId);
@@ -5676,27 +5671,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     handleTimerAction("set_duration", duration);
     setHiddenTimerEditing(false);
   };
-  const victoryPlayers = useMemo<VictoryPlayer[]>(() => players
-    .filter((player) => player.seat_position !== null && !!effectiveRoleAssignments[player.id])
-    .map((player) => {
-      const dogState = dogWolfStates[player.id];
-      const ownerPlayerId = dogState?.ownerPlayerId;
-      const alignmentOverride = alignmentOverrides[player.id] ?? (ownerPlayerId && !dogState.objectiveRoleOverride ? alignmentOverrides[ownerPlayerId] : undefined);
-      const effects = new Set<StatusEffect>(playerEffects[player.id] || []);
-      if (!alignmentOverrides[player.id] && player.traveller_alignment === "evil") effects.add("evil_being");
-      if (ownerPlayerId && !dogState.objectiveRoleOverride) {
-        for (const effect of playerEffects[ownerPlayerId] || []) effects.add(effect);
-      }
-      return {
-        id: player.id,
-        soloMustBeLast: roleAssignments[player.id] === "t08" && alignmentOverrides[player.id] === "s02",
-        soloObjectiveOverride: isSoloObjective(alignmentOverride),
-        characterRole: abilityRoleAssignments[player.id],
-        role: objectiveRoleAssignments[player.id],
-        alive: !permanentlyDead.has(player.id),
-        effects: projectAlignmentEffects(effects, alignmentOverride),
-      };
-    }), [alignmentOverrides, roleAssignments, abilityRoleAssignments, dogWolfStates, effectiveRoleAssignments, objectiveRoleAssignments, players, permanentlyDead, playerEffects]);
+  const victoryPlayers = resolvedVictoryPlayers;
   const detectedWinKind = useMemo(() => detectAutomaticVictory(victoryPlayers), [victoryPlayers]);
   const victoryStateSignature = useMemo(
     () => getVictoryStateSignature(victoryPlayers, `${effectiveGMPhase}:${nightNumber}`),
@@ -5818,7 +5793,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
             id: player.id,
             name: player.name,
             isAlive: !permanentlyDead.has(player.id),
-            isWerewolf: WEREWOLF_ROLES.includes(objectiveRoleAssignments[player.id]) || !!playerEffects[player.id]?.has("werewolf_turned"),
+            isWerewolf: WEREWOLF_ROLES.includes(abilityRoleAssignments[player.id]) || !!playerEffects[player.id]?.has("werewolf_turned"),
           }))}
           onAcknowledge={() => void acknowledgeTravellerReveal(revealingTraveller.id)}
         />
@@ -6092,6 +6067,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                   availableEffects={getAvailableEffects}
                   alignmentOptions={alignmentOptions}
                   alignmentOverrides={alignmentOverrides}
+                  alignmentSupportTargets={gmGameState.objectiveSupportTargets}
                   onSetAlignment={setPlayerAlignment}
                   onToggleEffect={toggleEffect}
                   onStopCopying={(playerId) => {
@@ -6778,8 +6754,9 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                           availableEffects={availableEffectsForPlayer}
                           alignmentOptions={alignmentOptions}
                           alignmentOverride={alignmentOverrides[player.id]}
-                          onSetAlignment={objective => {
-                            setPlayerAlignment(player.id, objective);
+                          alignmentSupportTarget={gmGameState.objectiveSupportTargets[player.id]}
+                          onSetAlignment={(objective, supportedPlayerId) => {
+                            setPlayerAlignment(player.id, objective, supportedPlayerId);
                             setListPopoverId(null);
                           }}
                           poisonDisabled={isWitchPermaDead}

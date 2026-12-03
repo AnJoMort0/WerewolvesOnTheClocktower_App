@@ -1,6 +1,6 @@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
-import { useT, useLanguage, getEffectLabel, getTranslation } from "@/lib/i18n";
+import { useT, useLanguage, getEffectLabel, getTranslation, getRoleLabel } from "@/lib/i18n";
 import type { PlayerStatus, StatusEffect } from "@/lib/effects";
 import { STATUS_EFFECT_ICONS } from "@/lib/effectPresentation";
 import poisonedIcon from "@/assets/display/icons/poisoned.webp";
@@ -40,9 +40,10 @@ interface PlayerStatusPopoverProps {
   /** When true, hide the poison option (Evil Witch is perma-dead) */
   poisonDisabled?: boolean;
   onStopCopying?: () => void;
-  alignmentOptions?: readonly AlignmentObjective[];
+  alignmentOptions?: readonly { objective: AlignmentObjective; playerId?: string; playerName?: string }[];
+  alignmentSupportTarget?: string;
   alignmentOverride?: RoleId;
-  onSetAlignment?: (objective: AlignmentObjective | null) => void;
+  onSetAlignment?: (objective: AlignmentObjective | null, supportedPlayerId?: string) => void;
 }
 
 export const PlayerStatusPopover = ({
@@ -72,6 +73,7 @@ export const PlayerStatusPopover = ({
   onStopCopying,
   alignmentOptions = [],
   alignmentOverride,
+  alignmentSupportTarget,
   onSetAlignment,
 }: PlayerStatusPopoverProps) => {
   const t = useT();
@@ -206,14 +208,14 @@ export const PlayerStatusPopover = ({
         )}
 
         {/* Available effects to add */}
-        {alignmentOptions.map(objective => (
-          <Button key={`alignment-${objective}`} size="sm" variant="ghost"
-            className="justify-start gap-2 text-muted-foreground hover:text-blue-300"
-            aria-pressed={alignmentOverride === objective}
-            onClick={() => onSetAlignment?.(objective)}>
+        {alignmentOptions.map(({ objective, playerId, playerName }) => (
+          <Button key={`alignment-${objective}-${playerId ?? ""}`} size="sm" variant="ghost"
+            className="min-h-11 h-auto whitespace-normal text-left justify-start gap-2 text-muted-foreground hover:text-blue-300"
+            aria-pressed={alignmentOverride === objective && alignmentSupportTarget === playerId}
+            onClick={() => onSetAlignment?.(objective, playerId)}>
             <img src={objective === "e02" ? STATUS_EFFECT_ICONS.evil_being
               : objective === "v01" ? STATUS_EFFECT_ICONS.villager_aligned : soloIcon} alt="" className="h-4 w-4" />
-            {objective === "e02" ? t("turnEvil") : objective === "v01" ? t("turnVillager") : `${t("turnSolo")} - ${objective}`}
+            {objective === "e02" ? t("turnEvil") : objective === "v01" ? t("turnVillager") : `${t("turnSolo")} \u00b7 ${getRoleLabel(objective, lang)}${playerName ? ` \u00b7 ${playerName}` : ""}`}
           </Button>
         ))}
         {availableEffects
@@ -223,7 +225,7 @@ export const PlayerStatusPopover = ({
               key={effect}
               size="sm"
               variant="ghost"
-              className="justify-start gap-2 text-muted-foreground hover:text-blue-300"
+              className="min-h-11 h-auto whitespace-normal text-left justify-start gap-2 text-muted-foreground hover:text-blue-300"
               onClick={() => onToggleEffect?.(effect)}
             >
               {STATUS_EFFECT_ICONS[effect] && (

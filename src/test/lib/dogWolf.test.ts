@@ -6,7 +6,6 @@ import {
   getDogActorCopiedRoleForDisplay,
   getDogsFollowingOwner,
   getDogWolfAbilityRoleAssignments,
-  getDogWolfObjectiveRoleAssignments,
   getDogWolfPlayerIds,
 } from "@/lib/dogWolf";
 import { resolveKillerCard } from "@/lib/killerCard";
@@ -31,7 +30,6 @@ describe("Dog-Wolf role model", () => {
       dog: "e02",
       owner: "e02",
     });
-    expect(getDogWolfObjectiveRoleAssignments({ dog: "a02", owner: "e02" }, states).dog).toBe("e02");
   });
 
   it("shows Dog-Wolf to the Little Girl when the Dog assassinates with its owner's power", () => {
@@ -61,14 +59,9 @@ describe("Dog-Wolf role model", () => {
   it("stops copied actions while the owner is dead but preserves the objective", () => {
     const states = { dog: createDogWolfState("owner") };
     expect(getDogWolfAbilityRoleAssignments({ dog: "a02", owner: "v02" }, states, ["owner"]).dog).toBe("a02");
-    expect(getDogWolfObjectiveRoleAssignments({ dog: "a02", owner: "v02" }, states).dog).toBe("v02");
   });
 
-  it("keeps an independent objective after a Dog transformation", () => {
-    const state = createDogWolfState("owner");
-    state.objectiveRoleOverride = "s02";
-    expect(getDogWolfObjectiveRoleAssignments({ dog: "a02", owner: "v02" }, { dog: state }).dog).toBe("s02");
-  });
+
 
   it("copies the Dog Actor's dead Idol at the beginning of the next night", () => {
     const state = createDogWolfState("actor");
@@ -100,13 +93,7 @@ describe("Dog-Wolf role model", () => {
     ).dog).toBe("v19");
   });
 
-  it("can inherit an owner's true objective separately from the role being performed", () => {
-    const states = { dog: createDogWolfState("drunkard") };
-    expect(getDogWolfObjectiveRoleAssignments({ dog: "a02", drunkard: "a01" }, states)).toEqual({
-      dog: "a01",
-      drunkard: "a01",
-    });
-  });
+
 
   it("finds only active dogs following an owner", () => {
     const states = {

@@ -6,6 +6,22 @@ import { finishParanoidAction, planParanoidAction } from "@/lib/gameplayActions"
 import { finalizeDeaths, returnFromDeath } from "@/lib/deathLifecycle";
 import { queueAngelReturn, resolveAngelReturns } from "@/lib/returnActions";
 import { decodeGMCheckpoint, encodeGMCheckpoint } from "@/lib/gmGameState";
+import { changeObjective } from "@/lib/objectiveActions";
+import { resolveObjectives } from "@/lib/objectives";
+
+it("closes current-cycle objective correction without losing durable supported identity", () => {
+  const { result } = renderHook(useGMGameState);
+  const { getState, replaceState, setters } = result.current;
+  act(() => {
+    setters.roleAssignments({ white: "s02", harlot: "t08" });
+    replaceState(changeObjective(getState(), "harlot", "s02", "white"));
+  });
+  expect(getState().objectiveActions).toHaveLength(1);
+  act(() => setters.nightNumber(2));
+  expect(getState().objectiveActions).toEqual([]);
+  expect(resolveObjectives(getState()).harlot).toEqual({ ref: { kind: "whiteWolf", playerId: "white" }, supporter: true });
+  expect(decodeGMCheckpoint(encodeGMCheckpoint(getState()))).not.toBeNull();
+});
 
 it("keeps a planned resurrection, charge and notification out of the live state until committed", () => {
   const { result } = renderHook(useGMGameState);

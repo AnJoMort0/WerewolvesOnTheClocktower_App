@@ -103,9 +103,10 @@ interface PlayerCircleProps {
   playerEffects?: Record<string, Set<StatusEffect>>;
   availableEffects?: (playerId: string) => StatusEffect[];
   onToggleEffect?: (playerId: string, effect: StatusEffect) => void;
-  alignmentOptions?: readonly AlignmentObjective[];
+  alignmentOptions?: readonly { objective: AlignmentObjective; playerId?: string; playerName?: string }[];
+  alignmentSupportTargets?: Record<string, string>;
   alignmentOverrides?: Record<string, RoleId>;
-  onSetAlignment?: (playerId: string, objective: AlignmentObjective | null) => void;
+  onSetAlignment?: (playerId: string, objective: AlignmentObjective | null, supportedPlayerId?: string) => void;
   onStopCopying?: (playerId: string) => void;
   onExecute?: (playerId: string) => void;
   onExile?: (playerId: string) => void;
@@ -190,6 +191,7 @@ export const PlayerCircle = ({
   availableEffects: _availableEffects,
   onToggleEffect: _onToggleEffect,
   alignmentOptions,
+  alignmentSupportTargets,
   alignmentOverrides,
   onSetAlignment,
   onStopCopying,
@@ -491,8 +493,9 @@ export const PlayerCircle = ({
             availableEffects={availableEffectsForPlayer}
             alignmentOptions={alignmentOptions}
             alignmentOverride={alignmentOverrides?.[seated.id]}
-            onSetAlignment={onSetAlignment ? objective => {
-              onSetAlignment(seated.id, objective);
+            alignmentSupportTarget={alignmentSupportTargets?.[seated.id]}
+            onSetAlignment={onSetAlignment ? (objective, supportedPlayerId) => {
+              onSetAlignment(seated.id, objective, supportedPlayerId);
               setOpenPopoverId(null);
             } : undefined}
             onSetPoisoned={() => {

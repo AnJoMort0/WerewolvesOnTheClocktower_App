@@ -1,119 +1,70 @@
-import { isWerewolfRole, type RoleId } from "@/lib/roles";
-import type { WinKind } from "@/lib/i18n";
-import { normalizeStatusEffectSet, type StatusEffect } from "@/lib/effects";
-import { hasEvilObjective } from "@/lib/gameRules";
-import { isSoloObjective } from "@/lib/alignment";
+import { isWerewolfRole, type RoleId } from "./roles";
+import type { WinKind } from "./i18n";
+import { normalizeStatusEffectSet } from "./effects";
+import { resolveObjectives, objectiveKey, type EffectiveObjective, type ObjectiveRef } from "./objectives";
 
 export type AutomaticWinKind = Exclude<WinKind, "tie">;
+export type VictoryPlayer = { id: string; role: RoleId; characterRole?: RoleId; alive: boolean; effects?: Iterable<string>;
+  objective?: EffectiveObjective };
 
-export type VictoryPlayer = {
-  id: string;
-  role: RoleId;
-  characterRole?: RoleId;
-  soloMustBeLast?: boolean;
-  soloObjectiveOverride?: boolean;
-  alive: boolean;
-  effects?: Iterable<string>;
-};
+function evaluate(players: VictoryPlayer[]) {
+  const effects = Object.fromEntries(players.map(p => [p.id, normalizeStatusEffectSet(p.effects)]));
+  const objectives = resolveObjectives({ roleAssignments: Object.fromEntries(players.map(p => [p.id, p.role])),
+    actorCopiedRole: null, drunkardReplacementRole: null, playerEffects: effects, alignmentOverrides: {}, objectiveSupportTargets: {}, dogWolfStates: {} });
+  return players.map(p => ({ ...p, effects: effects[p.id], objective: p.objective ?? objectives[p.id] }));
+}
+type Evaluated = ReturnType<typeof evaluate>[number];
+const same = (p: Evaluated, ref: ObjectiveRef) => objectiveKey(p.objective.ref) === objectiveKey(ref);
 
-type EvaluatedPlayer = Omit<VictoryPlayer, "effects"> & { effects: ReadonlySet<StatusEffect> };
-
-const evaluateEffects = (player: VictoryPlayer): EvaluatedPlayer => ({
-  ...player,
-  effects: normalizeStatusEffectSet(player.effects),
-});
-
-const isEvil = (player: EvaluatedPlayer) => !(player.soloObjectiveOverride && isSoloObjective(player.role))
-  && hasEvilObjective(player.role, player.effects);
-
-const isWerewolf = (player: EvaluatedPlayer) =>
-  isWerewolfRole(player.characterRole ?? player.role) || player.effects.has("werewolf_turned");
-
-const isLover = (player: EvaluatedPlayer) => player.effects.has("lover");
-
-function winsGroup(
-  player: EvaluatedPlayer,
-  kind: AutomaticWinKind,
-  players: readonly VictoryPlayer[],
-): boolean {
-  if (kind === "village") {
-    return !isEvil(player)
-      && player.role !== "s01"
-      && player.role !== "s02"
-      && player.role !== "as01b"
-      && !isLover(player);
-  }
-  if (kind === "werewolves") return isEvil(player);
-  if (kind === "lovers") return player.role === "s01" || isLover(player);
-  if (kind === "whiteWolf") return player.role === "s02";
-  if (kind === "secretLover") {
-    const secretLoverExists = players.some((candidate) => candidate.role === "as01b");
-    return player.role === "as01b" || (secretLoverExists && player.alive && isLover(player));
+/** Only supporters of this exact objective may coexist with its required survivors. */
+function soloSucceeds(ref: ObjectiveRef, players: Evaluated[]): boolean {
+  const alive = players.filter(p => p.alive);
+  const members = alive.filter(p => same(p, ref) && !p.objective.supporter);
+  if (ref.kind === "whiteWolf") return members.length === 1 && members[0].id === ref.playerId
+    && alive.every(p => same(p, ref));
+  if (ref.kind === "lovers") return members.length === 2 && members.every(p => p.effects.has("lover") && p.role !== "as01b")
+    && alive.every(p => same(p, ref));
+  if (ref.kind === "secretLover") {
+    const secret = alive.find(p => p.id === ref.playerId && same(p, ref) && !p.objective.supporter);
+    const partners = alive.filter(p => p.id !== ref.playerId && !p.objective.supporter && p.effects.has("lover")
+      && (same(p, ref) || p.objective.ref.kind === "lovers"));
+    return !!secret && partners.length === 1 && alive.every(p => p.id === secret.id || p.id === partners[0].id || p.objective.supporter && same(p, ref));
   }
   return false;
 }
 
-export function playerWinsVictoryGroup(
-  player: VictoryPlayer,
-  kind: AutomaticWinKind,
-  players: VictoryPlayer[] = [player],
-): boolean {
-  return winsGroup(evaluateEffects(player), kind, players);
+function wins(player: Evaluated, kind: AutomaticWinKind, players: Evaluated[]): boolean {
+  const ref = player.objective.ref;
+  if (kind === "village" || kind === "werewolves") return ref.kind === kind;
+  if (ref.kind === kind) return (player.objective.supporter || player.alive) && soloSucceeds(ref, players);
+  // Before replacement, the one remaining partner is still tagged as a Lover.
+  return kind === "secretLover" && player.alive && !player.objective.supporter && player.effects.has("lover")
+    && players.some(p => p.objective.ref.kind === "secretLover" && soloSucceeds(p.objective.ref, players));
 }
 
-export function playerWinsAnyVictoryGroup(
-  player: VictoryPlayer,
-  kinds: Iterable<AutomaticWinKind>,
-  players: VictoryPlayer[] = [player],
-): boolean {
-  const evaluated = evaluateEffects(player);
-  for (const kind of kinds) {
-    if (winsGroup(evaluated, kind, players)) return true;
-  }
-  return false;
+export function playerWinsVictoryGroup(player: VictoryPlayer, kind: AutomaticWinKind, players: VictoryPlayer[] = [player]): boolean {
+  const evaluated = evaluate(players.some(p => p.id === player.id) ? players : [...players, player]);
+  return wins(evaluated.find(p => p.id === player.id)!, kind, evaluated);
+}
+export function playerWinsAnyVictoryGroup(player: VictoryPlayer, kinds: Iterable<AutomaticWinKind>, players: VictoryPlayer[] = [player]): boolean {
+  const evaluated = evaluate(players.some(p => p.id === player.id) ? players : [...players, player]);
+  return [...kinds].some(kind => wins(evaluated.find(p => p.id === player.id)!, kind, evaluated));
 }
 
 export function detectAutomaticVictory(players: VictoryPlayer[]): AutomaticWinKind | null {
-  const alive = players.filter((player) => player.alive).map(evaluateEffects);
-  if (alive.length === 0) return null;
-
-  const secretLovers = alive.filter((player) => player.role === "as01b");
-  const nonSecretLovers = alive.filter((player) => player.role !== "as01b");
-  if (secretLovers.length > 0 && nonSecretLovers.length === 1 && isLover(nonSecretLovers[0])) {
-    return "secretLover";
+  const evaluated = evaluate(players), alive = evaluated.filter(p => p.alive);
+  if (!alive.length) return null; // The existing GM Tie flow remains authoritative.
+  for (const kind of ["secretLover", "lovers", "whiteWolf"] as const) {
+    if (alive.some(p => p.objective.ref.kind === kind && soloSucceeds(p.objective.ref, evaluated))) return kind;
   }
-
-  const aliveLovers = alive.filter(isLover);
-  const loversOnly = aliveLovers.length >= 2
-    && alive.every((player) => isLover(player) || player.role === "s01")
-    && !aliveLovers.some((player) => player.role === "as01b");
-  if (loversOnly) return "lovers";
-
-  // Living lovers keep pursuing their own endgame, blocking all faction wins.
-  if (aliveLovers.length > 0) return null;
-
-  if (alive.every(player => player.role === "s02") && (!alive.some(player => player.soloMustBeLast) || alive.length === 1)) return "whiteWolf";
-
-  // The White Werewolf must be eliminated before the werewolf faction can win.
-  if (alive.some((player) => player.role === "s02")) return null;
-
-  if (alive.every(isEvil)) return "werewolves";
-  if (!alive.some(player => isWerewolf(player) && isEvil(player))) return "village";
-
+  if (alive.some(p => p.objective.ref.kind !== "village" && p.objective.ref.kind !== "werewolves")) return null;
+  if (alive.every(p => p.objective.ref.kind === "werewolves")) return "werewolves";
+  if (!alive.some(p => p.objective.ref.kind === "werewolves" && (isWerewolfRole(p.characterRole ?? p.role) || p.effects.has("werewolf_turned")))) return "village";
   return null;
 }
 
 export function getVictoryStateSignature(players: VictoryPlayer[], phaseKey: string): string {
-  const playerState = [...players]
-    .sort((a, b) => a.id.localeCompare(b.id))
-    .map((player) => {
-      const effects = normalizeStatusEffectSet(player.effects);
-      const relevantEffects: StatusEffect[] = ["villager_aligned", "evil_being", "lover", "werewolf_turned"];
-      const relevantEffectLabels = relevantEffects
-        .filter((effect) => effects.has(effect))
-        .join(",");
-      return `${player.id}:${player.role}:${player.alive ? "1" : "0"}:${relevantEffectLabels}${player.soloObjectiveOverride ? ":solo" : ""}`;
-    })
-    .join("|");
-  return `${phaseKey}|${playerState}`;
+  return JSON.stringify([phaseKey, evaluate(players).sort((a, b) => a.id.localeCompare(b.id)).map(p =>
+    [p.id, p.role, p.characterRole ?? null, p.alive, objectiveKey(p.objective.ref), p.objective.supporter,
+      ["lover", "werewolf_turned"].filter(e => p.effects.has(e as "lover" | "werewolf_turned"))])]);
 }

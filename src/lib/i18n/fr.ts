@@ -486,6 +486,8 @@ export const fr: Translation = {
     noVote: "n'a pas de vote.",
     bureaucratPoisoned: "est empoisonné et ne peut pas rendre les votes de ce Tribunal anonymes.",
     currentObjective: "Objectif actuel : {objective}",
+    objectiveSupportWhiteWolf: "soutenir la victoire du Loup-garou Blanc (votre survie est facultative)",
+    objectiveSupportSecretLover: "soutenir l'Amant Secret et son partenaire (votre survie est facultative)",
     objectiveLovers: "gagner avec les Amoureux",
     objectiveEvilBeing: "gagner avec les Créatures Maléfiques",
     objectiveWerewolf: "gagner avec les Loups-garous",

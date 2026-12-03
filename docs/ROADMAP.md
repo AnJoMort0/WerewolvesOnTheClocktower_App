@@ -24,7 +24,10 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Balance Changes
 
-* [ ]
+* [ ] Prevent every character from copying Traveller roles.
+  * The Actor and Dog cannot select Travellers as copy targets; all other copying characters and indirect/nested copies must also exclude Traveller roles.
+  * The Grave Robber may still exchange roles with a Traveller: this is a real role exchange, not a copy.
+  * Implement at the start of [Phase 4B](gameplay-implementation-plan.md#4b-single-couple-and-copied-cupid-support), including selection, acquisition and regression coverage. This owner-approved balance change remains pending; Phase 4A's earlier copied-Traveller test describes the previous rules.
 
 ## Additions
 
@@ -220,24 +223,24 @@ Codex maintains implementation progress during development: tick an implementati
 
 ### Harlot
 
-* [ ] Verify that the Harlot inherits or transfers the actual current objective of the relevant character, rather than incorrectly deriving the objective solely from their original or copied power.
+* [x] Verify that the Harlot inherits or transfers the actual current objective of the relevant character, rather than incorrectly deriving the objective solely from their original or copied power.
 
-* [ ] Verify Harlot interactions with Solo objectives.
-  * When inheriting the White Werewolf's objective, the Harlot's objective becomes ensuring that the White Werewolf is the last surviving character.
+* [x] Verify Harlot interactions with Solo objectives.
+  * When inheriting the White Werewolf's objective, the Harlot supports that specific White Werewolf as the last required survivor; only that objective's optional supporters may coexist.
   * The Harlot does not become a second independent White Werewolf.
-  * The Harlot may need to die to achieve that objective.
+  * The Harlot may survive alongside that White Werewolf but does not need to survive; supporters of other objectives cannot coexist with this victory.
   * When inheriting the Lovers' objective, the Harlot supports the relevant couple's victory, similarly to Cupid.
   * The Harlot does not become an additional member of the couple.
   * Preserve the identity of the specific objective being inherited where different Solo objectives exist.
 
-* [ ] Verify the poisoned Harlot's behaviour using the same objective representation and alignment-changing mechanisms as the normal Harlot.
+* [x] Verify the poisoned Harlot's behaviour using the same objective representation and alignment-changing mechanisms as the normal Harlot.
 
-* [ ] Ensure that the GM's Turn Evil, Turn Villager and Turn Solo controls remain consistent with the Harlot's actual power.
+* [x] Ensure that the GM's Turn Evil, Turn Villager and Turn Solo controls remain consistent with the Harlot's actual power.
   * Display translated objective names instead of internal character IDs.
   * Distinguish between different instances of the same Solo objective where necessary.
   * Ensure that manual objective corrections do not unintentionally change character powers.
 
-* [ ] Ensure that the Dog continuously follows its owner's current objective.
+* [x] Ensure that the Dog continuously follows its owner's current objective.
   * If the Harlot changes the owner's objective, the Dog's objective should change accordingly.
   * Support multiple subsequent objective changes.
   * Continue following applicable objective changes after the owner's death.
@@ -265,7 +268,7 @@ Codex maintains implementation progress during development: tick an implementati
   * An already-dead partner does not immediately retrigger suicide.
   * The couple cannot win unless both members are alive.
 
-* [ ] Evaluate one effective objective per character, with Solo objectives taking priority over faction objectives and couple objectives before single-survivor objectives.
+* [x] Evaluate one effective objective per character, with Solo objectives taking priority over faction objectives and couple objectives before single-survivor objectives.
   * Cupid and other supporters may, but need not, survive with their own supported objective.
   * Harlot supports the existing couple or the specific Solo character and partner, without gaining their powers.
 
@@ -404,11 +407,11 @@ Codex maintains implementation progress during development: tick an implementati
   * Preserve the sole Lover couple; copied Cupid powers inherit it with independent protective arrow charges.
   * Distinguish between surviving the death of one Lover and satisfying the actual Lovers' victory condition.
 
-* [ ] Verify that a character supporting the White Werewolf's objective can achieve that objective without surviving themselves.
+* [x] Verify that a character supporting the White Werewolf's objective can achieve that objective without surviving themselves.
 
-* [ ] Verify that automatic victory suggestions are reconsidered when relevant objectives, relationships, character roles or permanent death states change.
+* [x] Verify that automatic victory suggestions are reconsidered when relevant objectives, relationships, character roles or permanent death states change.
 
-* [ ] Verify that declining an automatic victory suggestion does not permanently suppress a later valid victory after the relevant game state changes.
+* [x] Verify that declining an automatic victory suggestion does not permanently suppress a later valid victory after the relevant game state changes.
 
 * [ ] Verify simultaneous final deaths and situations where no characters remain alive against the intended game-ending rules.
 
@@ -562,6 +565,8 @@ Codex maintains implementation progress during development: tick an implementati
   * Request owner approval before introducing substantial changes to a character's player-facing explanation or revealing previously undisclosed gameplay interactions.
 
 ### Architecture and Implementation
+
+Progress, 3 December 2026 — Phase 4A: checkpoint v8 records identified Solo support and current-cycle objective actions. GM planning, private phones, Harlot, Dog and victory share one effective-objective selector independently of powers. Healthy/poisoned Harlot supports the particular White Werewolf, Secret Lover/partner or sole couple; supporters may be alive or dead, and cannot replace a dead supported character. Dog follows repeated owner changes after death except its independent transformation/override. Translated circle/list controls identify source players, and Revert restores only the applicable objective/use/log/effects while retaining unrelated choices. Declined suggestions are reconsidered after relevant source, role, relationship or permanent-life changes. Nine narrow implementation entries above are ticked with evidence in the [Phase 4A handoff](gameplay-implementation-plan.md#3-december-2026--phase-4a-one-effective-objective-and-identified-support); two stale Harlot subordinate clauses now match the already-approved optional-survival ruling. No requirement was newly decided by this implementation, no checkbox reopened and no item/playtest note removed; the owner-approved Traveller-copy prohibition and Grave Robber exchange exception remain unchecked and are scheduled for the start of Phase 4B. Superseded objective selectors and Harlot/use/log writers were removed; remaining relationship/protection/information writers keep distinct authority. Copied-Cupid protection/pair identification, broader lifecycle/audit and contextual coverage remain partial; physical playtests remain unchecked. **Stop before Phase 4B.**
 
 Progress, 2 December 2026 — Phase 3B: checkpoint v7 replenishes original and independent limited uses only on legitimate revival, restores burned powers and retains the selected Lover's relationships, turned status and current objective. Angel approval queues one durable return at next night; Archangel remains immediate. Per-conversion Vampire retention replaces the global victim checkbox, survives return and uses the same current-cycle correction contract as its save/effect/use. Source return removes Actor/Collector access while preserving legitimate permanent effects and Collector activation. Collector-Dog inherits its owner with fresh charges; copied Brothers join their existing family. The limited-use renewal, Actor-idol return, Collector lifecycle and Vampire-copy entries are ticked with automated evidence in the [Phase 3B handoff](gameplay-implementation-plan.md#2-december-2026--phase-3b-uses-return-to-life-and-conversion). General objective/support identity, copied-Cupid, information and full contextual-control clauses remain partial; no human playtest is completed. Stop before Phase 4.
 

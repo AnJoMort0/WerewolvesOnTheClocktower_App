@@ -716,6 +716,17 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
   const getSkinImage = (roleId: RoleId) => resolveRoleImage(roleId, { skinPackId }).src;
   const objectiveIndicators = (() => {
     const indicators: Array<{ id: string; image: string; label: string }> = [];
+    const objective = characterMetadata.effectiveObjective;
+    if (objective) {
+      const kind = objective.ref.kind;
+      const labelKey = kind === "whiteWolf" ? (objective.supporter ? "objectiveSupportWhiteWolf" : "objectiveWhiteWolf")
+        : kind === "secretLover" ? (objective.supporter ? "objectiveSupportSecretLover" : "objectiveSecretLover")
+        : kind === "lovers" ? "objectiveLovers" : kind === "werewolves" ? "objectiveWerewolf" : "objectiveVillage";
+      const source = characterMetadata.objectiveSourceName;
+      return [{ id: "effective-objective", image: kind === "village" ? villagerIcon : kind === "werewolves" ? werewolfIcon : soloIcon,
+        label: `${t(labelKey, language)}${objective.supporter && source ? ` \u00b7 ${source}` : ""}` }];
+    }
+
     for (const effect of characterMetadata.objectiveEffects) {
       if (effect === "villager_aligned") {
         indicators.push({ id: effect, image: villagerIcon, label: t("objectiveVillage", language) });

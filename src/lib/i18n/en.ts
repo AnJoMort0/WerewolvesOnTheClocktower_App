@@ -486,6 +486,8 @@ export const en: Translation = {
     noVote: "has no vote.",
     bureaucratPoisoned: "is poisoned and cannot make the votes anonymous at this Tribunal.",
     currentObjective: "Current objective: {objective}",
+    objectiveSupportWhiteWolf: "support the White Werewolf's victory (your survival is optional)",
+    objectiveSupportSecretLover: "support the Secret Lover and their partner (your survival is optional)",
     objectiveLovers: "win with the Lovers",
     objectiveEvilBeing: "win with the Evil Beings",
     objectiveWerewolf: "win with the Werewolves",

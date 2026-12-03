@@ -142,23 +142,6 @@ export function advanceDogWolfStateForNight(
   return state;
 }
 
-export function getDogWolfObjectiveRoleAssignments(
-  ownerObjectiveRoleAssignments: Record<string, RoleId>,
-  dogWolfStates: DogWolfStates,
-): Record<string, RoleId> {
-  const assignments = { ...ownerObjectiveRoleAssignments };
-  for (const [dogPlayerId, state] of Object.entries(dogWolfStates)) {
-    if (assignments[dogPlayerId] !== "a02") continue;
-    if (state.objectiveRoleOverride) {
-      assignments[dogPlayerId] = state.objectiveRoleOverride;
-      continue;
-    }
-    const ownerRole = state.ownerPlayerId ? assignments[state.ownerPlayerId] : null;
-    if (ownerRole && ownerRole !== "a02") assignments[dogPlayerId] = ownerRole;
-  }
-  return assignments;
-}
-
 export function getDogsFollowingOwner(
   ownerPlayerId: string,
   dogWolfStates: DogWolfStates,

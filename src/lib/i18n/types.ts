@@ -520,6 +520,8 @@ export interface UIStrings {
   noVote: string;           // "não tem voto."
   bureaucratPoisoned: string;
   currentObjective: string;
+  objectiveSupportWhiteWolf: string;
+  objectiveSupportSecretLover: string;
   objectiveLovers: string;
   objectiveEvilBeing: string;
   objectiveWerewolf: string;

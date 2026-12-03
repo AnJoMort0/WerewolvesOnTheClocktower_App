@@ -1,23 +1,29 @@
 import { expect, it } from "vitest";
-import { hasSameAlignment, resolveHarlotChange } from "@/lib/harlot";
-import { SOLO_OBJECTIVES } from "@/lib/alignment";
+import { hasSameAlignment } from "@/lib/harlot";
+import { applyHarlotObjective, changeObjective, revertObjectiveAction } from "@/lib/objectiveActions";
+import { createGMGameState, decodeGMCheckpoint, encodeGMCheckpoint } from "@/lib/gmGameState";
+import { resolveObjectives } from "@/lib/objectives";
 
-it("changes the target's alignment when healthy, and the Harlot's when poisoned", () => {
-  const harlot = { id: "harlot", objectiveRole: "t08" as const, evil: false };
-  const wolf = { id: "wolf", objectiveRole: "e01" as const, evil: true };
-  expect(resolveHarlotChange(harlot, wolf, false)).toEqual({ playerId: "wolf", objective: "v01" });
-  expect(resolveHarlotChange(harlot, wolf, true)).toEqual({ playerId: "harlot", objective: "e02" });
+it.each([true, false])("preserves the identified objective through a %s poisoned Harlot, recovery and correction", poisoned => {
+  let game = createGMGameState();
+  game.roleAssignments = { harlot: "t08", white: "s02", other: "s02", target: "v02" };
+  game = changeObjective(game, "harlot", "s02", "white");
+  game = changeObjective(game, "target", "s02", "other");
+  game = applyHarlotObjective(game, "harlot", "target", poisoned);
+  const recipient = poisoned ? "harlot" : "target", reference = poisoned ? "other" : "white";
+  expect(game.objectiveSupportTargets[recipient]).toBe(reference);
+  expect(game.usedTravellerPowerIds.has("harlot")).toBe(true);
+  expect(applyHarlotObjective(game, "harlot", "target", poisoned)).toBe(game);
+  const recovered = decodeGMCheckpoint(encodeGMCheckpoint(game))!;
+  expect(recovered).not.toBeNull();
+  game = revertObjectiveAction(recovered, recovered.objectiveActions[2].id);
+  expect(game.objectiveSupportTargets[recipient]).toBe(poisoned ? "white" : "other");
+  expect(game.usedTravellerPowerIds.has("harlot")).toBe(false);
 });
-it.each(SOLO_OBJECTIVES)("passes a healthy Harlot's %s objective to the target", objectiveRole => {
-  const source = { id: "harlot", objectiveRole, evil: objectiveRole === "s02" };
-  const target = { id: "target", objectiveRole: "v02" as const, evil: false };
-  expect(resolveHarlotChange(source, target, false)).toEqual({ playerId: "target", objective: objectiveRole });
-  expect(hasSameAlignment(source, { ...target, objectiveRole, evil: !source.evil })).toBe(true);
-  expect(hasSameAlignment(source, target)).toBe(false);
-});
-it("gives a poisoned Harlot the chosen Solo character's objective", () => {
-  expect(resolveHarlotChange(
-    { id: "harlot", objectiveRole: "t08", evil: false },
-    { id: "white", objectiveRole: "s02", evil: true }, true,
-  )).toEqual({ playerId: "harlot", objective: "s02" });
+
+it("compares objective identity rather than powers or supporter status", () => {
+  const game = createGMGameState(); game.roleAssignments = { first: "s02", second: "s02", harlot: "t08" };
+  const objectives = resolveObjectives(changeObjective(game, "harlot", "s02", "first"));
+  expect(hasSameAlignment({ effectiveObjective: objectives.first }, { effectiveObjective: objectives.second })).toBe(false);
+  expect(hasSameAlignment({ effectiveObjective: objectives.first }, { effectiveObjective: objectives.harlot })).toBe(true);
 });

@@ -82,6 +82,7 @@ export type PhonePlayer = {
   huntVictim?: boolean;
   abilityRole?: RoleId;
   objectiveRole?: RoleId;
+  effectiveObjective?: import("./objectives").EffectiveObjective;
   werewolfTurned: boolean;
   villagerAligned?: boolean;
   evil: boolean;
@@ -499,8 +500,7 @@ export function applyPhoneCommand(session: PhoneSession | null, actorId: string,
       ...next,
       ...(session.mode === PHONE_MODE.HARLOT_CONVERT ? { alignmentChanged:
         actor && target ? !hasSameAlignment(
-          { id: actor.id, objectiveRole: actor.objectiveRole ?? "v01", evil: !!actor.evil },
-          { id: target.id, objectiveRole: target.objectiveRole ?? "v01", evil: !!target.evil },
+          actor, target,
         ) : false } : {}),
       pendingTargetPlayerId: targetIds[0],
       pendingTargetPlayerIds: targetIds,
