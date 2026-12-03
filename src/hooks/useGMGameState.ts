@@ -31,11 +31,17 @@ export function useGMGameState() {
       const updated = { ...before, [key]: next };
       if (key === "nightNumber") {
         updated.gameplay = startGameplayCycle(updated.gameplay, updated.nightNumber);
+        updated.relationships = { ...updated.relationships, actions: updated.relationships.actions.filter(a => a.cycleId === updated.gameplay.cycle.id), corrections: [],
+          concealedLovers: updated.relationships.concealedLovers.filter(c => !updated.objectiveActions.some(a => a.targetId === c.playerId && !a.reverted && !c.objectiveActionIds.includes(a.id)))
+            .map(c => ({ ...c, objectiveActionIds: [] })) };
         updated.objectiveActions = updated.objectiveActions.filter(a => a.cycleId === updated.gameplay.cycle.id);
         updated.returnActions = updated.returnActions.filter(a => !a.reverted && (a.kind === "conversion" || !a.completed || a.dueNight >= updated.nightNumber));
         updated.sourceEffects = compactSourceEffects(updated);
+        updated.sourceEffects = { ...updated.sourceEffects, applications: updated.sourceEffects.applications.map(a => ({ ...a, relationshipActionIds: [] })) };
       }
       if (key === "roleAssignments" || key === "permanentlyDead") {
+        if (key === "roleAssignments") updated.collectorCopies = Object.fromEntries(Object.entries(updated.collectorCopies)
+          .filter(([id]) => updated.roleAssignments[id] === "t05"));
         updated.gameplay = reconcileOriginalPowerInstances(before, updated);
       }
       if (active) active.state = updated;

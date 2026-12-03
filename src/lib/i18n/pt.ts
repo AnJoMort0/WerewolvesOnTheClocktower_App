@@ -317,6 +317,7 @@ export const pt: Translation = {
     removeAlignmentChange: "Remover mudança de equipa",
     actionKill: "Matar",
     deathCorrectionNeeded: "Uma escolha dependente foi alterada. Revê os poderes copiados ou a troca de personagens afetados nos controlos do Mestre de Jogo.",
+    relationshipCorrectionNeeded: "Uma correção da relação criaria mais de dois Namorados. Revê as ações da relação afetadas nos controlos do Mestre de Jogo.",
     attackSave: "Salvar",
     attackOutcomes: { prevented: "Impedido", successful: "Bem-sucedido", saved: "Salvo", reverted: "Revertido" },
     manualOverride: "Forçar morte (ignorar proteção)",

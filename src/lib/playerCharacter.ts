@@ -22,6 +22,7 @@ function isObjectiveEffect(effect: unknown): effect is ObjectiveEffectId {
 }
 
 export type PlayerCharacterMetadata = {
+  cupidCoupleNames?: string[];
   effectiveObjective?: EffectiveObjective;
   objectiveSourceName?: string;
   powersDisabled?: boolean;
@@ -54,6 +55,10 @@ export function parsePlayerCharacterMetadata(character: string | null | undefine
   if (!character?.includes(METADATA_SEPARATOR)) return metadata;
   const rawMetadata = character.slice(character.indexOf(METADATA_SEPARATOR) + 1);
   const params = new URLSearchParams(rawMetadata);
+  try {
+    const names: unknown = JSON.parse(params.get("cupidCouple") ?? "null");
+    if (Array.isArray(names) && names.length <= 2 && names.every(n => typeof n === "string" && n.length <= 200)) metadata.cupidCoupleNames = names;
+  } catch { /* Optional private pair projection. */ }
   const objectiveValue = params.get("objective");
   if (objectiveValue) {
     try {
@@ -91,6 +96,7 @@ export function encodePlayerCharacterMetadata(
   metadata: Partial<PlayerCharacterMetadata>,
 ): string {
   const params = new URLSearchParams();
+  if (metadata.cupidCoupleNames) params.set("cupidCouple", JSON.stringify(metadata.cupidCoupleNames));
   if (metadata.effectiveObjective) params.set("objective", JSON.stringify(metadata.effectiveObjective));
   if (metadata.objectiveSourceName) params.set("objectiveSource", metadata.objectiveSourceName);
   if (metadata.powersDisabled) params.set("powersDisabled", "1");

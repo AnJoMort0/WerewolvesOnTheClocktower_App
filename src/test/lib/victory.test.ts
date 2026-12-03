@@ -75,12 +75,12 @@ describe("detectAutomaticVictory", () => {
     ])).toBeNull();
   });
 
-  it("keeps the game running when the secret lover prevents the lovers condition", () => {
+  it("allows the sole replaced pair to win with its optional Cupid supporter", () => {
     expect(detectAutomaticVictory([
       player("secret", "as01b", true, ["lover"]),
       player("lover", "v02", true, ["lover"]),
       player("cupid", "s01"),
-    ])).toBeNull();
+    ])).toBe("secretLover");
   });
 
   it("blocks village victory while a tagged lover remains alive", () => {

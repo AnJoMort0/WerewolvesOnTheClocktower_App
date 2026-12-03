@@ -2,15 +2,15 @@ import { describe, expect, it } from "vitest";
 import { createGMGameState, decodeGMCheckpoint, encodeGMCheckpoint } from "@/lib/gmGameState";
 import { createDogWolfState } from "@/lib/dogWolf";
 import { resolveObjectives, objectiveRole } from "@/lib/objectives";
-import { changeObjective, revertObjectiveAction, applyHarlotObjective, sealObjectiveActions, reconcileObjectiveActions } from "@/lib/objectiveActions";
+import { changeObjective, revertObjectiveAction, applyHarlotObjective, sealObjectiveActions } from "@/lib/objectiveActions";
 import { projectGMCharacters } from "@/lib/gmRosterProjection";
 import { parsePlayerCharacterMetadata } from "@/lib/playerCharacter";
 import { detectAutomaticVictory, getVictoryStateSignature, playerWinsVictoryGroup, type VictoryPlayer } from "@/lib/victory";
 import { startGameplayCycle } from "@/lib/gameplayActions";
 import { resetPowerUses } from "@/lib/powerUsage";
 import { applySourceEffect, effectSource, sealSourceEffects } from "@/lib/sourceEffects";
-import { applyAttack, revertAttackEvent } from "@/lib/attackState";
-import { finalizeDeaths, inheritActorAfterDeath, reconcileDeaths, returnFromDeath } from "@/lib/deathLifecycle";
+import { applyAttack } from "@/lib/attackState";
+import { finalizeDeaths, inheritActorAfterDeath } from "@/lib/deathLifecycle";
 
 const fixture = () => {
   const game = createGMGameState();
@@ -111,19 +111,15 @@ describe("identified optional supporters", () => {
 });
 
 describe("objective correction and suggestion recovery", () => {
-  it("preserves a completed copied Harlot action on legitimate source return, but withdraws an erroneous acquisition", () => {
+  it("does not acquire the now-prohibited Harlot power or its objective action", () => {
     const initial = fixture(); initial.roleAssignments.actor = "a04";
     const attack = applyAttack(initial, { attackKind: "manual", source: { kind: "manual", playerId: null,
       powerId: "manual", mechanicalRole: "manual", label: "manual" }, targetId: "harlot", selectedTargetId: "harlot",
       blocked: false, intrinsicProtection: false, bypassProtection: false, observations: [] });
     let game = inheritActorAfterDeath(finalizeDeaths(attack.state, ["harlot"]), "actor", "harlot", initial.roleAssignments);
     game = applyHarlotObjective(game, "actor", "a", false);
-    const action = game.objectiveActions[0]; expect(action?.requiredDeathIds).toHaveLength(1);
-    expect(game.usedTravellerPowerIds.has("actor")).toBe(true);
-    expect(reconcileObjectiveActions(returnFromDeath(game, "harlot")).alignmentOverrides.a).toBe("v01");
-    game = reconcileObjectiveActions(reconcileDeaths(revertAttackEvent(game, attack.attack.id)));
     expect(game.alignmentOverrides.a).toBeUndefined();
-    expect(game.objectiveActions[0].reverted).toBe(true); expect(game.actorCopiedRole).toBeNull();
+    expect(game.objectiveActions).toEqual([]); expect(game.actorCopiedRole).toBeNull();
     expect(game.usedTravellerPowerIds.has("actor")).toBe(false);
   });
 

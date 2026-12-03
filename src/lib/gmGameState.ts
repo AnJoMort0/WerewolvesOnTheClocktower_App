@@ -2,7 +2,7 @@ import { isCollectorCopies, type CollectorCopy } from "@/lib/collector";
 import { EMPTY_ACTOR_POWER_STATE } from "@/lib/actor";
 import type { DogWolfStates } from "@/lib/dogWolf";
 import { normalizeStatusEffect, type PlayerStatus, type StatusEffect } from "@/lib/effects";
-import { isRoleId, type RoleId } from "@/lib/roles";
+import { isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
 import { normalizeGameLogEvents, type GameLogEvent } from "@/lib/gameLog";
 import type { AutomaticWinKind } from "@/lib/victory";
 import type { Json } from "@/integrations/supabase/types";
@@ -11,10 +11,12 @@ import { createGameplayState, isGameplayState } from "@/lib/gameplayActions";
 import { isReturnActions, type ReturnAction } from "@/lib/returnActions";
 import { isObjectiveActions, type ObjectiveAction } from "@/lib/objectiveActions";
 import type { AlignmentObjective } from "@/lib/alignment";
+import { createRelationships, isRelationships } from "./relationships";
 
 export function createGMGameState() {
   return {
     gameplay: createGameplayState(),
+    relationships: createRelationships(),
     sourceEffects: createSourceEffects(),
     spyResults: ({}) as Record<string, { cycleId: string; targetId: string; role: RoleId }>,
     powerAllocationIds: ({}) as Record<string, string>,
@@ -100,7 +102,7 @@ export function createGMGameState() {
 
 export type GMGameState = ReturnType<typeof createGMGameState>;
 
-const GM_CHECKPOINT_VERSION = 8;
+const GM_CHECKPOINT_VERSION = 9;
 const SET_FIELDS = [
   "permanentlyDead", "nightTargetedPlayerIds", "clothesPersistentCharredPlayerIds", "completedScriptLineKeys",
   "usedNightPowerKeys", "trackedActedTonightPlayerIds", "trackedAlertPlayerIds", "colossusUsedPlayerIds",
@@ -134,10 +136,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isStringList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every(item => typeof item === "string");
 
-/** New games only: every field is required in version 8; older formats are incompatible. */
+/** New games only: every field is required in version 9; older formats are incompatible. */
 export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
   if (!isRecord(checkpoint) || checkpoint.version !== GM_CHECKPOINT_VERSION || !isRecord(checkpoint.state)) return null;
   const wire = checkpoint.state;
+  if (!isRelationships(wire.relationships)) return null;
+  const relationships = wire.relationships;
   if (!isObjectiveActions(wire.objectiveActions) || !isRecord(wire.objectiveSupportTargets)
     || !isRecord(wire.alignmentOverrides) || !isRecord(wire.roleAssignments)) return null;
   const supportTargets = wire.objectiveSupportTargets, overrides = wire.alignmentOverrides, assignments = wire.roleAssignments;
@@ -171,11 +175,21 @@ export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
     || (wire.dayPhase !== "day" && wire.dayPhase !== "tribunal")
     || typeof wire.nightNumber !== "number" || !Number.isSafeInteger(wire.nightNumber) || wire.nightNumber < 1
     || [wire.actorCopiedRole, wire.mimeCopiedRole, wire.mimeMechanicalRole, wire.mimeCornerRole,
-      wire.drunkardReplacementRole].some(role => role !== null && !isRoleId(role))) return null;
+      wire.drunkardReplacementRole].some(role => role !== null && !isCopyableRole(role))
+    || !isRecord(wire.dogWolfStates) || Object.values(wire.dogWolfStates).some(dog => !isRecord(dog)
+      || [dog.independentRole, dog.actorCopiedRole].some(role => role !== null && !isCopyableRole(role)))
+    || Object.values(wire.playerEffects).filter(effects => Array.isArray(effects) && effects.includes("lover")).length > 2) return null;
 
   if (!isRecord(wire.spyResults) || Object.values(wire.spyResults).some(r => !isRecord(r) || typeof r.cycleId !== "string" || typeof r.targetId !== "string" || !isRoleId(r.role))) return null;
 
   const gameplay = wire.gameplay;
+  if (wire.relationships.actions.some(a => [...a.before, ...a.added, ...a.removed].some(id => !assignments[id])
+    || a.source?.playerId && !assignments[a.source.playerId]
+    || a.requiredDeathIds.some(id => !gameplay.deaths.records.some(d => d.id === id)))
+    || relationships.concealedLovers.some(c => [c.playerId, ...c.members].some(id => !assignments[id]))
+    || wire.relationships.cupidSupport.some(s => !assignments[s.source.playerId ?? ""]
+      || s.requiredDeathIds.some(id => !gameplay.deaths.records.some(d => d.id === id)))
+    || gameplay.attacks.events.some(e => e.kind === "attack" && e.relationshipActionIds?.some(id => !relationships.actions.some(a => a.id === id)))) return null;
   const applications = wire.sourceEffects.applications;
   const appIds = new Set(applications.map(a => a.id));
   if (wire.objectiveActions.some(a => !assignments[a.targetId] || !assignments[a.selectedTargetId]
@@ -188,6 +202,7 @@ export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
     || a.kind === "angel" && !gameplay.deaths.records.some(d => d.id === a.deathId && d.playerId === a.targetId)
     || a.kind === "conversion" && a.cycleId === gameplay.cycle.id && a.saveIds.some(id => !gameplay.attacks.events.some(e => e.id === id && e.kind === "save")))) return null;
   if (applications.some(a => a.requiredDeathIds.some(id => !gameplay.deaths.records.some(d => d.id === id)))
+    || applications.some(a => a.relationshipActionIds?.some(id => !relationships.actions.some(r => r.id === id)))
     || gameplay.attacks.events.some(e => e.kind === "protection" && e.effectApplications?.some(id => !appIds.has(id)))) return null;
 
   const serialized = wire as SerializedState;

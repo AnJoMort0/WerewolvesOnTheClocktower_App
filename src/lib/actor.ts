@@ -1,4 +1,4 @@
-import { isRoleId, type RoleId } from "@/lib/roles";
+import { isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
 import { applyDrunkardReplacement, decodeDrunkardCharacter } from "@/lib/drunkard";
 import { stripPlayerCharacterMetadata } from "@/lib/playerCharacter";
 
@@ -103,11 +103,12 @@ export function getEffectiveRoleAssignments(
   drunkardReplacementRole: RoleId | null = null,
 ): Record<string, RoleId> {
   let assignments = applyDrunkardReplacement(baseAssignments, drunkardReplacementRole);
-  if (!actorCopiedRole) return assignments;
+  if (!isCopyableRole(actorCopiedRole)) return assignments;
   const actorId = Object.entries(baseAssignments).find(([, role]) => role === "a04")?.[0];
   const actorMechanicalRole = actorCopiedRole === "a01" && drunkardReplacementRole
     ? drunkardReplacementRole
     : actorCopiedRole;
+  if (!isCopyableRole(actorMechanicalRole)) return assignments;
   assignments = actorId ? { ...assignments, [actorId]: actorMechanicalRole } : assignments;
   return assignments;
 }

@@ -12,7 +12,7 @@ export const objectiveKey = (ref: ObjectiveRef): string => "playerId" in ref ? `
 export const objectiveRole = (objective: EffectiveObjective): AlignmentObjective => ({ village: "v01", werewolves: "e02", lovers: "s01", whiteWolf: "s02", secretLover: "as01b" } as const)[objective.ref.kind];
 
 /** Powers, apparent identity and detectable Evil remain separate projections. */
-export function resolveObjectives(game: Pick<GMGameState, "roleAssignments" | "actorCopiedRole" | "drunkardReplacementRole" | "playerEffects" | "alignmentOverrides" | "objectiveSupportTargets" | "dogWolfStates">, roster: readonly ObjectiveRosterPlayer[] = []): Record<string, EffectiveObjective> {
+export function resolveObjectives(game: Pick<GMGameState, "roleAssignments" | "actorCopiedRole" | "drunkardReplacementRole" | "playerEffects" | "alignmentOverrides" | "objectiveSupportTargets" | "dogWolfStates"> & Partial<Pick<GMGameState, "relationships">>, roster: readonly ObjectiveRosterPlayer[] = []): Record<string, EffectiveObjective> {
   const roles = getEffectiveRoleAssignments(game.roleAssignments, game.actorCopiedRole, game.drunkardReplacementRole);
   for (const [id, role] of Object.entries(game.roleAssignments)) {
     if (role === "a01" || role === "a03" || role === "a05" || role === "a04" && game.actorCopiedRole === "a01") roles[id] = role;
@@ -26,7 +26,8 @@ export function resolveObjectives(game: Pick<GMGameState, "roleAssignments" | "a
     const override = game.alignmentOverrides[id];
     const dog = game.dogWolfStates[id];
     const solo = (roleId: RoleId, sourceId: string, supporter = false): EffectiveObjective => ({
-      ref: roleId === "s01" ? { kind: "lovers" } : { kind: roleId === "s02" ? "whiteWolf" : "secretLover", playerId: sourceId }, supporter,
+      ref: roleId === "s01" ? replacedSecret ? { kind: "secretLover", playerId: replacedSecret } : { kind: "lovers" }
+        : { kind: roleId === "s02" ? "whiteWolf" : "secretLover", playerId: sourceId }, supporter,
     });
     visiting.add(id);
     let objective: EffectiveObjective;
@@ -36,6 +37,7 @@ export function resolveObjectives(game: Pick<GMGameState, "roleAssignments" | "a
       const sourceId = game.objectiveSupportTargets[id] ?? id;
       objective = solo(override, sourceId, override === "s01" || sourceId !== id || role !== override);
     }
+    else if (!override && game.relationships?.cupidSupport.some(s => s.source.playerId === id)) objective = solo("s01", id, true);
     else if (dog && !dog.objectiveRoleOverride && !override && !effects.has("werewolf_turned") && dog.ownerPlayerId && roles[dog.ownerPlayerId] && !visiting.has(dog.ownerPlayerId)) {
       objective = { ref: resolve(dog.ownerPlayerId).ref, supporter: true };
     } else if (isSoloObjective(dog?.objectiveRoleOverride)) objective = solo(dog.objectiveRoleOverride, id);

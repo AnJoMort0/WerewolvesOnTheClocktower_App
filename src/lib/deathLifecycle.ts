@@ -2,7 +2,7 @@ import { reconcileSourceEffects, removeSourceEffect } from "@/lib/sourceEffects"
 import { resetPowerUses, powerRoles } from "@/lib/powerUsage";
 import type { GMGameState } from "@/lib/gmGameState";
 import type { Json } from "@/integrations/supabase/types";
-import { isRoleId, type RoleId } from "@/lib/roles";
+import { isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
 import type { StatusEffect } from "@/lib/effects";
 import { createRandomId } from "@/lib/randomId";
 import { replayAttacks, type AttackSource } from "@/lib/attackResolution";
@@ -35,7 +35,7 @@ export function powerDeathSupport(state: GMGameState, playerId: string): string[
 export function inheritActorAfterDeath(state: GMGameState, actorId: string, idolId: string, effectiveRoles: Record<string, RoleId>): GMGameState {
   const death = currentDeath(state, idolId), copiedRole = state.roleAssignments[idolId];
   if (!death?.finalized || !state.permanentlyDead.has(idolId) || state.permanentlyDead.has(actorId)
-    || state.actorCopiedRole || !copiedRole || copiedRole === "a04") return state;
+    || state.actorCopiedRole || !isCopyableRole(copiedRole) || !isCopyableRole(effectiveRoles[idolId]) || copiedRole === "a04") return state;
   let dogWolfStates = state.dogWolfStates;
   if (copiedRole === "a02") {
     const inherited = createInheritedDogWolfState(dogWolfStates[idolId]);
@@ -51,13 +51,29 @@ export function inheritActorAfterDeath(state: GMGameState, actorId: string, idol
 
 export function collectDeadPower(state: GMGameState, collectorId: string, targetId: string, role: RoleId): GMGameState {
   const death = currentDeath(state, targetId);
-  if (!death?.finalized || !state.permanentlyDead.has(targetId) || collectorId === targetId || role === "t05"
+  if (!death?.finalized || !state.permanentlyDead.has(targetId) || collectorId === targetId || !isCopyableRole(role)
+    || !isCopyableRole(state.roleAssignments[targetId])
     || state.collectorCopies[collectorId] || state.usedTravellerPowerIds.has(collectorId)) return state;
   const dogWolfStates = role === "a02" ? { ...state.dogWolfStates,
     [collectorId]: createInheritedDogWolfState(state.dogWolfStates[targetId]) } : state.dogWolfStates;
   return linkDeathConsequence(state, { ...state, dogWolfStates, collectorCopies: { ...state.collectorCopies,
     [collectorId]: { id: createRandomId(), role, playerId: targetId, expiresAfterNight: state.nightNumber + 1, powerState: { ...EMPTY_ACTOR_POWER_STATE } } },
     usedTravellerPowerIds: new Set(state.usedTravellerPowerIds).add(collectorId) }, [death.id], "inheritance");
+}
+
+/** Preserve the Dog's established exchange; a Traveller is acquired as an actual role. */
+export function exchangeDogGraveRoles(state: GMGameState, dogId: string, targetId: string): GMGameState {
+  const role = state.roleAssignments[targetId];
+  if (!role || !state.dogWolfStates[dogId] || !currentDeath(state, targetId)?.finalized) return state;
+  const actorDog = state.roleAssignments[dogId] === "a04" && state.actorCopiedRole === "a02";
+  const keepsActorCard = actorDog && isCopyableRole(role);
+  const dogWolfStates = { ...state.dogWolfStates, [targetId]: createInheritedDogWolfState() };
+  delete dogWolfStates[dogId];
+  const collectorCopies = { ...state.collectorCopies }; delete collectorCopies[dogId]; delete collectorCopies[targetId];
+  const next = { ...state, dogWolfStates, collectorCopies,
+    roleAssignments: { ...state.roleAssignments, [targetId]: "a02" as RoleId, ...(!keepsActorCard ? { [dogId]: role } : {}) },
+    ...(actorDog ? { actorCopiedRole: keepsActorCard ? role : null, actorCopyNoticeNight: null } : {}) };
+  return resetPowerUses(next, dogId, role);
 }
 
 /** Reuse a pending life-ending instance while independent causes accumulate. */
@@ -220,8 +236,9 @@ export function reconcileDeaths(state: GMGameState): GMGameState {
       if (attack.kind !== "attack" || attack.reverted && !attack.unsupported) continue;
       const invalidDeath = !!attack.deathIds?.length && !attack.deathIds.some(id => !unsupported.has(id));
       const invalidCopy = attack.requiredDeathIds?.some(id => unsupported.has(id));
+      const invalidRelationship = attack.relationshipActionIds?.some(id => next.relationships.corrections.includes(id) || next.relationships.actions.some(a => a.id === id && a.reverted));
       const invalidAttack = !!attack.dependencyIds?.length && !attack.dependencyIds.some(id => result.outcomes[id] === "successful");
-      if (!invalidDeath && !invalidCopy && !invalidAttack) {
+      if (!invalidDeath && !invalidCopy && !invalidAttack && !invalidRelationship) {
         if (attack.unsupported) { next = restoreDependentAttack(next, attack.id); changed = true; }
         continue;
       }
@@ -335,7 +352,8 @@ export function reconcileLovers(state: GMGameState): GMGameState {
       const powerId = `lover:${root.id}`;
       if (next.gameplay.attacks.events.some(e => e.kind === "attack" && e.source.powerId === powerId && e.targetId === id)) continue;
       next = applyAttack(next, { attackKind: "suicide", source: { kind: "manual", playerId: null, powerId, mechanicalRole: "s01", label: "s01-suicide" },
-        targetId: id, selectedTargetId: id, blocked: false, intrinsicProtection: false, bypassProtection: false, observations: [], deathIds: [root.id] }).state;
+        targetId: id, selectedTargetId: id, blocked: false, intrinsicProtection: false, bypassProtection: false, observations: [], deathIds: [root.id],
+        relationshipActionIds: next.relationships.actions.filter(a => !a.reverted && a.added.some(member => lovers.includes(member))).map(a => a.id) }).state;
       next = { ...next, gameplay: { ...next.gameplay, deaths: { ...next.gameplay.deaths,
         records: next.gameplay.deaths.records.map(d => d.id === root.id ? { ...d, loverResolved: true } : d) } } };
     }

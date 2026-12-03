@@ -24,10 +24,10 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Balance Changes
 
-* [ ] Prevent every character from copying Traveller roles.
+* [x] Prevent every character from copying Traveller roles.
   * The Actor and Dog cannot select Travellers as copy targets; all other copying characters and indirect/nested copies must also exclude Traveller roles.
   * The Grave Robber may still exchange roles with a Traveller: this is a real role exchange, not a copy.
-  * Implement at the start of [Phase 4B](gameplay-implementation-plan.md#4b-single-couple-and-copied-cupid-support), including selection, acquisition and regression coverage. This owner-approved balance change remains pending; Phase 4A's earlier copied-Traveller test describes the previous rules.
+  * Implemented in [Phase 4B](gameplay-implementation-plan.md#4b-single-couple-and-copied-cupid-support), including selection, acquisition and regression coverage. Phase 4A's earlier copied-Traveller tests describe the previous rules and have been replaced with prohibited-copy and eligible-source coverage.
 
 ## Additions
 
@@ -250,20 +250,20 @@ Codex maintains implementation progress during development: tick an implementati
 
 ### Cupid and the Single Lover Couple
 
-* [ ] Preserve exactly one Lover couple per game.
+* [x] Preserve exactly one Lover couple per game.
   * Every character copying Cupid inherits the existing couple; no copied Cupid creates another pair.
   * Actor, Dog and Bone Collector use their own independent protective arrow charges for that couple.
   * Show the couple's members on each applicable Cupid player's device.
   * Preserve the couple and its objective when a character loses access to copied Cupid power.
 
-* [ ] Keep Cupid protection, Lover deaths and Secret Lover replacement consistent for the single couple.
+* [x] Keep Cupid protection, Lover deaths and Secret Lover replacement consistent for the single couple.
   * Protective arrows protect both members against all attacks and protect their identities from the Secret Lover.
   * Applicable immunity can prevent dependent Lover suicide.
   * Saving or reverting a death cancels only consequences caused exclusively by that death.
   * Independent legitimate attacks and effects remain.
   * Reverting a relationship action preserves unrelated legitimate actions.
 
-* [ ] Preserve Lover relationships when a Lover is resurrected.
+* [x] Preserve Lover relationships when a Lover is resurrected.
   * Resurrect only the selected character; retain their Lover status.
   * An already-dead partner does not immediately retrigger suicide.
   * The couple cannot win unless both members are alive.
@@ -402,7 +402,7 @@ Codex maintains implementation progress during development: tick an implementati
   * Use permanent death rather than red-X when determining whether a character is officially dead.
   * Ensure that poison never directly changes victory eligibility.
 
-* [ ] Verify that a lone surviving Lover cannot achieve the Lovers' victory without an eligible surviving partner.
+* [x] Verify that a lone surviving Lover cannot achieve the Lovers' victory without an eligible surviving partner.
   * Preserve the sole Lover couple; copied Cupid powers inherit it with independent protective arrow charges.
   * Preserve the sole Lover couple; copied Cupid powers inherit it with independent protective arrow charges.
   * Distinguish between surviving the death of one Lover and satisfying the actual Lovers' victory condition.
@@ -565,6 +565,8 @@ Codex maintains implementation progress during development: tick an implementati
   * Request owner approval before introducing substantial changes to a character's player-facing explanation or revealing previously undisclosed gameplay interactions.
 
 ### Architecture and Implementation
+
+Progress, 3 December 2026 — Phase 4B: checkpoint v9 adds current-cycle relationship receipts, persistent Cupid support and the private cover information needed by a replaced Lover. D23 excludes Traveller targets/acquisitions across original and nested copies while preserving real Grave Robber exchanges, including the Actor-Dog exchange representation. Original and copied Cupid arrows use independent allocations and source-specific grants for both members of the sole pair. Phones identify the pair only for applicable Cupids; Secret Lover cannot discover protected identities, and the replaced Lover is not silently told about the replacement. Revert reconciles its own protection/use/log/dependent deaths, retains unrelated attacks/objective choices and requests GM review for an impossible third member. Support and membership survive legitimate access loss/return and night boundaries; both Lovers must survive to win. Five implementation entries are ticked above: Traveller-copy restriction; exactly one couple; protection/death/replacement consistency; relationship-preserving resurrection; lone-Lover victory exclusion. Broader character/information/contextual audits and every physical playtest remain unchecked. No checkbox reopened, item removed or new game rule chosen; concurrent owner Housemaid edits were preserved without implementing Phase 5. See the [Phase 4B handoff](gameplay-implementation-plan.md#3-december-2026--phase-4b-traveller-copy-eligibility-and-the-single-couple). **Stop before Phase 5.**
 
 Progress, 3 December 2026 — Phase 4A: checkpoint v8 records identified Solo support and current-cycle objective actions. GM planning, private phones, Harlot, Dog and victory share one effective-objective selector independently of powers. Healthy/poisoned Harlot supports the particular White Werewolf, Secret Lover/partner or sole couple; supporters may be alive or dead, and cannot replace a dead supported character. Dog follows repeated owner changes after death except its independent transformation/override. Translated circle/list controls identify source players, and Revert restores only the applicable objective/use/log/effects while retaining unrelated choices. Declined suggestions are reconsidered after relevant source, role, relationship or permanent-life changes. Nine narrow implementation entries above are ticked with evidence in the [Phase 4A handoff](gameplay-implementation-plan.md#3-december-2026--phase-4a-one-effective-objective-and-identified-support); two stale Harlot subordinate clauses now match the already-approved optional-survival ruling. No requirement was newly decided by this implementation, no checkbox reopened and no item/playtest note removed; the owner-approved Traveller-copy prohibition and Grave Robber exchange exception remain unchecked and are scheduled for the start of Phase 4B. Superseded objective selectors and Harlot/use/log writers were removed; remaining relationship/protection/information writers keep distinct authority. Copied-Cupid protection/pair identification, broader lifecycle/audit and contextual coverage remain partial; physical playtests remain unchecked. **Stop before Phase 4B.**
 

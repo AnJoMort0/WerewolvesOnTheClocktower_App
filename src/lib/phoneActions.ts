@@ -1,4 +1,4 @@
-import { EVIL_ROLES, ROLES, WEREWOLF_ROLES, type RoleId } from "@/lib/roles";
+import { EVIL_ROLES, ROLES, WEREWOLF_ROLES, isCopyableRole, type RoleId } from "@/lib/roles";
 import type { ScriptLine } from "@/lib/nightScript";
 import { isColossusTarget } from "@/lib/colossus";
 import { PHONE_MODE, type PhoneMode } from "@/lib/phoneActionModes";
@@ -317,6 +317,8 @@ export function isPhoneTarget(session: PhoneSession, player: PhonePlayer): boole
   if (session.completed || session.excludedHuntTargets?.includes(player.id)) return false;
   if (isRoleActionPhoneMode(session.mode)) {
     if (session.approvalResult) return false;
+    if ([PHONE_MODE.WOLF_DOG_CHOOSE_OWNER, PHONE_MODE.ACTOR_CHOOSE_IDOL, PHONE_MODE.ACTOR_CHANGE_IDOL].some(mode => mode === session.mode)
+      && (!isCopyableRole(player.displayRole ?? player.abilityRole) || !isCopyableRole(player.abilityRole))) return false;
     if (session.mode === PHONE_MODE.HARLOT_CONVERT) return !player.dead && !player.redX && player.id !== session.sourcePlayerId;
     if (session.mode === PHONE_MODE.WEREWOLF_SEER_SAVE || session.mode === PHONE_MODE.VAMPIRE_WEREWOLF_TURN) return !!player.huntVictim && player.redX && !player.dead;
     if (session.mode === PHONE_MODE.GRAVE_ROBBER_SWAP || session.mode === PHONE_MODE.DEVOUT_SERVANT_SAVE) {

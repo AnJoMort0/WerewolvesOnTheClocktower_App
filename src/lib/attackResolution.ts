@@ -29,6 +29,7 @@ export type Attack = EventBase & {
   /** Finalized death/copy support, retained independently of the source's return. */
   deathIds?: string[];
   requiredDeathIds?: string[];
+  relationshipActionIds?: string[];
   /** Automatic causal withdrawal, distinct from an explicit GM correction. */
   unsupported?: boolean;
   observations: AttackObservation[];
@@ -160,7 +161,8 @@ export function isAttackLedger(v: unknown): v is AttackLedger {
         || !Array.isArray(e.observations) || !e.observations.every(observation)
         || (e.dependencyIds !== undefined && (!strings(e.dependencyIds) || !e.dependencyIds.every(a => attacks.has(a))))
         || (e.deathIds !== undefined && !strings(e.deathIds))
-        || (e.requiredDeathIds !== undefined && !strings(e.requiredDeathIds))) return false;
+        || (e.requiredDeathIds !== undefined && !strings(e.requiredDeathIds))
+        || (e.relationshipActionIds !== undefined && !strings(e.relationshipActionIds))) return false;
       if (e.unsupported !== undefined && (typeof e.unsupported !== "boolean" || e.unsupported && !e.reverted)) return false;
       attacks.add(e.id);
     } else return false;

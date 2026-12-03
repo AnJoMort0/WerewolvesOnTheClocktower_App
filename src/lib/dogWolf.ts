@@ -1,5 +1,5 @@
 import { EMPTY_ACTOR_POWER_STATE, type ActorPowerState } from "@/lib/actor";
-import type { RoleId } from "@/lib/roles";
+import { isCopyableRole, type RoleId } from "@/lib/roles";
 
 export type DogWolfState = {
   ownerPlayerId: string | null;
@@ -81,7 +81,7 @@ export function getDogWolfAbilityRoleAssignments(
   for (const [dogPlayerId, state] of Object.entries(dogWolfStates)) {
     if (assignments[dogPlayerId] !== "a02") continue;
     if (permanentlyDead.has(dogPlayerId) && !activeDeadDogs.has(dogPlayerId)) continue;
-    if (state.independentRole) {
+    if (isCopyableRole(state.independentRole)) {
       assignments[dogPlayerId] = state.independentRole;
       continue;
     }
@@ -92,7 +92,7 @@ export function getDogWolfAbilityRoleAssignments(
     const ownerPlayerId = state.ownerPlayerId;
     if (!ownerPlayerId || permanentlyDead.has(ownerPlayerId)) continue;
     const ownerRole = effectiveRoleAssignments[ownerPlayerId];
-    if (ownerRole && ownerRole !== "a02") assignments[dogPlayerId] = ownerRole;
+    if (isCopyableRole(ownerRole) && ownerRole !== "a02") assignments[dogPlayerId] = ownerRole;
   }
   return assignments;
 }
@@ -117,7 +117,7 @@ export function advanceDogWolfStateForNight(
     && !state.independentRole
   ) {
     const copiedRole = roleAssignments[state.actorIdolPlayerId];
-    if (copiedRole && copiedRole !== "a04") {
+    if (isCopyableRole(copiedRole) && copiedRole !== "a04" && (copiedRole !== "a01" || !drunkardReplacementRole || isCopyableRole(drunkardReplacementRole))) {
       return {
         ...state,
         actorCopiedRole: copiedRole,

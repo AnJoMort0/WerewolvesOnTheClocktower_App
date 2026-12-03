@@ -65,12 +65,12 @@ try {
     [...document.querySelectorAll('button')].find(b=>!b.disabled&&b.textContent.trim()==='End Night 1')?.click(); return false; })`);
   await status("Harlot"); await cdp.click(gm, "Turn Solo · White Werewolf · White");
   await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.objectiveSupportTargets[${JSON.stringify(id("Harlot"))}]===${JSON.stringify(id("White"))})`);
-  // The Dog chooses the Harlot as owner through the existing role drag.
-  await drag("Dog", "Harlot");
-  await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.dogWolfStates[${JSON.stringify(id("Dog"))}]?.ownerPlayerId===${JSON.stringify(id("Harlot"))})`);
+  // D23 excludes Traveller owners; follow an eligible character whose objective Harlot changes.
+  await drag("Dog", "Target");
+  await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.dogWolfStates[${JSON.stringify(id("Dog"))}]?.ownerPlayerId===${JSON.stringify(id("Target"))})`);
   const dogPhone = await cdp.page(`${base}/play/${id("Dog")}`);
   await cdp.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }, dogPhone);
-  await cdp.wait(dogPhone, "!!document.querySelector('button[aria-label*=\"your survival is optional\"][aria-label*=White]')");
+  await cdp.wait(dogPhone, "!!document.querySelector('button[aria-label*=\"win with the Village\"]')");
   fail = true; await drag("Harlot", "Target");
   await cdp.wait(gm, "document.body.innerText.includes('The room could not be updated.')");
   assert.equal((await saved()).alignmentOverrides[id("Target")], undefined);
@@ -83,6 +83,7 @@ try {
   assert.equal(state.gameLogEvents.filter(l => l.actionId === action.id && l.action === "role_action").length, 1);
   assert.ok(state.usedTravellerPowerIds.includes(id("Harlot")));
   const targetPhone = await cdp.page(`${base}/play/${id("Target")}`);
+  await cdp.wait(dogPhone, "!!document.querySelector('button[aria-label*=\"your survival is optional\"][aria-label*=White]')");
   await cdp.wait(targetPhone, "!!document.querySelector('button[aria-label*=\"your survival is optional\"][aria-label*=White]')");
   const privateOther = await cdp.page(`${base}/play/${id("Villager")}`);
   await cdp.wait(privateOther, "!!document.querySelector('button[aria-label^=\"Current objective\"]')");
@@ -97,16 +98,16 @@ try {
   assert.equal(state.gameLogEvents.some(l => l.actionId === action.id), false);
   await cdp.wait(targetPhone, "!document.querySelector('button[aria-label*=\"your survival is optional\"]')");
   // Two subsequent owner changes propagate to a phone even after the owner's permanent death.
-  await permanentKill("Harlot");
-  await status("Harlot"); await cdp.click(gm, "Turn Evil");
+  await permanentKill("Target");
+  await status("Target"); await cdp.click(gm, "Turn Evil");
   await cdp.wait(dogPhone, "!!document.querySelector('button[aria-label*=\"win with the Werewolves\"]')");
-  await status("Harlot"); await cdp.click(gm, "Turn Villager");
+  await status("Target"); await cdp.click(gm, "Turn Villager");
   await cdp.wait(dogPhone, "!!document.querySelector('button[aria-label*=\"win with the Village\"]')");
   await cdp.call("Page.reload", {}, dogPhone);
   await cdp.wait(dogPhone, "!!document.querySelector('button[aria-label*=\"win with the Village\"]')");
-  await status("Harlot"); await cdp.click(gm, "Turn Solo · White Werewolf · White");
+  await status("Target"); await cdp.click(gm, "Turn Solo · White Werewolf · White");
   await cdp.wait(dogPhone, "!!document.querySelector('button[aria-label*=\"your survival is optional\"]')");
-  for (const name of ["Target", "Wolf", "Villager", "Witch", "Hunter"]) await permanentKill(name);
+  for (const name of ["Wolf", "Villager", "Witch", "Hunter"]) await permanentKill(name);
   await cdp.wait(gm, "document.body.innerText.includes('White Werewolf Victory') && document.body.innerText.includes('No, continue')");
   await cdp.click(gm, "No, continue");
   await cdp.wait(gm, "!document.body.innerText.includes('No, continue')");
@@ -120,8 +121,8 @@ try {
   await cdp.wait(dogPhone, "document.body.innerText.includes('Victory!')");
   await cdp.wait(privateOther, "document.body.innerText.includes('Defeat')");
   const conclusion = await cdp.evaluate(gm, `fetch('/api/lan/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({table:'rooms',filters:[['id',${JSON.stringify(roomId)}]]})}).then(r=>r.json()).then(r=>r.data[0].game_over_state)`);
-  for (const name of ["White", "Harlot", "Dog"]) assert.equal(conclusion.perPlayer[id(name)], "victory");
-  assert.equal(conclusion.perPlayer[id("Target")], "defeat");
+  for (const name of ["White", "Harlot", "Dog", "Target"]) assert.equal(conclusion.perPlayer[id(name)], "victory");
+  assert.equal(conclusion.perPlayer[id("Villager")], "defeat");
   assert.equal(externalRequests.length, 0); assert.equal(errors.length, 0, errors.join("\n"));
   console.log("Objectives passed: identified controls, private phones, real Harlot drag, identical failed-write retry, linked use/log/correction after refresh, repeated Dog updates after owner death, declined victory reconsidered after death/return, and correct living/dead supporter outcomes; no external requests.");
 } finally {

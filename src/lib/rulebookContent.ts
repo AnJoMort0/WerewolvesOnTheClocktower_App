@@ -3959,18 +3959,21 @@ export const RULEBOOK_CHARACTER_TYPES = {
             pt: [
                 `Personagens poderosas e simples, destinadas a jogadores que chegam atrasados ou entram na partida mais tarde. Toda a Aldeia conhece a personagem do Viajante, mas não o seu alinhamento: cada Viajante tem **50% de probabilidade** de pertencer aos **Aldeões** ou às **Criaturas Malvadas**.`,
                 `Um Viajante alinhado com as Criaturas Malvadas descobre quem são os Lobisomens.`,
+                `Nenhuma personagem pode copiar um Viajante. O Ator e o Cão não podem escolher Viajantes como Ídolos ou donos. O Rouba-Túmulos pode trocar personagens com um Viajante, pois esta é uma troca real, não uma cópia. Um Viajante pode copiar uma personagem que não seja Viajante.`,
                 `Durante o Tribunal, qualquer jogador vivo ou Fantasma pode nomear um Viajante para exílio. Para o exilar, são necessários os votos de metade de todos os jogadores, vivos ou mortos, com o resultado arredondado para cima.`,
                 `Um Viajante exilado perde o poder e continua a jogar como **Fantasma**. O exílio não conta como assassinato nem como execução.`
             ],
             fr: [
                 `Personnages puissants et simples, destinés aux joueurs qui arrivent en retard ou rejoignent la partie plus tard. Tout le Village connaît le personnage du Voyageur, mais pas son alignement : chaque Voyageur a 50 % de chances de rejoindre les **Villageois** ou les **Créatures Maléfiques**.`,
                 `Un Voyageur aligné avec les Créatures Maléfiques découvre qui sont les Loups-garous.`,
+                `Aucun personnage ne peut copier un Voyageur. Le Comédien et le Chien ne peuvent pas choisir de Voyageurs comme Idoles ou maîtres. Le Pilleur de Tombes peut échanger son personnage avec un Voyageur : c'est un véritable échange, pas une copie. Un Voyageur peut copier un personnage qui n'est pas Voyageur.`,
                 `Pendant le Tribunal, tout joueur vivant ou Fantôme peut nommer un Voyageur pour l'exil. Pour l'exiler, il faut un nombre de voix égal à la moitié de tous les joueurs, vivants ou morts, arrondie à l'entier supérieur.`,
                 `Un Voyageur exilé perd son pouvoir et continue à jouer comme **Fantôme**. L'exil ne compte ni comme assassinat ni comme exécution.`
             ],
             en: [
                 `Powerful, simple characters designed for players who arrive late or join the game after it has begun. The entire Village knows the Traveller's character, but not the Traveller's alignment: each Traveller has a 50% chance of joining the **Villagers** or the **Evil Beings**.`,
                 `A Traveller aligned with the Evil Beings learns who the Werewolves are.`,
+                `No character may copy a Traveller. The Actor and Dog cannot choose Travellers as Idols or owners. The Grave Robber may exchange characters with a Traveller, because this is a real exchange rather than a copy. A Traveller may copy a non-Traveller character.`,
                 `During the Tribunal, any living player or Ghost may nominate a Traveller for exile. Exile requires votes from half of all players, living or dead, rounded up.`,
                 `An exiled Traveller loses the character's power and continues playing as a **Ghost**. Exile does not count as assassination or execution.`
             ]

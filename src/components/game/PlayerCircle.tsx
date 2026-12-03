@@ -765,11 +765,12 @@ export const PlayerCircle = ({
                     <Checkbox
                       key={idx}
                       checked={(independentPowerState?.cupidCharges ?? cupidCharges) > idx}
+                      aria-label={`${getEffectLabel("immunity_cupid", lang)} · ${seated?.name ?? ""} · ${idx + 1}`}
                       onCheckedChange={() => {
                         if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, cupidCharges: independentPowerState.cupidCharges > idx ? idx : idx + 1 });
                         else onCupidChargeToggle(idx);
                       }}
-                      className="h-4 w-4 border-primary data-[state=checked]:bg-primary"
+                      className="h-6 w-6 border-primary data-[state=checked]:bg-primary"
                     />
                   ))}
                 </div>

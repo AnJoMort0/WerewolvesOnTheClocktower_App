@@ -1531,6 +1531,11 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
                     <h2 className="font-display text-3xl font-bold text-gradient-blood">
                       {displayRole ? getRoleLabel(displayRole, language) : player.character}
                     </h2>
+                    {characterMetadata.cupidCoupleNames?.length === 2 && (
+                      <p className="text-sm" data-cupid-couple>
+                        {t("objectiveLovers", language)}: {characterMetadata.cupidCoupleNames.join(" · ")}
+                      </p>
+                    )}
                     {objectiveIndicators.length > 0 && (
                       <div className="flex justify-center gap-2">
                         {objectiveIndicators.map((indicator) => (

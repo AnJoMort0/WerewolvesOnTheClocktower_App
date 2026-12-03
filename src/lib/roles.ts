@@ -230,6 +230,11 @@ export const EXTRA_DEATH_ROLES: RoleId[] = ["v07", "v08", "v09", "v27", "v10", "
 /** Keep this shared with the Lamplighter reveal: these powers have finite uses. */
 export const LIMITED_USE_ROLES: RoleId[] = ["e03", "v10", "v18", "m01", "s01", "m03", "m07", "v13", "v14", "v23", "a04"];
 
+/** Copy eligibility is about the acquired role, not the copier's category. */
+export function isCopyableRole(role: unknown): role is RoleId {
+  return isRoleId(role) && ROLES[role].category !== "t";
+}
+
 /** Roles with no unconditional recurring night line. First-night introductions
  * do not expose them throughout the game; conditional wakeups remain hidden. */
 export const NO_UNCONDITIONAL_SCRIPT_ROLES: RoleId[] = [

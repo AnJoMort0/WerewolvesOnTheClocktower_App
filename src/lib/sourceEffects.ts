@@ -9,7 +9,7 @@ import { MAX_GAME_LOG_EVENTS, type GameLogPlayerSnapshot } from "@/lib/gameLog";
 import type { ActorPowerState } from "@/lib/actor";
 import { readPowerState, writePowerState } from "@/lib/powerUsage";
 
-type EffectCostField = "spiderDayChangeUsed" | "motherCurseChangeUsed" | "bigBadWolfCharges";
+type EffectCostField = "spiderDayChangeUsed" | "motherCurseChangeUsed" | "bigBadWolfCharges" | "cupidCharges";
 type EffectCost = { field: EffectCostField; before: number | boolean; after: number | boolean };
 
 export type EffectKind = StatusEffect | "poison" | "illusion";
@@ -19,6 +19,7 @@ export type EffectApplication = {
   selectedTargetId: string; effect: EffectKind; expires: EffectExpiry; ended: boolean; reverted: boolean;
   observations: AttackObservation[];
   requiredDeathIds: string[];
+  relationshipActionIds?: string[];
   costs: EffectCost[];
   allocationId: string | null;
 };
@@ -45,12 +46,14 @@ export function activeEffectTarget(state: GMGameState, application: EffectApplic
 const effectSlot = (effect: EffectKind) => effect === "vote_against" || effect === "vote_double" ? "elder-vote"
   : effect === "immunity_execution" || effect === "devil_advocate_execution" ? "advocate-protection" : effect;
 
-export const isSupportedEffect = (state: GMGameState, a: EffectApplication) => !a.reverted && a.requiredDeathIds.every(id => state.gameplay.deaths.records.some(d => d.id === id && !d.revoked));
+export const isSupportedEffect = (state: GMGameState, a: EffectApplication) => !a.reverted && a.requiredDeathIds.every(id => state.gameplay.deaths.records.some(d => d.id === id && !d.revoked))
+  && !a.relationshipActionIds?.some(id => state.relationships.actions.some(r => r.id === id && r.reverted));
 
 function currentApplications(state: GMGameState): EffectApplication[] {
   const active = state.sourceEffects.applications.filter(a => !a.ended && isSupportedEffect(state, a));
   return active.filter((a, index) => ["caught", "caught_dog", "burned", "accused_next", "accused_next_dog", "accused", "accused_dog", "spied_on", "devil_advocate_used", "devil_advocate_used_dog"].includes(a.effect)
-    || !active.slice(index + 1).some(later => later.source.powerId === a.source.powerId && effectSlot(later.effect) === effectSlot(a.effect)));
+    || !active.slice(index + 1).some(later => later.source.powerId === a.source.powerId && effectSlot(later.effect) === effectSlot(a.effect)
+      && (a.effect !== "immunity_cupid" || later.targetId === a.targetId)));
 }
 
 export function reconcileSourceEffects(state: GMGameState): GMGameState {
@@ -168,6 +171,7 @@ export function recordSourceProtection(state: GMGameState): GMGameState {
 export function applySourceEffect(state: GMGameState, input: {
   source: AttackSource; targetId: string; selectedTargetId?: string; effect: EffectKind;
   expires?: EffectExpiry; mime?: boolean; observations?: AttackObservation[]; id?: string; actionId?: string;
+  relationshipActionIds?: string[];
 }): GMGameState {
   const id = input.id ?? createRandomId();
   if (state.sourceEffects.applications.some(a => a.id === id)) return state;
@@ -176,6 +180,7 @@ export function applySourceEffect(state: GMGameState, input: {
   const app: EffectApplication = { id, actionId: input.actionId ?? id, cycleId: state.gameplay.cycle.id,
     source: input.source, targetId: input.targetId, selectedTargetId: input.selectedTargetId ?? input.targetId,
     effect: input.effect, expires: input.expires === undefined ? effectExpiry(role, input.effect, state.nightNumber, input.mime) : input.expires,
+    ...(input.relationshipActionIds ? { relationshipActionIds: input.relationshipActionIds } : {}),
     ended: false, reverted: false, costs: [], allocationId: input.source.playerId ? state.powerAllocationIds[input.source.playerId] ?? null : null, observations: [...(input.observations ?? []),
       ...(state.gameCyclePhase === "night" && input.source.playerId && !["caught", "caught_dog", "spied_on"].includes(input.effect) ? [{ playerId: input.source.playerId, effect: "acted_tonight" as const }] : []),
       ...(input.effect === "burned" ? [{ playerId: input.targetId, effect: "clothes_charred" as const }] : [])],
@@ -263,7 +268,7 @@ export function sealSourceEffects(before: GMGameState, state: GMGameState, snaps
   const applications = state.sourceEffects.applications.map(a => {
     if (!added.includes(a)) return a;
     const id = a.source.playerId;
-    const costs: EffectCost[] = !id || added.find(p => p.source.playerId === id) !== a ? [] : (["spiderDayChangeUsed", "motherCurseChangeUsed", "bigBadWolfCharges"] as const).flatMap(field => {
+    const costs: EffectCost[] = !id || added.find(p => p.source.playerId === id) !== a ? [] : (["spiderDayChangeUsed", "motherCurseChangeUsed", "bigBadWolfCharges", "cupidCharges"] as const).flatMap(field => {
       const prior = powerState(before, id)[field], next = powerState(state, id)[field];
       return prior !== next ? [{ field, before: prior, after: next }] : [];
     });
@@ -292,9 +297,10 @@ export function isSourceEffects(v: unknown): v is SourceEffects {
   for (const a of v.applications) {
     if (!object(a) || !identity(a.id) || !id(a.actionId) || !id(a.cycleId) || !source(a.source) || !id(a.targetId) || !id(a.selectedTargetId)
       || a.allocationId !== null && !id(a.allocationId)
+      || a.relationshipActionIds !== undefined && (!Array.isArray(a.relationshipActionIds) || !a.relationshipActionIds.every(id))
       || typeof a.effect !== "string" || !["poison", "illusion"].includes(a.effect) && normalizeStatusEffect(a.effect) !== a.effect
       || !Array.isArray(a.requiredDeathIds) || !a.requiredDeathIds.every(id) || typeof a.ended !== "boolean" || typeof a.reverted !== "boolean" || !Array.isArray(a.observations)
-      || !Array.isArray(a.costs) || !a.costs.every(c => object(c) && ["spiderDayChangeUsed", "motherCurseChangeUsed", "bigBadWolfCharges"].includes(String(c.field)) && (c.field === "bigBadWolfCharges" ? [c.before, c.after].every(n => typeof n === "number" && Number.isSafeInteger(n) && n >= 0) : [c.before, c.after].every(n => typeof n === "boolean")))
+      || !Array.isArray(a.costs) || !a.costs.every(c => object(c) && ["spiderDayChangeUsed", "motherCurseChangeUsed", "bigBadWolfCharges", "cupidCharges"].includes(String(c.field)) && (["bigBadWolfCharges", "cupidCharges"].includes(String(c.field)) ? [c.before, c.after].every(n => typeof n === "number" && Number.isSafeInteger(n) && n >= 0) : [c.before, c.after].every(n => typeof n === "boolean")))
       || !a.observations.every(o => object(o) && id(o.playerId) && (o.effect === "targeted" || ["clothes_damaged", "clothes_bloodied", "clothes_stained", "clothes_charred", "alert", "acted_tonight"].includes(String(o.effect))))
       || a.expires !== null && (!object(a.expires) || !["dawn", "night", "turn"].includes(String(a.expires.boundary)) || !Number.isSafeInteger(a.expires.night) || Number(a.expires.night) < 1 || !isRoleId(a.expires.role))) return false;
   }

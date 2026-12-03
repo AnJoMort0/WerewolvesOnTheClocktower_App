@@ -489,6 +489,7 @@ export interface UIStrings {
   removeAlignmentChange: string;
   actionKill: string;
   deathCorrectionNeeded: string;
+  relationshipCorrectionNeeded: string;
   attackSave: string;
   attackOutcomes: Record<"prevented" | "successful" | "saved" | "reverted", string>;
   manualOverride: string;

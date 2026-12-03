@@ -317,6 +317,7 @@ export const fr: Translation = {
     removeAlignmentChange: "Retirer le changement de camp",
     actionKill: "Tuer",
     deathCorrectionNeeded: "Un choix dépendant a changé. Vérifiez les pouvoirs copiés ou l’échange de personnages concernés dans les commandes du Maître du Jeu.",
+    relationshipCorrectionNeeded: "Une correction de relation créerait plus de deux Amoureux. Vérifiez les actions de relation concernées dans les commandes du Maître du Jeu.",
     attackSave: "Sauver",
     attackOutcomes: { prevented: "Empêché", successful: "Réussi", saved: "Sauvé", reverted: "Annulé" },
     manualOverride: "Forcer la mort (ignorer la protection)",

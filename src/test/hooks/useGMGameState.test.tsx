@@ -8,6 +8,44 @@ import { queueAngelReturn, resolveAngelReturns } from "@/lib/returnActions";
 import { decodeGMCheckpoint, encodeGMCheckpoint } from "@/lib/gmGameState";
 import { changeObjective } from "@/lib/objectiveActions";
 import { resolveObjectives } from "@/lib/objectives";
+import { toggleLover, protectCouple, reconcileRelationships, revertRelationship, replaceLover } from "@/lib/relationships";
+import { projectGMCharacters } from "@/lib/gmRosterProjection";
+import { parsePlayerCharacterMetadata } from "@/lib/playerCharacter";
+
+it.each([false, true])("retains Secret Lover concealment or later GM disclosure=%s across the next night", disclosed => {
+  const { result } = renderHook(useGMGameState);
+  const { getState, replaceState, setters } = result.current;
+  act(() => {
+    setters.roleAssignments({ cupid: "s01", a: "v02", b: "v03", secret: "as01b" });
+    const paired = toggleLover(toggleLover(getState(), "a", "cupid"), "b", "cupid");
+    let changed = replaceLover(paired, "secret", "a", false);
+    if (disclosed) changed = changeObjective(changed, "b", "v01");
+    replaceState(changed);
+    setters.nightNumber(2);
+  });
+  const game = decodeGMCheckpoint(encodeGMCheckpoint(getState()))!;
+  const roster = Object.keys(game.roleAssignments).map((id, seat_position) => ({ id, name: id, seat_position, is_traveller: false, traveller_alignment: null }));
+  expect(parsePlayerCharacterMetadata(projectGMCharacters(game, roster).b).effectiveObjective?.ref.kind).toBe(disclosed ? "village" : "lovers");
+  expect(resolveObjectives(game).b.ref.kind).toBe("village");
+});
+
+it("closes relationship corrections at next night while retaining the pair and valid protection provenance", () => {
+  const { result } = renderHook(useGMGameState);
+  const { getState, replaceState, setters } = result.current;
+  act(() => {
+    setters.roleAssignments({ cupid: "s01", a: "v02", b: "v03" });
+    const paired = reconcileRelationships(toggleLover(toggleLover(getState(), "a", "cupid"), "b", "cupid"));
+    replaceState(protectCouple(paired, "cupid", false));
+  });
+  const actionId = getState().relationships.actions[0].id;
+  expect(getState().sourceEffects.applications[0].relationshipActionIds).toHaveLength(2);
+  act(() => setters.nightNumber(2));
+  expect(getState().relationships.actions).toEqual([]);
+  expect(getState().playerEffects.a.has("lover")).toBe(true);
+  expect(resolveObjectives(getState()).cupid).toEqual({ ref: { kind: "lovers" }, supporter: true });
+  expect(revertRelationship(getState(), actionId)).toBe(getState());
+  expect(decodeGMCheckpoint(encodeGMCheckpoint(getState()))).not.toBeNull();
+});
 
 it("closes current-cycle objective correction without losing durable supported identity", () => {
   const { result } = renderHook(useGMGameState);

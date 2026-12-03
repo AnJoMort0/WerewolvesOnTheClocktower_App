@@ -272,6 +272,7 @@ function ScriptLineDisplay({
   replaceAllRoleTokens,
   actorCopiedRole,
   sourcePlayerId,
+  sourcePlayerName,
   disableDrag,
   actorJoins,
   drunkardLine,
@@ -334,6 +335,7 @@ function ScriptLineDisplay({
   replaceAllRoleTokens?: boolean;
   actorCopiedRole?: RoleId | null;
   sourcePlayerId?: string | null;
+  sourcePlayerName?: string;
   disableDrag?: boolean;
   actorJoins?: boolean;
   drunkardLine?: boolean;
@@ -604,7 +606,7 @@ function ScriptLineDisplay({
         {isCupidLine && showCupidCheckboxes && onCupidChargeToggle != null && (
           <div className="flex items-center gap-2 mt-2">
             {[0, 1].map((idx) => (
-              <Checkbox key={idx} checked={(cupidCharges ?? 0) > idx} onCheckedChange={() => { onPowerUseChange((cupidCharges ?? 0) <= idx, idx); onCupidChargeToggle(idx); }} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
+              <Checkbox key={idx} aria-label={`${getEffectLabel("immunity_cupid", lang)} · ${sourcePlayerName ?? getRoleLabel("s01", lang)} · ${idx + 1}`} checked={(cupidCharges ?? 0) > idx} onCheckedChange={() => onCupidChargeToggle(idx)} className="h-6 w-6 border-primary data-[state=checked]:bg-primary" />
             ))}
           </div>
         )}
@@ -1618,6 +1620,7 @@ export const NightScript = ({
                 replaceAllRoleTokens={item.replaceAllRoleTokens}
                 actorCopiedRole={actorCopiedRole}
                 sourcePlayerId={sourcePlayerId}
+                sourcePlayerName={players.find(player => player.id === sourcePlayerId)?.name}
                 disableDrag={item.actorNotice || motherActionUnavailable || (configuredPhoneMode === PHONE_MODE.WEREWOLF_HUNT && getItemParticipants(item).length === 0) || (!!item.dogWolfLine && !!sourcePlayerId && (
                   abilityRoleAssignments[sourcePlayerId] === "s01"
                   || (abilityRoleAssignments[sourcePlayerId] === "a04" && (

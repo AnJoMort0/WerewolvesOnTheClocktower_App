@@ -1,4 +1,4 @@
-import { isRoleId, type RoleId } from "@/lib/roles";
+import { isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
 
 const DRUNKARD_CHARACTER_PREFIX = "a01:";
 
@@ -43,7 +43,7 @@ export function applyDrunkardReplacement(
   assignments: Record<string, RoleId>,
   replacementRole: RoleId | null,
 ): Record<string, RoleId> {
-  if (!replacementRole) return assignments;
+  if (!isCopyableRole(replacementRole)) return assignments;
   const drunkardId = Object.entries(assignments).find(([, role]) => role === "a01")?.[0];
   return drunkardId ? { ...assignments, [drunkardId]: replacementRole } : assignments;
 }

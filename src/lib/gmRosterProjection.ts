@@ -45,18 +45,24 @@ export function projectGMCharacters(game: GMGameState, roster: readonly Player[]
     const dogPower = abilities[id] && abilities[id] !== "a02" ? abilities[id] : null;
     const ownerRole = ownerId ? dogPower ?? effective[ownerId] : dog && dogPower;
     const objective = objectives[id];
-    const effects: ObjectiveEffectId[] = objective.ref.kind === "village" ? ["villager_aligned"]
-      : objective.ref.kind === "werewolves" ? ["evil_being"] : [];
+    // The replaced Lover is explicitly not told about Secret Lover's substitution.
+    const concealed = game.relationships.concealedLovers.find(c => c.playerId === id && !playerEffects[id]?.has("lover")
+      && !game.objectiveActions.some(a => a.targetId === id && !a.reverted && !c.objectiveActionIds.includes(a.id)));
+    const privateObjective = concealed ? { ref: { kind: "lovers" as const }, supporter: false } : objective;
+    const effects: ObjectiveEffectId[] = privateObjective.ref.kind === "village" ? ["villager_aligned"]
+      : privateObjective.ref.kind === "werewolves" ? ["evil_being"] : [];
     const identity = id === actorId ? encodeActorCharacter(actorCopiedRole, drunkardReplacementRole)
       : id === drunkardId && drunkardReplacementRole ? encodeDrunkardCharacter(drunkardReplacementRole) : role;
     return [id, encodePlayerCharacterMetadata(identity, {
       advancedEnabled,
+      cupidCoupleNames: abilities[id] === "s01" || game.relationships.cupidSupport.some(s => s.source.playerId === id)
+        ? (concealed?.members ?? Object.keys(playerEffects).filter(pid => playerEffects[pid].has("lover"))).map(pid => rosterById.get(pid)?.name ?? "") : undefined,
       powersDisabled: conversionDisablesPower(game, id, abilities[id]),
       ownerRole: (id === mimeId ? mimeCornerRole : null) ?? ownerRole ?? null,
       ownerPlayerId: ownerId,
-      objectiveRole: objectiveRole(objective),
-      effectiveObjective: objective,
-      objectiveSourceName: "playerId" in objective.ref ? rosterById.get(objective.ref.playerId)?.name : undefined,
+      objectiveRole: objectiveRole(privateObjective),
+      effectiveObjective: privateObjective,
+      objectiveSourceName: "playerId" in privateObjective.ref ? rosterById.get(privateObjective.ref.playerId)?.name : undefined,
       objectiveEffects: effects,
       knownWerewolfPlayerIds: alignmentOverrides[id] === "e02" || (!alignmentOverrides[id] && rosterById.get(id)?.traveller_alignment === "evil") ? knownWolves : undefined,
       mimeCopiedRole: id === mimeId ? mimeCopiedRole : null,

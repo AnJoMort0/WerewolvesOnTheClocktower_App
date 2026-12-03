@@ -1,4 +1,5 @@
 import { applySourceEffect, createSourceEffects, projectSourceEffects, removeSourceEffect, expireSourceEffects, transferPoison, revertSourceEffect, sourceHasHistory, enemyDiedSinceLastNight, effectSource, sealSourceEffects } from "@/lib/sourceEffects";
+import { createRelationships, toggleLover, replaceLover, protectCouple, reconcileRelationships, revertRelationship, sealRelationships } from "@/lib/relationships";
 import { queueAngelReturn, resolveAngelReturns, convertVampireTarget, conversionFor, conversionDisablesPower, setConversionRetention, revertReturnAction, reconcileReturnActions, sealReturnActions } from "@/lib/returnActions";
 import { readPowerState, resetPowerUses, powerRoles } from "@/lib/powerUsage";
 import { resolveObjectives, objectiveRole } from "@/lib/objectives";
@@ -48,7 +49,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { assignRoles, ESSENTIAL_ROLES, EVIL_ROLES, LIMITED_USE_ROLES, ROLES, MIME_COPY_ROLES, TRAVELLER_ROLES, WEREWOLF_ROLES, WEB_IMMUNE_ROLES, getExpectedWerewolfCount, isRoleId, type RoleId } from "@/lib/roles";
+import { assignRoles, ESSENTIAL_ROLES, EVIL_ROLES, LIMITED_USE_ROLES, ROLES, MIME_COPY_ROLES, TRAVELLER_ROLES, WEREWOLF_ROLES, WEB_IMMUNE_ROLES, getExpectedWerewolfCount, isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
 import { LanguageContext, coerceLanguage, getEffectLabel, getRoleLabel, getScripts, getTranslation, t, getToast, getValidation, getGameOver, format, type Language, type WinKind } from "@/lib/i18n";
 import { getActiveSeasonalRoleIds, resolveRoleImage } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
@@ -89,7 +90,7 @@ import { hasIntrinsicProtection } from "@/lib/immunity";
 import { applyAttack, syncAttackProtection, saveAttacks, sealAttackCommand, revertAttackEvent, makeAttackObservations } from "@/lib/attackState";
 import { replayAttacks, type AttackKind, type AttackSource } from "@/lib/attackResolution";
 import { brotherRescueTargets, currentDeath, identifyDeaths, finalizeDeaths, returnFromDeath, exilePlayer, reconcileDeaths, reconcileLovers,
-  resolveKnightTriggers, resolveTetanus, linkDeathConsequence, powerDeathSupport, sealDeathCommand, inheritActorAfterDeath, collectDeadPower } from "@/lib/deathLifecycle";
+  resolveKnightTriggers, resolveTetanus, linkDeathConsequence, powerDeathSupport, sealDeathCommand, inheritActorAfterDeath, collectDeadPower, exchangeDogGraveRoles } from "@/lib/deathLifecycle";
 import { useGMPhoneActions } from "@/hooks/usePhoneActions";
 import { useGameRuntime } from "@/hooks/useGameRuntime";
 import { formatGameRuntime } from "@/lib/gameRuntime";
@@ -1096,6 +1097,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     if (!dogWolfPlayerIds.includes(dogPlayerId)) return;
     if (ownerPlayerId && (
       ownerPlayerId === dogPlayerId
+      || !isCopyableRole(roleAssignments[ownerPlayerId])
+      || !isCopyableRole(abilityRoleAssignments[ownerPlayerId])
       || permanentlyDead.has(ownerPlayerId)
       || playerStatuses[ownerPlayerId] === "dead-this-night"
     )) return;
@@ -1116,7 +1119,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         adoptiveDadPlayerId: inheritedAdoptiveDadId,
       } };
     });
-  }, [dogWolfPlayerIds, effectiveRoleAssignments, nightNumber, permanentlyDead, playerEffects, playerStatuses, setDogWolfStates]);
+  }, [roleAssignments, abilityRoleAssignments, dogWolfPlayerIds, effectiveRoleAssignments, nightNumber, permanentlyDead, playerEffects, playerStatuses, setDogWolfStates]);
 
   const rolesConfirmed = rolesAssigned && room?.status === "playing";
   const alignmentOptions = useMemo(() => getAlignmentOptions([
@@ -1170,8 +1173,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     }
     if (assignedRoles.has("s01")) {
       effects.push("lover");
-      // Imunidade de Cúpido only for Namorado players
-      if (playerEffectsSet.has("lover")) effects.push("immunity_cupid");
     }
     if (assignedRoles.has("f01") || assignedRoles.has("l03") || assignedRoles.has("f02")) {
       if (alignmentOptions.length === 0 && (playerRole === "f01" || playerRole === "l03" || playerRole === "f02")) effects.push("evil_being");
@@ -1192,11 +1193,11 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     if (assignedRoles.has("f02")) {
       effects.push("spied_on");
     }
-    if (actorPlayerId && playerId !== actorPlayerId && !permanentlyDead.has(playerId) && actorIdolUses < 2 && !effectiveActorCopiedRole) {
+    if (actorPlayerId && isCopyableRole(playerRole) && isCopyableRole(abilityRoleAssignments[playerId]) && playerId !== actorPlayerId && !permanentlyDead.has(playerId) && actorIdolUses < 2 && !effectiveActorCopiedRole) {
       effects.push("idol");
     }
     const selectableDogPlayerId = activeDogWolfPlayerIds.find((dogPlayerId) => dogPlayerId !== playerId);
-    if (selectableDogPlayerId && !permanentlyDead.has(playerId) && playerStatuses[playerId] !== "dead-this-night") {
+    if (selectableDogPlayerId && isCopyableRole(playerRole) && isCopyableRole(abilityRoleAssignments[playerId]) && !permanentlyDead.has(playerId) && playerStatuses[playerId] !== "dead-this-night") {
       effects.push("owner");
     }
 
@@ -1296,6 +1297,14 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       );
       return;
     }
+    if (effect === "lover") {
+      replaceState(toggleLover(getState(), playerId, sourcePlayerId ?? undefined));
+      return;
+    }
+    if (effect === "immunity_cupid") {
+      if (sourcePlayerId) replaceState(protectCouple(getState(), sourcePlayerId, isPlayerActingPoisoned(sourcePlayerId)));
+      return;
+    }
     if (effect === "werewolf_turned" && (!sourcePlayerId || abilityRoleAssignments[sourcePlayerId] === "m03")) {
       const sourceId = sourcePlayerId ?? Object.entries(abilityRoleAssignments).find(([id, role]) => role === "m03" && !permanentlyDead.has(id) && !isPlayerActingPoisoned(id) && !readPowerState(getState(), id).vampireWolfUsed)?.[0];
       if (sourceId) replaceState(convertVampireTarget(getState(), sourceId, playerId));
@@ -1345,15 +1354,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         }
       }
 
-      // Namorado max 2
-      if (effect === "lover") {
-        const existing = Object.entries(newEffects).filter(([pid, e]) => pid !== playerId && e.has("lover"));
-        if (existing.length >= 2) {
-          toast.warning(getToast("warn2Lovers", (room?.language as Language) || "pt"));
-          return prev;
-        }
-      }
-
       // Inimigo max 2
       if (effect === "enemy") {
         const existing = Object.entries(newEffects).filter(([pid, e]) => pid !== playerId && e.has("enemy"));
@@ -1363,30 +1363,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         }
       }
 
-      // Cupid checkbox sync: when immunity_cupid is given to one lover, apply to both
-      if (effect === "immunity_cupid") {
-        // Check if cupid is poisoned
-        const cupidId = Object.entries(effectiveRoleAssignments).find(([, r]) => r === "s01")?.[0];
-        if (cupidId && isPlayerPoisoned(cupidId)) {
-          toast.warning(getToast("warnCupidPoisoned", (room?.language as Language) || "pt"));
-          return prev;
-        }
-        // Apply to both lovers
-        for (const [pid, effs] of Object.entries(newEffects)) {
-          if (effs.has("lover")) {
-            const updated = new Set(effs);
-            updated.add("immunity_cupid");
-            newEffects[pid] = updated;
-            if (sourcePlayerId) pendingGameActionLogSourcesRef.current.set(`effect:${pid}:immunity_cupid`, sourcePlayerId);
-          }
-        }
-        // Also tick a cupid charge
-        setCupidCharges((c) => Math.min(c + 1, 2));
-        return newEffects;
-      }
-
       if (effect === "idol") {
-        if (!actorPlayerId || playerId === actorPlayerId || permanentlyDead.has(playerId) || actorIdolUses >= 2 || effectiveActorCopiedRole) {
+        if (!actorPlayerId || !isCopyableRole(getState().roleAssignments[playerId]) || !isCopyableRole(abilityRoleAssignments[playerId]) || playerId === actorPlayerId || permanentlyDead.has(playerId) || actorIdolUses >= 2 || effectiveActorCopiedRole) {
           return prev;
         }
         setActorIdolUses((uses) => getActorIdolUsesAfterSelection(actorIdolPlayerId, playerId, uses));
@@ -1400,7 +1378,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
       return newEffects;
     });
-  }, [abilityRoleAssignments, getState, setPlayerAlignment, activeDogWolfPlayerIds, actorIdolPlayerId, actorIdolUses, actorPlayerId, dogWolfStates, effectiveActorCopiedRole, effectiveRoleAssignments, isPlayerPoisoned, isPlayerActingPoisoned, permanentlyDead, room?.language, roomId, setActorCopiedRole, setActorCopyNoticeNight, setActorIdolUses, setActorPowerState, setCupidCharges, setDogWolfOwner, setPlayerEffects, planning, replaceState]);
+  }, [abilityRoleAssignments, getState, setPlayerAlignment, activeDogWolfPlayerIds, actorIdolPlayerId, actorIdolUses, actorPlayerId, dogWolfStates, effectiveActorCopiedRole, isPlayerPoisoned, isPlayerActingPoisoned, permanentlyDead, room?.language, roomId, setActorCopiedRole, setActorCopyNoticeNight, setActorIdolUses, setActorPowerState, setDogWolfOwner, setPlayerEffects, planning, replaceState]);
 
   const handleIndependentPowerStateChange = useCallback((playerId: string, next: ActorPowerState) => {
     if (!planning()) {
@@ -1418,18 +1396,9 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     if (next.bigBadWolfCharges > current.bigBadWolfCharges) {
       toggleEffect(playerId, "immunity_full", playerId);
     }
-    if (next.cupidCharges !== current.cupidCharges) {
-      if (isPlayerActingPoisoned(playerId)) {
-        toast.warning(getToast("warnCupidPoisoned", (room?.language as Language) || "pt"));
-        return;
-      }
-      setPlayerEffects((previous) => Object.fromEntries(Object.entries(previous).map(([targetPlayerId, effects]) => {
-        if (!effects.has("lover")) return [targetPlayerId, effects];
-        const updated = new Set(effects);
-        if (next.cupidCharges > 0) updated.add("immunity_cupid");
-        else updated.delete("immunity_cupid");
-        return [targetPlayerId, updated];
-      })));
+    if (next.cupidCharges > current.cupidCharges) {
+      replaceState(protectCouple(getState(), playerId, isPlayerActingPoisoned(playerId)));
+      return;
     }
     if (dogWolfStates[playerId]) {
       setDogWolfStates((previous) => ({
@@ -1450,7 +1419,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     } else if (playerId === drunkardPlayerId) {
       setDrunkardPowerState(next);
     }
-  }, [planning, actorPlayerId, actorPowerState, collectorCopies, dogWolfStates, drunkardPlayerId, drunkardPowerState, getStoredDogWolfFallbackState, isPlayerActingPoisoned, mimePlayerId, mimePowerState, room?.language, setActorPowerState, setCollectorCopies, setDogWolfStates, setDrunkardPowerState, setMimePowerState, setPlayerEffects, toggleEffect]);
+  }, [getState, replaceState, planning, actorPlayerId, actorPowerState, collectorCopies, dogWolfStates, drunkardPlayerId, drunkardPowerState, getStoredDogWolfFallbackState, isPlayerActingPoisoned, mimePlayerId, mimePowerState, setActorPowerState, setCollectorCopies, setDogWolfStates, setDrunkardPowerState, setMimePowerState, toggleEffect]);
 
   useEffect(() => {
     if (typeof window === "undefined" || !roomId) return;
@@ -1610,7 +1579,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       const result = await executeCheckpoint(() => planChanges(() => {
         const before = getState();
         operation();
-        replaceState(projectSourceEffects(getState()));
+        replaceState(reconcileDeaths(reconcileRelationships(projectSourceEffects(getState()))));
         attackTriggersRef.current();
         const snapshot = (id: string) => {
           const player = players.find(p => p.id === id);
@@ -1620,7 +1589,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
             poisoned: Object.values(state.poisonTargetsBySource).includes(id), illusion: Object.values(state.illusionTargetsBySource).includes(id),
             effects: [...(state.playerEffects[id] ?? [])] } : null;
         };
-        const effects = sealSourceEffects(before, reconcileObjectiveActions(reconcileReturnActions(getState())), snapshot);
+        const effects = sealRelationships(before, sealSourceEffects(before, reconcileObjectiveActions(reconcileReturnActions(getState())), snapshot), snapshot);
         const returns = sealObjectiveActions(before, sealReturnActions(before, effects, snapshot), snapshot,
           role => getRoleLabel(role, coerceLanguage(room?.language)));
         const next = sealDeathCommand(before, sealAttackCommand(before, returns, snapshot), snapshot,
@@ -1640,6 +1609,9 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
               afterCommit(() => suppressedEffectLogAddsRef.current.add(`${action.targetId}:${effect}`));
             }
           }
+        }
+        for (const action of next.relationships.actions) if (!before.relationships.actions.some(a => a.id === action.id)) {
+          for (const id of action.added) afterCommit(() => suppressedEffectLogAddsRef.current.add(`${id}:lover`));
         }
         writeRoster(players.flatMap(player => {
           const wasDead = before.permanentlyDead.has(player.id), isDead = next.permanentlyDead.has(player.id);
@@ -1949,6 +1921,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const clearLocalGameState = useCallback(() => {
     gmSet.gameplay(createGameplayState());
     gmSet.sourceEffects(createSourceEffects());
+    gmSet.relationships(createRelationships());
     gmSet.collectorCopies({});
     gmSet.spyResults({});
     setRoleAssignments({});
@@ -2598,7 +2571,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     const targetRole = targetPlayerId === actorPlayerId && effectiveActorCopiedRole
       ? effectiveActorCopiedRole
       : effectiveRoleAssignments[targetPlayerId];
-    if (!targetRole || targetRole === "t05") return false;
+    if (!isCopyableRole(targetRole)) return false;
     const beforeCopy = getState();
     replaceState(collectDeadPower(beforeCopy, collectorId, targetPlayerId, targetRole));
     if (getState() === beforeCopy) return false;
@@ -2776,7 +2749,12 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     const outcomes = replayAttacks(state.gameplay.attacks).outcomes;
     const ownedEffects = new Set([...state.returnActions, ...state.objectiveActions].flatMap(a => a.effectIds));
     const ownedSaves = new Set(state.returnActions.flatMap(a => a.kind === "conversion" ? a.saveIds : []));
-    return [...state.objectiveActions.filter(a => a.cycleId === state.gameplay.cycle.id && !a.reverted && a.targetId === playerId).map((a, index) => ({
+    return [...state.relationships.actions.filter(a => !a.reverted && a.cycleId === state.gameplay.cycle.id && [...a.added, ...a.removed].includes(playerId)).map(a => ({
+      id: a.id, label: [a.source?.playerId ? players.find(p => p.id === a.source?.playerId)?.name : null,
+        getRoleLabel(a.source?.mechanicalRole === "as01b" ? "as01b" : "s01", coerceLanguage(room?.language)),
+        ...[...a.added, ...a.removed].map(id => players.find(p => p.id === id)?.name)].filter(Boolean).join(" · "), disabled: false,
+      onRevert: () => { void runGameCommand(() => replaceState(reconcileDeaths(revertRelationship(getState(), a.id))), {}, `revert-relationship:${a.id}`); },
+    })), ...state.objectiveActions.filter(a => a.cycleId === state.gameplay.cycle.id && !a.reverted && a.targetId === playerId).map((a, index) => ({
       id: a.id, label: [`#${index + 1}`, players.find(p => p.id === a.source?.playerId)?.name,
         a.source ? getRoleLabel("t08", coerceLanguage(room?.language)) : t("currentObjective", coerceLanguage(room?.language)).replace("{objective}", ""),
         a.after.role ? getRoleLabel(a.after.role, coerceLanguage(room?.language)) : t("removeAlignmentChange", coerceLanguage(room?.language)),
@@ -2929,34 +2907,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       claimedDogGraveTargets.add(targetPlayerId);
       dogGraveSwaps.push({ dogPlayerId, targetPlayerId, targetRole });
     }
-    for (const { dogPlayerId, targetPlayerId, targetRole } of dogGraveSwaps) {
-      if (dogPlayerId === actorPlayerId && effectiveActorCopiedRole === "a02") {
-        setActorCopiedRole(targetRole);
-        setActorCopyNoticeNight(null);
-        setRoleAssignments((previous) => ({ ...previous, [targetPlayerId]: "a02" }));
-
-        writeRoster([
-          { id: targetPlayerId, character: "a02" },
-        ]);
-      } else {
-        setRoleAssignments((previous) => ({
-          ...previous,
-          [dogPlayerId]: targetRole,
-          [targetPlayerId]: "a02",
-        }));
-
-        writeRoster([
-          { id: dogPlayerId, character: targetRole },
-          { id: targetPlayerId, character: "a02" },
-        ]);
-      }
-      setDogWolfStates((previous) => {
-        const next = { ...previous };
-        delete next[dogPlayerId];
-        next[targetPlayerId] = createDogWolfState();
-        return next;
-      });
-      replaceState(resetPowerUses(getState(), dogPlayerId, targetRole));
+    for (const { dogPlayerId, targetPlayerId } of dogGraveSwaps) {
+      replaceState(exchangeDogGraveRoles(getState(), dogPlayerId, targetPlayerId));
       const effects = new Set(newEffects[targetPlayerId] || []);
       effects.delete("dug_up_dog");
       newEffects[targetPlayerId] = effects;
@@ -3044,14 +2996,13 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     }
 
 
-    // Temporary night markers and Cupid protection end at dawn.
+    // Temporary Grave Robber markers end at dawn; source effects own protection expiry.
     for (const [pid, effects] of Object.entries(newEffects)) {
-      if (effects.has("dug_up") || effects.has("dug_up_dog") || effects.has("dug_up_mime") || effects.has("immunity_cupid")) {
+      if (effects.has("dug_up") || effects.has("dug_up_dog") || effects.has("dug_up_mime")) {
         const cleaned = new Set(effects);
         cleaned.delete("dug_up");
         cleaned.delete("dug_up_dog");
         cleaned.delete("dug_up_mime");
-        cleaned.delete("immunity_cupid");
         newEffects[pid] = cleaned;
       }
     }
@@ -3646,26 +3597,15 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   }, [planning, bigBadWolfCharges, setBigBadWolfCharges, getRolePlayerId, toggleEffect]);
 
   const handleCupidChargeToggle = useCallback((idx: number) => {
-    const cupidId = getRolePlayerId("s01");
-    if (cupidId && isPlayerActingPoisoned(cupidId)) {
-      toast.warning(getToast("warnCupidPoisoned", (room?.language as Language) || "pt"));
+    if (!planning()) {
+      attackCommandRef.current(() => handleCupidChargeToggle(idx), `cupid-arrow:${idx}`);
       return;
     }
-
-    const newCharges = cupidCharges > idx ? idx : idx + 1;
-    setCupidCharges(newCharges);
-    setPlayerEffects((prev) => {
-      const next = { ...prev };
-      for (const [playerId, effects] of Object.entries(next)) {
-        if (!effects.has("lover")) continue;
-        const updated = new Set(effects);
-        if (newCharges > 0) updated.add("immunity_cupid");
-        else updated.delete("immunity_cupid");
-        next[playerId] = updated;
-      }
-      return next;
-    });
-  }, [cupidCharges, getRolePlayerId, isPlayerActingPoisoned, room?.language, setCupidCharges, setPlayerEffects]);
+    const cupidId = getRolePlayerId("s01");
+    if (!cupidId) return;
+    if (getState().cupidCharges > idx) setCupidCharges(idx);
+    else replaceState(protectCouple(getState(), cupidId, isPlayerActingPoisoned(cupidId)));
+  }, [planning, getState, getRolePlayerId, isPlayerActingPoisoned, setCupidCharges, replaceState]);
 
   const handleActorPowerStateChange = useCallback((next: ActorPowerState) => {
     if (!actorPlayerId) return;
@@ -4051,7 +3991,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       else if (roleSource === "a04") {
         const dogState = sourcePlayerId ? dogWolfStates[sourcePlayerId] : null;
         if (sourcePlayerId && dogState) {
-          if (targetPlayerId === sourcePlayerId || permanentlyDead.has(targetPlayerId) || dogState.actorIdolUses >= 2 || dogState.independentRole) return;
+          if (targetPlayerId === sourcePlayerId || permanentlyDead.has(targetPlayerId) || !isCopyableRole(roleAssignments[targetPlayerId]) || !isCopyableRole(abilityRoleAssignments[targetPlayerId]) || dogState.actorIdolUses >= 2 || dogState.independentRole) return;
           pendingGameActionLogSourcesRef.current.set(`effect:${targetPlayerId}:idol_dog`, sourcePlayerId);
           setDogWolfStates((previous) => ({
             ...previous,
@@ -4070,7 +4010,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
             },
           }));
         } else {
-          if (!actorPlayerId || sourcePlayerId !== actorPlayerId || targetPlayerId === actorPlayerId || permanentlyDead.has(targetPlayerId) || actorIdolUses >= 2 || effectiveActorCopiedRole) return;
+          if (!actorPlayerId || sourcePlayerId !== actorPlayerId || targetPlayerId === actorPlayerId || permanentlyDead.has(targetPlayerId) || !isCopyableRole(roleAssignments[targetPlayerId]) || !isCopyableRole(abilityRoleAssignments[targetPlayerId]) || actorIdolUses >= 2 || effectiveActorCopiedRole) return;
           if (actorIdolPlayerId === targetPlayerId) return;
           toggleActionEffect(targetPlayerId, "idol");
         }
@@ -4258,12 +4198,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           recordGMNightAttempt("as01b", secretLoverId);
           return;
         }
-        for (const player of players) {
-          if (player.id !== targetPlayerId && player.id !== secretLoverId && playerEffects[player.id]?.has("lover")) {
-            toggleActionEffect(player.id, "lover");
-          }
-        }
-        if (!playerEffects[secretLoverId]?.has("lover")) toggleActionEffect(secretLoverId, "lover");
+        replaceState(replaceLover(getState(), secretLoverId, targetPlayerId, false));
       }
       else if (roleSource === "v15") {
         // Pyromaniac: poisoned -> random acquitted target gets burned.
@@ -4975,7 +4910,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       : drunkardReplacementCandidates[Math.floor(Math.random() * drunkardReplacementCandidates.length)] ?? null;
 
     return Object.entries(roleAssignments).flatMap<MimeCopyCandidate>(([playerId, role]) => {
-      if (playerId === mimeId || travellerPlayerIds.has(playerId)) return [];
+      if (playerId === mimeId || travellerPlayerIds.has(playerId) || !isCopyableRole(role) || !isCopyableRole(abilityRoleAssignments[playerId])) return [];
       if (illusionPlayerIds.has(playerId)) {
         return [{ displayRole: "a06" as RoleId, mechanicalRole: "a06" as RoleId, cornerRole: null }];
       }
@@ -5762,6 +5697,9 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       onDropCapture={event => {
         if (checkpointExecuting.current || playerActionSyncInFlight.current) { event.preventDefault(); event.stopPropagation(); }
       }}>
+      {!hideScreenMode && gmGameState.relationships.corrections.length > 0 && (
+        <p role="status" className="mb-3 rounded-lg border border-primary bg-card p-3 text-sm">{getTranslation(lang).ui.relationshipCorrectionNeeded}</p>
+      )}
       {!hideScreenMode && gmGameState.gameplay.deaths.corrections.length > 0 && (
         <p role="status" className="mb-3 rounded-lg border border-primary bg-card p-3 text-sm">{getTranslation(lang).ui.deathCorrectionNeeded}</p>
       )}
@@ -6097,7 +6035,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                   bigBadWolfCharges={bigBadWolfCharges}
                   onBigBadWolfChargeToggle={(idx) => { setNightRoleUse("m01", null, bigBadWolfCharges <= idx, idx); handleBigBadWolfChargeToggle(idx); }}
                   cupidCharges={cupidCharges}
-                  onCupidChargeToggle={(idx) => { setNightRoleUse("s01", null, cupidCharges <= idx, idx); handleCupidChargeToggle(idx); }}
+                  onCupidChargeToggle={handleCupidChargeToggle}
                   showCupidCheckboxes={nightNumber > 1}
                   spiderDayChangeUsed={spiderDayChangeUsed}
                   onSpiderDayChangeToggle={() => { setNightRoleUse("v23", null, !spiderDayChangeUsed); setSpiderDayChangeUsed((value) => !value); }}
@@ -6620,12 +6558,12 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                 <Checkbox
                                   key={idx}
                                   checked={(independentPowerState?.cupidCharges ?? cupidCharges) > idx}
+                                  aria-label={`${getEffectLabel("immunity_cupid", lang)} · ${player.name} · ${idx + 1}`}
                                   onCheckedChange={() => {
                                     if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, cupidCharges: independentPowerState.cupidCharges > idx ? idx : idx + 1 });
                                     else handleCupidChargeToggle(idx);
-                                    setNightRoleUse("s01", player.id, (independentPowerState?.cupidCharges ?? cupidCharges) <= idx, idx);
                                   }}
-                                  className="h-4 w-4 border-primary data-[state=checked]:bg-primary"
+                                  className="h-6 w-6 border-primary data-[state=checked]:bg-primary"
                                 />
                               ))}
                             </div>
