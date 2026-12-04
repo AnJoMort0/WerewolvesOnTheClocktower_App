@@ -6,9 +6,15 @@ import {
   getDrunkardReplacementCandidates,
   isDrunkardActingPoisoned,
   pickDrunkardReplacement,
+  keepDrunkardReplacement,
 } from "@/lib/drunkard";
 
 describe("Drunkard replacement", () => {
+  it("retains the dealt hidden role after an in-play roster collision, while setup still avoids duplicates", () => {
+    expect(keepDrunkardReplacement("v04", ["v04"], true)).toBe(true);
+    expect(keepDrunkardReplacement("v04", ["v04"], false)).toBe(false);
+    expect(keepDrunkardReplacement(null, [], true)).toBe(false);
+  });
   it("keeps Drunkard as the public identity while exposing the replacement privately", () => {
     expect(parsePlayerCharacter(encodeDrunkardCharacter("v02"))).toEqual({
       baseRole: "a01",

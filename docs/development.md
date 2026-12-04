@@ -314,6 +314,8 @@ For a new Cloudflare Pages site that should use the existing game data:
 
 Do not use a secret key (`sb_secret_...`) or legacy `service_role` key in this Vite app. Variables prefixed with `VITE_` are compiled into browser code and are public. A publishable key is expected to be public; it does not protect data by itself. This app does not sign players in with Supabase Auth, and the current table policies allow public game operations. Anyone who can reach a deployed app can use its configured backend within those policies.
 
+For an existing hosted project that has not received the gameplay-overhaul migrations, use the [manual hosted gameplay upgrade](hosted-gameplay-upgrade.md). It provides read-only inspection, one consolidated SQL Editor upgrade transaction and read-only verification; it must be applied before deploying the completed gameplay app. Do not substitute the fresh-project baseline below.
+
 ### Create a separate Supabase backend
 
 Use a separate project when you need an isolated test/preview backend or a new independent game deployment:

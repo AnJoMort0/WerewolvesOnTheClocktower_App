@@ -38,6 +38,8 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Gameplay Fixes
 
+Progress, 4 December 2026 — hosted database handoff: the [manual upgrade review and SQL pack](hosted-gameplay-upgrade.md) traces the pre-Phase-0 baseline through all four gameplay-overhaul migrations and the final Phase 7 application contracts. It provides read-only inspection, one consolidated upgrade transaction and read-only verification, with database-before-frontend deployment ordering. Six historical database states and the existing checkpoint/timer/player-action SQL suites passed locally; preservation and failed-transaction rollback were checked. Production SQL application, deployment and physical acceptance remain owner-controlled and not performed. No gameplay requirement or completion checkbox changed.
+
 ### Death, Attacks and Immunities
 
 * [x] Support multiple independent attack sources against the same character during the same night, instead of retaining only one cause of death and one attacker.
@@ -65,7 +67,7 @@ Codex maintains implementation progress during development: tick an implementati
   * A subsequent attack after the Shaman's intervention can apply a new red-X.
   * The Shaman does not remove Tetanus itself.
 
-* [ ] Verify that overlapping immunities are resolved according to their applicable conditions and durations.
+* [x] Verify that overlapping immunities are resolved according to their applicable conditions and durations.
   * An immunity should only protect against the types of attack covered by that immunity.
   * Verify whether one-time immunity is unnecessarily consumed when another applicable immunity already prevents the attack.
   * Verify interactions between Cupid, Shaman, Enemies, Big Bad Werewolf, Little Red Riding Hood, Saviour and other immunity-granting or death-preventing characters.
@@ -80,7 +82,7 @@ Codex maintains implementation progress during development: tick an implementati
 
 ### Resurrection and Death Corrections
 
-* [ ] Distinguish legitimate resurrection from reverting an erroneous death.
+* [x] Distinguish legitimate resurrection from reverting an erroneous death.
   * Resurrection is a gameplay event and does not erase the original death or its legitimate consequences.
   * Reverting a death means the original death should never have happened.
   * Reverting a death should remove or reconcile the dependent effects caused by that specific death.
@@ -91,7 +93,7 @@ Codex maintains implementation progress during development: tick an implementati
   * Reverting red-X or an erroneous death must not grant a fresh set of charges.
   * Verify characters with disabled powers, consumed charges and once-per-game abilities.
 
-* [ ] Verify that resurrected characters retain their existing alignment and objective.
+* [x] Verify that resurrected characters retain their existing alignment and objective.
   * A character turned into a Werewolf must retain their turned status after resurrection.
   * A character whose objective was changed by the Harlot must retain that objective.
   * Resurrection should not automatically restore the character's original alignment.
@@ -105,12 +107,14 @@ Codex maintains implementation progress during development: tick an implementati
   * Reverting an erroneous Rusted Knight death should also revert the Tetanus caused by that death.
   * Ensure that reverting one death does not remove unrelated Tetanus effects.
 
-* [ ] Verify Grave Robber role exchanges and subsequent resurrection.
+* [x] Verify Grave Robber role exchanges and subsequent resurrection.
   * The Grave Robber and the stolen character exchange roles.
   * The original dead character becomes the dead Grave Robber.
   * Resurrecting that player therefore resurrects a Grave Robber, not their former character.
   * Preserve the existing intended role-exchange behaviour.
   * Ensure that acquired powers, charges, objectives, phone information and night-script participation remain consistent with the exchange.
+  * Reopened, 3 December 2026: focused P04 reproduction found duplicated roles for competing original/Mime exchanges and Actor/Collector selections awarded to the dead original Robber. The single-exchange/return evidence remains valid; source-correct exchanges and owner-approved competition handling remain pending. See the [focused closure review](gameplay-phase-7-closure-review.md#p04--three-acquiredcopied-cases).
+  * Closed again after D37 implementation: copied exchanges give the victim the exchanger's actual current role and resolve in script order against preceding exchanges. The exact Mime → Bear Tamer → Grave Robber example, Actor/Collector/Dog attribution, valid red-X actions, allocations, source/death correction and return/recovery are verified. See the [implementation handoff](gameplay-phase-7-closure-review.md#implementation-handoff).
 
 ### Poison
 
@@ -128,7 +132,7 @@ Codex maintains implementation progress during development: tick an implementati
   * The Gypsy remains subject to a single binary poisoned condition, regardless of how many sources were transferred.
   * Verify subsequent poison expiry, source changes and GM corrections.
 
-* [ ] Verify that poisoning never directly changes victory eligibility.
+* [x] Verify that poisoning never directly changes victory eligibility.
   * Poison affects character powers and information according to their rules.
   * Victory conditions must continue to use the applicable objectives and alive/permanently dead states.
   * A poisoned Evil Being remains relevant to Evil victory conditions.
@@ -203,7 +207,7 @@ Codex maintains implementation progress during development: tick an implementati
   * Any other applicable characters.
   * Verify independent power charges where appropriate, valid targets, poisoned behaviour, persistent effects, objectives, power expiry, resurrection and GM corrections.
 
-* [ ] Verify that copied powers appear in the night script according to the copying character's intended rules.
+* [x] Verify that copied powers appear in the night script according to the copying character's intended rules.
   * The Dog is not independently called to wake up and instead wakes when its owner is called.
   * The Dog must nevertheless retain its own script line, guiding the GM through the Dog's independent action while its owner is awake.
   * Distinguish between a script line instructing a character to wake up and a script line guiding an already-awake character through an independent action.
@@ -360,6 +364,8 @@ Codex maintains implementation progress during development: tick an implementati
   * Recalculate affected statuses and gameplay information where necessary.
   * Ensure that multiple actions from the same source can be distinguished where necessary, including repeated attacks against the same character.
   * Reverting one action should not unintentionally revert every action originating from the same character.
+  * Reopened, 3 December 2026: P07's repeated Paranoid reproduction preserves independent attacks, restores the corrected victim and refunds only its use, but Tribunal still announces the reverted victim as dead. The affected-gameplay-information clause remains incomplete; see the [focused closure review](gameplay-phase-7-closure-review.md#p07--six-timingmanual-cases).
+  * Closed again after the focused implementation: Tribunal victims derive from supported original/copied attacks. LAN and local hosted runs announce A/B, then remove only B after its own Revert while retaining A, charge/log consistency and refresh recovery; independent finalized causes remain covered by the general LAN test. See the [implementation handoff](gameplay-phase-7-closure-review.md#implementation-handoff).
 
 * [x] Allow unsuccessful attacks to be reverted.
   * An attack prevented by immunity should still have an applicable Revert Attack action.
@@ -476,7 +482,7 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Decisions and Balance Changes
 
-* [ ] Verify the single-couple protection and supporter rules.
+* [x] Verify the single-couple protection and supporter rules.
   * Exactly one couple exists; copied Cupid powers inherit it with independent charges.
   * Supporters may survive but do not need to; they support only their own objective.
   * Cupid protection covers attacks and applicable suicides; the Secret Lover cannot discover protected Lovers.
@@ -489,7 +495,7 @@ Codex maintains implementation progress during development: tick an implementati
 
 ### Internal Gameplay Documentation
 
-* [ ] Update AGENTS.md once the gameplay decisions and implementations are agreed and verified.
+* [x] Update AGENTS.md once the gameplay decisions and implementations are agreed and verified.
   * Document the distinction between red-X and permanent death.
   * Document the distinction between attempted, prevented, successful, saved and reverted attacks.
   * Document multiple independent attack sources and source-specific effects.
@@ -509,7 +515,7 @@ Codex maintains implementation progress during development: tick an implementati
   * Document the intentional distinction between precise internal gameplay rules and deliberately concise player-facing rulebook descriptions.
   * Keep AGENTS.md focused on enduring gameplay invariants and implementation requirements, referencing appropriate internal documentation for extensive character-specific interaction details.
 
-* [ ] Establish a mandatory gameplay lifecycle for all future characters and character changes.
+* [x] Establish a mandatory gameplay lifecycle for all future characters and character changes.
   * Define the character's normal and poisoned behaviour.
   * Define valid targets and action timing.
   * Define the originating power instance and affected targets.
@@ -575,6 +581,14 @@ Codex maintains implementation progress during development: tick an implementati
   * Request owner approval before introducing substantial changes to a character's player-facing explanation or revealing previously undisclosed gameplay interactions.
 
 ### Architecture and Implementation
+
+Progress, 4 December 2026 — approved Phase 7 closure: D33–D37 resolve all outstanding gameplay questions and the owner requested implementation. [Focused implementation and verification](gameplay-phase-7-closure-review.md#implementation-handoff) deliver actual permanent original/copied Sister conversion, script-ordered current-role Grave Robber exchanges, dead-wolf poison exclusion, stable Drunkard identity, correct red-X White Wolf wording, derived Paranoid Tribunal announcements, no first-night Gambler call/action, and poisoned Secret Lover Tribunal prose. Compatible v11 correction receipts/checklist identities preserve recovery without SQL/protocol changes. Full suite: 78 files / 834 tests; typecheck/lint, both app builds, rulebook build/browser, focused independent LAN/hosted recovery scenarios, general LAN smoke, local hosted SQL/timer/phase contracts and 242-image inventory passed. Rechecked only the two reopened implementation entries (Grave Robber exchange/return and applicable current-cycle reversion); clarified copied-exchange requirements under D37. No owner item/note was removed. Physical H1–H4, balance checks and broad audits remain separately unchecked/partial; no release/deployment is included.
+
+Owner follow-up, 3 December 2026 — [D33–D35 and remaining gameplay examples](gameplay-phase-7-closure-review.md#owner-decisions-and-remaining-examples): permanently dead wolves cannot suppress the pack; Gambler does not wake on the first night; a poisoned Secret Lover produces a betrayal announcement during Tribunal without requiring Lover membership. These rulings are recorded, not implemented. Only copied Sister conversion after access loss (Q2) and competing Grave Robber exchanges (Q3) still need owner clarification. No checkbox or physical requirement changes in this follow-up; implementation remains paused.
+
+Progress, 3 December 2026 — focused Phase 7 follow-up: [P02/P04/P07 reproductions and gated closure plan](gameplay-phase-7-closure-review.md) identify five confirmed defect cases and five outstanding owner rulings. Twenty-one disposable prepared-LAN browser fixtures completed; seven focused existing suites passed 237 tests. Prior-poison Hunter/Soldier timing, ordinary source expiry and the narrated Priest flow behaved correctly within those checks. Reopened exactly two implementation entries: Grave Robber exchange/return consistency and applicable current-cycle action reversions (stale Paranoid announcement). No requirement text or owner decision was replaced, no completion box was newly ticked, and all physical/owner validation remains separately unchecked. This is investigation/documentation only; no application fix or further overhaul phase is implemented.
+
+Progress, 3 December 2026 — Phase 7: [all 69 current role reviews and audit evidence](gameplay-phase-7-verification.md) now distinguish executable coverage, physical adjudication and pending P02/P04/P07 cases. B01–B26/R01/M01–M05 have explicit current source/test dispositions; the audit's baseline claims are labelled historical. New victory regressions verify poison-neutral suggestions/personal outcomes/signatures and simultaneous final deaths without adding automatic Tie. [Mandatory lifecycle guidance](gameplay-lifecycle.md) is linked from AGENTS. Nine narrow entries are newly checked: overlapping immunity; resurrection versus correction; retained alignment/objective on return; real Grave Robber exchange/return; poison-neutral victory; copy-specific script placement; sole-couple protection/support; AGENTS update; mandatory future lifecycle. Broad all-character/copy/poison/death/control/victory/audience/architecture audits remain partial for the register's integrated/owner/physical cases. All physical/balance tests and editorial owner-review entries stay unchecked. No existing requirement was revised/reopened/removed, no gameplay decision changed and no owner-controlled section was altered. See the [final handoff](gameplay-implementation-plan.md#3-december-2026--phase-7-verification-documentation-and-human-handoff) for actual check outcomes. **Stop at Phase 7's verification/documentation boundary; overall gameplay acceptance remains partial.**
 
 Progress, 3 December 2026 - Phase 6: shared source-specific circle/list controls now provide compact hover/click/tap categories, direct single choices, protected Manual Kill and separate Perma-Kill/Overrides, source poison/protection/relationship/effect choices and retained current-cycle corrections. Dedicated selection receipts cover ownership, Idol/acquired copies, copied Enemy/parent choices and Archangel returns; correcting an Idol retains the Idol's legitimate death, and Servant save/sacrifice correct together. Original Enemy applications retain source/death provenance. Big Bad Wolf/Cupid usage boxes only track uses; their explicit actions and Revert share the authoritative charge state. Checkpoint v11 rejects older formats in the app; both backends retain the stable storage envelope. Eleven narrow control/reversion entries above are checked after automated verification. The every-character control/lifecycle audit and physical playtests remain unchecked for Phase 7; existing sufficient script/reveal/voting controls are identified in the [Phase 6 handoff](gameplay-implementation-plan.md#3-december-2026--phase-6-contextual-controls-and-current-cycle-corrections). No gameplay ruling changed or completed entry reopened. Concurrent owner ROADMAP edits were preserved; this phase removed no owner items or playtest notes. **Stop before Phase 7.**
 

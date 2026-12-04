@@ -29,6 +29,11 @@ export function pickDrunkardReplacement(
   return candidates[Math.floor(random() * candidates.length)];
 }
 
+/** Once dealt, a hidden identity is stable even if another player acquires it. */
+export function keepDrunkardReplacement(role: RoleId | null, excludedRoles: Iterable<RoleId>, playing: boolean): boolean {
+  return role !== null && (playing || getDrunkardReplacementCandidates(excludedRoles).includes(role));
+}
+
 export function encodeDrunkardCharacter(replacementRole: RoleId): string {
   return `${DRUNKARD_CHARACTER_PREFIX}${replacementRole}`;
 }

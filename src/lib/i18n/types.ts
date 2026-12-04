@@ -555,6 +555,7 @@ export interface UIStrings {
 }
 
 export interface ScriptDynamicStrings {
+  secretLoverBetrayed: string;
   bearGrowl: string;
   bearSilent: string;
   bearConfused: string;

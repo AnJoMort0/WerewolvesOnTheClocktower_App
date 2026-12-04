@@ -22,6 +22,12 @@ function appRoleSignature(lines: readonly ScriptLine[]) {
 }
 
 describe("night script parity", () => {
+  it("preserves existing checklist positions around removed first-night and betrayal steps", () => {
+    expect(getScripts("en").firstNight.find(line => line.id === "first-s01")?.checkpointIndex).toBe(3);
+    const normal = getScripts("en").normalNight;
+    const secret = normal.find(line => line.id === "normal-as01b")!;
+    expect(normal.find(line => line.id === "normal-v17")?.checkpointIndex).toBe(secret.checkpointIndex! + 2);
+  });
   it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))("renders the corresponding rulebook steps in %s", (language) => {
     for (const phase of PHASES) {
       const analog = sharedRulebookSteps(phase);

@@ -26,6 +26,16 @@ export function hasOtherLivingWerewolf(players: WhiteWolfPlayerState[], whiteWol
   return players.some((player) => player.id !== whiteWolfId && isLivingWerewolf(player));
 }
 
+export function hasPoisonedPackMember(abilities: Record<string, RoleId>, dead: ReadonlySet<string>, dogs: readonly string[],
+  poisoned: (id: string) => boolean, effects: Record<string, ReadonlySet<StatusEffect>>): boolean {
+  return Object.entries(abilities).some(([id, role]) => !dead.has(id) && !dogs.includes(id) && poisoned(id)
+    && (isWerewolfRole(role) || effects[id]?.has("werewolf_turned")));
+}
+
+export function hasPoisonedSecretLover(abilities: Record<string, RoleId>, poisoned: ReadonlySet<string>): boolean {
+  return Object.entries(abilities).some(([id, role]) => role === "as01b" && poisoned.has(id));
+}
+
 export function canWhiteWolfTarget(
   players: WhiteWolfPlayerState[],
   whiteWolfId: string,

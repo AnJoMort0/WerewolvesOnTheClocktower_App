@@ -102,7 +102,7 @@ try {
   assert.ok(created?.code);
   console.log("Created a temporary room using the hosted client and local Supabase.");
 
-  const rosterSubscriptionIsReady = () => roomFrames.some(({ sessionId, payload }) => sessionId === gm
+  const rosterSubscriptionIsReady = (target = gm) => roomFrames.some(({ sessionId, payload }) => sessionId === target
     && payload.includes(`realtime:room-${roomId}-players`)
     && payload.includes("Subscribed to PostgreSQL"));
   const rosterDeadline = Date.now() + 15_000;
@@ -145,6 +145,9 @@ try {
   await cdp.click(gm, "Confirm & Assign Roles");
   await cdp.click(gm, "Send Roles to Players");
   await cdp.wait(phones[0], "document.body.innerText.includes('YOUR ROLE')");
+  // The roster push can reach a phone before the GM finishes the delivery command.
+  // Wait for its acknowledgement before attempting a different lifecycle command.
+  await cdp.wait(gm, "document.body.innerText.includes('Roles sent to all players!')");
   await cdp.click(gm, "End Night 1");
   let saved = await waitRoom(value => value.phase_state?.phase === "day" && value.timer_state?.status === "paused");
   await cdp.wait(phones[0], "document.body.innerText.includes('Day 1')");
@@ -286,6 +289,7 @@ try {
   await cdp.wait(phones[0], "document.body.innerText.includes('Night 2')");
   await cdp.wait(gm, "document.body.innerText.includes('Night 2')");
   const recoveredGM = await cdp.page(base);
+  await cdp.call("Network.enable", {}, recoveredGM);
   await cdp.evaluate(recoveredGM, "localStorage.setItem('preferred_language', 'en')");
   await cdp.call("Page.reload", {}, recoveredGM);
   await cdp.wait(recoveredGM, `!!document.querySelector('input[aria-label="Room Code" i]')`);
@@ -318,8 +322,13 @@ try {
   const infoOtherPhone = await cdp.page(`${base}/play/${infoOther.id}`);
   await cdp.wait(recoveredGM, "(() => {const b=document.querySelector('button[data-information-control][aria-label=\"Fortune Teller Vision\"]');if(!b||document.querySelector('[aria-busy=true]'))return false;b.click();return true;})()");
   await cdp.wait(recoveredGM, "!!document.querySelector('[role=dialog]')");
-  infoState = (await readCheckpoint()).checkpoint.state;
-  const infoReceipt = infoState.informationResults.find(r => r.receiverId === infoSource && r.role === "e04");
+  let infoReceipt;
+  for (let attempt = 0; attempt < 100; attempt++) {
+    infoState = (await readCheckpoint()).checkpoint.state;
+    infoReceipt = infoState.informationResults.find(r => r.receiverId === infoSource && r.role === "e04");
+    if (infoReceipt) break;
+    await delay(100);
+  }
   assert.ok(infoReceipt);
   // This phone was absent for the initial push and must recover the checkpoint result.
   const infoPhone = await cdp.page(`${base}/play/${infoSource}`);
@@ -330,6 +339,11 @@ try {
   await cdp.evaluate(recoveredGM, "document.querySelector('[role=dialog] button[aria-label=Close]').click()");
   await cdp.wait(recoveredGM, "!document.querySelector('[role=dialog]')");
   console.log("Hosted private information recovered a missed initial push and phone refresh, preserving the saved answer and excluding another phone.");
+  // This fixture exercises a live roster event on the recovered GM, so establish
+  // that browser's subscription just as we do for the initial GM above.
+  const recoveredRosterDeadline = Date.now() + 15_000;
+  while (!rosterSubscriptionIsReady(recoveredGM) && Date.now() < recoveredRosterDeadline) await delay(100);
+  assert.ok(rosterSubscriptionIsReady(recoveredGM), "The recovered GM roster was never subscribed to PostgreSQL");
   const late = (await rest("players", { method: "POST", body: JSON.stringify({ room_id: roomId, name: "Hosted alignment", is_traveller: true,
     traveller_state: "assigning", traveller_role: "t04", traveller_alignment: "evil" }) }))[0];
   const startingVillager = "(() => {const section=[...document.querySelectorAll('h3')].find(h=>h.textContent==='Hosted alignment')?.closest('section');const b=[...section?.querySelectorAll('button')??[]].find(b=>b.textContent.trim()==='Villager');if(!b||b.disabled||document.querySelector('[aria-busy=true]'))return false;b.click();return true;})()";

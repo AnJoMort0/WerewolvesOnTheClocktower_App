@@ -3280,9 +3280,9 @@ export const RULEBOOK_CHARACTERS = {
                     en: `If poisoned:`
                 },
                 description: {
-                    pt: `O Narrador anuncia que um dos Namorados foi traído.`,
-                    fr: `Le Meneur annonce qu’un des Amoureux a été remplacé.`,
-                    en: `The Narrator announces that one of the Lovers was betrayed.`
+                    pt: `Durante o Tribunal, o Narrador anuncia que um dos Namorados foi traído.`,
+                    fr: `Au Tribunal, le Meneur annonce qu’un des Amoureux a été remplacé.`,
+                    en: `During the Tribunal, the Narrator announces that one of the Lovers was betrayed.`
                 }
             }
         ],
@@ -3344,9 +3344,9 @@ export const RULEBOOK_CHARACTERS = {
     "t02": {
         name: { pt: "Apostador", fr: "Parieur", en: "Gambler" },
         mainDescription: {
-            pt: [`<red>A cada noite</red>, o Apostador PODE escolher um grupo de jogadores e tentar adivinhar se um deles tem uma personagem específica. Se errar, o Apostador morre.`],
-            fr: [`<red>Chaque nuit</red>, le Parieur PEUT choisir un groupe de joueurs et tenter de deviner si l'un d'eux possède un personnage précis. S'il se trompe, le Parieur meurt.`,],
-            en: [`<red>Each night</red>, the Gambler MAY choose a group of players and try to guess if one of them has a specific character. If his guess is wrong, the Gambler dies.`]
+            pt: [`<red>A partir da segunda noite</red>, o Apostador PODE escolher um grupo de jogadores e tentar adivinhar se um deles tem uma personagem específica. Se errar, o Apostador morre.`],
+            fr: [`<red>À partir de la deuxième nuit</red>, le Parieur PEUT choisir un groupe de joueurs et tenter de deviner si l'un d'eux possède un personnage précis. S'il se trompe, le Parieur meurt.`,],
+            en: [`<red>From the second night</red>, the Gambler MAY choose a group of players and try to guess if one of them has a specific character. If his guess is wrong, the Gambler dies.`]
         },
         details: [{
             title: { pt: `Se envenenado:`, fr: `Si empoisonné :`, en: `If poisoned:` },
@@ -3971,21 +3971,21 @@ export const RULEBOOK_CHARACTER_TYPES = {
             pt: [
                 `Personagens poderosas e simples, destinadas a jogadores que chegam atrasados ou entram na partida mais tarde. Toda a Aldeia conhece a personagem do Viajante, mas não o seu alinhamento: cada Viajante tem **50% de probabilidade** de pertencer aos **Aldeões** ou às **Criaturas Malvadas**.`,
                 `Um Viajante alinhado com as Criaturas Malvadas descobre quem são os Lobisomens.`,
-                `Nenhuma personagem pode copiar um Viajante. O Ator e o Cão não podem escolher Viajantes como Ídolos ou donos. O Rouba-Túmulos pode trocar personagens com um Viajante, pois esta é uma troca real, não uma cópia. Um Viajante pode copiar uma personagem que não seja Viajante.`,
+                `Nenhuma personagem pode copiar um Viajante.`,
                 `Durante o Tribunal, qualquer jogador vivo ou Fantasma pode nomear um Viajante para exílio. Para o exilar, são necessários os votos de metade de todos os jogadores, vivos ou mortos, com o resultado arredondado para cima. Os Viajantes não podem ser executados; o exílio ignora todas as imunidades.`,
                 `Um Viajante exilado perde o poder e continua a jogar como **Fantasma**. O exílio não conta como assassinato nem como execução.`
             ],
             fr: [
                 `Personnages puissants et simples, destinés aux joueurs qui arrivent en retard ou rejoignent la partie plus tard. Tout le Village connaît le personnage du Voyageur, mais pas son alignement : chaque Voyageur a 50 % de chances de rejoindre les **Villageois** ou les **Créatures Maléfiques**.`,
                 `Un Voyageur aligné avec les Créatures Maléfiques découvre qui sont les Loups-garous.`,
-                `Aucun personnage ne peut copier un Voyageur. Le Comédien et le Chien ne peuvent pas choisir de Voyageurs comme Idoles ou maîtres. Le Pilleur de Tombes peut échanger son personnage avec un Voyageur : c'est un véritable échange, pas une copie. Un Voyageur peut copier un personnage qui n'est pas Voyageur.`,
+                `Aucun personnage ne peut copier un Voyageur.`,
                 `Pendant le Tribunal, tout joueur vivant ou Fantôme peut nommer un Voyageur pour l'exil. Pour l'exiler, il faut un nombre de voix égal à la moitié de tous les joueurs, vivants ou morts, arrondie à l'entier supérieur. Les Voyageurs ne peuvent pas être exécutés ; l'exil ignore toutes les immunités.`,
                 `Un Voyageur exilé perd son pouvoir et continue à jouer comme **Fantôme**. L'exil ne compte ni comme assassinat ni comme exécution.`
             ],
             en: [
                 `Powerful, simple characters designed for players who arrive late or join the game after it has begun. The entire Village knows the Traveller's character, but not the Traveller's alignment: each Traveller has a 50% chance of joining the **Villagers** or the **Evil Beings**.`,
                 `A Traveller aligned with the Evil Beings learns who the Werewolves are.`,
-                `No character may copy a Traveller. The Actor and Dog cannot choose Travellers as Idols or owners. The Grave Robber may exchange characters with a Traveller, because this is a real exchange rather than a copy. A Traveller may copy a non-Traveller character.`,
+                `No character may copy a Traveller.`,
                 `During the Tribunal, any living player or Ghost may nominate a Traveller for exile. Exile requires votes from half of all players, living or dead, rounded up. Travellers cannot be executed; exile ignores all immunity.`,
                 `An exiled Traveller loses the character's power and continues playing as a **Ghost**. Exile does not count as assassination or execution.`
             ]
@@ -4190,15 +4190,7 @@ export const RULEBOOK_NIGHT_SCRIPT = {
                 en: `Roll a d12.`
             }
         },
-        {
-            id: "first-t02",
-            refs: ["t02"],
-            text: {
-                pt: `O Apostador acorda, aponta para um grupo de jogadores e pergunta discretamente ao Narrador se um deles tem uma personagem específica.`,
-                fr: `Le Parieur se réveille, désigne un groupe de joueurs et demande discrètement au Meneur si l'un d'eux possède un personnage précis.`,
-                en: `The Gambler wakes up, points at a group of players, and discreetly asks the Narrator whether one of them has a specific character.`
-            }
-        },
+
         {
             id: "first-t08",
             refs: ["t08"],
@@ -4682,15 +4674,7 @@ export const RULEBOOK_NIGHT_SCRIPT = {
                 en: `The Secret Lover wakes up and points at a player, then learns whether that player is one of the Lovers.`
             }
         },
-        {
-            id: "normal-as01b.2",
-            refs: ["as01b"],
-            text: {
-                pt: `Um dos Namorados foi traído pelo outro com o Amante Secreto.`,
-                fr: `L’un des Amoureux a été trahi par l’autre avec l’Arnaœur.`,
-                en: `One of the Lovers was betrayed by the other with the Secret Lover.`
-            }
-        },
+
         {
             id: "normal-v17",
             refs: ["v17"],

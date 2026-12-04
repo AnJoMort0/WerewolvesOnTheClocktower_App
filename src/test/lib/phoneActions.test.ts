@@ -57,6 +57,14 @@ describe("Harlot phone choice", () => {
 });
 
 describe("GM-controlled phone rules", () => {
+  it("blocks first-night Gambler sessions, including a restored pending guess", () => {
+    const gamblerWorld = { packBlocked: false, nightNumber: 1, players: [phonePlayer("gambler", "t02"), phonePlayer("target", "v02")] };
+    const session: PhoneSession = { ...hunt(), mode: PHONE_MODE.GAMBLER_GUESS, sourcePlayerId: "gambler", participantIds: ["gambler"] };
+    expect(getPhoneParticipants(PHONE_MODE.GAMBLER_GUESS, "gambler", gamblerWorld)).toEqual([]);
+    expect(reconcilePhoneSession(session, gamblerWorld)).toBeNull();
+    expect(applyPhoneCommand(session, "gambler", { id: "first-night", sessionId: session.id, sequence: 1, type: "confirm", targetPlayerIds: ["target"] }, gamblerWorld).action).toBeUndefined();
+    expect(getPhoneParticipants(PHONE_MODE.GAMBLER_GUESS, "gambler", { ...gamblerWorld, nightNumber: 2 })).toEqual(["gambler"]);
+  });
   it("keeps every phone mode unique and descriptively named", () => {
     const modes = Object.values(PHONE_MODE);
     expect(new Set(modes)).toHaveLength(modes.length);
@@ -199,9 +207,9 @@ describe("GM-controlled phone rules", () => {
     expect(scripts.find((line) => line.requires?.includes("v15"))?.phoneMode).toBe(PHONE_MODE.PYROMANIAC_BURN);
   });
 
-  it.each(["pt", "fr", "en"] as const)("registers the Gambler control on both scripts in %s", (language) => {
+  it.each(["pt", "fr", "en"] as const)("calls Gambler only after the first night in %s", (language) => {
     const scripts = getScripts(language);
-    expect(scripts.firstNight.find((line) => line.requires?.includes("t02"))?.phoneMode).toBe(PHONE_MODE.GAMBLER_GUESS);
+    expect(scripts.firstNight.some((line) => line.requires?.includes("t02"))).toBe(false);
     expect(scripts.normalNight.find((line) => line.requires?.includes("t02"))?.phoneMode).toBe(PHONE_MODE.GAMBLER_GUESS);
   });
 

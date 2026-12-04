@@ -3,6 +3,8 @@ import { PHONE_MODE, type PhoneMode } from "@/lib/phoneActionModes";
 
 export interface ScriptLine {
   text: string;
+  /** Stable v11 checklist position: deleting a step must not retick a different action after refresh. */
+  checkpointIndex?: number;
   /** GM-controlled phone interaction; independent of the translated wording. */
   phoneMode?: PhoneMode;
   requires?: readonly RoleId[];
@@ -23,7 +25,6 @@ type ScriptDefinition<Id extends string = string> = {
 const NIGHT_SCRIPT_STEPS = {
   firstNight: [
     { id: "first-general.1" },
-    { id: "first-t02", requires: ["t02"], phoneMode: PHONE_MODE.GAMBLER_GUESS },
     { id: "first-t08", requires: ["t08"], phoneMode: PHONE_MODE.HARLOT_CONVERT },
     { id: "first-s01", requires: ["s01"], phoneMode: PHONE_MODE.CUPID_PAIR },
     { id: "first-m05", requires: ["m05"], phoneMode: PHONE_MODE.EVIL_CUPID_PAIR },
@@ -78,7 +79,6 @@ const NIGHT_SCRIPT_STEPS = {
     { id: "normal-v09.2", requires: ["v09"], phoneMode: PHONE_MODE.CAPTAIN_APPOINT_SOLDIER },
     { id: "normal-s01", requires: ["s01"], conditionKey: "cupidHasCharges" },
     { id: "normal-as01b", requires: ["as01b"], phoneMode: PHONE_MODE.SECRET_LOVER_CHECK },
-    { id: "normal-as01b.2", requires: ["as01b"], conditionKey: "secretLoverBetrayed" },
     { id: "normal-v17", requires: ["v17"], phoneMode: PHONE_MODE.SAVIOUR_PROTECT },
     { id: "normal-v22", requires: ["v22"] },
     { id: "normal-e01", requires: WEREWOLF_ROLES, phoneMode: PHONE_MODE.WEREWOLF_HUNT },
@@ -110,15 +110,16 @@ type NightScriptText = {
 
 export type LocalizedNightScripts = Record<NightScriptPhase, ScriptStep[]>;
 
-function localizeSteps<Id extends string>(steps: readonly ScriptDefinition<Id>[], text: Record<Id, string>): ScriptStep[] {
-  return steps.map((step) => ({ ...step, text: text[step.id] }));
+function localizeSteps<Id extends string>(steps: readonly ScriptDefinition<Id>[], text: Record<Id, string>, gap = Infinity): ScriptStep[] {
+  return steps.map((step, index) => ({ ...step, text: text[step.id], checkpointIndex: index + (index >= gap ? 1 : 0) }));
 }
 
 export function localizeNightScripts(text: NightScriptText): LocalizedNightScripts {
   return {
-    firstNight: localizeSteps(NIGHT_SCRIPT_STEPS.firstNight, text.firstNight),
+    firstNight: localizeSteps(NIGHT_SCRIPT_STEPS.firstNight, text.firstNight, 1),
     secondNight: localizeSteps(NIGHT_SCRIPT_STEPS.secondNight, text.secondNight),
-    normalNight: localizeSteps(NIGHT_SCRIPT_STEPS.normalNight, text.normalNight),
+    normalNight: localizeSteps(NIGHT_SCRIPT_STEPS.normalNight, text.normalNight,
+      NIGHT_SCRIPT_STEPS.normalNight.findIndex(step => step.id === "normal-v17")),
   };
 }
 
@@ -147,7 +148,8 @@ export function parseScriptText(text: string): { segments: Array<{ text: string;
 export function getScriptOrderIndex(roleId: RoleId): number {
   const steps: readonly ScriptDefinition[] = NIGHT_SCRIPT_STEPS.normalNight;
   const index = steps.findIndex((step) => step.requires?.includes(roleId));
-  return index < 0 ? steps.length : index;
+  const gap = steps.findIndex(step => step.id === "normal-v17");
+  return index < 0 ? steps.length + 1 : index + (index >= gap ? 1 : 0);
 }
 
 /** Contextual new actions follow the same first-night power availability as the script. */

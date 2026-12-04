@@ -63,3 +63,15 @@ export function resetPowerUses(state: GMGameState, id: string, role = powerRoles
     [id]: { ...next.dogWolfStates[id], actorIdolUses: 0 } } };
   return next;
 }
+
+/** A real character change ends the player's former copied-power allocation. */
+export function changeCharacter(state: GMGameState, id: string, role: RoleId): GMGameState {
+  const oldRole = state.roleAssignments[id];
+  const dogWolfStates = { ...state.dogWolfStates }, collectorCopies = { ...state.collectorCopies };
+  delete dogWolfStates[id]; delete collectorCopies[id];
+  return resetPowerUses({ ...state, dogWolfStates, collectorCopies,
+    roleAssignments: { ...state.roleAssignments, [id]: role },
+    ...(oldRole === "a04" || role === "a04" ? { actorCopiedRole: null, actorCopyNoticeNight: null, actorPowerState: { ...EMPTY_ACTOR_POWER_STATE } } : {}),
+    ...(oldRole === "a03" || role === "a03" ? { mimeCopiedRole: null, mimeMechanicalRole: null, mimeCornerRole: null, mimePowerState: { ...EMPTY_ACTOR_POWER_STATE } } : {}),
+  }, id, role);
+}

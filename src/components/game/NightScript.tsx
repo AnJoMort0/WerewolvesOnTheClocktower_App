@@ -927,7 +927,8 @@ export const NightScript = ({
       source: "first" | "second" | "normal",
       sourceLines: ScriptLine[],
       predicate: (line: ScriptLine) => boolean,
-    ) => sourceLines.flatMap((line, index) => {
+    ) => sourceLines.flatMap((line, arrayIndex) => {
+      const index = line.checkpointIndex ?? arrayIndex;
       const items: ScriptRenderItem[] = [];
       const progressOrder = source === "normal" ? index : null;
       const isDogWolfChoiceLine = line.requires?.length === 1 && line.requires[0] === "a02";
@@ -1154,7 +1155,7 @@ export const NightScript = ({
         items.push({
           line,
           key: `${nightNumber}:normal:bone-collector:${boneCollectorPlayerId}:${key}`,
-          progressOrder: localizedScripts.normalNight.indexOf(line),
+          progressOrder: line.checkpointIndex ?? localizedScripts.normalNight.indexOf(line),
           sourcePlayerId: boneCollectorPlayerId,
           boneCollectorLine: true,
           actingPoisoned: isPlayerActingPoisoned(boneCollectorPlayerId),
@@ -1175,7 +1176,7 @@ export const NightScript = ({
           candidate.requires?.includes(copiedAbilityRole)
           && !(candidate.requires?.length === 1 && candidate.requires[0] === "a03")
           && candidate.conditionKey !== "spiderWebbedDied"
-        ) addLine(candidate, `${copiedAbilityRole}:${index}`);
+        ) addLine(candidate, `${copiedAbilityRole}:${candidate.checkpointIndex ?? index}`);
       });
       }
     };
@@ -1223,7 +1224,7 @@ export const NightScript = ({
       const items = placeColossusLines(section.items,
         (item) => item.line.conditionKey === "colossusAttacked", (item) => item.line.phoneMode === PHONE_MODE.WEREWOLF_HUNT && !item.mimeLine,
         colossusNightSeed, (item) => item.sourcePlayerId ?? item.key,
-        { getOrder: (item) => item.progressOrder, lastOrder: localizedScripts.normalNight.length - 1 });
+        { getOrder: (item) => item.progressOrder, lastOrder: localizedScripts.normalNight[localizedScripts.normalNight.length - 1]?.checkpointIndex ?? localizedScripts.normalNight.length - 1 });
       let previousOrder: number | null = null;
       return { ...section, items: items.map((item) => {
         if (item.line.conditionKey === "colossusAttacked") return { ...item, progressOrder: previousOrder };

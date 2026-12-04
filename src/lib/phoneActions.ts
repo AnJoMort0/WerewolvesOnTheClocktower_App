@@ -339,6 +339,7 @@ export function resolveWasherwomanReveal(sourcePlayerId: string, targetPlayerId:
 }
 
 export function getPhoneParticipants(mode: PhoneMode, sourcePlayerId: string | null, world: PhoneWorld): string[] {
+  if (mode === PHONE_MODE.GAMBLER_GUESS && world.nightNumber === 1) return [];
   if (sourcePlayerId) {
     const player = world.players.find((p) => p.id === sourcePlayerId);
     if (!player || player.powerless) return [];
@@ -421,6 +422,7 @@ export function isPhoneTarget(session: PhoneSession, player: PhonePlayer): boole
 
 export function reconcilePhoneSession(session: PhoneSession | null, world: PhoneWorld): PhoneSession | null {
   if (!session) return null;
+  if (session.mode === PHONE_MODE.GAMBLER_GUESS && world.nightNumber === 1) return null;
   // Keep a resolved card available even after its source loses powers or dies.
   if (session.mode === PHONE_MODE.MONKEY_TAMER_REVEAL && session.monkeyReveal) {
     return world.players.some((p) => p.id === session.sourcePlayerId && p.abilityRole === "v26") ? session : null;

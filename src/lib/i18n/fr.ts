@@ -14,7 +14,6 @@ export const fr: Translation = {
   scripts: localizeNightScripts({
     firstNight: {
       "first-general.1": "Cette nuit n'aura pas de morts.",
-      "first-t02": "Le {Parieur} se réveille, désigne un groupe de joueurs et demande discrètement au Meneur si l'un d'eux possède un personnage précis.",
       "first-t08": "La {Courtisane} se réveille et peut choisir un joueur. Si son camp change, le Narrateur le réveille pour le lui annoncer.",
       "first-s01": "Le {Cupidon} se réveille et choisit deux joueurs qui seront Amoureux. Le {Cupidon} s'endort et les Amoureux seront maintenant touchés et peuvent se connaître. Si un Amoureux meurt, l'autre se suicide. L'objectif des Amoureux et du {Cupidon} est que les Amoureux soient les derniers survivants. Tant que les Amoureux sont en vie, le jeu continue.",
       "first-m05": "Le {Méchant Cupidon} se réveille et choisit deux joueurs qui seront Ennemis. Le {Méchant Cupidon} s'endort et les Ennemis seront touchés et peuvent se connaître. Si un Ennemi parvient à faire condamner l'autre à l'exécution, le premier reçoit une immunité contre la prochaine tentative d'assassinat.",
@@ -69,7 +68,6 @@ export const fr: Translation = {
       "normal-v09.2": "Le {Capitaine} se réveille et choisit un joueur qui sera un SOLDAT pendant cette nuit et le jour suivant.",
       "normal-s01": "Le {Cupidon} se réveille et décide avec le pouce s'il veut utiliser l'une de ses deux flèches de protection pour donner une immunité aux Amoureux cette nuit.",
       "normal-as01b": "L'{Arnacœur} se réveille et pointe un joueur, et il lui sera révélé s'il s'agit de l'un des Amoureux. Si c'est le cas, cet Amoureux sera touché et pourra se réveiller pour découvrir son Amant, qui remplace l'ancien Amoureux.",
-      "normal-as01b.2": "L'un des {Amoureux} a été trahi par l'autre avec l'{Arnacœur}.",
       "normal-v17": "Le {Sauveur} se réveille et indique qui sera immunisé pendant cette nuit et le jour.",
       "normal-v22": "L'{Enfant} se réveille (toutes les nuits). S'il a accusé quelqu'un au Tribunal, il lui est indiqué si ces personnes sont des Loups-garous. Je rappelle que l'{Enfant} ne peut pas amener la même personne au Tribunal deux fois.",
       "normal-e01": "Les {Loups-garous} se réveillent et choisissent ensemble une victime qu'ils assassineront cette nuit.",
@@ -96,6 +94,7 @@ export const fr: Translation = {
   }),
 
   scriptDynamic: {
+    secretLoverBetrayed: "L'un des {Amoureux} a été trahi par l'autre avec l'{Arnacœur}.",
     bearGrowl: "L'{Ours} grogne.",
     bearSilent: "L'{Ours} ne grogne pas.",
     bearConfused: "L'{Ours} est confus.",

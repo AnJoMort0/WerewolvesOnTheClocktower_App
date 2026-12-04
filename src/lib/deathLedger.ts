@@ -20,12 +20,14 @@ export const DEATH_FIELDS = ["roleAssignments", "actorCopiedRole", "actorCopyNot
   "collectorCopies",
   "dogWolfStates", "usedTravellerPowerIds", "colossusUsedPlayerIds", "prophecyDeadAtNight", "playerEffects",
   "judgeCharges", "accuserCharges", "actorIdolUses", "powerAllocationIds", "travellerUses", "bureaucratUsesByPlayer",
+  "mimeCopiedRole", "mimeMechanicalRole", "mimeCornerRole", "mimePowerState",
   "shamanCharges", "paranoidCharges", "angelCharges", "bigBadWolfCharges", "cupidCharges", "werewolfSeerUsed",
   "vampireWolfUsed", "foxDisabled", "monkeyDisabled", "spiderDayChangeUsed", "motherCurseChangeUsed"] as const;
 export type DeathField = typeof DEATH_FIELDS[number];
 export type DeathMutation = { field: DeathField; key: string | null; before: Json; after: Json };
 export type DeathConsequence = {
   id: string; deathIds: string[]; kind: "inheritance" | "grave-exchange" | "death-effect" | "knight-trigger";
+  effectId?: string;
   mutations: DeathMutation[]; logIds: string[]; reverted: boolean;
 };
 export type DeathLedger = { records: DeathInstance[]; tetanus: TetanusTrigger[]; consequences: DeathConsequence[]; corrections: string[] };
@@ -54,12 +56,12 @@ export function isDeathMutation(m: unknown): m is DeathMutation {
   if (keyed ? !id(m.key) || ["__proto__", "constructor", "prototype"].includes(m.key) : m.key !== null) return false;
   const valid = (v: unknown) => {
     switch (m.field) {
-      case "roleAssignments": case "actorCopiedRole": return optionalRole(v);
+      case "roleAssignments": case "actorCopiedRole": case "mimeCopiedRole": case "mimeMechanicalRole": case "mimeCornerRole": return optionalRole(v);
       case "actorCopyNoticeNight": case "prophecyDeadAtNight": return v === null || count(v);
       case "powerAllocationIds": return optionalId(v);
       case "travellerUses": case "bureaucratUsesByPlayer": return v === null || count(v);
       case "collectorCopies": return v === null || isCollectorCopies({ entry: v });
-      case "actorPowerState": return powerState(v);
+      case "actorPowerState": case "mimePowerState": return powerState(v);
       case "dogWolfStates": return dogState(v);
       case "playerEffects": return Array.isArray(v) && v.every(e => typeof e === "string" && normalizeStatusEffect(e) === e);
       case "usedTravellerPowerIds": case "colossusUsedPlayerIds": case "werewolfSeerUsed": case "vampireWolfUsed": case "foxDisabled": case "monkeyDisabled": case "spiderDayChangeUsed": case "motherCurseChangeUsed": return typeof v === "boolean";
@@ -90,7 +92,7 @@ export function isDeathLedger(v: unknown, attacks: AttackLedger, cycleId: string
       || (t.attackId !== null && !id(t.attackId))) return false;
   }
   for (const c of v.consequences) {
-    if (!object(c) || !identity(c.id) || !ids(c.deathIds) || !c.deathIds.length || !c.deathIds.every(d => deaths.has(d))
+    if (!object(c) || !identity(c.id) || c.effectId !== undefined && !id(c.effectId) || !ids(c.deathIds) || !c.deathIds.length || !c.deathIds.every(d => deaths.has(d))
       || !["inheritance", "grave-exchange", "death-effect", "knight-trigger"].includes(String(c.kind)) || typeof c.reverted !== "boolean"
       || !ids(c.logIds) || !Array.isArray(c.mutations) || !c.mutations.every(isDeathMutation)) return false;
   }

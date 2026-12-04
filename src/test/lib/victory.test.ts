@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { detectAutomaticVictory, playerWinsAnyVictoryGroup, playerWinsVictoryGroup, type VictoryPlayer } from "@/lib/victory";
+import { detectAutomaticVictory, getVictoryStateSignature, playerWinsAnyVictoryGroup, playerWinsVictoryGroup, type VictoryPlayer } from "@/lib/victory";
 import type { RoleId } from "@/lib/roles";
+import { createGMGameState } from "@/lib/gmGameState";
+import { normalizeStatusEffectSet } from "@/lib/effects";
+import { objectiveRole, resolveObjectives } from "@/lib/objectives";
+import { applySourceEffect, effectSource } from "@/lib/sourceEffects";
 
 const player = (
   id: string,
@@ -10,6 +14,65 @@ const player = (
 ): VictoryPlayer => ({ id, role, alive, effects });
 
 describe("detectAutomaticVictory", () => {
+  const endgames: { name: string; players: VictoryPlayer[]; expected: ReturnType<typeof detectAutomaticVictory> }[] = [
+    { name: "village", players: [player("villager", "v02"), player("wolf", "e01", false)], expected: "village" },
+    { name: "Evil faction including a non-Werewolf", players: [player("wolf", "e01"), player("witch", "e02")], expected: "werewolves" },
+    { name: "White Werewolf with living and dead supporters", players: [player("white", "s02"),
+      ...[true, false].map((alive, index): VictoryPlayer => ({ ...player(`support${index}`, "t08", alive),
+        objective: { ref: { kind: "whiteWolf", playerId: "white" }, supporter: true } }))], expected: "whiteWolf" },
+    { name: "couple with Cupid", players: [player("one", "v02", true, ["lover"]), player("two", "v03", true, ["lover"]),
+      player("cupid", "s01")], expected: "lovers" },
+    { name: "Secret Lover with partner", players: [player("secret", "as01b"), player("partner", "v02", true, ["lover"])], expected: "secretLover" },
+    { name: "ongoing game", players: [player("wolf", "e01"), player("villager", "v02")], expected: null },
+  ];
+
+  it.each(endgames)("real source poison preserves $name outcomes for every player", ({ players, expected }) => {
+    const groups = ["village", "werewolves", "whiteWolf", "lovers", "secretLover"] as const;
+    const outcomes = (roster: VictoryPlayer[]) => roster.map(p => groups.map(group => playerWinsVictoryGroup(p, group, roster)));
+    const state = createGMGameState();
+    const witchId = players.find(p => p.role === "e02")?.id ?? "poisoner";
+    state.roleAssignments = Object.fromEntries(players.map(p => [p.id, p.role]));
+    if (!(witchId in state.roleAssignments)) {
+      state.roleAssignments[witchId] = "e02";
+      state.permanentlyDead.add(witchId);
+    }
+    for (const p of players) {
+      state.playerEffects[p.id] = normalizeStatusEffectSet(p.effects);
+      if (!p.alive) state.permanentlyDead.add(p.id);
+      if (p.objective?.ref.kind === "whiteWolf" && p.objective.supporter) {
+        state.alignmentOverrides[p.id] = "s02";
+        state.objectiveSupportTargets[p.id] = p.objective.ref.playerId;
+      }
+    }
+    const project = (game: typeof state): VictoryPlayer[] => {
+      const objectives = resolveObjectives(game);
+      return Object.keys(game.roleAssignments).map(id => ({ id, role: objectiveRole(objectives[id]),
+        characterRole: game.roleAssignments[id], alive: !game.permanentlyDead.has(id),
+        effects: game.playerEffects[id], objective: objectives[id] }));
+    };
+    const healthy = project(state), healthyOutcomes = outcomes(healthy);
+    expect(detectAutomaticVictory(healthy)).toBe(expected);
+    for (const p of players) {
+      const changed = applySourceEffect(state, { source: effectSource(state, witchId, "e02"), targetId: p.id, effect: "poison" });
+      expect(Object.values(changed.poisonTargetsBySource)).toContain(p.id);
+      const poisoned = project(changed);
+      expect(detectAutomaticVictory(poisoned)).toBe(expected);
+      expect(outcomes(poisoned)).toEqual(healthyOutcomes);
+      expect(getVictoryStateSignature(poisoned, "tribunal")).toBe(getVictoryStateSignature(healthy, "tribunal"));
+    }
+  });
+
+  it.each(endgames)("leaves simultaneous final deaths in $name to the GM Tie flow", ({ players }) => {
+    const dead = players.map(p => ({ ...p, alive: false }));
+    expect(detectAutomaticVictory(dead)).toBeNull();
+    for (const p of dead) {
+      for (const group of ["whiteWolf", "lovers", "secretLover"] as const) {
+        expect(playerWinsVictoryGroup(p, group, dead)).toBe(false);
+      }
+    }
+    expect(detectAutomaticVictory([])).toBeNull();
+  });
+
   it("keeps Solo supporters out of faction victories despite retained Werewolf powers", () => {
     const converted: VictoryPlayer = { ...player("converted", "v02", true, ["werewolf_turned"]),
       objective: { ref: { kind: "whiteWolf", playerId: "white" }, supporter: true } };

@@ -1,5 +1,9 @@
 # Gameplay audit and owner decisions
 
+Focused follow-up, 3 December 2026: [P02/P04/P07 reproductions and implementation handoff](gameplay-phase-7-closure-review.md#implementation-handoff). D01–D32 are preserved; D33–D37 resolve all remaining questions and the owner explicitly authorized the focused changes. The handoff supersedes the original pending/failing descriptions for those cases only; physical acceptance remains separately pending.
+
+**Current status, 3 December 2026 — Phase 7:** see the [final evidence register](gameplay-phase-7-verification.md) for all 69 current role reviews, B01–B26/R01/M01–M05 dispositions, P01–P07 evidence and pending reasons, independent backend checks and the physical handoff. Phases 0–6 have implemented the named baseline corrections; Phase 7 adds final regressions and lifecycle guidance. Checkpoint **v11** is current. P02/P04/P07 integrated/owner cases and actual physical playtests remain pending; broad audits remain partial. The original audit statements, code locations and earlier “pending phase” notes below are dated history, not current implementation claims. Owner decisions D01–D32 are preserved and authoritative. Stop at the Phase 7 boundary.
+
 Audit date: **1 December 2026**. Implementation baseline: `b91f3d534f44725850c2760150d5941373a59767` (clean working tree before this document). Scope: all **69 playable roles**, the gameplay requirements in [ROADMAP.md](ROADMAP.md), character interactions, GM corrections, ordinary information privacy, and recovery in hosted and fully offline LAN games.
 
 The implementation already supports many individual powers, independent copied-power state, binary poison derived from several source players, and durable GM checkpoints. The largest gaps are the absence of independent attack records and action reversions, relationship-specific Lovers and objectives, consistent effect lifetimes, and consistent information resolution. Several existing tests deliberately preserve behavior that the new roadmap or the owner decisions below now contradict. Passing those tests is not evidence that the new requirements are satisfied.
@@ -119,6 +123,23 @@ D32 supersedes D26's Housemaid blocking rule, restores D14's illusion exemption 
 Implementation follow-up, 3 December 2026: D31 is applied through the shared `resolveObservation` predicate for Raven and Swan. Original/Mime/Actor/Dog script tests cover non-Evil, living Evil and dead Evil illusions, independent poison and confusion priority. The concise EN/PT/FR Illusionist summary groups Raven with Swan; no Swan-card detail was added. See the [Swan follow-up](gameplay-implementation-plan.md#3-december-2026--swan-illusion-scope-follow-up). Earlier broad Swan-confusion wording is historical and superseded. Phase 6 remains unstarted.
 
 Implementation follow-up, 3 December 2026: D32 removes Housemaid's illusion checks from shared `resolveObservation`, including receiver exclusion and directional stopping. Distances and poisoned misinformation now ignore illusions for originals and copies. Removed the three localized Illusionist-summary sentences without adding an unnecessary exemption line to Housemaid's card. See the [Housemaid follow-up](gameplay-implementation-plan.md#3-december-2026--housemaid-ignores-illusions-follow-up). Earlier blocking tests/requirements are superseded; Phase 6 remains unstarted.
+
+Owner rulings after the focused Phase 7 review, 3 December 2026 (subsequently authorized for focused implementation):
+
+| ID | Decision | Implementation consequence |
+| --- | --- | --- |
+| D33 | A permanently dead poisoned wolf does **not** suppress the collective hunt. | Exclude permanently dead wolves from pack poison contributions; retain red-X activity and distinct Dog/Mime handling. D27 already prohibits selecting a permanently dead player for fresh ordinary poison. Existing poison applied while alive may remain until its originating expiry; do not erase all dead players' poison and break applicable Ghost retaliation. |
+| D34 | Gambler does **not wake on the first night**. | Remove the first-night wake/action from digital and analogue scripts and prevent first-night interaction through equivalent action paths. Do not introduce a first-night suicide exemption or change later-night Gambler behavior. |
+| D35 | When Secret Lover is poisoned, a script line announcing betrayal appears during **Tribunal**. | Remove the current Lover-membership prerequisite and place the announcement in Tribunal rather than the night script. This announcement does not imply a successful discovery/replacement or reveal private identities. |
+
+The owner subsequently resolved Q2/Q3 and explicitly authorized all focused closure changes:
+
+| ID | Decision | Implementation consequence |
+| --- | --- | --- |
+| D36 | Poisoned Evil Sister conversion changes the character into an actual Werewolf, including a copying Bone Collector: the player is no longer the copying character, so the old power expiry no longer applies. | Replace original/copied Sister identity with `e01` and end that player's former Actor/Dog/Mime/Collector allocation. Keep legitimate permanent conversion through poison expiry, source return, night boundaries and resurrection; preserve independent relationships/objectives. Erroneous current-cycle causes remain correctable. |
+| D37 | Grave Robber exchanges resolve sequentially in script order, using each player's current role at the moment of the exchange. Mime acts first in the example. | Ben/Mime first exchanges with Cara/Bear Tamer: Ben becomes Bear Tamer and Cara becomes Mime. Alice/Grave Robber then exchanges with Cara's current Mime role: Alice becomes Mime and Cara becomes Grave Robber. Preserve actual source identity, independent allocations and the existing Actor-Dog exchange representation. There is no first-claim exclusion or GM-selected winner rule. |
+
+All Q1–Q5 are resolved. See the [focused implementation handoff](gameplay-phase-7-closure-review.md#implementation-handoff) for delivered behavior and actual checks. These decisions authorize the bounded closure slice, not a new comprehensive audit or release; physical acceptance remains separate.
 
 ## Evidence map
 
@@ -248,6 +269,8 @@ The first column identifies the corresponding top-level checkbox by its baseline
 | 638 Preserve architecture, both modes, art and repo scope | Satisfied by scope | Documentation-only change; no cleanup, dependency update, infrastructure or artwork changes. |
 
 ## Confirmed gameplay discrepancies
+
+The B01–B26 descriptions below record the **1 December baseline**. Their present-tense headings do not describe the final code. The [Phase 7 reconciliation table](gameplay-phase-7-verification.md#audit-discrepancy-reconciliation) supplies current authority/tests and separate pending limits; do not reintroduce an old writer or undo an approved fix based on these historical traces.
 
 These entries give reproducible starting points and distinguish missing roadmap features from existing incorrect behavior. “Trace” means source inspection of the specified path; a physical or full browser reproduction is not implied.
 
@@ -421,6 +444,8 @@ Regression coverage: independent arrows protecting the same pair, couple informa
 
 ## Character-by-character findings
 
+This is the historical normal/poisoned inventory. Use the [current 69-role lifecycle table](gameplay-phase-7-verification.md#all-69-role-lifecycle-rows) for final evidence, available GM interfaces and remaining cases. The original findings remain to explain the decisions and migrations.
+
 All rows inherit B01–B08 and M01–M05 where applicable: there is currently no complete action-specific correction model, and common backend logic does not establish transport parity by itself. “No additional discrepancy” means no additional contradiction was confirmed in the inspected paths, not exhaustive interaction proof. Normal night participation generally excludes permanent death but preserves red-X; exceptions are identified above. Each active independent copy also needs its own targets, charges, results, effect lifetime and resurrection behavior.
 
 ### Essential characters
@@ -539,6 +564,8 @@ Voting distinctions matter: Judge, Accuser, Lawyer, Bureaucrat, Sister revenge, 
 
 ## Potential issues requiring targeted confirmation
 
+The following P01–P07 hypotheses are retained as the original baseline. Current reproduction/source evidence, superseding decisions and explicit pending acceptance are in the [Phase 7 potential-issue register](gameplay-phase-7-verification.md#potential-issues-evidence-and-explicit-pending-reasons). In particular Housemaid ignores illusions under D32, copied Brothers join D16's family, and Angel queues under D08; those are no longer open rule questions.
+
 | ID | Scenario and source evidence | Why not yet a confirmed full gameplay bug |
 | --- | --- | --- |
 | P01 Brothers and Housemaid | Dawn's `someIrmaoPoisoned` gates every Brother save; groups use effective rather than all ability assignments. Housemaid can randomly receive the correct poisoned distance and lacks an illusion rule. | D16 confirms the family-wide Brother poison gate and D14 excludes Housemaid from illusions. Copied-family membership remains open. D22 confirms that Housemaid must report all poison and poisoned information must be wrong; the current random-equal-truth path is a confirmed discrepancy. |
@@ -557,15 +584,17 @@ Role reveals use the shared opaque dialog surface. This audit confirmed the sour
 
 ## Hosted and fully offline LAN audit
 
-Most mechanics execute in the same GM browser code for both modes. This means B01–B26 and relationship gaps are generally shared; it does **not** prove transport, persistence or recovery parity.
+Most mechanics execute in the same GM browser code for both modes. Shared mechanics do **not** prove transport, persistence or recovery parity. Independent final evidence is recorded in the Phase 7 register and handoff.
 
 Existing commit boundary: `useGMGameState.planChanges` stages private state and roster patches; `useGMCheckpoint.execute` commits before publishing the staged state and after-commit effects. `commitGMCheckpoint` retries the **same command ID and resolved payload**, then reads the durable command identity to resolve an uncertain response. LAN validates/replaces saved state and hosted Postgres commits under its room transaction. Preserve this boundary and recovery source.
 
-The checkpoint stores statuses, effects, poison source players, copy state, usage, script progress and logs. It cannot recover the new Revert options because the required action IDs, cycle identity, source power instances, relationships and dependency records do not exist. Phone sessions/results use separate local storage; several broadcast-only reveal results are transient. Not every log row or derived effect is planned in the same transaction as the initiating action. P05 requires failure-injection verification before claiming durable action/reversion behavior.
+Current checkpoint **v11** stores cycle/action/power/allocation identity, independent attacks/deaths/effects, selection/relationship/objective/return receipts, saved information and linked logs. The app validates/rejects incompatible gameplay data; LAN and SQL validate the stable storage envelope and transport transaction. Migrated actions commit effects/uses/results/logs and required roster/phase changes through `useGMCheckpoint.execute` before publication. Private saved results support resend/revision and retained Ghost recipients. Current-cycle Revert survives refresh and source loss; next-night compaction retains required persistent provenance. The earlier absence of these records was the 1 December baseline and has been superseded by Phases 1–6. P05 fault/recovery coverage and remaining physical limits are explicit in the Phase 7 register.
 
-No live Supabase project was accessed. No hosted schema was changed or pushed. Existing LAN contract tests were executed, but no prepared offline browser session, host restart with active physical clients, or real device network was tested. Hosted migrations/client code were inspected statically; local Postgres integration tests were not run during this documentation-only audit. Hosted verification remains pending independently of LAN results.
+No live Supabase project, deployed schema, release or production write is part of this work. The original documentation-only audit did not run local Postgres/prepared browsers; subsequent phase handoffs and Phase 7 record actual independent SQL, local hosted browser and prepared-offline browser executions. Actual physical clients, OS sleep and real device networks remain untested. Earlier successful phase runs are historical evidence, not substitutes for the final execution record.
 
 ## Verification performed
+
+This table is the **original 1 December audit run**. The [Phase 7 handoff](gameplay-implementation-plan.md#3-december-2026--phase-7-verification-documentation-and-human-handoff) records current supported-runtime executions and pending cases independently.
 
 | Check | Actual result |
 | --- | --- |

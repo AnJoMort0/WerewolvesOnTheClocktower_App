@@ -14,7 +14,6 @@ export const en: Translation = {
   scripts: localizeNightScripts({
     firstNight: {
       "first-general.1": "There will be no deaths tonight.",
-      "first-t02": "The {Gambler} wakes up, points at a group of players, and discreetly asks the Narrator whether one of them has a specific character.",
       "first-t08": "The {Harlot} wakes up and may choose a player. If their alignment changes, the Narrator wakes them up to tell them.",
       "first-s01": "{Cupid} wakes up and chooses two players who will become Lovers. {Cupid} goes back to sleep, and the Lovers are now touched so they can wake up and get to know each other. If one Lover dies, the other commits suicide. The goal of the Lovers and {Cupid} is for the Lovers to be the last survivors. The game continues for as long as both Lovers are alive.",
       "first-m05": "{Evil Cupid} wakes up and chooses two players who will become Enemies. {Evil Cupid} goes back to sleep, and the Enemies are touched so they can wake up and get to know each other. If one Enemy manages to have the other condemned to execution, the first gains immunity from the next assassination attempt.",
@@ -69,7 +68,6 @@ export const en: Translation = {
       "normal-v09.2": "The {Captain} wakes up and chooses a player who will be a SOLDIER during this night and the following day.",
       "normal-s01": "{Cupid} wakes up and uses a thumb signal to decide whether to spend one of their two protective arrows to grant the Lovers immunity tonight.",
       "normal-as01b": "The {Secret Lover} wakes up and points at a player; it is revealed whether that player is one of the Lovers. If so, that Lover is touched and may wake up to learn the identity of their new Lover, who replaces the previous Lover.",
-      "normal-as01b.2": "One of the {Lovers} was betrayed by the other with the {Secret Lover}.",
       "normal-v17": "The {Saviour} wakes up and indicates who will be immune during this night and the following day.",
       "normal-v22": "The {Boy} wakes up every night. If they accused anyone at the Tribunal, they are told whether those players are Werewolves. Remember that the {Boy} cannot bring the same player to the Tribunal twice.",
       "normal-e01": "The {Werewolves} wake up and jointly choose a victim to assassinate tonight.",
@@ -96,6 +94,7 @@ export const en: Translation = {
   }),
 
   scriptDynamic: {
+    secretLoverBetrayed: "One of the {Lovers} was betrayed by the other with the {Secret Lover}.",
     bearGrowl: "The {Bear} growls.",
     bearSilent: "The {Bear} does not growl.",
     bearConfused: "The {Bear} is confused.",

@@ -5,6 +5,7 @@ import { NightScript } from "@/components/game/NightScript";
 import { getRoleLabel, getTranslation, LanguageContext } from "@/lib/i18n";
 import { EMPTY_ACTOR_POWER_STATE } from "@/lib/actor";
 import { createDogWolfState } from "@/lib/dogWolf";
+import { getScriptOrderIndex } from "@/lib/nightScript";
 
 const baseProps = {
   activeRoles: new Set(["e02" as const]),
@@ -84,6 +85,25 @@ describe("Swan Tamer night information", () => {
 });
 
 describe("NightScript phone controls", () => {
+  it("keeps a copied Collector line's saved identity after a preceding night step is removed", () => {
+    const onScriptLinesChange = vi.fn();
+    const index = getScriptOrderIndex("e03");
+    render(<NightScript {...baseProps} nightNumber={3} activeRoles={new Set(["t05"])}
+      roleAssignments={{ collector: "e03" }} baseRoleAssignments={{ collector: "t05" }} abilityRoleAssignments={{ collector: "e03" }}
+      players={[{ id: "collector", name: "Collector", seat_position: 0 }]}
+      collectorCopies={{ collector: { id: "copy", role: "e03", playerId: "shaman", expiresAfterNight: 3, powerState: { ...EMPTY_ACTOR_POWER_STATE } } }}
+      conditionKeys={{ hasRedXPlayers: true }} onScriptLinesChange={onScriptLinesChange} />);
+    expect(onScriptLinesChange).toHaveBeenLastCalledWith(expect.arrayContaining([
+      expect.objectContaining({ key: `3:normal:bone-collector:collector:e03:${index}`, progressOrder: index }),
+    ]));
+  });
+  it("does not wake or offer a Gambler action on the first night", () => {
+    const { container } = render(<LanguageContext.Provider value="en"><NightScript {...baseProps} nightNumber={1}
+      activeRoles={new Set(["t02"])} roleAssignments={{ gambler: "t02" }}
+      players={[{ id: "gambler", name: "Gambler", seat_position: 0 }]} /></LanguageContext.Provider>);
+    expect(container.querySelector(phoneModeSelector(PHONE_MODE.GAMBLER_GUESS))).not.toBeInTheDocument();
+    expect(container.textContent).not.toContain("Gambler wakes");
+  });
   it("opens the Gambler guess and crosses out a poisoned Gambler without offering the action", () => {
     const onPhoneToggle = vi.fn();
     const props = { ...baseProps,

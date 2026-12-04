@@ -14,7 +14,6 @@ export const pt: Translation = {
   scripts: localizeNightScripts({
     firstNight: {
       "first-general.1": "Esta noite não terá mortos.",
-      "first-t02": "O {Apostador} acorda, aponta para um grupo de jogadores e pergunta discretamente ao Narrador se um deles tem uma personagem específica.",
       "first-t08": "A {Cortesã} acorda e pode escolher um jogador. Se a equipa mudar, o Narrador acorda o jogador para o informar.",
       "first-s01": "O {Cupido} acorda e escolhe dois jogadores que serão Namorados. O {Cupido} adormece e os Namorados serão agora tocados e podem se conhecer. Se um Namorado morre, o outro se suicida. O objetivo dos Namorados e do {Cupido} é que os Namorados sejam os últimos sobreviventes. Enquanto os Namorados estiverem vivos, o jogo continua.",
       "first-m05": "O {Cupido Malvado} acorda e escolhe dois jogadores que serão Inimigos. O {Cupido Malvado} adormece e os Inimigos serão tocados e podem se conhecer. Se um Inimigo consegue condenar o outro a execução, o primeiro recebe imunidade na próxima tentativa de assassinato.",
@@ -69,7 +68,6 @@ export const pt: Translation = {
       "normal-v09.2": "O {Capitão} acorda e escolhe um jogador que será um SOLDADO durante esta noite e o próximo dia.",
       "normal-s01": "O {Cupido} acorda e decide com o polegar se quer usar uma das suas duas flechas de proteção para dar imunidade aos Namorados esta noite.",
       "normal-as01b": "O {Amante Secreto} acorda e aponta para um jogador, e será revelado se é um dos Namorados. Se for o caso, esse Namorado será tocado e pode acordar para lhe ser revelado o seu Amante, que substitui o antigo Namorado.",
-      "normal-as01b.2": "Um dos {Namorados} foi traído pelo outro com o {Amante Secreto}.",
       "normal-v17": "O {Salvador} acorda e indica quem será imune durante esta noite e o dia.",
       "normal-v22": "O {Pedro} acorda (todas as noites). Se ele acusou alguém em Tribunal, é-lhe indicado se essas pessoas são Lobisomens. Relembro que o {Pedro} não pode levar a mesma pessoa a Tribunal duas vezes.",
       "normal-e01": "Os {Lobisomens} acordam e escolhem em conjunto uma vitima que irão assassinar esta noite.",
@@ -96,6 +94,7 @@ export const pt: Translation = {
   }),
 
   scriptDynamic: {
+    secretLoverBetrayed: "Um dos {Namorados} foi traído pelo outro com o {Amante Secreto}.",
     bearGrowl: "O {Urso} rosna.",
     bearSilent: "O {Urso} não rosna.",
     bearConfused: "O {Urso} está confuso.",

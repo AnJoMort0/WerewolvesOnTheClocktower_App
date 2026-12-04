@@ -9,6 +9,8 @@ import { projectAttackState } from "@/lib/attackState";
 import { MAX_GAME_LOG_EVENTS, type GameLogPlayerSnapshot } from "@/lib/gameLog";
 import type { ActorPowerState } from "@/lib/actor";
 import { readPowerState, writePowerState } from "@/lib/powerUsage";
+import { isSisterConversions, reconcileSisterConversions, type SisterConversion } from "./sisterConversion";
+import { reconcileGraveExchanges } from "./deathLifecycle";
 
 type EffectCostField = "spiderDayChangeUsed" | "motherCurseChangeUsed" | "bigBadWolfCharges" | "cupidCharges";
 type EffectCost = { field: EffectCostField; before: number | boolean; after: number | boolean };
@@ -26,7 +28,7 @@ export type EffectApplication = {
   endedByDeathId?: string;
 };
 export type PoisonTransfer = { id: string; cycleId: string; source: AttackSource; from: string; to: string; applicationIds: string[]; reverted: boolean };
-export type SourceEffects = { applications: EffectApplication[]; transfers: PoisonTransfer[]; hostBloodiedPlayerIds: string[] };
+export type SourceEffects = { applications: EffectApplication[]; transfers: PoisonTransfer[]; hostBloodiedPlayerIds: string[]; conversions?: SisterConversion[] };
 export const createSourceEffects = (): SourceEffects => ({ applications: [], transfers: [], hostBloodiedPlayerIds: [] });
 
 export function effectExpiry(role: RoleId, effect: EffectKind, night: number, mime = false): EffectExpiry {
@@ -59,6 +61,8 @@ export function currentApplications(state: GMGameState): EffectApplication[] {
 }
 
 export function reconcileSourceEffects(state: GMGameState): GMGameState {
+  state = reconcileSisterConversions(state);
+  state = reconcileGraveExchanges(state);
   const valid = (a: EffectApplication) => isSupportedEffect(state, a);
   const events = state.gameplay.attacks.events.map(e => e.kind !== "protection" || !e.effectApplications ? e : {
     ...e, shields: state.sourceEffects.applications.filter(a => valid(a) && e.effectApplications?.includes(a.id)).map(a => a.effect as AttackShield),
@@ -77,7 +81,8 @@ export function compactSourceEffects(state: GMGameState): SourceEffects {
     const applicationIds = t.applicationIds.filter(id => ids.has(id));
     return applicationIds.length ? [{ ...t, applicationIds }] : [];
   });
-  return { applications, transfers, hostBloodiedPlayerIds: state.sourceEffects.hostBloodiedPlayerIds };
+  return { applications, transfers, hostBloodiedPlayerIds: state.sourceEffects.hostBloodiedPlayerIds,
+    conversions: state.sourceEffects.conversions?.filter(c => c.cycleId === state.gameplay.cycle.id) ?? [] };
 }
 
 export function effectSource(state: GMGameState, playerId: string, role: RoleId): AttackSource {
@@ -322,6 +327,7 @@ export function enemyDiedSinceLastNight(state: GMGameState): boolean {
 const object = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 const id = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 200;
 export function isSourceEffects(v: unknown): v is SourceEffects {
+  if (v && typeof v === "object" && "conversions" in v && !isSisterConversions(v.conversions)) return false;
   if (!object(v) || !Array.isArray(v.hostBloodiedPlayerIds) || !v.hostBloodiedPlayerIds.every(id) || !Array.isArray(v.applications) || !Array.isArray(v.transfers)) return false;
   const seen = new Set<string>();
   const identity = (x: unknown) => { if (!id(x) || seen.has(x)) return false; seen.add(x); return true; };

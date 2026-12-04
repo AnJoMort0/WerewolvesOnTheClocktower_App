@@ -1,5 +1,7 @@
-import { reconcileSourceEffects, removeSourceEffect } from "@/lib/sourceEffects";
-import { resetPowerUses, powerRoles } from "@/lib/powerUsage";
+import { reconcileSourceEffects, removeSourceEffect, currentApplications, isSupportedEffect } from "@/lib/sourceEffects";
+import { resetPowerUses, powerRoles, changeCharacter } from "@/lib/powerUsage";
+import { getScriptOrderIndex } from "@/lib/nightScript";
+import { reconcileSisterConversions } from "./sisterConversion";
 import type { GMGameState } from "@/lib/gmGameState";
 import type { Json } from "@/integrations/supabase/types";
 import { isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
@@ -74,6 +76,64 @@ export function exchangeDogGraveRoles(state: GMGameState, dogId: string, targetI
     roleAssignments: { ...state.roleAssignments, [targetId]: "a02" as RoleId, ...(!keepsActorCard ? { [dogId]: role } : {}) },
     ...(actorDog ? { actorCopiedRole: keepsActorCard ? role : null, actorCopyNoticeNight: null } : {}) };
   return resetPowerUses(next, dogId, role);
+}
+
+/** Resolve saved selections once, in script order, against each preceding exchange. */
+export function settleGraveExchanges(state: GMGameState, newlyDead: readonly string[], sourceOrder: readonly string[] = [],
+  poisoned: (id: string) => boolean = id => Object.values(state.poisonTargetsBySource).includes(id), retainedSelections: readonly string[] = []): GMGameState {
+  const abilities = powerRoles(state);
+  const selections = currentApplications(state).filter(a => ["dug_up", "dug_up_dog", "dug_up_mime"].includes(a.effect)
+    && a.source.playerId && (retainedSelections.includes(a.id) || abilities[a.source.playerId] === "a05"
+    && !poisoned(a.source.playerId)) && newlyDead.includes(a.targetId));
+  const order = (id: string) => {
+    const explicit = sourceOrder.indexOf(id);
+    return explicit >= 0 ? explicit : sourceOrder.length + getScriptOrderIndex(state.roleAssignments[id] === "a03" ? "a03" : "a05");
+  };
+  selections.sort((a, b) => order(a.source.playerId!) - order(b.source.playerId!));
+  let next = state;
+  for (const selection of selections) {
+    const actorId = selection.source.playerId!, targetId = selection.targetId;
+    const death = currentDeath(next, targetId), targetRole = next.roleAssignments[targetId], actorRole = next.roleAssignments[actorId];
+    if (!death?.finalized || actorId === targetId || !targetRole || !actorRole) continue;
+    const before = next;
+    if (next.dogWolfStates[actorId]) next = exchangeDogGraveRoles(next, actorId, targetId);
+    else {
+      next = changeCharacter(next, actorId, targetRole);
+      next = changeCharacter(next, targetId, actorRole);
+    }
+    next = removeSourceEffect(next, targetId, selection.effect);
+    // The receipt remains for clothes/history; consumed selections cannot resolve twice.
+    next = { ...next, sourceEffects: { ...next.sourceEffects, applications: next.sourceEffects.applications.map(a => a.id === selection.id ? { ...a, ended: true } : a) } };
+    next = linkDeathConsequence(before, next, [death.id], "grave-exchange");
+    next = { ...next, gameplay: { ...next.gameplay, deaths: { ...next.gameplay.deaths,
+      consequences: next.gameplay.deaths.consequences.map(c => !before.gameplay.deaths.consequences.some(old => old.id === c.id) ? { ...c, effectId: selection.id } : c) } } };
+  }
+  return next;
+}
+
+/** Correct one selection, then replay only its victim's ordered exchange chain. */
+export function reconcileGraveExchanges(state: GMGameState): GMGameState {
+  const exchanges = state.gameplay.deaths.consequences.filter(c => !c.reverted && c.kind === "grave-exchange" && c.effectId);
+  const invalid = exchanges.filter(c => !state.sourceEffects.applications.some(a => a.id === c.effectId && isSupportedEffect(state, a)));
+  if (!invalid.length) return state;
+  const deathIds = new Set(invalid.flatMap(c => c.deathIds));
+  const chain = exchanges.filter(c => c.deathIds.some(id => deathIds.has(id)));
+  let next = state, conflict = false;
+  for (const consequence of [...chain].reverse()) {
+    for (const mutation of [...consequence.mutations].reverse()) {
+      const result = undoGameplayMutation(next, mutation, consequence); next = result.state; conflict ||= result.conflict;
+    }
+  }
+  if (conflict) return { ...state, gameplay: { ...state.gameplay, deaths: { ...state.gameplay.deaths,
+    corrections: [...new Set([...state.gameplay.deaths.corrections, ...invalid.map(c => c.id)])] } } };
+  const effectIds = chain.flatMap(c => c.effectId ? [c.effectId] : []), consequenceIds = new Set(chain.map(c => c.id));
+  next = { ...next, gameLogEvents: next.gameLogEvents.filter(e => !e.actionId || !consequenceIds.has(e.actionId)),
+    sourceEffects: { ...next.sourceEffects, applications: next.sourceEffects.applications.map(a => effectIds.includes(a.id) ? { ...a, ended: false } : a) },
+    gameplay: { ...next.gameplay, deaths: { ...next.gameplay.deaths,
+      consequences: next.gameplay.deaths.consequences.map(c => consequenceIds.has(c.id) ? { ...c, reverted: true } : c) } } };
+  const sources = effectIds.flatMap(id => { const source = next.sourceEffects.applications.find(a => a.id === id)?.source.playerId; return source ? [source] : []; });
+  const targets = next.gameplay.deaths.records.filter(d => deathIds.has(d.id) && !d.revoked).map(d => d.playerId);
+  return settleGraveExchanges(next, targets, sources, undefined, effectIds);
 }
 
 /** Reuse a pending life-ending instance while independent causes accumulate. */
@@ -250,6 +310,7 @@ export function reconcileDeaths(state: GMGameState): GMGameState {
       }
       if (!attack.reverted) { next = revertAttackEvent(next, attack.id, true); changed = true; }
     }
+    next = reconcileSisterConversions(next);
     const consequences = [...next.gameplay.deaths.consequences];
     const corrections = new Set(next.gameplay.deaths.corrections);
     for (let i = consequences.length - 1; i >= 0; i--) {
@@ -404,6 +465,11 @@ export function sealDeathCommand(before: GMGameState, state: GMGameState, snapsh
   for (const d of state.gameplay.deaths.records) {
     if (d.revoked || !d.returned || before.gameplay.deaths.records.some(old => old.id === d.id && old.returned)) continue;
     logs.push(event(`return:${d.id}`, d.playerId, "resurrect"));
+  }
+  for (const conversion of state.sourceEffects.conversions ?? []) {
+    if (conversion.reverted || before.sourceEffects.conversions?.some(c => c.id === conversion.id)) continue;
+    const fromRole = before.roleAssignments[conversion.playerId];
+    if (fromRole) logs.push(copyEvent(conversion.id, conversion.playerId, fromRole, "e01"));
   }
   // Night start closes the old correction window before this command is sealed.
   // Its newly acquired Actor power still needs a durable, single log row.

@@ -86,6 +86,13 @@ export function applyAttack(state: GMGameState, input: Omit<Attack, "id" | "kind
   return { state: projectAttackState(next), attack };
 }
 
+/** Tribunal names follow supported outcomes, including independent copied attacks. */
+export function paranoidVictimIds(state: GMGameState): string[] {
+  return [...new Set(replayAttacks(state.gameplay.attacks).successful
+    .filter(a => a.source.mechanicalRole === "v10" && state.playerStatuses[a.targetId] !== "alive")
+    .map(a => a.targetId))];
+}
+
 export function saveAttacks(state: GMGameState, targetId: string, source: AttackSource, groupOnly = false, clothes = false): GMGameState {
   const attackIds = replayAttacks(state.gameplay.attacks).successful
     .filter(a => a.targetId === targetId && a.attackKind !== "tetanus" && (!groupOnly || a.attackKind === "group-hunt")).map(a => a.id);
