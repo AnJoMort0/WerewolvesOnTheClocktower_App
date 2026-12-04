@@ -38,6 +38,8 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Gameplay Fixes
 
+Progress, 4 December 2026 ? hosted upgrade checks now require table DML for application caller roles only. Optional service-role maintenance privileges remain unchanged. Added a disposable production-ACL fixture; production and physical acceptance remain untouched.
+
 Progress, 4 December 2026 — hosted database handoff: the [manual upgrade review and SQL pack](hosted-gameplay-upgrade.md) traces the pre-Phase-0 baseline through all four gameplay-overhaul migrations and the final Phase 7 application contracts. It provides read-only inspection, one consolidated upgrade transaction and read-only verification, with database-before-frontend deployment ordering. Six historical database states and the existing checkpoint/timer/player-action SQL suites passed locally; preservation and failed-transaction rollback were checked. Production SQL application, deployment and physical acceptance remain owner-controlled and not performed. No gameplay requirement or completion checkbox changed.
 
 ### Death, Attacks and Immunities
