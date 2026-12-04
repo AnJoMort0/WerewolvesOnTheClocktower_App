@@ -12,7 +12,7 @@ import { applyAttack, projectAttackState, revertAttackEvent, restoreDependentAtt
 import { DEATH_FIELDS, type DeathConsequence, type DeathField, type DeathMutation } from "@/lib/deathLedger";
 import { MAX_GAME_LOG_EVENTS, type GameLogEvent, type GameLogPlayerSnapshot } from "@/lib/gameLog";
 import { EMPTY_ACTOR_POWER_STATE } from "@/lib/actor";
-import { createInheritedDogWolfState } from "@/lib/dogWolf";
+import { advanceDogWolfStateForNight, createInheritedDogWolfState } from "@/lib/dogWolf";
 import { reconcileOriginalPowerInstances } from "@/lib/gameplayActions";
 
 export const currentDeath = (state: GMGameState, playerId: string) => [...state.gameplay.deaths.records].reverse()
@@ -48,7 +48,8 @@ export function inheritActorAfterDeath(state: GMGameState, actorId: string, idol
     dogWolfStates = { ...dogWolfStates, [actorId]: inherited };
   }
   return linkDeathConsequence(state, { ...state, dogWolfStates, actorCopiedRole: copiedRole,
-    actorCopyNoticeNight: state.nightNumber + 1, actorPowerState: { ...EMPTY_ACTOR_POWER_STATE } }, [death.id], "inheritance");
+    powerAllocationIds: { ...state.powerAllocationIds, [actorId]: createRandomId() },
+    actorCopyNoticeNight: state.gameCyclePhase === "night" ? state.nightNumber : state.nightNumber + 1, actorPowerState: { ...EMPTY_ACTOR_POWER_STATE } }, [death.id], "inheritance");
 }
 
 export function collectDeadPower(state: GMGameState, collectorId: string, targetId: string, role: RoleId): GMGameState {
@@ -171,6 +172,17 @@ export function finalizeDeaths(state: GMGameState, playerIds: string[], abilitie
     ...finalized.filter(d => d.cycleId === next.gameplay.cycle.id).flatMap(d => d.attackIds)])];
   next = { ...next, permanentlyDead, playerStatuses, gameplay: { ...next.gameplay,
     attacks: { ...next.gameplay.attacks, finalizedIds }, deaths: { ...next.gameplay.deaths, records } } };
+  const actorId = Object.keys(next.roleAssignments).find(id => next.roleAssignments[id] === "a04");
+  const idolId = Object.keys(next.playerEffects).find(id => next.playerEffects[id]?.has("idol"));
+  if (actorId && idolId) next = inheritActorAfterDeath(next, actorId, idolId, powerRoles(next));
+  for (const [id, dog] of Object.entries(next.dogWolfStates)) {
+    if (next.permanentlyDead.has(id) || !dog.actorModeActive || dog.independentRole || !dog.actorIdolPlayerId
+      || !currentDeath(next, dog.actorIdolPlayerId)?.finalized) continue;
+    const advanced = advanceDogWolfStateForNight(dog, next.roleAssignments, next.permanentlyDead, next.drunkardReplacementRole);
+    if (advanced !== dog) next = linkDeathConsequence(next, { ...next, dogWolfStates: { ...next.dogWolfStates, [id]: advanced },
+      powerAllocationIds: { ...next.powerAllocationIds, [id]: createRandomId() } },
+      [currentDeath(next, dog.actorIdolPlayerId)!.id], "inheritance");
+  }
   return next;
 }
 
@@ -377,7 +389,7 @@ export function resolveKnightTriggers(state: GMGameState, players: DeathPlayer[]
       }
     }
     if (target) tetanus.push({ id: createRandomId(), deathId: d.id, targetId: target.id, source: source(d.playerId), attackId: null,
-      dueNightNumber: state.nightNumber + (state.gameCyclePhase === "night" ? 0 : 1) });
+      dueNightNumber: state.nightNumber + (state.gameCyclePhase === "day" && state.dayPhase === "tribunal" ? 1 : 0) });
   }
   let next = projectTetanus({ ...state, gameplay: { ...state.gameplay, deaths: { ...state.gameplay.deaths, tetanus,
     records: state.gameplay.deaths.records.map(d => resolved.has(d.id) ? { ...d, knightResolved: true } : d) } } });
@@ -458,6 +470,9 @@ export function sealDeathCommand(before: GMGameState, state: GMGameState, snapsh
         const owner = m.field === "collectorCopies" ? m.key : Object.entries(state.roleAssignments).find(([, role]) => role === "a04")?.[0];
         const role = m.field === "collectorCopies" && m.after && typeof m.after === "object" && !Array.isArray(m.after) ? m.after.role : m.after;
         if (owner && isRoleId(role)) logs.push(copyEvent(c.id, owner, m.field === "actorCopiedRole" ? "a04" : "t05", role));
+      } else if (m.field === "dogWolfStates" && m.key && c.kind === "inheritance") {
+        const dog = state.dogWolfStates[m.key], old = before.dogWolfStates[m.key];
+        if (dog?.actorCopiedRole && dog.actorCopiedRole !== old?.actorCopiedRole) logs.push(copyEvent(c.id, m.key, "a02", dog.actorCopiedRole));
       }
     }
     return { ...c, logIds: [...c.logIds, ...logs.filter(log => log.actionId === c.id).map(log => log.id)] };

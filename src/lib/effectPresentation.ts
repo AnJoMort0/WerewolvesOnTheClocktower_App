@@ -1,3 +1,4 @@
+import ghostResurrectIcon from "@/assets/display/icons/ghost_resurrect.webp";
 import villagerIcon from "@/assets/display/icons/villager.webp";
 import adoptiveDadIcon from "@/assets/display/icons/adoptive_dad.webp";
 import dogAdoptiveDadIcon from "@/assets/display/icons/adoptive_dad_dog.webp";
@@ -94,6 +95,7 @@ export const STATUS_EFFECT_ICONS: Record<StatusEffect, string> = {
   enemy_dog: dogEnemyIcon,
   dug_up_dog: dogDugUpIcon,
   dug_up_mime: mimeDugUpIcon,
+  will_resurrect: ghostResurrectIcon,
   owner: ownerIcon,
   webbed_dog: dogWebbedIcon,
   caught_dog: dogCaughtIcon,

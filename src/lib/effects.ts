@@ -1,4 +1,5 @@
 const STATUS_EFFECTS = [
+  "will_resurrect",
   "soldier",
   "vote_against",
   "vote_double",

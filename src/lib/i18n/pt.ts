@@ -353,6 +353,7 @@ export const pt: Translation = {
       accused_next: "Acusado no último Tribunal",
       accused_dog: "Acusado (Cão)",
       accused_next_dog: "Acusado no último Tribunal (Cão)",
+      will_resurrect: "Vai Ressuscitar",
       alert: "Alerta",
       werewolf_turned: "Virar Lobisomem",
       enemy: "Inimigo",

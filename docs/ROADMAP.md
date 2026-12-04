@@ -36,6 +36,18 @@ Codex maintains implementation progress during development: tick an implementati
 
 * [ ]
 
+## Phase 8 — Physical Playtest Regression Closure
+
+Owner-approved [requirements and implementation order](gameplay-phase-8.md), 4 December 2026. Supersedes conflicting historical completion notes; preserves all owner playtest notes. Physical acceptance remains separate.
+
+* [x] Slice 1: Tribunal finalization, day-origin Tetanus timing, immediate Actor acquisition and Angel queued-return projection, including independent sources, corrections, recovery and hosted/offline verification.
+  * [Focused handoff and actual checks](gameplay-phase-8.md#slice-1-implementation-handoff--4-december-2026): 841 tests, continuous ordinary-control LAN/hosted games, independent contracts and recovery browsers passed. Physical acceptance remains unchecked; stop before Slice 2.
+* [ ] Slice 2: selective alignment, conditional Clothes/Alert/night activity, repeated logging, protection feedback and authoritative usage controls.
+* [ ] Slice 3: complete action/session correction, current-action information reconciliation and removal of Replace this information.
+* [ ] Slice 4: shared victory existence/fulfillment/priority, preserving distinct objectives and supporters.
+* [ ] Slice 5: stable contextual apply/Revert slots, adjacent submenus, compact icons/labels, drag scrolling, Traveller/Gambler modal layout and interface emoji removal.
+* [ ] Physical acceptance for every reported regression in hosted and fully offline LAN, including outstanding ordinary Angel/Clothes/log/drag sequences.
+
 ## Gameplay Fixes
 
 Progress, 4 December 2026 ? hosted upgrade checks now require table DML for application caller roles only. Optional service-role maintenance privileges remain unchanged. Added a disposable production-ACL fixture; production and physical acceptance remain untouched.
@@ -102,6 +114,8 @@ Progress, 4 December 2026 — hosted database handoff: the [manual upgrade revie
   * Ensure that retained powers and changed objectives remain independent where required.
 
 * [x] Verify Rusted Knight and Tetanus interactions.
+  * Closed after Phase 8 Slice 1: originating-phase timing, Tribunal finalization, legitimate return versus cause correction and independent protection/recovery coverage verified; physical acceptance remains separate.
+  * Reopened for owner-approved Phase 8: physical-playtest requirements are not yet fully verified; see the Phase 8 tracking above.
   * Tetanus is an intentionally delayed death.
   * The Shaman cannot remove the Tetanus effect.
   * Legitimately resurrecting the Rusted Knight does not remove previously applied Tetanus.
@@ -166,9 +180,10 @@ Progress, 4 December 2026 — hosted database handoff: the [manual upgrade revie
   * Request clarification where a character's specific illusion interaction is not already established.
   * Ensure that the Illusionist's interactions also apply to copied information powers.
 
-* [x] Verify that reopening or resending an information reveal does not unintentionally generate a different answer for the same resolved action.
+* [ ] Verify that reopening or resending an information reveal does not unintentionally generate a different answer for the same resolved action.
+  * Reopened for owner-approved Phase 8: physical-playtest requirements are not yet fully verified; see the Phase 8 tracking above.
   * Preserve the result of an already resolved information action.
-  * Allow the GM to deliberately correct or replace an incorrect result.
+  * Reconcile relevant current-action corrections; remove manual information replacement. Unchanged results stay stable and current state must not rewrite previous nights.
   * Correcting or resending information should not unnecessarily consume another power charge.
   * Ensure that different characters receiving information independently receive the appropriate result for their own power and poisoned condition.
 
@@ -290,7 +305,8 @@ Progress, 4 December 2026 — hosted database handoff: the [manual upgrade revie
 
 ### Contextual GM Status Controls
 
-* [x] Expand the existing GM character status menu to support source-specific character actions and corrections.
+* [ ] Expand the existing GM character status menu to support source-specific character actions and corrections.
+  * Reopened for owner-approved Phase 8: physical-playtest requirements are not yet fully verified; see the Phase 8 tracking above.
   * Retain the existing compact status menu as the primary interface.
   * Status categories with multiple available actions should display an arrow indicating an expandable submenu.
   * Submenus should open through hover or click on desktop and through tapping on touchscreens.
@@ -358,7 +374,8 @@ Progress, 4 December 2026 — hosted database handoff: the [manual upgrade revie
 
 ### Reverting Character Actions
 
-* [x] Allow applicable character actions to be reverted during the current game cycle.
+* [ ] Allow applicable character actions to be reverted during the current game cycle.
+  * Reopened for owner-approved Phase 8: physical-playtest requirements are not yet fully verified; see the Phase 8 tracking above.
   * Once an action has been applied, its corresponding menu option should become a Revert action.
   * For example, Kill - Werewolves becomes Revert Kill - Werewolves.
   * Reverting an action should remove the specific action and its dependent effects.
@@ -376,7 +393,8 @@ Progress, 4 December 2026 — hosted database handoff: the [manual upgrade revie
   * Reconcile subsequent affected actions where necessary.
   * Remove associated clothing effects or other dependent information caused exclusively by that attack.
 
-* [x] Synchronise contextual actions and reversions with the existing power usage checkboxes.
+* [ ] Synchronise contextual actions and reversions with the existing power usage checkboxes.
+  * Reopened for owner-approved Phase 8: physical-playtest requirements are not yet fully verified; see the Phase 8 tracking above.
   * Applying a limited-use power should automatically consume the appropriate charge or tick the corresponding usage checkbox.
   * Reverting the action should restore the appropriate charge or untick the corresponding checkbox.
   * Do not consume or restore unrelated charges.
@@ -384,7 +402,8 @@ Progress, 4 December 2026 — hosted database handoff: the [manual upgrade revie
   * Retain the existing manual power usage checkboxes where they already work as intended.
   * Ensure that actions resolved through the normal character interface and actions applied through contextual GM controls use the same authoritative power usage state.
 
-* [x] Synchronise action reversions with the game log.
+* [ ] Synchronise action reversions with the game log.
+  * Reopened for owner-approved Phase 8: physical-playtest requirements are not yet fully verified; see the Phase 8 tracking above.
   * Reverting an erroneous action should remove its corresponding log entry.
   * Remove dependent log entries caused exclusively by the reverted action.
   * Preserve unrelated legitimate log entries.
@@ -483,6 +502,8 @@ Progress, 4 December 2026 — hosted database handoff: the [manual upgrade revie
   * Refresh and GM recovery during an active game.
 
 ## Decisions and Balance Changes
+
+* [ ] Physically balance-test whether Lovers can achieve their objective sufficiently often when an unfulfilled Lovers objective does not block Village victory. The intended rule is unchanged.
 
 * [x] Verify the single-couple protection and supporter rules.
   * Exactly one couple exists; copied Cupid powers inherit it with independent charges.

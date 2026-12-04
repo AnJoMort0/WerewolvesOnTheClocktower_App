@@ -5,7 +5,7 @@ import { replayAttacks, type AttackKind, type AttackSource } from "@/lib/attackR
 import { collectDeadPower, currentDeath, exilePlayer, finalizeDeaths, identifyDeaths, inheritActorAfterDeath, linkDeathConsequence,
   powerDeathSupport, reconcileDeaths, reconcileLovers, resolveKnightTriggers, resolveTetanus, returnFromDeath, sealDeathCommand } from "@/lib/deathLifecycle";
 import { startGameplayCycle } from "@/lib/gameplayActions";
-import { advanceDogWolfStateForNight, createDogWolfState } from "@/lib/dogWolf";
+import { createDogWolfState } from "@/lib/dogWolf";
 import { hasIntrinsicProtection } from "@/lib/immunity";
 
 const source = (id: string, role = "v10"): AttackSource => ({ kind: "player", playerId: id, powerId: `${id}:${role}`, mechanicalRole: role, label: role });
@@ -148,11 +148,11 @@ describe("death instances and corrections", () => {
     expect(resolveTetanus(state).gameplay.attacks.events).toEqual(state.gameplay.attacks.events);
   });
 
-  it("delays a daytime Knight death until the following day's Tribunal", () => {
+  it("resolves a daytime Knight death at the current Tribunal", () => {
     const initial = game(); initial.gameCyclePhase = "day";
     let state = finalize(knights(hit(initial, "a", "execution").state), "a");
-    expect(state.gameplay.deaths.tetanus[0].dueNightNumber).toBe(2);
-    expect(resolveTetanus(state).playerStatuses.turned).toBeUndefined();
+    expect(state.gameplay.deaths.tetanus[0].dueNightNumber).toBe(1);
+    expect(resolveTetanus(state).playerStatuses.turned).toBe("dead-this-night");
     state = { ...state, nightNumber: 2, gameplay: startGameplayCycle(state.gameplay, 2) };
     expect(resolveTetanus(state).playerStatuses.turned).toBe("dead-this-night");
   });
@@ -310,15 +310,11 @@ describe("death instances and corrections", () => {
     expect(sealDeathCommand(dead, correct(dead, attack.attack.id), () => null).gameLogEvents).toEqual([]);
   });
 
-  it("commits Actor and Dog inheritance logs once while the next night closes the old correction window", () => {
+  it("commits Actor and Dog inheritance logs once at permanent death", () => {
     const initial = game(); initial.playerEffects.a = new Set(["idol"]); initial.roleAssignments.dog = "a02";
     initial.dogWolfStates.dog = { ...createDogWolfState(), actorModeActive: true, actorIdolPlayerId: "a" };
-    const before = finalize(hit(initial, "a").state, "a");
-    let state = inheritActorAfterDeath(before, "actor", "a", before.roleAssignments);
-    state = { ...state, dogWolfStates: { ...state.dogWolfStates,
-      dog: advanceDogWolfStateForNight(state.dogWolfStates.dog, state.roleAssignments, state.permanentlyDead, null) },
-      nightNumber: 2, gameplay: startGameplayCycle(state.gameplay, 2) };
-    state = sealDeathCommand(before, state, () => null);
+    const before = hit(initial, "a").state;
+    const state = sealDeathCommand(before, finalize(before, "a"), () => null);
     expect(state.gameLogEvents.map(e => e.actorRole)).toEqual(["a04", "a02"]);
     expect(sealDeathCommand(state, state, () => null).gameLogEvents).toEqual(state.gameLogEvents);
     expect(state.gameLogEvents.every(e => e.action === "role_change")).toBe(true);

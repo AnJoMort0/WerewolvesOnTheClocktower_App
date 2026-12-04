@@ -7,6 +7,7 @@ import { canWhiteWolfTarget } from "./gameRules";
 import type { PhoneWorld } from "./phoneActions";
 import { currentApplications, sourceHasHistory } from "./sourceEffects";
 import { hasFirstNightAction } from "./nightScript";
+import { pendingAngelTargetIds } from "./returnActions";
 
 export type ContextCategory = "kill" | "permanent" | "poison" | "protection" | "relationship" | "effect" | "copy" | "resurrect";
 export type ContextIntent = { id: string; category: ContextCategory; sourceId?: string; role?: RoleId; effect?: string;
@@ -106,7 +107,7 @@ export function contextualIntents(state: GMGameState, world: PhoneWorld, targetI
         ?? applications.find(a => a.source.playerId === source.id && a.effect === "adoptive_dad"))) drag("relationship", undefined, "adoptive_dad");
     } else {
       if (!night && role === "v18" && (mime || power.angelCharges < 2)
-        && !state.returnActions.some(a => a.kind === "angel" && !a.reverted && !a.completed && a.targetId === targetId)) drag("resurrect");
+        && !pendingAngelTargetIds(state).includes(targetId)) drag("resurrect");
       if (!night && role === "t09" && (state.travellerUses[source.id] ?? 0) < 2) drag("resurrect");
       if (night && role === "t05" && !own && !state.usedTravellerPowerIds.has(source.id) && isCopyableRole(target.displayRole) && isCopyableRole(target.abilityRole)) drag("copy");
     }

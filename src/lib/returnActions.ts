@@ -44,6 +44,13 @@ export function queueAngelReturn(state: GMGameState, input: { actorId: string; t
 }
 
 /** Same phase command as next-night settlement; a repeated boundary is harmless. */
+export function pendingAngelTargetIds(state: GMGameState): string[] {
+  return [...new Set(state.returnActions.filter(a => a.kind === "angel" && !a.reverted && !a.completed
+    && state.permanentlyDead.has(a.targetId) && currentDeath(state, a.targetId)?.id === a.deathId
+    && !a.requiredDeathIds.some(id => state.gameplay.deaths.records.some(d => d.id === id && d.revoked)))
+    .map(a => a.targetId))];
+}
+
 export function resolveAngelReturns(state: GMGameState, night: number): GMGameState {
   let next = state;
   for (const action of state.returnActions) {

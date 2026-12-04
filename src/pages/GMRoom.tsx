@@ -6,7 +6,7 @@ import { findInformation, type EyeRole } from "@/lib/information";
 import { resolveEyeInformation } from "@/lib/informationResolution";
 import { activeEffectTarget, applySourceEffect, createSourceEffects, currentApplications, endSourceEffect, projectSourceEffects, removeSourceEffect, expireSourceEffects, transferPoison, revertSourceEffect, sourceHasHistory, enemyDiedSinceLastNight, effectSource, sealSourceEffects } from "@/lib/sourceEffects";
 import { createRelationships, toggleLover, replaceLover, protectCouple, reconcileRelationships, revertRelationship, sealRelationships } from "@/lib/relationships";
-import { queueAngelReturn, resolveAngelReturns, convertVampireTarget, conversionFor, conversionDisablesPower, setConversionRetention, revertReturnAction, reconcileReturnActions, sealReturnActions } from "@/lib/returnActions";
+import { pendingAngelTargetIds, queueAngelReturn, resolveAngelReturns, convertVampireTarget, conversionFor, conversionDisablesPower, setConversionRetention, revertReturnAction, reconcileReturnActions, sealReturnActions } from "@/lib/returnActions";
 import { readPowerState, writePowerState, powerRoles } from "@/lib/powerUsage";
 import { resolveObjectives, objectiveRole } from "@/lib/objectives";
 import { changeObjective, applyHarlotObjective, revertObjectiveAction, sealObjectiveActions, reconcileObjectiveActions } from "@/lib/objectiveActions";
@@ -1058,8 +1058,11 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       if (objective.ref.kind === "village") effects.add("villager_aligned");
       next[id] = effects;
     }
+    for (const id of pendingAngelTargetIds(gmGameState)) {
+      next[id] = new Set([...(next[id] ?? []), "will_resurrect"]);
+    }
     return next;
-  }, [activeDogOwnerPlayerIds, effectiveObjectives, playerEffects]);
+  }, [activeDogOwnerPlayerIds, effectiveObjectives, playerEffects, gmGameState]);
 
   const setDogWolfOwner = useCallback((dogPlayerId: string, ownerPlayerId: string | null) => {
     if (!dogWolfPlayerIds.includes(dogPlayerId)) return;
@@ -2737,8 +2740,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       brothersSaved.push(pid);
     }
 
-    // Tetanus is no longer resolved here — moved to startTribunal (red X like Paranoid),
-    // so it perma-dies at "Próxima Noite" via the normal dead-this-night → perma flow.
+    // Delayed Tetanus resolves and finalizes at Tribunal entry.
 
     const currentDeadThisNight = Object.entries(newStatuses)
       .filter(([, status]) => status === "dead-this-night")
@@ -2876,7 +2878,15 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const startTribunal = () => {
     if (gameCyclePhase !== "day" || dayPhase !== "day" || cannotChangeRoomLifecycle() || timerTransitionBusy.current) return;
     void runGameCommand(() => {
-      applyTribunalEffects();
+      // Finalize day victims before resolving delayed attacks supported by their deaths.
+      // Each pass may expose a dependent death (for example a Lover or another Knight).
+      for (let pass = 0; pass <= players.length; pass++) {
+        attackTriggersRef.current();
+        const pending = Object.entries(getState().playerStatuses).filter(([, status]) => status === "dead-this-night").map(([id]) => id);
+        finalizeRoomDeathsRef.current(pending);
+        applyTribunalEffects();
+        if (!Object.values(getState().playerStatuses).includes("dead-this-night")) break;
+      }
       setDayPhase("tribunal");
     }, { phase: phaseChange("tribunal", nightNumber) });
   };
@@ -4446,7 +4456,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     const shouldApply = accepted && actorExists && actorCanAct && targetExists && (
       (request.kind === "t09-resurrect" && !permanentlyDead.has(request.actorPlayerId) && (travellerUses[request.actorPlayerId] ?? 0) < 2)
       || (request.kind === "v10-assassinate" && !targetIsDead && request.actorPlayerId !== request.targetPlayerId)
-      || (request.kind === "v18-resurrect" && permanentlyDead.has(request.targetPlayerId) && !getState().returnActions.some(a => a.kind === "angel" && !a.reverted && !a.completed && a.targetId === request.targetPlayerId))
+      || (request.kind === "v18-resurrect" && permanentlyDead.has(request.targetPlayerId) && !pendingAngelTargetIds(getState()).includes(request.targetPlayerId))
       || (request.kind === "v23-web" && !targetIsDead)
       || (request.kind === "t05-copy" && !!latestDeadPlayerId && !collectorCopies[request.actorPlayerId] && !usedTravellerPowerIds.has(request.actorPlayerId))
     );
