@@ -7,10 +7,11 @@ import type { PoisonTransfer } from "./sourceEffects";
 
 /** Script narration remains a valid action; migrated operations use their receipts. */
 export function observedActors(state: GMGameState): Set<string> {
+  if (state.gameCyclePhase !== "night") return new Set();
   const actors = getNightActors(state.completedScriptLineActors, state.scriptActionLineKeys, state.usedNightPowerKeys, state.nightNumber);
   for (const id of Object.keys(state.roleAssignments)) {
     const apps = state.sourceEffects.applications.filter(a => a.cycleId === state.gameplay.cycle.id && a.source.playerId === id && a.observations.some(o => o.effect === "acted_tonight"));
-    const attacks = state.gameplay.attacks.events.filter(a => a.kind !== "protection" && (a.source.playerId === id || a.kind === "attack" && a.observations.some(o => o.playerId === id && o.effect === "acted_tonight")));
+    const attacks = state.gameplay.attacks.events.filter(a => a.kind !== "protection" && a.observations?.some(o => o.playerId === id && o.effect === "acted_tonight"));
     const information = state.informationResults.filter(r => r.cycleId === state.gameplay.cycle.id && r.receiverId === id);
     const transfers = state.sourceEffects.transfers.filter(t => t.cycleId === state.gameplay.cycle.id && t.source.playerId === id);
     const validInformation = information.some(r => r.requiredDeathIds.every(death => state.gameplay.deaths.records.some(d => d.id === death && !d.revoked)));
@@ -20,6 +21,9 @@ export function observedActors(state: GMGameState): Set<string> {
   }
   return actors;
 }
+
+/** Observation markers are projections of actions, never separate log events. */
+export const isObservationEffect = (effect: string): boolean => effect === "acted_tonight" || effect === "alert" || effect.startsWith("clothes_");
 
 export type ClothingCleaning = { playerId: string; contributionIds: string[] };
 export function transferObservations(transfer: PoisonTransfer): AttackObservation[] {

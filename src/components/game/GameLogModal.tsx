@@ -235,7 +235,7 @@ export function GameLogModal({
         byKey.set(key, group);
         grouped.push(group);
       }
-      if (event.action !== "phase" && !hiddenLegacyActions.has(event.action) && !hiddenEventIds.has(event.id)) {
+      if (event.action !== "phase" && event.effect !== "acted_tonight" && !hiddenLegacyActions.has(event.action) && !hiddenEventIds.has(event.id)) {
         group.events.push(event);
       }
       group.firstCreatedAt = Math.min(group.firstCreatedAt, event.createdAt);

@@ -9,7 +9,7 @@ import { resolveRoleImage } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
 import { PlayerStatusPopover, type AttackCorrection, type ContextAction } from "./PlayerStatusPopover";
 import type { PlayerStatus, StatusEffect } from "@/lib/effects";
-import { POISON_STATUS_CLASS, STATUS_EFFECT_ICONS } from "@/lib/effectPresentation";
+import { POISON_STATUS_CLASS, STATUS_EFFECT_ICONS, visibleEffectIcons } from "@/lib/effectPresentation";
 import poisonedIcon from "@/assets/display/icons/poisoned.webp";
 import illusionIcon from "@/assets/display/icons/illusion.webp";
 import immunityIcon from "@/assets/display/icons/immunity_full.webp";
@@ -71,6 +71,10 @@ interface PlayerCircleProps {
   actingPoisonedPlayerIds?: Set<string>;
   illusionPlayerId?: string | null;
   illusionPlayerIds?: Set<string>;
+  paranoidCharges?: number;
+  onParanoidChargeToggle?: (index: number) => void;
+  angelCharges?: number;
+  onAngelChargeToggle?: (index: number) => void;
   shamanCharges?: number;
   onShamanChargeToggle?: (index: number) => void;
   compact?: boolean;
@@ -150,6 +154,10 @@ export const PlayerCircle = ({
   actingPoisonedPlayerIds = poisonedPlayerIds,
   illusionPlayerId,
   illusionPlayerIds = illusionPlayerId ? new Set([illusionPlayerId]) : new Set(),
+  paranoidCharges = 0,
+  onParanoidChargeToggle,
+  angelCharges = 0,
+  onAngelChargeToggle,
   shamanCharges = 0,
   onShamanChargeToggle,
   compact = false,
@@ -449,11 +457,7 @@ export const PlayerCircle = ({
         };
         const effects = seated && !hideSensitiveInfo ? (_playerEffects[seated.id] || new Set<StatusEffect>()) : new Set<StatusEffect>();
         const accent = seated ? getAccent(seated.id) : CHARACTER_ACCENT.unknown;
-        const defaultObjectiveEffects = seated ? getDefaultObjectiveEffects(seated.id) : [];
-        const effectsList = hideSensitiveInfo ? [] : [
-          ...defaultObjectiveEffects,
-          ...Array.from(effects).filter((effect) => !defaultObjectiveEffects.includes(effect)),
-        ];
+        const effectsList = hideSensitiveInfo ? [] : visibleEffectIcons(baseRole ?? role, effects);
 
         const showStatusPopover = seated && !onPlayerClick && !hideSensitiveInfo && isGM && isPlaying && contextualActions;
         const wrapStatusControl = (control: React.ReactNode) => seated && showStatusPopover ? (
@@ -604,6 +608,20 @@ export const PlayerCircle = ({
                   </span>
                 )}
               </SeatControl>)}
+              {isGM && !isPermanentlyDead && (mechanicalRole === "v10" || mechanicalRole === "v18") && (
+                <div className="flex gap-1 mt-0.5" onClick={event => event.stopPropagation()}>
+                  {[0, 1].map(index => {
+                    const field = mechanicalRole === "v10" ? "paranoidCharges" : "angelCharges";
+                    const count = independentPowerState?.[field] ?? (mechanicalRole === "v10" ? paranoidCharges : angelCharges);
+                    const toggle = mechanicalRole === "v10" ? onParanoidChargeToggle : onAngelChargeToggle;
+                    return <Checkbox key={index} checked={count > index}
+                      aria-label={`${roleLabel(mechanicalRole)} · ${seated.name} · ${index + 1}`}
+                      onCheckedChange={() => independentPowerState
+                        ? updateIndependentPowerState({ ...independentPowerState, [field]: count > index ? index : index + 1 })
+                        : toggle?.(index)} className="h-4 w-4 border-primary data-[state=checked]:bg-primary" />;
+                  })}
+                </div>
+              )}
               {/* Shaman charge boxes */}
               {isGM && isShaman && !isPermanentlyDead && onShamanChargeToggle && (
                 <div className="flex gap-1 mt-0.5" onClick={(e) => e.stopPropagation()}>
@@ -693,16 +711,17 @@ export const PlayerCircle = ({
               {isGM && mechanicalRole === ("s01" as RoleId) && showCupidCheckboxes && !isPermanentlyDead && onCupidChargeToggle && (
                 <div className="flex gap-1 mt-0.5" onClick={(e) => e.stopPropagation()}>
                   {[0, 1].map((idx) => (
-                    <Checkbox
-                      key={idx}
-                      checked={(independentPowerState?.cupidCharges ?? cupidCharges) > idx}
-                      aria-label={`${getEffectLabel("immunity_cupid", lang)} · ${seated?.name ?? ""} · ${idx + 1}`}
-                      onCheckedChange={() => {
-                        if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, cupidCharges: independentPowerState.cupidCharges > idx ? idx : idx + 1 });
-                        else onCupidChargeToggle(idx);
-                      }}
-                      className="h-6 w-6 border-primary data-[state=checked]:bg-primary"
-                    />
+                    <label key={idx} className="inline-flex min-h-11 min-w-11 items-center justify-center cursor-pointer">
+                      <Checkbox
+                        checked={(independentPowerState?.cupidCharges ?? cupidCharges) > idx}
+                        aria-label={`${getEffectLabel("immunity_cupid", lang)} · ${seated?.name ?? ""} · ${idx + 1}`}
+                        onCheckedChange={() => {
+                          if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, cupidCharges: independentPowerState.cupidCharges > idx ? idx : idx + 1 });
+                          else onCupidChargeToggle(idx);
+                        }}
+                        className="h-6 w-6 border-primary data-[state=checked]:bg-primary"
+                      />
+                    </label>
                   ))}
                 </div>
               )}
@@ -710,15 +729,17 @@ export const PlayerCircle = ({
               {isGM && mechanicalRole === ("m01" as RoleId) && !isPermanentlyDead && onBigBadWolfChargeToggle && (
                 <div className="flex gap-1 mt-0.5" onClick={(e) => e.stopPropagation()}>
                   {[0, 1].map((idx) => (
-                    <Checkbox
-                      key={idx}
-                      checked={(independentPowerState?.bigBadWolfCharges ?? bigBadWolfCharges ?? 0) > idx}
-                      onCheckedChange={() => {
-                        if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, bigBadWolfCharges: independentPowerState.bigBadWolfCharges > idx ? idx : idx + 1 });
-                        else onBigBadWolfChargeToggle(idx);
-                      }}
-                      className="h-4 w-4 border-primary data-[state=checked]:bg-primary"
-                    />
+                    <label key={idx} className="inline-flex min-h-11 min-w-11 items-center justify-center cursor-pointer">
+                      <Checkbox
+                        checked={(independentPowerState?.bigBadWolfCharges ?? bigBadWolfCharges ?? 0) > idx}
+                        aria-label={`${getEffectLabel("immunity_full", lang)} · ${seated.name} · ${idx + 1}`}
+                        onCheckedChange={() => {
+                          if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, bigBadWolfCharges: independentPowerState.bigBadWolfCharges > idx ? idx : idx + 1 });
+                          else onBigBadWolfChargeToggle(idx);
+                        }}
+                        className="h-4 w-4 border-primary data-[state=checked]:bg-primary"
+                      />
+                    </label>
                   ))}
                 </div>
               )}

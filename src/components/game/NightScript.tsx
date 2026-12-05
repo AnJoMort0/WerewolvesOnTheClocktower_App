@@ -446,7 +446,7 @@ function ScriptLineDisplay({
       onDragStart={handleNativeDragStart}
       onClickCapture={(event) => {
         const button = (event.target as HTMLElement).closest("button");
-        if (button && !button.hasAttribute("data-line-checkbox") && !button.hasAttribute("data-phone-control") && !button.hasAttribute("data-information-control")) onLineCompletedChange(true);
+        if (button && !button.hasAttribute("data-line-checkbox") && !button.hasAttribute("data-phone-control") && !button.hasAttribute("data-information-control") && !button.hasAttribute("data-game-command")) onLineCompletedChange(true);
       }}
     >
       <motion.div
@@ -598,14 +598,14 @@ function ScriptLineDisplay({
         {isBigBadWolfLine && onBigBadWolfChargeToggle != null && (
           <div className="flex items-center gap-2 mt-2">
             {[0, 1].map((idx) => (
-              <Checkbox key={idx} checked={(bigBadWolfCharges ?? 0) > idx} onCheckedChange={() => { onPowerUseChange((bigBadWolfCharges ?? 0) <= idx, idx); onBigBadWolfChargeToggle(idx); }} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
+              <label key={idx} className="inline-flex min-h-11 min-w-11 items-center justify-center cursor-pointer"><Checkbox data-game-command checked={(bigBadWolfCharges ?? 0) > idx} aria-label={`${getEffectLabel("immunity_full", lang)} · ${sourcePlayerName ?? getRoleLabel("m01", lang)} · ${idx + 1}`} onCheckedChange={() => onBigBadWolfChargeToggle(idx)} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" /></label>
             ))}
           </div>
         )}
         {isCupidLine && showCupidCheckboxes && onCupidChargeToggle != null && (
           <div className="flex items-center gap-2 mt-2">
             {[0, 1].map((idx) => (
-              <Checkbox key={idx} aria-label={`${getEffectLabel("immunity_cupid", lang)} · ${sourcePlayerName ?? getRoleLabel("s01", lang)} · ${idx + 1}`} checked={(cupidCharges ?? 0) > idx} onCheckedChange={() => onCupidChargeToggle(idx)} className="h-6 w-6 border-primary data-[state=checked]:bg-primary" />
+              <label key={idx} className="inline-flex min-h-11 min-w-11 items-center justify-center cursor-pointer"><Checkbox data-game-command aria-label={`${getEffectLabel("immunity_cupid", lang)} · ${sourcePlayerName ?? getRoleLabel("s01", lang)} · ${idx + 1}`} checked={(cupidCharges ?? 0) > idx} onCheckedChange={() => onCupidChargeToggle(idx)} className="h-6 w-6 border-primary data-[state=checked]:bg-primary" /></label>
             ))}
           </div>
         )}

@@ -119,7 +119,7 @@ describe("single pair and independent Cupid sources", () => {
     g = reconcileRelationships(g);
     for (const id of ["actor", "dog", "collector", "collector2", "mime"]) {
       const before = g; g = arrow(g, id);
-      expect(readPowerState(g, id).cupidCharges).toBe(1);
+      expect(readPowerState(g, id).cupidCharges).toBe(id === "mime" ? 0 : 1);
       expect(loverIds(g)).toEqual(["a", "b"]);
       expect(toggleLover(g, "wolf", id)).toBe(g);
       expect(g.playerEffects.a.has("immunity_cupid")).toBe(true); expect(g.playerEffects.b.has("immunity_cupid")).toBe(true);

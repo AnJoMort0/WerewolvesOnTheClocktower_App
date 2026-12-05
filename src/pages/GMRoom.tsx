@@ -1,13 +1,15 @@
 import { convertPoisonedSisters, poisonedSisterIds } from "@/lib/sisterConversion";
 import { sealSelection, revertSelection } from "@/lib/selectionActions";
 import { presentInformationCard } from "@/lib/informationPresentation";
-import { cleanClothes, observedActors } from "@/lib/observations";
+import { cleanClothes, observedActors, isObservationEffect } from "@/lib/observations";
+import { gmDisplayEffects } from "@/lib/gmEffectPresentation";
+import { spendProtectionUse, toggleProtectionUse } from "@/lib/protectionUsage";
 import { findInformation, type EyeRole } from "@/lib/information";
 import { resolveEyeInformation } from "@/lib/informationResolution";
 import { activeEffectTarget, applySourceEffect, createSourceEffects, currentApplications, endSourceEffect, projectSourceEffects, removeSourceEffect, expireSourceEffects, transferPoison, revertSourceEffect, sourceHasHistory, enemyDiedSinceLastNight, effectSource, sealSourceEffects } from "@/lib/sourceEffects";
 import { createRelationships, toggleLover, replaceLover, protectCouple, reconcileRelationships, revertRelationship, sealRelationships } from "@/lib/relationships";
 import { pendingAngelTargetIds, queueAngelReturn, resolveAngelReturns, convertVampireTarget, conversionFor, conversionDisablesPower, setConversionRetention, revertReturnAction, reconcileReturnActions, sealReturnActions } from "@/lib/returnActions";
-import { readPowerState, writePowerState, powerRoles } from "@/lib/powerUsage";
+import { readPowerState, powerRoles } from "@/lib/powerUsage";
 import { resolveObjectives, objectiveRole } from "@/lib/objectives";
 import { changeObjective, applyHarlotObjective, revertObjectiveAction, sealObjectiveActions, reconcileObjectiveActions } from "@/lib/objectiveActions";
 import { getAlignmentOptions, type AlignmentObjective } from "@/lib/alignment";
@@ -85,7 +87,7 @@ import { WinConfirmModal, WinPickerModal } from "@/components/game/WinConfirmMod
 import { MAX_GAME_LOG_EVENTS, type GameLogEvent, type GameLogPhase, type GameLogPlayerSnapshot, type GameLogSnapshot } from "@/lib/gameLog";
 import { getRoomDisplayStorageKey, ROOM_DISPLAY_SNAPSHOT_VERSION, type RoomDisplaySnapshot } from "@/lib/roomDisplay";
 import { normalizeStatusEffectSet, type PlayerStatus, type StatusEffect } from "@/lib/effects";
-import { POISON_STATUS_CLASS, STATUS_EFFECT_ICONS } from "@/lib/effectPresentation";
+import { POISON_STATUS_CLASS, STATUS_EFFECT_ICONS, visibleEffectIcons as selectVisibleEffectIcons } from "@/lib/effectPresentation";
 import { WASHERWOMAN_CLOTHES, type ClothingEffect } from "@/lib/washerwoman";
 import { resolveGangsterTarget } from "@/lib/gangster";
 import { hasIntrinsicProtection } from "@/lib/immunity";
@@ -339,7 +341,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     declinedAutomaticVictory,
     completedScriptLineKeys,
     usedNightPowerKeys,
-    trackedActedTonightPlayerIds,
     colossusUsedPlayerIds,
     colossusNightSeed,
     usedTravellerPowerIds,
@@ -1042,27 +1043,9 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     }),
   ), [activeDogWolfPlayerIds, dogWolfStates]);
 
-  const displayedPlayerEffects = useMemo(() => {
-    const next = Object.fromEntries(
-      Object.entries(playerEffects).map(([playerId, effects]) => [playerId, new Set(effects)]),
-    ) as Record<string, Set<StatusEffect>>;
-    for (const ownerPlayerId of activeDogOwnerPlayerIds) {
-      const effects = new Set(next[ownerPlayerId] || []);
-      effects.add("owner");
-      next[ownerPlayerId] = effects;
-    }
-    for (const [id, objective] of Object.entries(effectiveObjectives)) {
-      const effects = new Set(next[id]);
-      effects.delete("evil_being"); effects.delete("villager_aligned");
-      if (objective.ref.kind === "werewolves") effects.add("evil_being");
-      if (objective.ref.kind === "village") effects.add("villager_aligned");
-      next[id] = effects;
-    }
-    for (const id of pendingAngelTargetIds(gmGameState)) {
-      next[id] = new Set([...(next[id] ?? []), "will_resurrect"]);
-    }
-    return next;
-  }, [activeDogOwnerPlayerIds, effectiveObjectives, playerEffects, gmGameState]);
+  const displayedPlayerEffects = useMemo(() => gmDisplayEffects(gmGameState, abilityRoleAssignments,
+    effectiveObjectives, poisonedPlayerIds, activeDogOwnerPlayerIds),
+  [gmGameState, abilityRoleAssignments, effectiveObjectives, poisonedPlayerIds, activeDogOwnerPlayerIds]);
 
   const setDogWolfOwner = useCallback((dogPlayerId: string, ownerPlayerId: string | null) => {
     if (!dogWolfPlayerIds.includes(dogPlayerId)) return;
@@ -1108,7 +1091,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
   const washerwomanInGame = rolesConfirmed && Object.values(abilityRoleAssignments).includes("a07");
   const markClothes = useCallback((playerId: string, effects: readonly ClothingEffect[], persistentCharred = false) => {
-    if (!washerwomanInGame || effects.length === 0 || permanentlyDead.has(playerId)) return;
+    if (effects.length === 0 || permanentlyDead.has(playerId)) return;
     if (persistentCharred && effects.includes("clothes_charred")) {
       setClothesPersistentCharredPlayerIds((previous) => previous.has(playerId) ? previous : new Set(previous).add(playerId));
     }
@@ -1123,7 +1106,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       }
       return { ...previous, [playerId]: next };
     });
-  }, [permanentlyDead, setClothesPersistentCharredPlayerIds, setPlayerEffects, washerwomanInGame]);
+  }, [permanentlyDead, setClothesPersistentCharredPlayerIds, setPlayerEffects]);
   useEffect(() => {
     if (!gmSnapshotLoaded || permanentlyDead.size === 0) return;
     setClothesPersistentCharredPlayerIds((previous) => {
@@ -1267,6 +1250,18 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     });
   }, [abilityRoleAssignments, getState, setPlayerAlignment, activeDogWolfPlayerIds, actorIdolPlayerId, actorIdolUses, actorPlayerId, dogWolfStates, effectiveActorCopiedRole, isPlayerPoisoned, isPlayerActingPoisoned, permanentlyDead, room?.language, roomId, setActorCopiedRole, setActorCopyNoticeNight, setActorIdolUses, setActorPowerState, setDogWolfOwner, setPlayerEffects, planning, replaceState]);
 
+  const stageProtectionUse = useCallback((playerId: string, role: "s01" | "m01", index: number) => {
+    const before = getState();
+    const next = toggleProtectionUse(before, playerId, role, index, isPlayerActingPoisoned(playerId));
+    replaceState(next);
+    if (next.sourceEffects.applications.length > before.sourceEffects.applications.length) {
+      for (const line of scriptLinesRef.current.filter(line => line.requires.includes(role)
+        && (line.sourcePlayerId ? line.sourcePlayerId === playerId : line.participantIds.includes(playerId)))) {
+        completeScriptLineRef.current(line.key, true, line.progressOrder, line.participantIds, true);
+      }
+    }
+  }, [getState, isPlayerActingPoisoned, replaceState]);
+
   const handleIndependentPowerStateChange = useCallback((playerId: string, next: ActorPowerState) => {
     if (!planning()) {
       attackCommandRef.current(() => handleIndependentPowerStateChange(playerId, next), `power-use:${playerId}`);
@@ -1280,6 +1275,15 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       ?? (playerId === actorPlayerId ? actorPowerState : null)
       ?? (playerId === drunkardPlayerId ? drunkardPowerState : null);
     if (!current) return;
+    const role = powerRoles(getState())[playerId];
+    if (role === "s01" || role === "m01") {
+      const field = role === "s01" ? "cupidCharges" : "bigBadWolfCharges";
+      if (next[field] !== current[field]) {
+        const index = next[field] < current[field] ? next[field] : next[field] - 1;
+        stageProtectionUse(playerId, role, index);
+        return;
+      }
+    }
     if (dogWolfStates[playerId]) {
       setDogWolfStates((previous) => ({
         ...previous,
@@ -1299,7 +1303,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     } else if (playerId === drunkardPlayerId) {
       setDrunkardPowerState(next);
     }
-  }, [planning, actorPlayerId, actorPowerState, collectorCopies, dogWolfStates, drunkardPlayerId, drunkardPowerState, getStoredDogWolfFallbackState, mimePlayerId, mimePowerState, setActorPowerState, setCollectorCopies, setDogWolfStates, setDrunkardPowerState, setMimePowerState]);
+  }, [getState, stageProtectionUse, planning, actorPlayerId, actorPowerState, collectorCopies, dogWolfStates, drunkardPlayerId, drunkardPowerState, getStoredDogWolfFallbackState, mimePlayerId, mimePowerState, setActorPowerState, setCollectorCopies, setDogWolfStates, setDrunkardPowerState, setMimePowerState]);
 
   useEffect(() => {
     if (typeof window === "undefined" || !roomId) return;
@@ -2473,7 +2477,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       const role = abilityRoleAssignments[sourcePlayerId];
       if (role !== "e02" && role !== "v24") return;
       const observations = [{ playerId, effect: "targeted" as const },
-        ...(washerwomanInGame ? [{ playerId, effect: "clothes_stained" as const }, { playerId: sourcePlayerId, effect: "clothes_stained" as const }] : []),
+        { playerId, effect: "clothes_stained" as const }, { playerId: sourcePlayerId, effect: "clothes_stained" as const },
         ...(role === "e02" ? [{ playerId, effect: "alert" as const }] : [])];
       replaceState(applySourceEffect(getState(), { source: effectSource(getState(), sourcePlayerId, role), targetId: playerId,
         effect: "poison", mime: roleAssignments[sourcePlayerId] === "a03", selectedTargetId: attackOptions.selectedTargetId ?? playerId, observations }));
@@ -2500,11 +2504,16 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       const { state: resolved, attack } = applyAttack(state, { ...attackOptions, attackKind: kind, source: actualSource,
         targetId: playerId, selectedTargetId: attackOptions.selectedTargetId ?? playerId,
         blocked: attackOptions.blocked ?? false, intrinsicProtection, bypassProtection: attackOptions.bypassProtection ?? kind === "override",
-        observations: makeAttackObservations(playerId, actualSource, kind, washerwomanInGame, supporterIds, actorIds, actorIds.filter(id => !isPlayerActingPoisoned(id))),
+        observations: makeAttackObservations(playerId, actualSource, kind, supporterIds, state.gameCyclePhase === "night" ? actorIds : [], actorIds.filter(id => !isPlayerActingPoisoned(id))),
         requiredDeathIds: sourcePlayerId ? powerDeathSupport(state, sourcePlayerId) : [] });
       replaceState(resolved);
       const outcome = replayAttacks(resolved.gameplay.attacks).outcomes[attack.id];
-      if (outcome !== "successful") return "prevented" as const;
+      if (outcome !== "successful") {
+        if (!attack.blocked) afterCommit(() => toast.info(format(getToast("warnImmune", coerceLanguage(room?.language)), {
+          name: players.find(p => p.id === playerId)?.name ?? "",
+        })));
+        return "prevented" as const;
+      }
       return "successful" as const;
     } else if (newStatus === "dead") {
       if (_source === "exile") {
@@ -2522,7 +2531,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     } else if (newStatus === "alive") {
       const state = getState();
       if (!state.permanentlyDead.has(playerId)) {
-        replaceState(saveAttacks(state, playerId, attackSource(sourcePlayerId ? abilityRoleAssignments[sourcePlayerId] ?? "manual" : "manual", sourcePlayerId), false, washerwomanInGame));
+        replaceState(saveAttacks(state, playerId, attackSource(sourcePlayerId ? abilityRoleAssignments[sourcePlayerId] ?? "manual" : "manual", sourcePlayerId), false, true));
         return;
       }
       if (sourcePlayerId && (abilityRoleAssignments[sourcePlayerId] === "v18" || abilityRoleAssignments[sourcePlayerId] === "a05")) {
@@ -2538,7 +2547,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
     }
   }, [roleAssignments, isPlayerPoisoned, abilityRoleAssignments, markClothes,
-    isPlayerActingPoisoned, players, effectiveRoleAssignments, writeRoster, attackSource, getState, replaceState, washerwomanInGame]);
+    isPlayerActingPoisoned, players, effectiveRoleAssignments, writeRoster, attackSource, getState, replaceState, afterCommit, room?.language]);
 
   const handlePlayerStatusChange = useCallback((...args: Parameters<typeof applyPlayerStatusChange>) => {
     if (planning()) return applyPlayerStatusChange(...args);
@@ -3191,11 +3200,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       gameLogDiffReadyRef.current = true;
       suppressedPoisonLogAddsRef.current.clear();
       suppressedEffectLogAddsRef.current.clear();
-      recordGameEvent({
-        action: "phase",
-        phase: gameCyclePhase === "day" ? dayPhase : gameCyclePhase,
-        phaseNumber: nightNumber,
-      });
+      // Recovery opens the existing section; it does not create another phase event.
       return;
     }
 
@@ -3263,7 +3268,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       const previousEffects = previousState.playerEffects[playerId] || new Set<StatusEffect>();
       const currentEffects = playerEffects[playerId] || new Set<StatusEffect>();
       for (const effect of currentEffects) {
-        if (previousEffects.has(effect) || gmGameState.sourceEffects.applications.some(a => a.targetId === playerId && a.effect === effect)) continue;
+        if (isObservationEffect(effect) || previousEffects.has(effect) || gmGameState.sourceEffects.applications.some(a => a.targetId === playerId && a.effect === effect)) continue;
         const transitionKey = `effect:${playerId}:${effect}`;
         if (suppressedEffectLogAddsRef.current.delete(`${playerId}:${effect}`)) {
           pendingGameActionLogSourcesRef.current.delete(transitionKey);
@@ -3352,14 +3357,13 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   }, [abilityRoleAssignments, clearEffectsFromDeadSources, completedScriptLineKeys, getPlayerLogSnapshot, recordGameEvent, room?.language, setCompletedScriptLineActors, setCompletedScriptLineKeys]);
   completeScriptLineRef.current = handleScriptLineCompleted;
 
-  // Usage tracking does not apply or erase a power. Actual actions have explicit contextual controls.
-  const handleBigBadWolfChargeToggle = useCallback((idx: number) => {
-    setBigBadWolfCharges(previous => previous > idx ? idx : idx + 1);
-  }, [setBigBadWolfCharges]);
-
-  const handleCupidChargeToggle = useCallback((idx: number) => {
-    setCupidCharges(previous => previous > idx ? idx : idx + 1);
-  }, [setCupidCharges]);
+  const toggleProtection = useCallback((id: string | null, role: "s01" | "m01", idx: number) => {
+    if (!id) return;
+    void runGameCommand(() => stageProtectionUse(id, role, idx),
+      {}, `protection-use:${id}:${role}:${idx}`);
+  }, [stageProtectionUse, runGameCommand]);
+  const handleBigBadWolfChargeToggle = (idx: number) => toggleProtection(getRolePlayerId("m01"), "m01", idx);
+  const handleCupidChargeToggle = (idx: number) => toggleProtection(getRolePlayerId("s01"), "s01", idx);
 
   const handleActorPowerStateChange = useCallback((next: ActorPowerState) => {
     if (!actorPlayerId) return;
@@ -3401,32 +3405,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
   // Handle drag-drop actions (both list and circle)
   const actedTonightPlayerIds = useMemo(() => observedActors(gmGameState), [gmGameState]);
-  const investigatorInGame = Object.values(abilityRoleAssignments).includes("v29");
-  const colossusInGame = Object.values(abilityRoleAssignments).includes("v27");
-  useEffect(() => {
-    if (!gmSnapshotLoaded || room?.status !== "playing") return;
-    const trackActors = investigatorInGame || colossusInGame;
-    const nextTracked = trackActors && gameCyclePhase === "night" ? actedTonightPlayerIds : new Set<string>();
-    if ([...nextTracked].every((id) => trackedActedTonightPlayerIds.has(id))
-      && [...trackedActedTonightPlayerIds].every((id) => nextTracked.has(id))
-      && (trackActors || !Object.values(playerEffects).some((effects) => effects.has("acted_tonight")))) return;
-    setPlayerEffects((previous) => {
-      const next = { ...previous };
-      for (const player of players) {
-        const wasTracked = trackedActedTonightPlayerIds.has(player.id);
-        const isTracked = nextTracked.has(player.id);
-        if (wasTracked === isTracked && (trackActors || !previous[player.id]?.has("acted_tonight"))) continue;
-        const effects = new Set(next[player.id] ?? []);
-        if (isTracked) {
-          effects.add("acted_tonight");
-          suppressedEffectLogAddsRef.current.add(`${player.id}:acted_tonight`);
-        } else effects.delete("acted_tonight");
-        next[player.id] = effects;
-      }
-      return next;
-    });
-    setTrackedActedTonightPlayerIds(new Set(nextTracked));
-  }, [actedTonightPlayerIds, colossusInGame, gameCyclePhase, gmSnapshotLoaded, investigatorInGame, playerEffects, players, room?.status, setPlayerEffects, setTrackedActedTonightPlayerIds, trackedActedTonightPlayerIds]);
   const colossusAttackedPlayerIds = useMemo(() => replayAttacks(gmGameState.gameplay.attacks).successful
     .filter(a => a.attackKind === "group-hunt" && abilityRoleAssignments[a.targetId] === "v27" && !permanentlyDead.has(a.targetId))
     .map(a => a.targetId), [gmGameState.gameplay.attacks, abilityRoleAssignments, permanentlyDead]);
@@ -3659,7 +3637,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     if (actionRole === "v27") {
       const eligible = (id: string) => isColossusTarget({
         dead: permanentlyDead.has(id) || playerStatuses[id] === "dead", redX: playerStatuses[id] === "dead-this-night",
-        actedTonight: !!playerEffects[id]?.has("acted_tonight"), host: !!playerEffects[id]?.has("host"),
+        actedTonight: observedActors(getState()).has(id), host: !!playerEffects[id]?.has("host"),
       });
       if (!sourcePlayerId || !colossusReadyPlayerIds.has(sourcePlayerId) || colossusUsedRef.current.has(sourcePlayerId) || !eligible(targetPlayerId)) return;
       // Spend the retaliation before resolving the kill, including a failed poisoned shot.
@@ -3668,7 +3646,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       setColossusUsedPlayerIds(used);
       const killId = resolveColossusTarget(players.map((player) => ({
         id: player.id, dead: permanentlyDead.has(player.id) || playerStatuses[player.id] === "dead",
-        redX: playerStatuses[player.id] === "dead-this-night", actedTonight: !!playerEffects[player.id]?.has("acted_tonight"), host: !!playerEffects[player.id]?.has("host"),
+        redX: playerStatuses[player.id] === "dead-this-night", actedTonight: observedActors(getState()).has(player.id), host: !!playerEffects[player.id]?.has("host"),
       })), targetPlayerId, isPlayerActingPoisoned(sourcePlayerId));
       applyCaughtIfWebbed();
       handlePlayerStatusChange(killId ?? targetPlayerId, "dead-this-night", publicSourceRole ?? "v27", sourcePlayerId, { kind: "individual", mechanicalRole: "v27", selectedTargetId: targetPlayerId, blocked: !killId, dependencyIds: replayAttacks(getState().gameplay.attacks).successful.filter(a => a.targetId === sourcePlayerId && a.attackKind === "group-hunt").map(a => a.id) });
@@ -4252,12 +4230,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           else if (intent.operation === "manual-permanent") applyPlayerStatusChange(targetId, "dead", "manual", null, { kind: "permanent", bypassProtection: !!intent.override });
           else if (intent.operation === "manual-resurrect") applyPlayerStatusChange(targetId, "alive");
           else if (intent.sourceId && intent.role) {
-            if (intent.operation === "cupid-protect") replaceState(protectCouple(getState(), intent.sourceId, isPlayerActingPoisoned(intent.sourceId)));
+            if (intent.operation === "cupid-protect" || intent.operation === "wolf-protect") replaceState(spendProtectionUse(getState(), intent.sourceId, intent.operation === "cupid-protect" ? "s01" : "m01", isPlayerActingPoisoned(intent.sourceId)));
             else {
-              if (intent.operation === "wolf-protect" && roleAssignments[intent.sourceId] !== "a03") {
-                const power = readPowerState(getState(), intent.sourceId);
-                replaceState(writePowerState(getState(), intent.sourceId, { bigBadWolfCharges: power.bigBadWolfCharges + 1 }));
-              }
               replaceState(applySourceEffect(getState(), { source: effectSource(getState(), intent.sourceId, intent.role),
                 targetId, effect: intent.operation === "enemy-protect" ? "immunity_onetime" : "immunity_full" }));
             }
@@ -4748,7 +4722,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       return;
     }
     const change = changedPowerUse(independentPowerStates[playerId] ?? EMPTY_ACTOR_POWER_STATE, state);
-    if (role && change) change.indexes.forEach(index => setNightRoleUse(role, playerId, change.used, index));
+    if (role && role !== "s01" && role !== "m01" && change) change.indexes.forEach(index => setNightRoleUse(role, playerId, change.used, index));
     handleIndependentPowerStateChange(playerId, state);
   }
 
@@ -5386,6 +5360,10 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                   gameCyclePhase={gameCyclePhase}
                   illusionPlayerId={illusionPlayerId}
                   illusionPlayerIds={illusionPlayerIds}
+                  paranoidCharges={paranoidCharges}
+                  onParanoidChargeToggle={(idx) => setParanoidCharges(prev => prev > idx ? idx : idx + 1)}
+                  angelCharges={angelCharges}
+                  onAngelChargeToggle={(idx) => setAngelCharges(prev => prev > idx ? idx : idx + 1)}
                   shamanCharges={shamanCharges}
                   onShamanChargeToggle={(index) => { setNightRoleUse("e03", null, shamanCharges <= index, index); handleShamanChargeToggle(index); }}
                   foxDisabled={foxDisabled}
@@ -5409,7 +5387,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                   accuserCharges={accuserCharges}
                   onAccuserChargeToggle={(idx) => { setNightRoleUse("v14", null, accuserCharges <= idx, idx); setAccuserCharges(prev => prev > idx ? idx : idx + 1); }}
                   bigBadWolfCharges={bigBadWolfCharges}
-                  onBigBadWolfChargeToggle={(idx) => { setNightRoleUse("m01", null, bigBadWolfCharges <= idx, idx); handleBigBadWolfChargeToggle(idx); }}
+                  onBigBadWolfChargeToggle={handleBigBadWolfChargeToggle}
                   cupidCharges={cupidCharges}
                   onCupidChargeToggle={handleCupidChargeToggle}
                   showCupidCheckboxes={nightNumber > 1}
@@ -5686,16 +5664,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                         ?? (dogState?.ownerPlayerId && !dogState.objectiveRoleOverride ? alignmentOverrides[dogState.ownerPlayerId] : undefined);
                       const accent = CHARACTER_ACCENT[getCharacterAffiliation(baseRoleId ?? roleId, objectiveRoleId, effects, nightNumber, alignmentOverride)];
                       const defaultObjectiveEffects: StatusEffect[] = objectiveRoleId
-                        ? WEREWOLF_ROLES.includes(objectiveRoleId)
-                          ? ["werewolf_turned"]
-                          : EVIL_ROLES.includes(objectiveRoleId)
-                          ? ["evil_being"]
-                          : []
-                        : [];
-                      const visibleEffectIcons = [
-                        ...defaultObjectiveEffects,
-                        ...Array.from(effects).filter((effect) => !defaultObjectiveEffects.includes(effect)),
-                      ];
+                        ? WEREWOLF_ROLES.includes(objectiveRoleId) ? ["werewolf_turned"] : EVIL_ROLES.includes(objectiveRoleId) ? ["evil_being"] : [] : [];
+                      const visibleEffectIcons = selectVisibleEffectIcons(baseRoleId, effects);
                       const hasHostileObjectiveMarker = defaultObjectiveEffects.length > 0 || isWerewolfTurned || isEvilBeing;
 
                       const borderClass = isDuplicate
@@ -5885,10 +5855,10 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                 <Checkbox
                                   key={idx}
                                   checked={(independentPowerState?.bigBadWolfCharges ?? bigBadWolfCharges) > idx}
+                                  aria-label={`${getEffectLabel("immunity_full", lang)} · ${player.name} · ${idx + 1}`}
                                   onCheckedChange={() => {
                                     if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, bigBadWolfCharges: independentPowerState.bigBadWolfCharges > idx ? idx : idx + 1 });
                                     else handleBigBadWolfChargeToggle(idx);
-                                    setNightRoleUse("m01", player.id, (independentPowerState?.bigBadWolfCharges ?? bigBadWolfCharges) <= idx, idx);
                                   }}
                                   className="h-4 w-4 border-primary data-[state=checked]:bg-primary"
                                 />
@@ -5931,16 +5901,17 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                           {mechanicalRoleId === "s01" && nightNumber > 1 && !isPermanentDead && (
                             <div className="flex gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
                               {[0, 1].map((idx) => (
-                                <Checkbox
-                                  key={idx}
-                                  checked={(independentPowerState?.cupidCharges ?? cupidCharges) > idx}
-                                  aria-label={`${getEffectLabel("immunity_cupid", lang)} · ${player.name} · ${idx + 1}`}
-                                  onCheckedChange={() => {
-                                    if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, cupidCharges: independentPowerState.cupidCharges > idx ? idx : idx + 1 });
-                                    else handleCupidChargeToggle(idx);
-                                  }}
-                                  className="h-6 w-6 border-primary data-[state=checked]:bg-primary"
-                                />
+                                <label key={idx} className="inline-flex min-h-11 min-w-11 items-center justify-center cursor-pointer">
+                                  <Checkbox
+                                    checked={(independentPowerState?.cupidCharges ?? cupidCharges) > idx}
+                                    aria-label={`${getEffectLabel("immunity_cupid", lang)} · ${player.name} · ${idx + 1}`}
+                                    onCheckedChange={() => {
+                                      if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, cupidCharges: independentPowerState.cupidCharges > idx ? idx : idx + 1 });
+                                      else handleCupidChargeToggle(idx);
+                                    }}
+                                    className="h-6 w-6 border-primary data-[state=checked]:bg-primary"
+                                  />
+                                </label>
                               ))}
                             </div>
                           )}

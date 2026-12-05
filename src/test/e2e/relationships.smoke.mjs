@@ -88,8 +88,8 @@ try {
   for (const name of ["Cupid", "Dog"]) {
     await cdp.evaluate(gm, `${row(name)}.querySelector('[role=checkbox][aria-label^="Cupid Immunity"]').click()`);
     await cdp.wait(gm, `(${read}).then(r=>${name === "Cupid" ? "r.checkpoint.state.cupidCharges" : `r.checkpoint.state.dogWolfStates[${JSON.stringify(id(name))}].powerState.cupidCharges`}===1)`);
-    assert.equal((await saved()).sourceEffects.applications.some(a => a.effect === "immunity_cupid"), false,
-      "A usage checkbox silently applied a protective arrow");
+    assert.equal((await saved()).sourceEffects.applications.some(a => a.effect === "immunity_cupid" && !a.reverted), true,
+      "The protection checkbox did not apply its source-owned arrow");
     await cdp.evaluate(gm, `${row(name)}.querySelector('[role=checkbox][aria-label^="Cupid Immunity"]').click()`);
     await cdp.wait(gm, `(${read}).then(r=>${name === "Cupid" ? "r.checkpoint.state.cupidCharges" : `r.checkpoint.state.dogWolfStates[${JSON.stringify(id(name))}].powerState.cupidCharges`}===0)`);
   }
@@ -99,14 +99,14 @@ try {
   fail = false; await clickArrow("Cupid"); await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.cupidCharges===1)`);
   assert.ok(attempts.length >= 2); assert.ok(attempts.every(command => JSON.stringify(command) === JSON.stringify(attempts[0])), "Arrow retry changed its command");
   await clickArrow("Dog"); await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.dogWolfStates[${JSON.stringify(id("Dog"))}]?.powerState.cupidCharges===1)`);
-  let state = await saved(); const originalArrow = state.sourceEffects.applications.find(a => a.source.playerId === id("Cupid") && a.effect === "immunity_cupid");
+  let state = await saved(); const originalArrow = state.sourceEffects.applications.find(a => a.source.playerId === id("Cupid") && a.effect === "immunity_cupid" && !a.reverted);
   for (const name of ["Lover A", "Lover B"]) assert.ok(state.playerEffects[id(name)].includes("immunity_cupid"));
   await secretCheck("NO"); state = await saved(); assert.ok(!state.playerEffects[id("Secret")]?.includes("lover"));
   await cdp.call("Page.reload", {}, gm); await cdp.wait(gm, "document.body.innerText.includes('End Night 2')");
   await status("Lover A"); await cdp.evaluate(gm, `document.querySelector('button[data-attack-id=${JSON.stringify(originalArrow.id)}]').click()`);
   await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.cupidCharges===0)`);
   state = await saved(); assert.ok(state.playerEffects[id("Lover B")].includes("immunity_cupid"));
-  const dogArrow = state.sourceEffects.applications.find(a => a.source.playerId === id("Dog") && a.targetId === id("Lover B") && a.effect === "immunity_cupid");
+  const dogArrow = state.sourceEffects.applications.find(a => a.source.playerId === id("Dog") && a.targetId === id("Lover B") && a.effect === "immunity_cupid" && !a.reverted);
   await status("Lover B"); await cdp.evaluate(gm, `document.querySelector('button[data-attack-id=${JSON.stringify(dogArrow.id)}]').click()`);
   await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.dogWolfStates[${JSON.stringify(id("Dog"))}]?.powerState.cupidCharges===0)`);
   await secretCheck("YES"); await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.playerEffects[${JSON.stringify(id("Secret"))}]?.includes('lover'))`);

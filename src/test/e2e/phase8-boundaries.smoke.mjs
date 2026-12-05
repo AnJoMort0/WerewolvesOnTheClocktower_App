@@ -10,7 +10,8 @@ import { createLanServer } from "../../../server/lan/server.mjs";
 import { closeBrowser, openBrowser, readLanCheckpoint, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
 import { localHostedEnvironment } from "./helpers/localSupabase.mjs";
 const temporary = mkdtempSync(resolve(tmpdir(), "wotct-phase8-"));
-const errors = [], externalRequests = [];
+const errors = [], externalRequests = [], attempts = [];
+let failProtection = false;
 let lan, browser, cdp, base, environment, vite, roomId;
 const hosted = process.env.PHASE8_HOSTED === "1";
 async function wait(page, expression) {
@@ -30,7 +31,18 @@ try {
   }
   else { lan = createLanServer({ distDir: resolve(".build/app"), dataDir: resolve(temporary, "data"), joinBaseUrl: () => base });
     await new Promise(done => lan.server.listen(0, "127.0.0.1", done)); base = `http://127.0.0.1:${lan.server.address().port}`; }
-  ({ browser, cdp } = await openBrowser(requireBrowser(), temporary, { base, allowedOrigins: hosted ? [environment.api] : [], errors, externalRequests }));
+  ({ browser, cdp } = await openBrowser(requireBrowser(), temporary, { base, allowedOrigins: hosted ? [environment.api] : [], errors, externalRequests,
+    interceptRequest: (message, client) => {
+      const { request, requestId } = message.params;
+      if (request.method !== "POST" || !(request.url.endsWith('/api/lan/rpc') || request.url.endsWith('/rpc/commit_gm_checkpoint'))) return false;
+      const body = JSON.parse(request.postData || '{}'), command = hosted ? body.p_command : body.args?.p_command;
+      if (!command) return false;
+      if (failProtection || attempts.some(a => a.id === command.id)) attempts.push(command);
+      if (!failProtection) return false;
+      void client.call('Fetch.failRequest', { requestId, errorReason: 'Aborted' }, message.sessionId).catch(e => errors.push(e.message));
+      return true;
+    },
+  }));
   const english = async page => { await cdp.evaluate(page, "localStorage.setItem('preferred_language','en');window.phase8BeforeReload=true"); await cdp.call("Page.reload", {}, page); await wait(page,"!window.phase8BeforeReload && !!document.querySelector('#root')?.children.length"); };
   const gm = await cdp.page(base); await english(gm); await cdp.click(gm, hosted ? "Create Room" : "Start LAN game");
   await wait(gm, "!!document.querySelector('#advanced-toggle')");
@@ -51,7 +63,7 @@ try {
   if (await cdp.evaluate(gm, "document.querySelector('#advanced-toggle').getAttribute('aria-checked')==='false'")) await cdp.evaluate(gm, "document.querySelector('#advanced-toggle').click()");
   await wait(gm,`(${read}).then(r=>r?.checkpoint?.state.advancedEnabled===true)`);
   const code = hosted ? (await environment.rest(`rooms?id=eq.${roomId}`))[0].code : await cdp.evaluate(gm, `fetch('/api/lan/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({table:'rooms',filters:[['id',${JSON.stringify(roomId)}]],cardinality:'single'})}).then(r=>r.json()).then(r=>r.data.code)`);
-  const roles = { Actor: "a04", Paranoid: "v10", Knight: "v07", Wolf: "e01", Angel: "v18", Other: "v02", SpareWolf: "m01", Hunter: "v08" }, phones = {};
+  const roles = { Actor: "a04", Paranoid: "v10", Knight: "v07", Wolf: "e01", Angel: "v18", Other: "v02", SpareWolf: "m01", Hunter: "v08", Hood: "v08b", Cupid: "s01", Washer: "a07", Bunny: "v05", Investigator: "v29", Shaman: "e03" }, phones = {};
   for (const name of Object.keys(roles)) {
     const phone = await cdp.page(`${base}/join/${code}`); await english(phone);
     await wait(phone, "!!document.querySelector('input')");
@@ -104,6 +116,69 @@ try {
   await cdp.call('Page.reload',{},gm);await wait(gm,"!!document.querySelector('img[title=" + JSON.stringify("Will Resurrect") + "]')");
   await cdp.click(gm,"Next Night");await wait(gm,`(${read}).then(r=>r.checkpoint.state.nightNumber===2&&!r.checkpoint.state.permanentlyDead.includes('${ids.Other}'))`);
   assert.equal(await cdp.evaluate(gm,"!!document.querySelector('img[title=" + JSON.stringify("Will Resurrect") + "]')"),false);
+  // Continue the same ordinary game into observer/protection/use regressions.
+  const icons = async (name) => cdp.evaluate(gm, `Array.from((${row(name)}).querySelectorAll('img[title]')).map(i=>i.title)`);
+  const check = async (name, label, index = 0) => {
+    await dismiss(); await wait(gm, "!document.querySelector('[aria-busy=true]')");
+    await cdp.evaluate(gm, `(${row(name)}).querySelectorAll('[role=checkbox][aria-label^=${JSON.stringify(label)}]')[${index}].click()`);
+  };
+  await action('Other', `drag:role-s01:${ids.Cupid}`);
+  await action('Hunter', `drag:role-s01:${ids.Cupid}`);
+  // The first checkbox commit fails; retry the same UI intent without rerolling its payload.
+  failProtection = true; await check('Cupid', 'Cupid Immunity');
+  await wait(gm, "document.body.innerText.includes('The room could not be updated.')");
+  assert.equal((await state()).cupidCharges, 0);
+  failProtection = false; await check('Cupid', 'Cupid Immunity');
+  await wait(gm, `(${read}).then(r=>r.checkpoint.state.cupidCharges===1)`);
+  assert.ok(attempts.length >= 2); assert.ok(attempts.every(a=>JSON.stringify(a)===JSON.stringify(attempts[0])), 'protection retry changed command bytes');
+  assert.ok((await icons('Other')).includes('Cupid Immunity'));
+  // Script and list reflect the same saved source; untick through the script.
+  await cdp.evaluate(gm, `Array.from(document.querySelectorAll('[draggable]')).find(e=>e.querySelector('[data-line-checkbox]')&&e.querySelector('[role=checkbox][aria-label^="Cupid Immunity"]'))?.querySelector('[role=checkbox][aria-label^="Cupid Immunity"]').click()`);
+  await wait(gm, `(${read}).then(r=>r.checkpoint.state.cupidCharges===0)`);
+  assert.equal((await icons('Other')).includes('Cupid Immunity'), false);
+  // Real intrinsic protection, attempted clothes and Bunny alert; no false red-X.
+  assert.ok((await icons('Hood')).includes('Werewolf Immunity'));
+  await action('Hood', 'drag:kill:manual');
+  assert.equal((await state()).playerStatuses[ids.Hood], 'alive');
+  assert.ok((await icons('Hood')).includes('Damaged Clothes'));
+  assert.equal((await icons('Hood')).includes('Bloodied Clothes'), false);
+  assert.ok((await icons('Hood')).includes('Alert'));
+  assert.ok(await cdp.evaluate(gm, "[...document.querySelectorAll('[data-sonner-toast]')].some(e=>e.innerText.includes('immune'))"));
+  // Independent successful attempt and Shaman save retain bloodied/damaged clothes.
+  await action('Bunny', 'drag:kill:manual');
+  await action('Bunny', `drag:shaman:${ids.Shaman}`);
+  assert.equal((await state()).playerStatuses[ids.Bunny], 'alive');
+  assert.ok((await icons('Bunny')).includes('Bloodied Clothes'));
+  assert.ok((await icons('Wolf')).includes('Acted Tonight'));
+  assert.equal((await icons('Wolf')).includes('Evil Being'), false);
+  // Disguise is also source-owned, and one source's checkbox cannot remove another shield.
+  await check('SpareWolf', 'Full Immunity');
+  await wait(gm, `(${read}).then(r=>r.checkpoint.state.bigBadWolfCharges===1)`);
+  assert.ok((await icons('SpareWolf')).includes('Full Immunity'));
+  // An actual Washerwoman phone selection sees the prevented attack's saved facts.
+  await cdp.evaluate(gm, `document.querySelector('[data-phone-mode="washerwoman-check"]').click()`);
+  await wait(phones.Washer, `!!document.querySelector('button[aria-label="Hood"]:not(:disabled)')`);
+  await cdp.evaluate(phones.Washer, `document.querySelector('button[aria-label="Hood"]').click()`);
+  await cdp.click(phones.Washer, 'Confirm');
+  await wait(gm, `(${read}).then(r=>Object.values(r.checkpoint.state.phoneSessions).some(s=>s.washerwomanReveal?.targetPlayerId==='${ids.Hood}'&&s.washerwomanReveal.numbers.join(',')==='4'))`);
+  await cdp.click(gm, 'Close'); await delay(600);
+  const stableLogs = (await state()).gameLogEvents;
+  await cdp.evaluate(gm, `document.querySelector('[data-line-checkbox]').click()`);
+  await delay(600);
+  assert.deepEqual((await state()).gameLogEvents, stableLogs, 'an unrelated script tick appended derived logs');
+  assert.equal(stableLogs.some(e=>e.effect==='acted_tonight'), false, 'activity was recorded as a log row');
+  await cdp.call('Page.reload', {}, gm);
+  await wait(gm, "document.body.innerText.includes('End Night 2') && !document.querySelector('[aria-busy=true]')");
+  await delay(1800);
+  assert.deepEqual((await state()).gameLogEvents, stableLogs, 'refresh or projection appended derived logs');
+  assert.ok((await icons('Hood')).includes('Damaged Clothes'));
+  await check('SpareWolf', 'Full Immunity');
+  await wait(gm, `(${read}).then(r=>r.checkpoint.state.bigBadWolfCharges===0)`);
+  assert.equal((await icons('SpareWolf')).includes('Full Immunity'), false);
+  await cdp.click(gm, 'End Night 2');
+  await wait(gm, `(${read}).then(r=>r.checkpoint.state.gameCyclePhase==='day')`);
+  await wait(gm, `!(${row('Wolf')}).querySelector('img[title="Acted Tonight"]')`);
+  assert.equal((await icons('Wolf')).includes('Acted Tonight'), false, 'dawn retained a night activity marker');
   assert.equal(errors.length,0,errors.join('\n'));assert.equal(externalRequests.length,0);
-  console.log('PASS continuous setup/join/seating/manual assignment → night → day attacks → Tribunal deaths/Tetanus/Actor phone → approved Angel queue/refresh → next-night return; no fixture injection/external requests.');
+  console.log('PASS continuous setup/join/seating/manual assignment → night → day attacks → Tribunal deaths/Tetanus/Actor phone → approved Angel queue/refresh → next-night return; failed/identical protection retry, script/list correction, intrinsic prevention, saved Clothes/Alert/activity, disguise, stable log refresh and dawn; no fixture injection/external requests.');
 } finally { await closeBrowser(cdp,browser);await lan?.close();if(environment&&roomId)await environment.rest(`rooms?id=eq.${roomId}`,{method:'DELETE'});await vite?.close();await removeBrowserRunDirectory(temporary,'wotct-phase8-'); }

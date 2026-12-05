@@ -7,6 +7,23 @@ import { ROLES } from "@/lib/roles";
 import { resolveRoleImage, SKIN_PACK_ORDER } from "@/lib/skinPacks";
 
 describe("PlayerCircle drag and power controls", () => {
+  it("exposes the same Paranoid and Angel usage counts and independent copy edits on the circle", () => {
+    const original = vi.fn(), copied = vi.fn();
+    const players = ["paranoid", "angel"].map((id, seat_position) => ({ id, name: id, seat_position, character: null, is_alive: true }));
+    const { getAllByRole, rerender } = render(<PlayerCircle isGM isPlaying totalSlots={2} players={players}
+      onDropPlayer={vi.fn()} roleAssignments={{ paranoid: "v10", angel: "v18" }} paranoidCharges={1} angelCharges={2}
+      onParanoidChargeToggle={original} onAngelChargeToggle={vi.fn()} />);
+    const boxes = getAllByRole("checkbox");
+    expect(boxes.map(box => box.getAttribute("aria-checked"))).toEqual(["true", "false", "true", "true"]);
+    fireEvent.click(boxes[1]); expect(original).toHaveBeenCalledWith(1);
+    rerender(<PlayerCircle isGM isPlaying totalSlots={2} players={players} onDropPlayer={vi.fn()}
+      roleAssignments={{ paranoid: "v10", angel: "v18" }} baseRoleAssignments={{ paranoid: "a04", angel: "v18" }}
+      independentPowerStates={{ paranoid: { ...EMPTY_ACTOR_POWER_STATE, paranoidCharges: 1 } }}
+      onIndependentPowerStateChange={copied} onParanoidChargeToggle={original} />);
+    fireEvent.click(getAllByRole("checkbox")[0]);
+    expect(copied).toHaveBeenCalledWith("paranoid", expect.objectContaining({ paranoidCharges: 0 }));
+    expect(original).toHaveBeenCalledTimes(1);
+  });
   it.each(SKIN_PACK_ORDER)("keeps poison separate from affiliation and private in the %s skin", (skinPackId) => {
     const props = { isGM: true, isPlaying: true, totalSlots: 1, onDropPlayer: vi.fn(),
       players: [{ id: "bear", name: "Bear", seat_position: 0, character: "v02", is_alive: true }],

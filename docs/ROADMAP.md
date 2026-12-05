@@ -42,7 +42,8 @@ Owner-approved [requirements and implementation order](gameplay-phase-8.md), 4 D
 
 * [x] Slice 1: Tribunal finalization, day-origin Tetanus timing, immediate Actor acquisition and Angel queued-return projection, including independent sources, corrections, recovery and hosted/offline verification.
   * [Focused handoff and actual checks](gameplay-phase-8.md#slice-1-implementation-handoff--4-december-2026): 841 tests, continuous ordinary-control LAN/hosted games, independent contracts and recovery browsers passed. Physical acceptance remains unchecked; stop before Slice 2.
-* [ ] Slice 2: selective alignment, conditional Clothes/Alert/night activity, repeated logging, protection feedback and authoritative usage controls.
+* [x] Slice 2: selective alignment, conditional Clothes/Alert/night activity, repeated logging, protection feedback and authoritative usage controls.
+  * [Focused handoff and actual checks](gameplay-phase-8.md#slice-2-implementation-handoff--4-december-2026): 852 tests; continuous ordinary-control LAN/hosted games; original/copied protection, observation, retry/recovery and log stability; independent hosted contracts, builds and simulated touch passed. Physical acceptance remains unchecked; stop before Slice 3.
 * [ ] Slice 3: complete action/session correction, current-action information reconciliation and removal of Replace this information.
 * [ ] Slice 4: shared victory existence/fulfillment/priority, preserving distinct objectives and supporters.
 * [ ] Slice 5: stable contextual apply/Revert slots, adjacent submenus, compact icons/labels, drag scrolling, Traveller/Gambler modal layout and interface emoji removal.
@@ -393,7 +394,8 @@ Progress, 4 December 2026 — hosted database handoff: the [manual upgrade revie
   * Reconcile subsequent affected actions where necessary.
   * Remove associated clothing effects or other dependent information caused exclusively by that attack.
 
-* [ ] Synchronise contextual actions and reversions with the existing power usage checkboxes.
+* [x] Synchronise contextual actions and reversions with the existing power usage checkboxes.
+  * Closed after Phase 8 Slice 2: circle Paranoid/Angel counters restored; original/copied protection boxes use source-owned grants/refunds and share script/list/context state. Script completion/expiry commits with protection, including identical failed-write retry. Independent sources, allocation, recovery and both transports verified; physical acceptance remains separate.
   * Reopened for owner-approved Phase 8: physical-playtest requirements are not yet fully verified; see the Phase 8 tracking above.
   * Applying a limited-use power should automatically consume the appropriate charge or tick the corresponding usage checkbox.
   * Reverting the action should restore the appropriate charge or untick the corresponding checkbox.

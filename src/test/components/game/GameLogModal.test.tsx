@@ -60,12 +60,13 @@ describe("GameLogModal", () => {
     expect(logRow?.querySelector("svg.lucide-zap")).toBeInTheDocument();
   });
 
-  it("renders dense collapsible rows and filters them by clicked participants", () => {
+  it("renders dense rows, omits legacy activity rows and filters by clicked participants", () => {
     const witch = snapshot("witch", "Beatrice", "e02");
     const wolf = snapshot("wolf", "Alexandre", "e01");
     const events: GameLogEvent[] = [
       { id: "poison", createdAt: 1_700_000_000_000, phase: "night", phaseNumber: 1, action: "poison", actor: witch, target: wolf },
       { id: "kill", createdAt: 1_700_000_060_000, phase: "night", phaseNumber: 1, action: "kill", actor: wolf, target: witch },
+      { id: "legacy-activity", createdAt: 1_700_000_060_001, phase: "night", phaseNumber: 1, action: "effect_add", effect: "acted_tonight", target: wolf },
     ];
 
     render(

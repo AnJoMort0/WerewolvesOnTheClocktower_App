@@ -91,10 +91,11 @@ export function revertRelationship(game: GMGameState, id: string): GMGameState {
 /** One source spends one arrow; both members receive that same source's grant. */
 export function protectCouple(game: GMGameState, sourceId: string, poisoned: boolean): GMGameState {
   const members = loverIds(game), power = readPowerState(game, sourceId);
+  const mime = game.roleAssignments[sourceId] === "a03";
   if (poisoned || powerRoles(game)[sourceId] !== "s01" || game.permanentlyDead.has(sourceId)
-    || members.length !== 2 || power.cupidCharges >= 2 || game.gameCyclePhase !== "night") return game;
+    || members.length !== 2 || !mime && power.cupidCharges >= 2 || game.gameCyclePhase !== "night") return game;
   const actionId = createRandomId(), source = effectSource(game, sourceId, "s01");
-  let next = writePowerState(game, sourceId, { cupidCharges: power.cupidCharges + 1 });
+  let next = mime ? game : writePowerState(game, sourceId, { cupidCharges: power.cupidCharges + 1 });
   const relationshipActionIds = game.relationships.actions.filter(a => !a.reverted && a.added.some(id => members.includes(id))).map(a => a.id);
   for (const targetId of members) next = applySourceEffect(next, { source, targetId, effect: "immunity_cupid", actionId, relationshipActionIds });
   return next;

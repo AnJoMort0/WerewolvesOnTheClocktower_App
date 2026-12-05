@@ -98,8 +98,11 @@ export function saveAttacks(state: GMGameState, targetId: string, source: Attack
   const attackIds = replayAttacks(state.gameplay.attacks).successful
     .filter(a => a.targetId === targetId && a.attackKind !== "tetanus" && (!groupOnly || a.attackKind === "group-hunt")).map(a => a.id);
   if (!attackIds.length) return state;
-  const observations: AttackObservation[] = clothes && source.mechanicalRole === "e03" && source.playerId
-    ? [{ playerId: source.playerId, effect: "clothes_bloodied" }, { playerId: targetId, effect: "clothes_bloodied" }] : [];
+  const observations: AttackObservation[] = [
+    ...(clothes && source.mechanicalRole === "e03" && source.playerId
+      ? [{ playerId: source.playerId, effect: "clothes_bloodied" as const }, { playerId: targetId, effect: "clothes_bloodied" as const }] : []),
+    ...(state.gameCyclePhase === "night" && source.playerId ? [{ playerId: source.playerId, effect: "acted_tonight" as const }] : []),
+  ];
   const save: AttackSave = { id: createRandomId(), kind: "save", source, targetId, attackIds, reverted: false, costs: [], logIds: [], observations };
   return projectAttackState({ ...state, gameplay: { ...state.gameplay, attacks: {
     ...state.gameplay.attacks, events: [...state.gameplay.attacks.events, save],
@@ -235,11 +238,11 @@ function adjustAttackCosts(state: GMGameState, event: Attack | AttackSave, direc
 }
 
 export function makeAttackObservations(targetId: string, source: AttackSource, kind: Attack["attackKind"],
-  clothes: boolean, supporterIds: string[] = [], actorIds: string[] = source.playerId ? [source.playerId] : [], healthyHuntActorIds = actorIds): AttackObservation[] {
+  supporterIds: string[] = [], actorIds: string[] = source.playerId ? [source.playerId] : [], healthyHuntActorIds = actorIds): AttackObservation[] {
   if (kind === "suicide" || kind === "execution" || kind === "permanent" || kind === "tetanus") return [];
   const observations: AttackObservation[] = kind === "group-hunt" ? [{ playerId: targetId, effect: "targeted" }, { playerId: targetId, effect: "alert" }] : [];
   observations.push(...actorIds.map(playerId => ({ playerId, effect: "acted_tonight" as const })));
-  if (!clothes) return observations;
+  // Retain facts even before a Washerwoman is acquired. Only the GM projection gates visibility.
   if (kind === "group-hunt") for (const playerId of healthyHuntActorIds) observations.push({ playerId, effect: "clothes_bloodied" }, { playerId, effect: "clothes_damaged" });
   if (kind === "fire" && source.playerId) observations.push({ playerId: source.playerId, effect: "clothes_charred" });
   observations.push({ playerId: targetId, effect: "clothes_damaged" });

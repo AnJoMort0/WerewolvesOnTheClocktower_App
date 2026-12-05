@@ -317,7 +317,7 @@ describe("NightScript phone controls", () => {
     expect(onPowerUseChange).toHaveBeenCalledWith("e03", "shaman", false, 0);
   });
 
-  it("does not count a Big Bad Werewolf's read tick or an undone use as a new action", () => {
+  it("routes disguise checkboxes only through their source-owned protection operation", () => {
     const onLineCompletedChange = vi.fn(), onPowerUseChange = vi.fn();
     const props = { ...baseProps, nightNumber: 3, activeRoles: new Set(["m01" as const]),
       roleAssignments: { wolf: "m01" as const }, players: [{ id: "wolf", name: "Wolf", seat_position: 0 }],
@@ -330,14 +330,17 @@ describe("NightScript phone controls", () => {
 
     onLineCompletedChange.mockClear();
     fireEvent.click(line.querySelector('button[role="checkbox"]:not([data-line-checkbox])')!);
-    expect(onPowerUseChange).toHaveBeenCalledWith("m01", "wolf", true, 0);
+    expect(onPowerUseChange).not.toHaveBeenCalled();
+    expect(props.onBigBadWolfChargeToggle).toHaveBeenLastCalledWith(0);
+    expect(onLineCompletedChange).not.toHaveBeenCalled();
 
     onPowerUseChange.mockClear();
     rerender(<LanguageContext.Provider value="en"><NightScript {...props} bigBadWolfCharges={1} /></LanguageContext.Provider>);
     const usedLine = [...container.querySelectorAll('[data-line-checkbox]')].map((box) => box.closest('[draggable]')!)
       .find((item) => item.textContent?.includes("disguise"))!;
     fireEvent.click(usedLine.querySelector('button[role="checkbox"]:not([data-line-checkbox])')!);
-    expect(onPowerUseChange).toHaveBeenCalledWith("m01", "wolf", false, 0);
+    expect(onPowerUseChange).not.toHaveBeenCalled();
+    expect(props.onBigBadWolfChargeToggle).toHaveBeenCalledTimes(2);
   });
 
   it("marks Investigator selection as an action but Swan information as passive", () => {

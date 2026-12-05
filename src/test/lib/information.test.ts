@@ -197,7 +197,7 @@ describe("information from resolved contributions", () => {
     let s = game(); s.roleAssignments.source = "e03";
     const source = effectSource(s, "hunter", "v08");
     s = applyAttack(s, { source, attackKind: "individual", targetId: "second", selectedTargetId: "second", blocked: false, intrinsicProtection: false, bypassProtection: false,
-      observations: makeAttackObservations("second", source, "individual", true) }).state;
+      observations: makeAttackObservations("second", source, "individual") }).state;
     s = saveAttacks(s, "second", effectSource(s, "source", "e03"), false, true);
     expect(s.playerEffects.source.has("clothes_bloodied")).toBe(true);
     s = revertAttackEvent(restored(s), s.gameplay.attacks.events[s.gameplay.attacks.events.length - 1].id);
@@ -240,7 +240,7 @@ describe("information from resolved contributions", () => {
     expect(s.playerEffects.second.has("clothes_damaged")).toBe(true);
     const source = effectSource(s, "hunter", "v08");
     const hit = applyAttack(s, { source, attackKind: "individual", targetId: "second", selectedTargetId: "second", blocked: true, intrinsicProtection: false, bypassProtection: false,
-      observations: makeAttackObservations("second", source, "individual", true) });
+      observations: makeAttackObservations("second", source, "individual") });
     s = projectSourceEffects(revertRelationship(hit.state, relationship));
     expect(s.playerEffects.second.has("clothes_damaged")).toBe(true);
     s = revertAttackEvent(s, hit.attack.id); expect(s.playerEffects.second.has("clothes_damaged")).toBe(false);
@@ -248,12 +248,12 @@ describe("information from resolved contributions", () => {
 
   it("keeps Bunny's group-hunt attempt through prevention and save, excluding individual attacks and Vintner poison", () => {
     let s = game(); const source = effectSource(s, "first", "s02");
-    const hunt = applyAttack(s, { source: { ...source, kind: "pack", playerId: null }, attackKind: "group-hunt", targetId: "second", selectedTargetId: "second", blocked: true, intrinsicProtection: false, bypassProtection: false, observations: makeAttackObservations("second", source, "group-hunt", true) }); s = hunt.state;
+    const hunt = applyAttack(s, { source: { ...source, kind: "pack", playerId: null }, attackKind: "group-hunt", targetId: "second", selectedTargetId: "second", blocked: true, intrinsicProtection: false, bypassProtection: false, observations: makeAttackObservations("second", source, "group-hunt") }); s = hunt.state;
     expect(s.playerEffects.second.has("alert")).toBe(true);
     s = applySourceEffect(s, { source: effectSource(s, "source", "v24"), targetId: "second", effect: "poison" });
     s = revertAttackEvent(s, hunt.attack.id);
     expect(s.playerEffects.second.has("alert")).toBe(false);
-    s = applyAttack(s, { source, attackKind: "individual", targetId: "second", selectedTargetId: "second", blocked: false, intrinsicProtection: false, bypassProtection: false, observations: makeAttackObservations("second", source, "individual", true) }).state;
+    s = applyAttack(s, { source, attackKind: "individual", targetId: "second", selectedTargetId: "second", blocked: false, intrinsicProtection: false, bypassProtection: false, observations: makeAttackObservations("second", source, "individual") }).state;
     expect(s.playerEffects.second.has("alert")).toBe(false);
     s = applySourceEffect(s, { source: effectSource(s, "hunter", "e02"), targetId: "second", effect: "poison", observations: [{ playerId: "second", effect: "alert" }] });
     expect(s.playerEffects.second.has("alert")).toBe(true);
@@ -265,7 +265,7 @@ describe("information from resolved contributions", () => {
     let s = game();
     s = applySourceEffect(s, { source: effectSource(s, "source", "v15"), targetId: "second", effect: "burned" });
     const burn = s.sourceEffects.applications[0].id;
-    const hit = () => { const source = effectSource(s, "hunter", "v08"); const result = applyAttack(s, { source, attackKind: "individual", targetId: "second", selectedTargetId: "second", blocked: true, intrinsicProtection: false, bypassProtection: false, observations: makeAttackObservations("second", source, "individual", true) }); s = result.state; return result.attack.id; };
+    const hit = () => { const source = effectSource(s, "hunter", "v08"); const result = applyAttack(s, { source, attackKind: "individual", targetId: "second", selectedTargetId: "second", blocked: true, intrinsicProtection: false, bypassProtection: false, observations: makeAttackObservations("second", source, "individual") }); s = result.state; return result.attack.id; };
     const first = hit(), second = hit();
     s = revertAttackEvent(s, first); expect(s.playerEffects.second.has("clothes_damaged")).toBe(true);
     s = cleanClothes(s, "second"); s = projectSourceEffects(projectAttackState(restored(s)));
