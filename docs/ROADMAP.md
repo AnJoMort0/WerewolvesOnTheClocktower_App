@@ -46,7 +46,8 @@ Owner-approved [requirements and implementation order](gameplay-phase-8.md), 4 D
   * [Focused handoff and actual checks](gameplay-phase-8.md#slice-2-implementation-handoff--4-december-2026): 852 tests; continuous ordinary-control LAN/hosted games; original/copied protection, observation, retry/recovery and log stability; independent hosted contracts, builds and simulated touch passed. Physical acceptance remains unchecked; stop before Slice 3.
 * [x] Slice 3: complete action/session correction, current-action information reconciliation and removal of Replace this information.
   * [Focused handoff and actual checks](gameplay-phase-8.md#slice-3-implementation-handoff--5-december-2026): 884 tests; independent continuous ordinary-control LAN/hosted games, failed identical correction retry, private refresh/new attempts, offline recovery/information browsers, hosted contracts and builds passed. Hosted requires the additive atomic action-sync transaction migration before frontend rollout. Physical acceptance remains unchecked; stop before Slice 4.
-* [ ] Slice 4: shared victory existence/fulfillment/priority, preserving distinct objectives and supporters.
+* [x] Slice 4: shared victory existence/fulfillment/priority, preserving distinct objectives and supporters.
+  * [Focused handoff and actual checks](gameplay-phase-8.md#slice-4-implementation-handoff--5-december-2026): 906 tests; independent continuous ordinary-control LAN/hosted games; red-X/permanent-death, failed identical Tribunal retry, declined-suggestion refresh/correction/reconsideration, shared display and personal conclusion recovery; identified living/dead supporters verified. No new migration; Slice 3's hosted prerequisite remains. Physical/balance acceptance remains unchecked; stop before Slice 5.
 * [ ] Slice 5: stable contextual apply/Revert slots, adjacent submenus, compact icons/labels, drag scrolling, Traveller/Gambler modal layout and interface emoji removal.
 * [ ] Physical acceptance for every reported regression in hosted and fully offline LAN, including outstanding ordinary Angel/Clothes/log/drag sequences.
 
@@ -435,6 +436,7 @@ Progress, 4 December 2026 — hosted database handoff: the [manual upgrade revie
 ### Victory Conditions
 
 * [ ] Audit every automatic victory condition against the current rulebook and intended character interactions.
+  * Phase 8 Slice 4 verifies shared objective existence/fulfillment/priority, unfulfilled Solo objectives versus Village, identified supporters, copies/conversion/correction/recovery and ordinary-control LAN/hosted conclusions. The broad all-character interaction audit and physical/owner cases remain partial; this entry stays unchecked. See the focused handoff above.
   * Distinguish character powers from victory objectives.
   * Account for Harlot objective changes.
   * Account for Werewolf conversions.

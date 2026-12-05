@@ -83,10 +83,12 @@ describe("identified optional supporters", () => {
     for (const id of ["harlot", "dog"]) expect(playerWinsVictoryGroup(players.find(p => p.id === id)!, "whiteWolf", players)).toBe(true);
     game = changeObjective(game, "otherHarlot", "s02", "second");
     game.permanentlyDead.delete("otherHarlot");
-    expect(detectAutomaticVictory(victory(game))).toBeNull();
+    const competing = victory(game);
+    expect(detectAutomaticVictory(competing)).toBe("village");
+    expect(playerWinsVictoryGroup(competing.find(p => p.id === "white")!, "whiteWolf", competing)).toBe(false);
     game.permanentlyDead.add("otherHarlot"); game.permanentlyDead.add("white"); game.permanentlyDead.delete("harlot");
     const failed = victory(game);
-    expect(detectAutomaticVictory(failed)).toBeNull();
+    expect(detectAutomaticVictory(failed)).toBe("village");
     expect(playerWinsVictoryGroup(failed.find(p => p.id === "harlot")!, "whiteWolf", failed)).toBe(false);
   });
 
@@ -96,7 +98,10 @@ describe("identified optional supporters", () => {
     game.permanentlyDead = new Set(["white", "second", "secret", "otherHarlot", "cupid", "dog"]);
     expect(detectAutomaticVictory(victory(game))).toBe("lovers");
     game.permanentlyDead.add("harlot"); expect(detectAutomaticVictory(victory(game))).toBe("lovers");
-    game.permanentlyDead.add("b"); expect(detectAutomaticVictory(victory(game))).toBeNull();
+    game.permanentlyDead.add("b");
+    const failed = victory(game);
+    expect(detectAutomaticVictory(failed)).toBe("village");
+    expect(playerWinsVictoryGroup(failed.find(p => p.id === "a")!, "lovers", failed)).toBe(false);
   });
 
   it("anchors Secret Lover supporters to the Secret Lover and the surviving partner", () => {
@@ -106,7 +111,10 @@ describe("identified optional supporters", () => {
     expect(detectAutomaticVictory(victory(game))).toBe("secretLover");
     game.permanentlyDead.add("harlot"); game.permanentlyDead.add("dog");
     expect(detectAutomaticVictory(victory(game))).toBe("secretLover");
-    game.permanentlyDead.add("secret"); expect(detectAutomaticVictory(victory(game))).toBeNull();
+    game.permanentlyDead.add("secret");
+    const failed = victory(game);
+    expect(detectAutomaticVictory(failed)).toBe("village");
+    expect(playerWinsVictoryGroup(failed.find(p => p.id === "a")!, "secretLover", failed)).toBe(false);
   });
 });
 

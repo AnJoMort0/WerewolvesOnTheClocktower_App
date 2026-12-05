@@ -33,7 +33,7 @@ const arrow = (g: GMGameState, id: string) => sealSourceEffects(g, protectCouple
 const roster = (g: GMGameState) => Object.keys(g.roleAssignments).map((id, seat_position) => ({ id, name: `Name ${id}`, seat_position, is_traveller: g.roleAssignments[id].startsWith("t"), traveller_alignment: null }));
 const victory = (g: GMGameState) => {
   const objectives = resolveObjectives(g);
-  return Object.entries(g.roleAssignments).map(([id, role]) => ({ id, role, alive: !g.permanentlyDead.has(id) && g.playerStatuses[id] !== "dead-this-night", effects: g.playerEffects[id], objective: objectives[id] }));
+  return Object.entries(g.roleAssignments).map(([id, role]) => ({ id, role, alive: !g.permanentlyDead.has(id), effects: g.playerEffects[id], objective: objectives[id] }));
 };
 
 describe("Traveller copy prohibition", () => {
@@ -235,7 +235,9 @@ describe("single pair and independent Cupid sources", () => {
     const root = hit(g, "a"); g = finalizeDeaths(settle(root.state), ["a", "b"]);
     g = returnFromDeath(g, "a"); g = settle(g);
     expect(g.playerStatuses.a).toBe("alive"); expect(loverIds(g)).toEqual(["a", "b"]);
-    expect(detectAutomaticVictory(victory(g))).toBeNull();
+    const returned = victory(g);
+    expect(detectAutomaticVictory(returned)).toBe("village");
+    expect(playerWinsVictoryGroup(returned.find(p => p.id === "a")!, "lovers", returned)).toBe(false);
     g.permanentlyDead.add("a"); expect(detectAutomaticVictory(victory(g))).toBeNull();
   });
 

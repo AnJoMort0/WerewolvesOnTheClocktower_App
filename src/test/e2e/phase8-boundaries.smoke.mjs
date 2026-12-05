@@ -11,8 +11,8 @@ import { closeBrowser, openBrowser, readLanCheckpoint, removeBrowserRunDirectory
 import { localHostedEnvironment } from "./helpers/localSupabase.mjs";
 const temporary = mkdtempSync(resolve(tmpdir(), "wotct-phase8-"));
 const errors = [], externalRequests = [], attempts = [];
-let failProtection = false, failCorrection = false;
-const correctionAttempts = [];
+let failProtection = false, failCorrection = false, failVictoryBoundary = false;
+const correctionAttempts = [], victoryAttempts = [];
 let lan, browser, cdp, base, environment, vite, roomId;
 const hosted = process.env.PHASE8_HOSTED === "1";
 async function wait(page, expression) {
@@ -40,7 +40,8 @@ try {
       if (!command) return false;
       if (failCorrection || correctionAttempts.some(a => a.id === command.id)) correctionAttempts.push(command);
       if (failProtection || attempts.some(a => a.id === command.id)) attempts.push(command);
-      if (!failProtection && !failCorrection) return false;
+      if (failVictoryBoundary || victoryAttempts.some(a => a.id === command.id)) victoryAttempts.push(command);
+      if (!failProtection && !failCorrection && !failVictoryBoundary) return false;
       void client.call('Fetch.failRequest', { requestId, errorReason: 'Aborted' }, message.sessionId).catch(e => errors.push(e.message));
       return true;
     },
@@ -229,6 +230,64 @@ try {
   await wait(gm, `(${read}).then(r=>r.checkpoint.state.gameCyclePhase==='day')`);
   await wait(gm, `!(${row('Wolf')}).querySelector('img[title="Acted Tonight"]')`);
   assert.equal((await icons('Wolf')).includes('Acted Tonight'), false, 'dawn retained a night activity marker');
+  // The same game reaches a Village endgame with both Lovers, Cupid and the
+  // non-Werewolf Evil Witch still alive. Red-X alone cannot satisfy Village.
+  console.log('Phase 8: ordinary victory boundary, correction and personal outcomes');
+  await action('Wolf', 'manual-kill::manual');
+  await action('SpareWolf', 'manual-kill::manual');
+  s = await state();
+  for (const name of ['Wolf', 'SpareWolf']) {
+    assert.equal(s.playerStatuses[ids[name]], 'dead-this-night');
+    assert.equal(s.permanentlyDead.includes(ids[name]), false);
+  }
+  assert.equal(await cdp.evaluate(gm, "document.body.innerText.includes('No, continue')"), false);
+  failVictoryBoundary = true; await cdp.click(gm, 'Start Tribunal'); await delay(1200);
+  assert.ok(victoryAttempts.length > 0, 'failed Tribunal command was not observed');
+  assert.equal((await state()).gameCyclePhase, 'day');
+  assert.equal(await cdp.evaluate(gm, "document.body.innerText.includes('No, continue')"), false);
+  assert.equal(await cdp.evaluate(phones.Washer, "document.body.innerText.includes('Victory!')"), false);
+  failVictoryBoundary = false; await cdp.click(gm, 'Start Tribunal');
+  await wait(gm, `(${read}).then(r=>['Wolf','SpareWolf'].every(n=>r.checkpoint.state.permanentlyDead.includes(${JSON.stringify(ids)}[n])))`);
+  await wait(gm, "document.body.innerText.includes('Village Victory') && document.body.innerText.includes('No, continue')");
+  assert.ok(victoryAttempts.length >= 2);
+  assert.ok(victoryAttempts.every(a=>JSON.stringify(a)===JSON.stringify(victoryAttempts[0])), 'victory boundary retry changed command bytes');
+  s = await state();
+  for (const name of ['Other', 'Hunter']) {
+    assert.ok(s.playerEffects[ids[name]].includes('lover'));
+    assert.equal(s.permanentlyDead.includes(ids[name]), false);
+  }
+  for (const name of ['Cupid', 'Witch']) assert.equal(s.permanentlyDead.includes(ids[name]), false);
+  await cdp.click(gm, 'No, continue');
+  await wait(gm, `(${read}).then(r=>r.checkpoint.state.declinedAutomaticVictory?.kind==='village')`);
+  await cdp.evaluate(gm, 'window.phase8VictoryReload=true'); await cdp.call('Page.reload', {}, gm);
+  await wait(gm, "!window.phase8VictoryReload && document.body.innerText.includes('Next Night') && !document.querySelector('[aria-busy=true]')");
+  assert.equal(await cdp.evaluate(gm, "document.body.innerText.includes('No, continue')"), false, 'unchanged declined suggestion reopened after refresh');
+  // Correct one actual wolf death, then apply a fresh death. Relevant state
+  // changes reconsider the declined suggestion without changing relationships.
+  const wolfAttack = (await state()).gameplay.attacks.events.find(e=>e.kind==='attack'&&e.targetId===ids.SpareWolf&&!e.reverted&&e.source.kind==='manual');
+  await dismiss(); await cdp.evaluate(gm, `(${row('SpareWolf')}).click()`);
+  await wait(gm, `!!document.querySelector('[data-attack-id="${wolfAttack.id}"]')`);
+  await cdp.evaluate(gm, `document.querySelector('[data-attack-id="${wolfAttack.id}"]').click()`); await dismiss();
+  await wait(gm, `(${read}).then(r=>!r.checkpoint.state.permanentlyDead.includes('${ids.SpareWolf}')&&r.checkpoint.state.declinedAutomaticVictory===null)`);
+  assert.equal(await cdp.evaluate(gm, "document.body.innerText.includes('No, continue')"), false);
+  await action('SpareWolf', 'manual-kill::manual');
+  await action('SpareWolf', 'manual-permanent::manual');
+  await wait(gm, "document.body.innerText.includes('Village Victory') && document.body.innerText.includes('No, continue')");
+  const display = await cdp.page(`${base}/display/${roomId}`, gm);
+  await wait(display, "!!document.querySelector('button[aria-label=QR]') && document.body.innerText.includes('Tribunal 2')");
+  await cdp.click(gm, 'Yes, end it');
+  for (const name of ['Washer', 'Paranoid']) await wait(phones[name], "document.body.innerText.includes('Victory!') && document.body.innerText.includes('Village Victory')");
+  for (const name of ['Other', 'Hunter', 'Cupid', 'Witch', 'Wolf']) await wait(phones[name], "document.body.innerText.includes('Defeat') && document.body.innerText.includes('Village Victory')");
+  await wait(display, "document.body.innerText.includes('Village Victory')");
+  const finished = hosted ? (await environment.rest(`rooms?id=eq.${roomId}`))[0] : await cdp.evaluate(gm, `fetch('/api/lan/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({table:'rooms',filters:[['id',${JSON.stringify(roomId)}]],cardinality:'single'})}).then(r=>r.json()).then(r=>r.data)`);
+  assert.equal(finished.status, 'finished'); assert.equal(finished.game_over_state.kind, 'village');
+  for (const name of ['Washer', 'Paranoid']) assert.equal(finished.game_over_state.perPlayer[ids[name]], 'victory');
+  for (const name of ['Other', 'Hunter', 'Cupid', 'Witch', 'Wolf']) assert.equal(finished.game_over_state.perPlayer[ids[name]], 'defeat');
+  assert.equal((await state()).gameLogEvents.filter(e=>e.action==='game_over').length, 1);
+  for (const name of ['Other', 'Washer']) {
+    await cdp.evaluate(phones[name], 'window.phase8OutcomeReload=true'); await cdp.call('Page.reload', {}, phones[name]);
+    await wait(phones[name], `!window.phase8OutcomeReload && document.body.innerText.includes('${name === 'Other' ? 'Defeat' : 'Victory!'}') && document.body.innerText.includes('Village Victory')`);
+  }
   assert.equal(errors.length,0,errors.join('\n'));assert.equal(externalRequests.length,0);
-  console.log('PASS continuous setup/join/seating/manual assignment → night → day attacks → Tribunal deaths/Tetanus/Actor phone → approved Angel queue/refresh → next-night return; failed/identical protection retry, script/list correction, intrinsic prevention, saved Clothes/Alert/activity, disguise, phone correction/new attempt/GM refresh, failed/identical information correction retry, private refresh, stable log refresh and dawn; no fixture injection/external requests.');
+  console.log('PASS continuous setup/join/seating/manual assignment → night → day attacks → Tribunal deaths/Tetanus/Actor phone → approved Angel queue/refresh → next-night return; failed/identical protection retry, script/list correction, intrinsic prevention, saved Clothes/Alert/activity, disguise, phone correction/new attempt/GM refresh, failed/identical information correction retry, private refresh, stable log refresh and dawn → pending wolf attacks/failed identical Tribunal retry → Village despite unfulfilled Lovers/Cupid, decline/refresh/death correction/reconsideration → saved personal outcomes, shared display and private refresh; no fixture injection/external requests.');
 } finally { await closeBrowser(cdp,browser);await lan?.close();if(environment&&roomId)await environment.rest(`rooms?id=eq.${roomId}`,{method:'DELETE'});await vite?.close();await removeBrowserRunDirectory(temporary,'wotct-phase8-'); }

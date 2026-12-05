@@ -107,7 +107,16 @@ try {
   await cdp.wait(dogPhone, "!!document.querySelector('button[aria-label*=\"win with the Village\"]')");
   await status("Target"); await cdp.click(gm, "Turn Solo · White Werewolf · White");
   await cdp.wait(dogPhone, "!!document.querySelector('button[aria-label*=\"your survival is optional\"]')");
-  for (const name of ["Wolf", "Villager", "Witch", "Hunter"]) await permanentKill(name);
+  for (const name of ["Wolf", "Villager", "Witch", "Hunter"]) {
+    await permanentKill(name);
+    // With no Evil Werewolves, Village can finish before White's objective is
+    // fulfilled. Continue this fixture through the GM's ordinary decline flow.
+    if (name !== "Hunter") {
+      await cdp.wait(gm, "document.body.innerText.includes('Village Victory') && document.body.innerText.includes('No, continue')");
+      await cdp.click(gm, "No, continue");
+      await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.declinedAutomaticVictory?.kind==='village')`);
+    }
+  }
   await cdp.wait(gm, "document.body.innerText.includes('White Werewolf Victory') && document.body.innerText.includes('No, continue')");
   await cdp.click(gm, "No, continue");
   await cdp.wait(gm, "!document.body.innerText.includes('No, continue')");
