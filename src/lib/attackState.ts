@@ -40,7 +40,7 @@ export function projectAttackState(state: GMGameState): GMGameState {
   }
   const supported = resolvedObservationContributions(state).map(c => c.observation);
   const nightTargetedPlayerIds = new Set(state.nightTargetedPlayerIds);
-  for (const observation of ledger.events.flatMap(e => e.kind !== "protection" ? e.observations ?? [] : [])) {
+  for (const observation of [...ledger.observationBaseline, ...ledger.events.flatMap(e => e.kind !== "protection" ? e.observations ?? [] : [])]) {
     if (state.permanentlyDead.has(observation.playerId)) continue;
     const present = supported.some(o => o.playerId === observation.playerId && o.effect === observation.effect);
     if (observation.effect === "targeted") {

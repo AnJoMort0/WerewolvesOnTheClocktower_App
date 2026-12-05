@@ -44,7 +44,8 @@ Owner-approved [requirements and implementation order](gameplay-phase-8.md), 4 D
   * [Focused handoff and actual checks](gameplay-phase-8.md#slice-1-implementation-handoff--4-december-2026): 841 tests, continuous ordinary-control LAN/hosted games, independent contracts and recovery browsers passed. Physical acceptance remains unchecked; stop before Slice 2.
 * [x] Slice 2: selective alignment, conditional Clothes/Alert/night activity, repeated logging, protection feedback and authoritative usage controls.
   * [Focused handoff and actual checks](gameplay-phase-8.md#slice-2-implementation-handoff--4-december-2026): 852 tests; continuous ordinary-control LAN/hosted games; original/copied protection, observation, retry/recovery and log stability; independent hosted contracts, builds and simulated touch passed. Physical acceptance remains unchecked; stop before Slice 3.
-* [ ] Slice 3: complete action/session correction, current-action information reconciliation and removal of Replace this information.
+* [x] Slice 3: complete action/session correction, current-action information reconciliation and removal of Replace this information.
+  * [Focused handoff and actual checks](gameplay-phase-8.md#slice-3-implementation-handoff--5-december-2026): 884 tests; independent continuous ordinary-control LAN/hosted games, failed identical correction retry, private refresh/new attempts, offline recovery/information browsers, hosted contracts and builds passed. Hosted requires the additive atomic action-sync transaction migration before frontend rollout. Physical acceptance remains unchecked; stop before Slice 4.
 * [ ] Slice 4: shared victory existence/fulfillment/priority, preserving distinct objectives and supporters.
 * [ ] Slice 5: stable contextual apply/Revert slots, adjacent submenus, compact icons/labels, drag scrolling, Traveller/Gambler modal layout and interface emoji removal.
 * [ ] Physical acceptance for every reported regression in hosted and fully offline LAN, including outstanding ordinary Angel/Clothes/log/drag sequences.
@@ -181,7 +182,8 @@ Progress, 4 December 2026 — hosted database handoff: the [manual upgrade revie
   * Request clarification where a character's specific illusion interaction is not already established.
   * Ensure that the Illusionist's interactions also apply to copied information powers.
 
-* [ ] Verify that reopening or resending an information reveal does not unintentionally generate a different answer for the same resolved action.
+* [x] Verify that reopening or resending an information reveal does not unintentionally generate a different answer for the same resolved action.
+  * Closed after Phase 8 Slice 3: affected current-night results reconcile from their own inputs/condition contributions; unrelated answers and random items stay stable, ordinary expiry preserves sampled information, and source correction can repair the answer after expiry. Original/legal-copy, allocation, retry, private refresh and independent transport evidence is in the focused handoff. Previous nights are not recalculated; physical acceptance remains separate.
   * Reopened for owner-approved Phase 8: physical-playtest requirements are not yet fully verified; see the Phase 8 tracking above.
   * Preserve the result of an already resolved information action.
   * Reconcile relevant current-action corrections; remove manual information replacement. Unchanged results stay stable and current state must not rewrite previous nights.
@@ -376,6 +378,7 @@ Progress, 4 December 2026 — hosted database handoff: the [manual upgrade revie
 ### Reverting Character Actions
 
 * [ ] Allow applicable character actions to be reverted during the current game cycle.
+  * Phase 8 Slice 3 completes linked effects/use/session/result/log/checkpoint correction and new-attempt eligibility. This entry remains unchecked because its apply-to-Revert menu placement clause belongs to Slice 5; no historical rollback is introduced.
   * Reopened for owner-approved Phase 8: physical-playtest requirements are not yet fully verified; see the Phase 8 tracking above.
   * Once an action has been applied, its corresponding menu option should become a Revert action.
   * For example, Kill - Werewolves becomes Revert Kill - Werewolves.
@@ -404,7 +407,8 @@ Progress, 4 December 2026 — hosted database handoff: the [manual upgrade revie
   * Retain the existing manual power usage checkboxes where they already work as intended.
   * Ensure that actions resolved through the normal character interface and actions applied through contextual GM controls use the same authoritative power usage state.
 
-* [ ] Synchronise action reversions with the game log.
+* [x] Synchronise action reversions with the game log.
+  * Closed after Phase 8 Slice 3: shared source/selection/information/session corrections remove their own and dependent linked rows, preserve independent original/acquired actions, and update corrected information details in the existing presenter. General prepared-LAN correction/recovery and continuous LAN/hosted retry/private-result/log-stability checks passed. Legitimate return/protection logs remain; physical acceptance is separate.
   * Reopened for owner-approved Phase 8: physical-playtest requirements are not yet fully verified; see the Phase 8 tracking above.
   * Reverting an erroneous action should remove its corresponding log entry.
   * Remove dependent log entries caused exclusively by the reverted action.

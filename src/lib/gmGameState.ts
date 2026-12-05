@@ -13,7 +13,7 @@ import { isReturnActions, type ReturnAction } from "@/lib/returnActions";
 import { isObjectiveActions, type ObjectiveAction } from "@/lib/objectiveActions";
 import type { AlignmentObjective } from "@/lib/alignment";
 import { createRelationships, isRelationships } from "./relationships";
-import { isInformationResults, type InformationResult } from "./information";
+import { isInformationResults, type InformationResult, type InformationConditions } from "./information";
 import { isSavedPhoneSessions, type PhoneSession } from "./phoneActions";
 import { isClothingCleanings, type ClothingCleaning } from "./observations";
 
@@ -197,9 +197,13 @@ export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
     || a.revivedDeathIds.some(id => !gameplay.deaths.records.some(d => d.id === id))
     || a.consequenceIds.some(id => !gameplay.deaths.consequences.some(c => c.id === id))
     || a.endedEffectIds.some(id => !savedEffects.applications.some(e => e.id === id)))) return null;
-  if (wire.informationResults.some(r => r.cycleId !== gameplay.cycle.id || !assignments[r.receiverId]
+  const validConditions = (conditions: InformationConditions | undefined) => !conditions || !!assignments[conditions.receiverId]
+    && conditions.poisonIds.every(id => savedEffects.applications.some(a => a.id === id && a.effect === "poison") || !!assignments[id])
+    && conditions.legacyIllusions.every(id => !!assignments[id])
+    && Object.entries(conditions.illusionIds).every(([playerId, ids]) => !!assignments[playerId] && ids.every(id => savedEffects.applications.some(a => a.id === id && a.effect === "illusion")));
+  if (wire.informationResults.some(r => r.cycleId !== gameplay.cycle.id || !assignments[r.receiverId] || !validConditions(r.conditions)
     || r.targetIds.some(id => !assignments[id]) || r.requiredDeathIds.some(id => !gameplay.deaths.records.some(d => d.id === id)))
-    || Object.values(wire.phoneSessions).some(s => s.sourcePlayerId !== null && !assignments[s.sourcePlayerId]
+    || Object.values(wire.phoneSessions).some(s => !validConditions(s.conditions) || s.sourcePlayerId !== null && !assignments[s.sourcePlayerId]
       || s.participantIds.some(id => !assignments[id]) || s.requiredDeathIds?.some(id => !gameplay.deaths.records.some(d => d.id === id)))) return null;
   if (wire.relationships.actions.some(a => [...a.before, ...a.added, ...a.removed].some(id => !assignments[id])
     || a.source?.playerId && !assignments[a.source.playerId]

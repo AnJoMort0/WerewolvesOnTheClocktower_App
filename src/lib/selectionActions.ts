@@ -10,6 +10,7 @@ import { powerRoles } from "./powerUsage";
 import { createRandomId } from "./randomId";
 import { MAX_GAME_LOG_EVENTS, type GameLogPlayerSnapshot } from "./gameLog";
 import type { AttackSource } from "./attackResolution";
+import { clearScriptActors } from "./scriptActionTracking";
 
 export type SelectionAction = { id: string; cycleId: string; source: AttackSource; targetId: string | null;
   mutations: DeathMutation[]; acquiredPowerId: string | null; reverted: boolean;
@@ -64,16 +65,7 @@ export function revertSelection(game: GMGameState, id: string): GMGameState {
     if (role) acquiredPowerIds.add(effectSource(next, action.source.playerId, role).powerId);
   }
   if (acquiredPowerIds.size) {
-    const dependent = (source: AttackSource | null) => !!source && acquiredPowerIds.has(source.powerId) && source.playerId === action.source.playerId;
-    for (const a of next.gameplay.attacks.events) if (a.kind !== "protection" && dependent(a.source)) next = revertAttackEvent(next, a.id);
-    for (const a of next.sourceEffects.applications) if (dependent(a.source)) next = revertSourceEffect(next, a.id);
-    for (const a of next.returnActions) if (dependent(a.source)) next = revertReturnAction(next, a.id);
-    for (const a of next.objectiveActions) if (dependent(a.source)) next = revertObjectiveAction(next, a.id);
-    for (const a of next.relationships.actions) if (dependent(a.source)) next = revertRelationship(next, a.id);
-    const invalidInformation = next.informationResults.filter(r => r.receiverId === action.source.playerId && [...acquiredPowerIds].some(power => r.powerId.startsWith(`${power}:`)));
-    next = { ...next, informationResults: next.informationResults.filter(r => !invalidInformation.includes(r)),
-      phoneSessions: Object.fromEntries(Object.entries(next.phoneSessions).filter(([, s]) => s.sourcePlayerId !== action.source.playerId)),
-      gameLogEvents: next.gameLogEvents.filter(l => !invalidInformation.some(r => r.id === l.actionId)) };
+    next = revertAcquiredPowerActions(next, action.source.playerId, acquiredPowerIds);
   }
   let conflict = false;
   for (const consequence of idolConsequences) for (const mutation of [...consequence.mutations].reverse()) {
@@ -114,4 +106,22 @@ export function isSelectionActions(value: unknown): value is SelectionAction[] {
       || !Array.isArray(r.mutations) || !r.mutations.length || !r.mutations.every(isDeathMutation)) return false;
     seen.add(r.id); return true;
   });
+}
+
+/** Shared withdrawal for an erroneous acquisition; legitimate copy expiry keeps effects. */
+export function revertAcquiredPowerActions(state: GMGameState, sourceId: string | null, acquiredPowerIds: ReadonlySet<string>): GMGameState {
+  let next = state;
+  const dependent = (source: AttackSource | null) => !!source && acquiredPowerIds.has(source.powerId) && source.playerId === sourceId;
+  for (const a of next.gameplay.attacks.events) if (a.kind !== "protection" && dependent(a.source)) next = revertAttackEvent(next, a.id);
+  for (const a of next.sourceEffects.applications) if (dependent(a.source)) next = revertSourceEffect(next, a.id);
+  for (const a of next.returnActions) if (dependent(a.source)) next = revertReturnAction(next, a.id);
+  for (const a of next.objectiveActions) if (dependent(a.source)) next = revertObjectiveAction(next, a.id);
+  for (const a of next.relationships.actions) if (dependent(a.source)) next = revertRelationship(next, a.id);
+  const invalidInformation = next.informationResults.filter(r => r.receiverId === sourceId && [...acquiredPowerIds].some(power => r.powerId.startsWith(`${power}:`)));
+  const invalidSessions = Object.values(next.phoneSessions).filter(s => s.sourcePlayerId === sourceId && s.powerId && acquiredPowerIds.has(s.powerId));
+  for (const session of invalidSessions) next = clearScriptActors(next, [session.lineKey], session.participantIds);
+  next = { ...next, informationResults: next.informationResults.filter(r => !invalidInformation.includes(r)),
+    phoneSessions: Object.fromEntries(Object.entries(next.phoneSessions).filter(([, s]) => !invalidSessions.includes(s))),
+    gameLogEvents: next.gameLogEvents.filter(l => !invalidInformation.some(r => r.id === l.actionId) && !invalidSessions.some(s => s.logIds?.includes(l.id))) };
+  return next;
 }

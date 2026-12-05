@@ -25,7 +25,7 @@ export function observedActors(state: GMGameState): Set<string> {
 /** Observation markers are projections of actions, never separate log events. */
 export const isObservationEffect = (effect: string): boolean => effect === "acted_tonight" || effect === "alert" || effect.startsWith("clothes_");
 
-export type ClothingCleaning = { playerId: string; contributionIds: string[] };
+export type ClothingCleaning = { playerId: string; contributionIds: string[]; actionId?: string; cycleId?: string; restoresPersistentCharred?: boolean };
 export function transferObservations(transfer: PoisonTransfer): AttackObservation[] {
   return [{ playerId: transfer.to, effect: "clothes_stained" }, ...(transfer.source.playerId ? [{ playerId: transfer.source.playerId, effect: "acted_tonight" as const }] : [])];
 }
@@ -70,19 +70,30 @@ export function observationSurvivesCleaning(state: Pick<GMGameState, "clothingCl
 }
 
 /** Confession cleans existing clothes; later independent actions can stain again. */
-export function cleanClothes(state: GMGameState, playerId: string): GMGameState {
-  const contributionIds = [...new Set([...state.sourceEffects.applications.map(a => a.id), ...state.gameplay.attacks.events.map(a => a.id), ...supplementaryObservations(state, false).map(c => c.id)])];
+export function cleanClothes(state: GMGameState, playerId: string, actionId?: string): GMGameState {
+  const contributionIds = [...new Set(["baseline", ...state.sourceEffects.applications.map(a => a.id), ...state.gameplay.attacks.events.map(a => a.id), ...supplementaryObservations(state, false).map(c => c.id)])];
   const persistent = new Set(state.clothesPersistentCharredPlayerIds); persistent.delete(playerId);
   const playerEffects = { ...state.playerEffects, [playerId]: new Set([...state.playerEffects[playerId] ?? []].filter(e => !WASHERWOMAN_CLOTHES.some(c => c === e))) };
   return { ...state, playerEffects, clothesPersistentCharredPlayerIds: persistent,
-    clothingCleanings: [...state.clothingCleanings.filter(c => c.playerId !== playerId), { playerId, contributionIds }],
-    gameplay: { ...state.gameplay, attacks: { ...state.gameplay.attacks,
-      observationBaseline: state.gameplay.attacks.observationBaseline.filter(o => o.playerId !== playerId || !WASHERWOMAN_CLOTHES.some(c => c === o.effect)) } } };
+    clothingCleanings: [...state.clothingCleanings, { playerId, contributionIds,
+      ...(actionId ? { actionId, cycleId: state.gameplay.cycle.id, restoresPersistentCharred: state.clothesPersistentCharredPlayerIds.has(playerId) } : {}) }] };
+}
+
+/** An erroneous confession restores only its own cleaning; later confession stays. */
+export function revertClothesCleaning(state: GMGameState, actionId: string): GMGameState {
+  const index = state.clothingCleanings.findIndex(c => c.actionId === actionId && c.cycleId === state.gameplay.cycle.id);
+  if (index < 0) return state;
+  const cleaning = state.clothingCleanings[index], persistent = new Set(state.clothesPersistentCharredPlayerIds);
+  if (cleaning.restoresPersistentCharred && !state.clothingCleanings.slice(index + 1).some(c => c.playerId === cleaning.playerId)) persistent.add(cleaning.playerId);
+  return { ...state, clothesPersistentCharredPlayerIds: persistent, clothingCleanings: state.clothingCleanings.filter((_, i) => i !== index) };
 }
 
 export function isClothingCleanings(value: unknown): value is ClothingCleaning[] {
   return Array.isArray(value) && value.length <= 200 && value.every(c => c && typeof c === "object"
     && typeof c.playerId === "string" && c.playerId.length > 0 && c.playerId.length <= 200
+    && (c.actionId === undefined || typeof c.actionId === "string" && c.actionId.length > 0 && c.actionId.length <= 300)
+    && (c.cycleId === undefined || typeof c.cycleId === "string" && c.cycleId.length > 0 && c.cycleId.length <= 200)
+    && (c.restoresPersistentCharred === undefined || typeof c.restoresPersistentCharred === "boolean")
     && Array.isArray(c.contributionIds) && c.contributionIds.length <= 10000
     && c.contributionIds.every((id: unknown) => typeof id === "string" && id.length > 0 && id.length <= 200));
 }

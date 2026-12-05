@@ -16,6 +16,7 @@ export type CheckpointCommand = {
   players?: CheckpointPlayerPatch[];
   phase?: { phase: "night" | "day" | "tribunal"; number: number; beginnerMode: boolean; expectedTimerRevision: number };
   decision?: { requestId: string; accepted: boolean; uses?: number };
+  actionSync?: { removeRequestIds: string[]; powerUses: Record<string, Record<string, number>> };
   roomStatus?: "lobby" | "playing" | "finished";
   gameOver?: Json;
 };

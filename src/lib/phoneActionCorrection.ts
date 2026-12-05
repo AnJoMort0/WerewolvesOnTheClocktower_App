@@ -1,0 +1,69 @@
+import type { GMGameState } from "./gmGameState";
+import type { PhoneSession } from "./phoneActions";
+import { revertAttackEvent } from "./attackState";
+import { revertSourceEffect, effectSource } from "./sourceEffects";
+import { revertRelationship } from "./relationships";
+import { revertReturnAction } from "./returnActions";
+import { revertObjectiveAction } from "./objectiveActions";
+import { revertSelection } from "./selectionActions";
+import { reconcileDeaths } from "./deathLifecycle";
+import { writePowerState, powerRoles } from "./powerUsage";
+import { clearScriptActors } from "./scriptActionTracking";
+import { revertClothesCleaning } from "./observations";
+
+function actions(state: GMGameState) {
+  return [...state.gameplay.attacks.events.filter(a => a.kind !== "protection"), ...state.sourceEffects.applications,
+    ...state.sourceEffects.transfers, ...state.relationships.actions, ...state.returnActions, ...state.objectiveActions, ...state.selectionActions];
+}
+
+/** Link the existing operations to their phone receipt after command sealing. */
+export function sealPhoneActions(before: GMGameState, after: GMGameState): GMGameState {
+  const prior = new Set(actions(before).map(a => a.id));
+  const actionIds = actions(after).filter(a => !prior.has(a.id)).map(a => a.id);
+  const logIds = after.gameLogEvents.filter(l => !before.gameLogEvents.some(old => old.id === l.id)).map(l => l.id);
+  return { ...after, phoneSessions: Object.fromEntries(Object.entries(after.phoneSessions).map(([key, s]) => [key,
+    !Object.values(before.phoneSessions).some(old => old.id === s.id) ? { ...s, cycleId: after.gameplay.cycle.id, actionIds, logIds,
+      ...(s.sourcePlayerId && powerRoles(before)[s.sourcePlayerId] ? { powerId: effectSource(before, s.sourcePlayerId, powerRoles(before)[s.sourcePlayerId]).powerId } : {}),
+      allocationId: s.sourcePlayerId ? after.powerAllocationIds[s.sourcePlayerId] ?? null : null } : s])) };
+}
+
+/** A source correction also withdraws its completed result and script eligibility. */
+export function reconcileActionSessions(state: GMGameState): GMGameState {
+  let next = state;
+  const hunts = state.gameplay.attacks.events.filter(a => a.kind === "attack" && a.attackKind === "group-hunt");
+  if (hunts.length) next = { ...next, packHuntTargets: [...new Set(hunts.flatMap(a => a.kind === "attack" && !a.reverted ? [a.selectedTargetId] : []))] };
+  const reverted = new Set(actions(state).filter(a => a.reverted).map(a => a.id));
+  for (const s of Object.values(state.phoneSessions)) {
+    if (s.cycleId === state.gameplay.cycle.id && (s.actionIds?.some(id => reverted.has(id))
+      || s.requiredDeathIds?.some(id => state.gameplay.deaths.records.some(d => d.id === id && d.revoked)))) next = withdrawPhoneSession(next, s);
+  }
+  return next;
+}
+
+function withdrawPhoneSession(state: GMGameState, session: PhoneSession): GMGameState {
+  const corrected = revertClothesCleaning(state, session.id);
+  return { ...clearScriptActors(corrected, [session.lineKey], session.participantIds), phoneSessions: Object.fromEntries(Object.entries(state.phoneSessions).filter(([, s]) => s.id !== session.id)),
+    gameLogEvents: state.gameLogEvents.filter(l => !session.logIds?.includes(l.id)),
+    // Keep command deduplication tombstones: a new attempt needs a new session ID.
+  };
+}
+
+export function revertPhoneAction(state: GMGameState, id: string): GMGameState {
+  const session = Object.values(state.phoneSessions).find(s => s.id === id && s.cycleId === state.gameplay.cycle.id);
+  if (!session) return state;
+  let next = state;
+  for (const actionId of session.actionIds ?? []) {
+    next = revertAttackEvent(next, actionId);
+    next = revertSourceEffect(next, actionId);
+    next = revertRelationship(next, actionId);
+    next = revertReturnAction(next, actionId);
+    next = revertObjectiveAction(next, actionId);
+    next = revertSelection(next, actionId);
+  }
+  if (session.sourcePlayerId && (session.allocationId ?? null) === (state.powerAllocationIds[session.sourcePlayerId] ?? null)) {
+    const role = powerRoles(state)[session.sourcePlayerId];
+    if (session.monkeyReveal && role === "v26") next = writePowerState(next, session.sourcePlayerId, { monkeyDisabled: false });
+    if (session.foxReveal && role === "v04") next = writePowerState(next, session.sourcePlayerId, { foxDisabled: false });
+  }
+  return reconcileDeaths(withdrawPhoneSession(next, session));
+}

@@ -6,6 +6,7 @@ import { clothingNumbers, wrongClothingNumbers, type ClothingEffect } from "@/li
 import { ROLE_DRAG_ACTIONS } from "@/lib/roleActions";
 import { getLivingSeatGroup } from "@/lib/gameRules";
 import { hasSameAlignment } from "@/lib/harlot";
+import { isInformationConditions, type InformationConditions } from "./information";
 
 const ROLE_ACTION_PHONE_MODES = {
   [PHONE_MODE.HARLOT_CONVERT]: { roleId: "t08", dragAction: "role-t08", canIgnore: true },
@@ -76,6 +77,7 @@ export function shouldExhaustMonkeyPower(reveal: MonkeyReveal, nightNumber: numb
 export type PhonePlayer = {
   id: string;
   name: string;
+  travellerAlignment?: "evil" | "villager" | null;
   seat_position: number | null;
   dead: boolean;
   redX: boolean;
@@ -109,6 +111,13 @@ export type PhonePlayer = {
 };
 export type PhoneWorld = { players: PhonePlayer[]; packBlocked: boolean; packHuntTargets?: string[]; nightNumber?: number };
 export type PhoneSession = {
+  conditions?: InformationConditions;
+  informationInputs?: string;
+  cycleId?: string;
+  actionIds?: string[];
+  logIds?: string[];
+  allocationId?: string | null;
+  powerId?: string;
   resultRevision?: number;
   requiredDeathIds?: string[];
   id: string;
@@ -200,7 +209,12 @@ export function isSavedPhoneSessions(value: unknown): value is Record<string, Ph
       || !(s.sourcePlayerId === null || id(s.sourcePlayerId)) || !ids(s.participantIds)
       || !object(s.votes) || !Object.values(s.votes).every(id) || !object(s.sequences) || !Object.values(s.sequences).every(integer)
       || ["visible", "completed", "ignored", "whiteWolfSolo", "alignmentChanged"].some(k => s[k] !== undefined && typeof s[k] !== "boolean")
-      || ["pendingTargetPlayerIds", "excludedHuntTargets", "requiredDeathIds"].some(k => s[k] !== undefined && !ids(s[k]))
+      || ["pendingTargetPlayerIds", "excludedHuntTargets", "requiredDeathIds", "actionIds", "logIds"].some(k => s[k] !== undefined && !ids(s[k]))
+      || s.cycleId !== undefined && !id(s.cycleId)
+      || s.powerId !== undefined && !id(s.powerId)
+      || s.allocationId !== undefined && s.allocationId !== null && !id(s.allocationId)
+      || s.informationInputs !== undefined && (typeof s.informationInputs !== "string" || s.informationInputs.length > 100000)
+      || s.conditions !== undefined && (!isInformationConditions(s.conditions) || s.conditions.receiverId !== s.sourcePlayerId)
       || s.pendingTargetPlayerId !== undefined && !id(s.pendingTargetPlayerId)
       || s.progressOrder !== undefined && s.progressOrder !== null && !integer(s.progressOrder)
       || ["minTargetCount", "targetCount", "resultRevision"].some(k => s[k] !== undefined && !integer(s[k]))
@@ -715,8 +729,11 @@ export function getPhoneView(session: PhoneSession | null, viewerId: string, wor
   };
 }
 
-/** Deliberate result replacement reuses targets and never replays an effect/use. */
-export function replacePhoneInformation(session: PhoneSession, world: PhoneWorld): PhoneSession | null {
+/** Reconcile only changed answer inputs. The caller commits this with the correction. */
+export function reconcilePhoneInformation(session: PhoneSession, world: PhoneWorld): PhoneSession | null {
+  const inputs = phoneInformationInputs(session, world);
+  if (inputs === null || session.informationInputs === inputs) return session;
+  if (session.informationInputs === undefined) return { ...session, informationInputs: inputs };
   const source = session.sourcePlayerId;
   if (!source) return null;
   let updated: PhoneSession | null = null;
@@ -730,7 +747,8 @@ export function replacePhoneInformation(session: PhoneSession, world: PhoneWorld
     const investigatorReveal = resolveInvestigatorReveal(source, session.investigatorReveal.targetPlayerId, world);
     if (investigatorReveal) updated = { ...session, investigatorReveal };
   } else if (session.washerwomanReveal) {
-    const washerwomanReveal = resolveWasherwomanReveal(source, session.washerwomanReveal.targetPlayerId, world);
+    const washerwomanReveal = resolveWasherwomanReveal(source, session.washerwomanReveal.targetPlayerId,
+      { ...world, players: world.players.map(p => p.id === session.washerwomanReveal!.targetPlayerId ? { ...p, dead: false } : p) });
     if (washerwomanReveal) updated = { ...session, washerwomanReveal };
   } else if (session.gypsyReveal) {
     const result = resolveGypsyReveal(session.gypsyReveal.targetPlayerId, world);
@@ -747,5 +765,28 @@ export function replacePhoneInformation(session: PhoneSession, world: PhoneWorld
     });
     updated = { ...session, gamblerReveal: { ...reveal, correct } };
   }
-  return updated ? { ...updated, visible: true, resultRevision: (session.resultRevision ?? 1) + 1 } : null;
+  return updated ? { ...updated, informationInputs: inputs, resultRevision: (session.resultRevision ?? 1) + 1 } : null;
+}
+
+/** Small result-specific descriptions, excluding completion/use and visibility. */
+export function phoneInformationInputs(session: PhoneSession, world: PhoneWorld): string | null {
+  const source = world.players.find(p => p.id === session.sourcePlayerId);
+  const targetId = session.monkeyReveal?.targetPlayerId ?? session.foxReveal?.targetPlayerId
+    ?? session.investigatorReveal?.targetPlayerId ?? session.washerwomanReveal?.targetPlayerId
+    ?? session.gypsyReveal?.targetPlayerId ?? session.priestReveal?.targetPlayerId;
+  const target = world.players.find(p => p.id === targetId);
+  const identity = (p: PhonePlayer) => [p.id, p.illusion ? "a06" : p.displayRole ?? p.abilityRole];
+  if (session.monkeyReveal && target) return JSON.stringify([identity(target), target.illusion ? null : [source?.actingPoisoned, (target.displayRole ?? target.abilityRole) === "a02" ? countsAsEvilBeing(target) : null]]);
+  if (session.priestReveal && target) return JSON.stringify(identity(target));
+  if (session.gamblerReveal) return JSON.stringify(session.gamblerReveal.playerIds.map(id => world.players.find(p => p.id === id)).map(p => p ? identity(p) : null));
+  if (session.washerwomanReveal && target) return JSON.stringify(target.illusion ? "illusion" : [target.clothing, source?.actingPoisoned]);
+  if (session.foxReveal || session.investigatorReveal || session.gypsyReveal) {
+    const ids = getLivingSeatGroup(world.players, targetId!, p => p.dead);
+    if (!session.gypsyReveal && ids.some(id => world.players.find(p => p.id === id)?.illusion)) return JSON.stringify([ids, "confused"]);
+    return JSON.stringify([session.gypsyReveal ? null : source?.actingPoisoned, ids.map(id => {
+      const p = world.players.find(p => p.id === id)!;
+      return session.gypsyReveal ? [id, p.poisoned] : [id, p.illusion, session.foxReveal ? countsAsEvilBeing(p) : p.actedTonight];
+    })]);
+  }
+  return null;
 }

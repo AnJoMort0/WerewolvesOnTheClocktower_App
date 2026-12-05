@@ -131,7 +131,7 @@ export function projectSourceEffects(state: GMGameState): GMGameState {
   }
   // These observations are contributions of attempts, including expired powers.
   // Correction removes only the corrected action's contribution.
-  const allObservations = [...state.sourceEffects.applications.flatMap(a => a.observations), ...supplementaryObservations(state, false).map(c => c.observation)];
+  const allObservations = [...state.gameplay.attacks.observationBaseline, ...state.sourceEffects.applications.flatMap(a => a.observations), ...supplementaryObservations(state, false).map(c => c.observation)];
   const contributions = resolvedObservationContributions(state);
   const observations = contributions.map(c => c.observation);
   const nightTargetedPlayerIds = new Set(state.nightTargetedPlayerIds);

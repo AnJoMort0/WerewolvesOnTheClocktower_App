@@ -11,7 +11,8 @@ import { closeBrowser, openBrowser, readLanCheckpoint, removeBrowserRunDirectory
 import { localHostedEnvironment } from "./helpers/localSupabase.mjs";
 const temporary = mkdtempSync(resolve(tmpdir(), "wotct-phase8-"));
 const errors = [], externalRequests = [], attempts = [];
-let failProtection = false;
+let failProtection = false, failCorrection = false;
+const correctionAttempts = [];
 let lan, browser, cdp, base, environment, vite, roomId;
 const hosted = process.env.PHASE8_HOSTED === "1";
 async function wait(page, expression) {
@@ -37,13 +38,15 @@ try {
       if (request.method !== "POST" || !(request.url.endsWith('/api/lan/rpc') || request.url.endsWith('/rpc/commit_gm_checkpoint'))) return false;
       const body = JSON.parse(request.postData || '{}'), command = hosted ? body.p_command : body.args?.p_command;
       if (!command) return false;
+      if (failCorrection || correctionAttempts.some(a => a.id === command.id)) correctionAttempts.push(command);
       if (failProtection || attempts.some(a => a.id === command.id)) attempts.push(command);
-      if (!failProtection) return false;
+      if (!failProtection && !failCorrection) return false;
       void client.call('Fetch.failRequest', { requestId, errorReason: 'Aborted' }, message.sessionId).catch(e => errors.push(e.message));
       return true;
     },
   }));
   const english = async page => { await cdp.evaluate(page, "localStorage.setItem('preferred_language','en');window.phase8BeforeReload=true"); await cdp.call("Page.reload", {}, page); await wait(page,"!window.phase8BeforeReload && !!document.querySelector('#root')?.children.length"); };
+  console.log(`Phase 8 ${hosted ? "local hosted" : "prepared LAN"}: ordinary room setup`);
   const gm = await cdp.page(base); await english(gm); await cdp.click(gm, hosted ? "Create Room" : "Start LAN game");
   await wait(gm, "!!document.querySelector('#advanced-toggle')");
   roomId = await cdp.evaluate(gm, "location.pathname.split('/').pop()");
@@ -63,8 +66,9 @@ try {
   if (await cdp.evaluate(gm, "document.querySelector('#advanced-toggle').getAttribute('aria-checked')==='false'")) await cdp.evaluate(gm, "document.querySelector('#advanced-toggle').click()");
   await wait(gm,`(${read}).then(r=>r?.checkpoint?.state.advancedEnabled===true)`);
   const code = hosted ? (await environment.rest(`rooms?id=eq.${roomId}`))[0].code : await cdp.evaluate(gm, `fetch('/api/lan/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({table:'rooms',filters:[['id',${JSON.stringify(roomId)}]],cardinality:'single'})}).then(r=>r.json()).then(r=>r.data.code)`);
-  const roles = { Actor: "a04", Paranoid: "v10", Knight: "v07", Wolf: "e01", Angel: "v18", Other: "v02", SpareWolf: "m01", Hunter: "v08", Hood: "v08b", Cupid: "s01", Washer: "a07", Bunny: "v05", Investigator: "v29", Shaman: "e03" }, phones = {};
+  const roles = { Actor: "a04", Paranoid: "v10", Knight: "v07", Wolf: "e01", Angel: "v18", Other: "v02", SpareWolf: "m01", Hunter: "v08", Hood: "v08b", Cupid: "s01", Washer: "a07", Bunny: "v05", Investigator: "v29", Shaman: "e03", Witch: "e02" }, phones = {};
   for (const name of Object.keys(roles)) {
+    console.log(`Phase 8: joining ${name}`);
     const phone = await cdp.page(`${base}/join/${code}`); await english(phone);
     await wait(phone, "!!document.querySelector('input')");
     await cdp.evaluate(phone, `(()=>{const i=document.querySelector('input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,${JSON.stringify(name)});i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
@@ -161,6 +165,52 @@ try {
   await cdp.evaluate(phones.Washer, `document.querySelector('button[aria-label="Hood"]').click()`);
   await cdp.click(phones.Washer, 'Confirm');
   await wait(gm, `(${read}).then(r=>Object.values(r.checkpoint.state.phoneSessions).some(s=>s.washerwomanReveal?.targetPlayerId==='${ids.Hood}'&&s.washerwomanReveal.numbers.join(',')==='4'))`);
+  assert.equal(await cdp.evaluate(gm, "document.body.innerText.includes('Replace this information')"), false);
+  await cdp.click(gm, 'Close'); await delay(600);
+  // A real phone action loses its result and script completion when corrected;
+  // reopening the same line starts a new attempt, independently of deduplication.
+  await cdp.evaluate(gm, `document.querySelector('[data-phone-mode="evil-witch-poison"]').click()`);
+  await wait(phones.Witch, `!!document.querySelector('button[aria-label="Cupid"]:not(:disabled)')`);
+  await cdp.evaluate(phones.Witch, `document.querySelector('button[aria-label="Cupid"]').click()`); await cdp.click(phones.Witch, 'Confirm');
+  await wait(gm, `(${read}).then(r=>Object.values(r.checkpoint.state.phoneSessions).some(s=>s.mode==='evil-witch-poison'&&s.completed))`);
+  const witchSession = Object.values((await state()).phoneSessions).find(s=>s.mode==='evil-witch-poison');
+  const poison = (await state()).sourceEffects.applications.find(a=>a.source.playerId===ids.Witch&&a.targetId===ids.Cupid&&a.effect==='poison');
+  await cdp.evaluate(gm, `document.querySelector('[role=dialog] button[aria-label=Close]').click()`); await dismiss(); await cdp.evaluate(gm, `(${row('Cupid')}).click()`);
+  await wait(gm, `!!document.querySelector('[data-attack-id="${poison.id}"]')`);
+  await cdp.evaluate(gm, `document.querySelector('[data-attack-id="${poison.id}"]').click()`); await dismiss();
+  await wait(gm, `(${read}).then(r=>!Object.values(r.checkpoint.state.phoneSessions).some(s=>s.id==='${witchSession.id}'))`);
+  assert.equal((await state()).completedScriptLineKeys.includes(witchSession.lineKey), false);
+  await cdp.evaluate(gm, "window.phase8CorrectionReload=true");
+  await cdp.call('Page.reload', {}, gm);
+  await wait(gm, "!window.phase8CorrectionReload && document.body.innerText.includes('End Night 2') && !document.querySelector('[aria-busy=true]') && !!document.querySelector('[data-phone-mode=evil-witch-poison]')");
+  await cdp.evaluate(gm, `document.querySelector('[data-phone-mode="evil-witch-poison"]').click()`);
+  await wait(phones.Witch, `!!document.querySelector('button[aria-label="Bunny"]:not(:disabled)')`);
+  await cdp.evaluate(phones.Witch, `document.querySelector('button[aria-label="Bunny"]').click()`); await cdp.click(phones.Witch, 'Confirm');
+  await wait(gm, `(${read}).then(r=>Object.values(r.checkpoint.state.phoneSessions).some(s=>s.mode==='evil-witch-poison'&&s.id!=='${witchSession.id}'&&s.completed))`);
+  await cdp.evaluate(gm, `document.querySelector('[role=dialog] button[aria-label=Close]').click()`); await delay(600);
+  // Correct the actual prevented attack: its private answer and linked log change
+  // atomically, retaining the same result and no extra selection/use.
+  const washerResult = Object.values((await state()).phoneSessions).find(s => s.washerwomanReveal);
+  const hoodAttack = (await state()).gameplay.attacks.events.find(e => e.kind === 'attack' && e.targetId === ids.Hood);
+  const revertHood = async () => {
+    await dismiss(); await cdp.evaluate(gm, `(${row('Hood')}).click()`);
+    await wait(gm, `!!document.querySelector('[data-attack-id="${hoodAttack.id}"]')`);
+    await cdp.evaluate(gm, `document.querySelector('[data-attack-id="${hoodAttack.id}"]').click()`); await dismiss();
+  };
+  failCorrection = true; await revertHood();
+  await wait(gm, "document.body.innerText.includes('The room could not be updated.')");
+  assert.deepEqual(Object.values((await state()).phoneSessions).find(s=>s.id===washerResult.id).washerwomanReveal.numbers, [4]);
+  failCorrection = false; await revertHood();
+  await wait(gm, `(${read}).then(r=>Object.values(r.checkpoint.state.phoneSessions).some(s=>s.id==='${washerResult.id}'&&s.resultRevision===2&&s.washerwomanReveal.numbers.length===0))`);
+  assert.ok(correctionAttempts.length >= 2);
+  assert.ok(correctionAttempts.every(a=>JSON.stringify(a)===JSON.stringify(correctionAttempts[0])), 'correction retry changed resolved command bytes');
+  await cdp.evaluate(gm, `document.querySelector('[data-phone-mode="washerwoman-check"]').click()`);
+  await wait(phones.Washer, "document.querySelector('[role=status] strong')?.textContent.trim()==='0'");
+  assert.equal(Object.values((await state()).phoneSessions).find(s=>s.id===washerResult.id).resultRevision, 2);
+  await cdp.call('Page.reload', {}, phones.Washer);
+  await wait(phones.Washer, "document.querySelector('[role=status] strong')?.textContent.trim()==='0'");
+  // A different phone never receives the Washerwoman's result.
+  assert.equal(await cdp.evaluate(phones.Hunter, "!!document.querySelector('[role=dialog]') || document.body.innerText.includes('Washerwoman')"), false);
   await cdp.click(gm, 'Close'); await delay(600);
   const stableLogs = (await state()).gameLogEvents;
   await cdp.evaluate(gm, `document.querySelector('[data-line-checkbox]').click()`);
@@ -171,7 +221,7 @@ try {
   await wait(gm, "document.body.innerText.includes('End Night 2') && !document.querySelector('[aria-busy=true]')");
   await delay(1800);
   assert.deepEqual((await state()).gameLogEvents, stableLogs, 'refresh or projection appended derived logs');
-  assert.ok((await icons('Hood')).includes('Damaged Clothes'));
+  assert.equal((await icons('Hood')).includes('Damaged Clothes'), false);
   await check('SpareWolf', 'Full Immunity');
   await wait(gm, `(${read}).then(r=>r.checkpoint.state.bigBadWolfCharges===0)`);
   assert.equal((await icons('SpareWolf')).includes('Full Immunity'), false);
@@ -180,5 +230,5 @@ try {
   await wait(gm, `!(${row('Wolf')}).querySelector('img[title="Acted Tonight"]')`);
   assert.equal((await icons('Wolf')).includes('Acted Tonight'), false, 'dawn retained a night activity marker');
   assert.equal(errors.length,0,errors.join('\n'));assert.equal(externalRequests.length,0);
-  console.log('PASS continuous setup/join/seating/manual assignment → night → day attacks → Tribunal deaths/Tetanus/Actor phone → approved Angel queue/refresh → next-night return; failed/identical protection retry, script/list correction, intrinsic prevention, saved Clothes/Alert/activity, disguise, stable log refresh and dawn; no fixture injection/external requests.');
+  console.log('PASS continuous setup/join/seating/manual assignment → night → day attacks → Tribunal deaths/Tetanus/Actor phone → approved Angel queue/refresh → next-night return; failed/identical protection retry, script/list correction, intrinsic prevention, saved Clothes/Alert/activity, disguise, phone correction/new attempt/GM refresh, failed/identical information correction retry, private refresh, stable log refresh and dawn; no fixture injection/external requests.');
 } finally { await closeBrowser(cdp,browser);await lan?.close();if(environment&&roomId)await environment.rest(`rooms?id=eq.${roomId}`,{method:'DELETE'});await vite?.close();await removeBrowserRunDirectory(temporary,'wotct-phase8-'); }

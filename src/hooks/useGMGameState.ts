@@ -41,7 +41,9 @@ export function useGMGameState() {
         updated.returnActions = updated.returnActions.filter(a => !a.reverted && (a.kind === "conversion" || !a.completed || a.dueNight >= updated.nightNumber));
         updated.sourceEffects = compactSourceEffects(updated);
         const retainedContributionIds = new Set(updated.sourceEffects.applications.map(a => a.id));
-        updated.clothingCleanings = updated.clothingCleanings.map(c => ({ ...c, contributionIds: c.contributionIds.filter(id => retainedContributionIds.has(id)) })).filter(c => c.contributionIds.length);
+        const cleanings = updated.clothingCleanings.map(c => ({ ...c, contributionIds: c.contributionIds.filter(id => retainedContributionIds.has(id)) })).filter(c => c.contributionIds.length);
+        updated.clothingCleanings = [...new Set(cleanings.map(c => c.playerId))].map(playerId => ({ playerId,
+          contributionIds: [...new Set(cleanings.filter(c => c.playerId === playerId).flatMap(c => c.contributionIds))] }));
         updated.sourceEffects = { ...updated.sourceEffects, applications: updated.sourceEffects.applications.map(a => ({ ...a, relationshipActionIds: [] })) };
       }
       if (key === "roleAssignments" || key === "permanentlyDead") {

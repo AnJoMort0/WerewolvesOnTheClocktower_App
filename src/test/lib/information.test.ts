@@ -9,7 +9,7 @@ import { toggleLover, revertRelationship } from "@/lib/relationships";
 import { cleanClothes } from "@/lib/observations";
 import { EMPTY_ACTOR_POWER_STATE } from "@/lib/actor";
 import { createDogWolfState } from "@/lib/dogWolf";
-import { resolveFoxReveal, resolveInvestigatorReveal, resolveMonkeyReveal, resolveWasherwomanReveal, resolveGypsyReveal, replacePhoneInformation, type PhoneWorld, type PhoneSession } from "@/lib/phoneActions";
+import { resolveFoxReveal, resolveInvestigatorReveal, resolveMonkeyReveal, resolveWasherwomanReveal, resolveGypsyReveal, reconcilePhoneInformation, type PhoneWorld, type PhoneSession } from "@/lib/phoneActions";
 import { PHONE_MODE } from "@/lib/phoneActionModes";
 import type { RoleId } from "@/lib/roles";
 
@@ -35,10 +35,10 @@ describe("shared information resolution", () => {
     const result = findInformation(s, "source", "e04");
     s = restored(s);
     const random = vi.fn(() => .9);
-    s = resolveEyeInformation(s, "source", "e04", { ...ctx, random, poisoned: false, illusions: new Set() });
+    s = resolveEyeInformation(s, "source", "e04", { ...ctx, random });
     expect(findInformation(s, "source", "e04")).toEqual(result);
     expect(random).not.toHaveBeenCalled();
-    s = resolveEyeInformation(s, "source", "e04", { ...ctx, poisoned: false, illusions: new Set() }, true);
+    s = resolveEyeInformation(s, "source", "e04", { ...ctx, poisoned: false, illusions: new Set() });
     expect(findInformation(s, "source", "e04")).toMatchObject({ id: result!.id, revision: 2, cards: [{ roleId: "e01" }, { roleId: "v02" }] });
     expect(findInformation(s, "copy", "e04")?.revision).toBe(1);
   });
@@ -53,7 +53,7 @@ describe("shared information resolution", () => {
     s = resolveEyeInformation(s, "source", "e04", { ...context(s, true), illusions: new Set(["first"]) });
     const saved = findInformation(restored(s), "source", "e04")!;
     expect(saved.cards[0].roleId).toBe("a06"); expect(saved.cards[1].roleId).not.toBe("v02");
-    const again = resolveEyeInformation(s, "source", "e04", context(s));
+    const again = resolveEyeInformation(s, "source", "e04", { ...context(s, true), illusions: new Set(["first"]) });
     expect(findInformation(again, "source", "e04")).toEqual(saved);
   });
 
@@ -152,24 +152,24 @@ describe("shared information resolution", () => {
     expect(resolveEyeInformation(s, "source", "a03", { ...context(s), mimeCandidates: [] })).toBe(s);
   });
 
-  it("resends Spy without advancing history, including after a deliberate correction", () => {
+  it("resends Spy without advancing history, after an unrelated update", () => {
     let s = game(); s.roleAssignments.source = "f02";
     s = resolveEyeInformation(s, "source", "f02", context(s));
     const result = findInformation(s, "source", "f02")!;
     expect(sourceHasHistory(s, "source", result.targetIds[0], ["spied_on"])).toBe(true);
-    s = resolveEyeInformation(restored(s), "source", "f02", context(s), true);
+    s = resolveEyeInformation(restored(s), "source", "f02", context(s));
     expect(s.sourceEffects.applications.filter(a => a.effect === "spied_on")).toHaveLength(1);
-    expect(findInformation(s, "source", "f02")).toMatchObject({ id: result.id, revision: 2, targetIds: result.targetIds });
+    expect(findInformation(s, "source", "f02")).toMatchObject({ id: result.id, revision: 1, targetIds: result.targetIds });
   });
 
-  it("never rerolls Mime or resets spent copied state on resend or result replacement", () => {
+  it("never rerolls Mime or resets spent copied state on resend", () => {
     let s = game(); s.roleAssignments.source = "a03";
     s = resolveEyeInformation(s, "source", "a03", { ...context(s), mimeCandidates: [{ displayRole: "e03", mechanicalRole: "e03", cornerRole: null }] });
     s.mimePowerState.shamanCharges = 2;
     s = resolveEyeInformation(restored(s), "source", "a03", { ...context(s), mimeCandidates: [] });
-    s = resolveEyeInformation(s, "source", "a03", { ...context(s), mimeCandidates: [] }, true);
+    s = resolveEyeInformation(s, "source", "a03", { ...context(s), mimeCandidates: [] });
     expect(s.mimeMechanicalRole).toBe("e03"); expect(s.mimePowerState.shamanCharges).toBe(2);
-    expect(findInformation(s, "source", "a03")?.revision).toBe(2);
+    expect(findInformation(s, "source", "a03")?.revision).toBe(1);
   });
 
   it("shows every remaining successful killer, respecting per-source illusion and saved/prevented/reverted contributions", () => {
@@ -180,13 +180,13 @@ describe("shared information resolution", () => {
     s = resolveEyeInformation(s, "source", "v01", { ...context(s), illusions: new Set(["hunter"]) });
     expect(findInformation(s, "source", "v01")?.cards.map(c => c.roleId)).toEqual(["e01", "a06", "s02"]);
     s = revertAttackEvent(s, s.gameplay.attacks.events[0].id);
-    // Already-delivered information stays frozen until a deliberate replacement.
+    // Correcting a current action reconciles its delivered answer.
     s = resolveEyeInformation(s, "source", "v01", context(s));
-    expect(findInformation(s, "source", "v01")?.cards).toHaveLength(3);
-    s = resolveEyeInformation(s, "source", "v01", context(s), true);
+    expect(findInformation(s, "source", "v01")?.cards).toHaveLength(2);
+    s = resolveEyeInformation(s, "source", "v01", context(s));
     expect(findInformation(s, "source", "v01")?.cards).toHaveLength(2);
     s = saveAttacks(s, "second", effectSource(s, "source", "e03"));
-    s = resolveEyeInformation(s, "source", "v01", context(s), true);
+    s = resolveEyeInformation(s, "source", "v01", context(s));
     expect(findInformation(s, "source", "v01")?.cards).toEqual([]);
     expect(presentInformationCard({ roleId: "t02", answer: "suicide" }, "en").label).toBe("Suicide");
   });
@@ -294,7 +294,7 @@ describe("selected phone information", () => {
     expect(resolveWasherwomanReveal("source", "one", w)).toMatchObject({ confused: true, numbers: [] });
     expect(resolveGypsyReveal("one", w)?.reveal.poisoned).toBe(true);
     const session: PhoneSession = { id: "resolved", lineKey: "line", mode: PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK, sourcePlayerId: "source", participantIds: ["source"], votes: {}, sequences: {}, investigatorReveal: { targetPlayerId: "one", playerIds: ["source", "one", "two"], count: 1 } };
-    expect(replacePhoneInformation(session, w)).toMatchObject({ id: "resolved", resultRevision: 2, investigatorReveal: { confused: true } });
+    expect(reconcilePhoneInformation({ ...session, informationInputs: "changed" }, w)).toMatchObject({ id: "resolved", resultRevision: 2, investigatorReveal: { confused: true } });
   });
 
   it("rejects malformed durable results and phone sessions at the application boundary", () => {

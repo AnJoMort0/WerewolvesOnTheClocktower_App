@@ -56,15 +56,13 @@ describe("shared reveal dialogs", () => {
     expect(onRoleClick).toHaveBeenCalledExactlyOnceWith("e03");
   });
 
-  it("renders committed mixed Fortune Teller results and exposes deliberate GM replacement", () => {
-    const onRoleClick = vi.fn(), onReplace = vi.fn();
-    render(<RevealModal open language="en" title="Fortune Teller" onClose={vi.fn()} onRoleClick={onRoleClick} onReplace={onReplace}
+  it("renders committed mixed Fortune Teller results without manual replacement", () => {
+    const onRoleClick = vi.fn();
+    render(<RevealModal open language="en" title="Fortune Teller" onClose={vi.fn()} onRoleClick={onRoleClick}
       cards={[presentInformationCard({ roleId: "a06", name: "Wolf player" }, "en"), presentInformationCard({ roleId: "v26", name: "Seer player" }, "en")]} />);
     expect(screen.getByRole("img", { name: "Illusionist" })).toBeVisible();
     expect(screen.getByText("Wolf player")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Monkey Tamer" }));
     expect(onRoleClick).toHaveBeenCalledExactlyOnceWith("v26");
-    fireEvent.click(screen.getByRole("button", { name: "Replace this information" }));
-    expect(onReplace).toHaveBeenCalledOnce();
   });
 });

@@ -2,6 +2,8 @@
 
 Reviewed 4 December 2026. This is a **manual SQL Editor upgrade for the existing Supabase project**, through the final Phase 7 focused closure. Nothing has been executed against production, and no deployment or migration-history repair is included.
 
+**Phase 8 Slice 3 addendum, 5 December 2026:** this historical pack still targets Phase 7. The Slice 3 frontend additionally requires [`20261205171508_atomic_checkpoint_action_sync.sql`](../supabase/migrations/20261205171508_atomic_checkpoint_action_sync.sql), applied after this pack and before that frontend, when the owner authorizes production work. It extends the existing checkpoint transaction to synchronize corrected request/use state atomically; it adds no table, permission or gameplay catalogue. The pack's Phase 7 verification does not certify this additional protocol. The repository's checkpoint SQL contract now tests it independently on disposable local storage. Production SQL, deployment and physical acceptance remain unperformed and unauthorized.
+
 The repository's pre-Phase-0 application baseline is `b91f3d534f44725850c2760150d5941373a59767` (the subsequent `a5c0db8` commit changes documentation only). Production's actual schema is not observable from Git: use the inspection query below, including when SQL was previously applied manually and Supabase's migration history is incomplete.
 
 The deliverable is one consolidated upgrade transaction, plus separate read-only inspection and verification scripts. **Do not replay the fresh-project initial migration.** No existing games or players need to be deleted for this upgrade.

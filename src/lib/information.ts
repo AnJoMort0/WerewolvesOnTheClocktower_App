@@ -1,10 +1,63 @@
 import type { GMGameState } from "./gmGameState";
 import { countAdjacentEvilPairs, getGuaranteedWrongCount, getLivingSeatGroup } from "./gameRules";
 import { isRoleId, type RoleId } from "./roles";
-import { effectSource } from "./sourceEffects";
+import { effectSource, currentApplications, activeEffectTarget, isSupportedEffect } from "./sourceEffects";
 import { createRandomId } from "./randomId";
 import { powerDeathSupport } from "./deathLifecycle";
 import type { AttackObservation } from "./attackResolution";
+import { drunkardMechanicPlayers } from "./drunkard";
+
+export type InformationConditions = { receiverId: string; poisoned: boolean; inverted: boolean; poisonIds: string[];
+  illusionIds: Record<string, string[]>; legacyIllusions: string[] };
+
+/** Only poison and illusion facts of this resolved answer, not a saved room. */
+export function captureInformationConditions(state: GMGameState, receiverId: string, poisoned: boolean, illusions: ReadonlySet<string>): InformationConditions {
+  const apps = currentApplications(state), illusionIds: Record<string, string[]> = {};
+  for (const id of illusions) illusionIds[id] = apps.filter(a => a.effect === "illusion" && activeEffectTarget(state, a) === id).map(a => a.id);
+  return { receiverId, poisoned, inverted: drunkardMechanicPlayers(state).has(receiverId),
+    poisonIds: Object.entries(state.poisonTargetsBySource).filter(([, id]) => id === receiverId).map(([id]) => id),
+    illusionIds, legacyIllusions: [...illusions].filter(id => !illusionIds[id].length) };
+}
+
+/** Expiry keeps the resolved facts; corrections and new selections update their sources. */
+export function reconcileInformationConditions(before: GMGameState, after: GMGameState, saved: InformationConditions): InformationConditions {
+  let poisonIds = [...saved.poisonIds];
+  const illusionIds = Object.fromEntries(Object.entries(saved.illusionIds).map(([id, ids]) => [id, [...ids]]));
+  const remove = (id: string) => {
+    poisonIds = poisonIds.filter(source => source !== id);
+    for (const target of Object.keys(illusionIds)) illusionIds[target] = illusionIds[target].filter(source => source !== id);
+  };
+  for (const app of after.sourceEffects.applications) {
+    if (app.effect !== "poison" && app.effect !== "illusion") continue;
+    if (!isSupportedEffect(after, app)) { remove(app.id); continue; }
+    if (app.ended || before.sourceEffects.applications.some(old => old.id === app.id)) continue;
+    // A fresh source selection replaces only that power's earlier selection.
+    for (const old of before.sourceEffects.applications) if (old.effect === app.effect && old.source.powerId === app.source.powerId) remove(old.id);
+    const target = activeEffectTarget(after, app);
+    if (app.effect === "poison" && target === saved.receiverId) poisonIds.push(app.id);
+    if (app.effect === "illusion") illusionIds[target] = [...(illusionIds[target] ?? []), app.id];
+  }
+  for (const transfer of after.sourceEffects.transfers) {
+    const old = before.sourceEffects.transfers.find(t => t.id === transfer.id);
+    if (old?.reverted === transfer.reverted || !old && transfer.reverted) continue;
+    const from = transfer.reverted ? transfer.to : transfer.from, to = transfer.reverted ? transfer.from : transfer.to;
+    if (from === saved.receiverId) poisonIds = poisonIds.filter(id => !transfer.applicationIds.includes(id));
+    if (to === saved.receiverId) poisonIds.push(...transfer.applicationIds.filter(id => after.sourceEffects.applications.some(a => a.id === id && !a.reverted)));
+  }
+  poisonIds = [...new Set(poisonIds)];
+  const changed = JSON.stringify(poisonIds) !== JSON.stringify(saved.poisonIds);
+  return { ...saved, poisonIds, illusionIds, poisoned: changed ? saved.inverted ? poisonIds.length === 0 : poisonIds.length > 0 : saved.poisoned };
+}
+
+export function isInformationConditions(value: unknown): value is InformationConditions {
+  if (!value || typeof value !== "object") return false;
+  const v = value as Record<string, unknown>;
+  const id = (x: unknown): x is string => typeof x === "string" && x.length > 0 && x.length <= 300;
+  const ids = (x: unknown) => Array.isArray(x) && x.length <= 200 && x.every(id);
+  return id(v.receiverId) && typeof v.poisoned === "boolean" && typeof v.inverted === "boolean" && ids(v.poisonIds) && ids(v.legacyIllusions)
+    && !!v.illusionIds && typeof v.illusionIds === "object" && !Array.isArray(v.illusionIds) && Object.keys(v.illusionIds).length <= 200
+    && Object.entries(v.illusionIds).every(([key, entries]) => id(key) && ids(entries));
+}
 
 export type InformationCard = { roleId: RoleId; name?: string; cornerRoleId?: RoleId; checkboxes?: boolean[]; answer?: "soldier" | "suicide" | "werewolves" | "manual" | "execution" | "unknown" };
 export type EyeRole = "e04" | "v01" | "v21" | "m02" | "v23" | "f02" | "a03";
@@ -13,6 +66,11 @@ export type InformationResult = {
   revision: number; visible: boolean; cards: InformationCard[]; targetIds: string[];
   requiredDeathIds: string[];
   observations?: AttackObservation[];
+  inputs?: string;
+  actionIds?: string[];
+  allocationId?: string | null;
+  lineKeys?: string[];
+  conditions?: InformationConditions;
 };
 export type InformationView = Pick<InformationResult, "id" | "role" | "revision" | "visible" | "cards">;
 
@@ -22,14 +80,13 @@ export function findInformation(state: GMGameState, receiverId: string, role: Ey
 }
 
 /** Resolution and related mechanics run inside the caller's checkpoint command. */
-export function saveInformation(state: GMGameState, receiverId: string, role: EyeRole, resolve: () => Pick<InformationResult, "cards" | "targetIds" | "observations">, replace = false): GMGameState {
+export function saveInformation(state: GMGameState, receiverId: string, role: EyeRole, resolve: () => Pick<InformationResult, "cards" | "targetIds" | "observations" | "inputs" | "actionIds" | "allocationId" | "conditions">, reconcile = false): GMGameState {
   const previous = findInformation(state, receiverId, role);
-  const result: InformationResult = previous && !replace ? { ...previous, visible: true } : {
+  const result: InformationResult = previous && !reconcile ? { ...previous, visible: true } : {
     id: previous?.id ?? createRandomId(), cycleId: state.gameplay.cycle.id,
     powerId: `${effectSource(state, receiverId, role).powerId}:${state.powerAllocationIds[receiverId] ?? "initial"}`, receiverId, role,
     revision: (previous?.revision ?? 0) + 1, visible: true, ...resolve(),
     requiredDeathIds: previous?.requiredDeathIds ?? powerDeathSupport(state, receiverId),
-    ...(previous?.observations ? { observations: previous.observations } : {}),
   };
   return { ...state, informationResults: [...state.informationResults.filter(r => r.cycleId === state.gameplay.cycle.id && r.id !== result.id), result] };
 }
@@ -86,9 +143,20 @@ export function resolveObservation(role: RoleId, receiverId: string, poisoned: b
 export function isInformationResults(value: unknown): value is InformationResult[] {
   const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
   const id = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 300;
+  const inputs = (v: unknown, role: unknown): boolean => {
+    if (v === undefined) return true;
+    if (typeof v !== "string" || v.length > 100000) return false;
+    if (role === "a03") return v === "acquired";
+    try { return Array.isArray(JSON.parse(v)); } catch { return false; }
+  };
   return Array.isArray(value) && value.length <= 500 && new Set(value.map(r => object(r) ? r.id : null)).size === value.length && value.every(r => object(r)
     && [r.id, r.cycleId, r.powerId, r.receiverId].every(id) && ["e04", "v01", "v21", "m02", "v23", "f02", "a03"].includes(String(r.role))
     && Number.isSafeInteger(r.revision) && Number(r.revision) > 0 && typeof r.visible === "boolean"
+    && inputs(r.inputs, r.role)
+    && (r.conditions === undefined || isInformationConditions(r.conditions) && r.conditions.receiverId === r.receiverId)
+    && (r.actionIds === undefined || Array.isArray(r.actionIds) && r.actionIds.length <= 200 && r.actionIds.every(id))
+    && (r.lineKeys === undefined || Array.isArray(r.lineKeys) && r.lineKeys.length <= 200 && r.lineKeys.every(id))
+    && (r.allocationId === undefined || r.allocationId === null || id(r.allocationId))
     && (r.observations === undefined || Array.isArray(r.observations) && r.observations.every(o => object(o) && o.playerId === r.receiverId && o.effect === "clothes_charred"))
     && Array.isArray(r.targetIds) && r.targetIds.every(id) && Array.isArray(r.requiredDeathIds) && r.requiredDeathIds.every(id) && Array.isArray(r.cards) && r.cards.length <= 200
     && r.cards.every(c => object(c) && isRoleId(c.roleId) && (c.name === undefined || typeof c.name === "string" && c.name.length <= 200)

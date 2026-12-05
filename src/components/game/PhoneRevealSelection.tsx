@@ -16,11 +16,10 @@ export type PhoneRevealSelectionProps = {
   onConfirm: (playerId: string) => void;
   onClose?: () => void;
   onReopen?: () => void;
-  onReplace?: () => void;
 };
 
 export function PhoneRevealSelection({
-  session, language, pending = false, connected = true, embedded = false, onConfirm, onClose, onReopen, onReplace,
+  session, language, pending = false, connected = true, embedded = false, onConfirm, onClose, onReopen,
   role, icon: Icon, revealedTargetId, result, showMapAfterReveal = true, selectionFeedback,
 }: PhoneRevealSelectionProps & {
   role: RoleId;
@@ -42,7 +41,6 @@ export function PhoneRevealSelection({
   ) : null;
 
   const footer = <div className="flex flex-col gap-2">
-    {revealedTargetId && onReplace && <Button variant="outline" disabled={unavailable} onClick={onReplace}>{getTranslation(language).ui.information.replace}</Button>}
     {!revealedTargetId && <Button disabled={!target?.selectable || unavailable} onClick={() => target && onConfirm(target.id)}>
       <Icon className="mr-2 h-4 w-4" />{actions.confirm}
     </Button>}

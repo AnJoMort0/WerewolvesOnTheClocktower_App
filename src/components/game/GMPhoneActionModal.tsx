@@ -10,7 +10,7 @@ import type { RoleId } from "@/lib/roles";
 import { usePhoneSelection } from "@/hooks/usePhoneSelection";
 
 /** The GM uses the same targets and controls as the phone, with approval authority. */
-export function GMPhoneActionModal({ session, view, language, onClose, onSend, onResolveHunt, onResolveColossus, onResolvePriest, onRoleClick, onReplace }: {
+export function GMPhoneActionModal({ session, view, language, onClose, onSend, onResolveHunt, onResolveColossus, onResolvePriest, onRoleClick }: {
   session: PhoneSession;
   view: PhoneView;
   language: Language;
@@ -20,7 +20,6 @@ export function GMPhoneActionModal({ session, view, language, onClose, onSend, o
   onResolveColossus: (sessionId: string, targetPlayerId: string, accepted: boolean) => void;
   onResolvePriest: (sessionId: string, targetPlayerId: string, accepted: boolean) => void;
   onRoleClick?: (roleId: RoleId) => void;
-  onReplace?: () => void;
 }) {
   const draftSelection = usePhoneSelection(session.id);
   const translation = getTranslation(language);
@@ -52,7 +51,7 @@ export function GMPhoneActionModal({ session, view, language, onClose, onSend, o
     footer={approvalPending ? <div className="flex flex-wrap justify-end gap-2">
       <Button variant="secondary" onClick={() => resolve(false)}>{translation.ui.actions.deny}</Button>
       <Button variant="destructive" onClick={() => resolve(true)}>{translation.ui.actions.accept}</Button>
-    </div> : session.priestReveal && onReplace ? <Button variant="outline" onClick={onReplace}>{translation.ui.information.replace}</Button> : undefined}>
+    </div> : undefined}>
     {approvalPending && <ActionSelectionPrompt
       instruction={format(proposalText, { actor: name(session.sourcePlayerId), target: name(proposal) })}
       selection={name(proposal)} selectionLabel={text.selectedTarget} emptyLabel={text.noTargetSelected} />}

@@ -21,6 +21,7 @@ const REVEAL_CACHE_FIELDS = [
 ] as const;
 type CachedMode = typeof REVEAL_CACHE_FIELDS[number][0];
 type RevealCache = Map<CachedMode, Record<string, PhoneSession>>;
+const EMPTY_SAVED_SESSIONS: Record<string, PhoneSession> = {};
 
 function isCachedMode(mode: PhoneMode): mode is CachedMode {
   return REVEAL_CACHE_FIELDS.some(([candidate]) => candidate === mode);
@@ -38,7 +39,7 @@ function restorePhoneSession(value: unknown, world: PhoneWorld) {
   return reconcilePhoneSession(value as PhoneSession, world);
 }
 
-export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptCommand, world, onAction, onComplete, commitAction, savedSessions = {}, informationResults = [] }: {
+export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptCommand, world, onAction, onComplete, commitAction, savedSessions = EMPTY_SAVED_SESSIONS, informationResults = [] }: {
   roomId?: string;
   contextKey: string;
   enabled: boolean;
@@ -47,7 +48,7 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
   onAction: (action: PhoneAction) => void;
   onComplete?: (session: PhoneSession) => void;
   /** Complete/acknowledge only after the resolved gameplay command is durable. */
-  commitAction?: (action: PhoneAction, session: PhoneSession) => Promise<boolean | PhoneSession>;
+  commitAction?: (action: PhoneAction | undefined, session: PhoneSession) => Promise<boolean | PhoneSession>;
   savedSessions?: Record<string, PhoneSession>;
   informationResults?: InformationResult[];
 }) {
@@ -55,6 +56,7 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
   const current = useRef({ session, world, onAction, onComplete, commitAction, enabled, canAcceptCommand, contextKey, savedSessions, informationResults });
   current.current = { ...current.current, world, onAction, onComplete, commitAction, enabled, canAcceptCommand, contextKey, savedSessions, informationResults };
   const actionInFlight = useRef(false);
+  const savedSessionsKey = JSON.stringify(savedSessions);
   const channels = useRef(new Map<string, Channel>());
   const acknowledgments = useRef(new Map<string, string>());
   const publishedViews = useRef(new Map<string, string>());
@@ -126,6 +128,9 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
             revealCache.current.set(mode, Object.fromEntries(valid));
           }
           restored = restorePhoneSession(stored.session, current.current.world);
+          if (restored?.cycleId && !Object.values(current.current.savedSessions).some(s => s.id === restored?.id)) restored = null;
+          for (const [mode, entries] of revealCache.current) revealCache.current.set(mode, Object.fromEntries(Object.entries(entries)
+            .filter(([, s]) => !s.cycleId || Object.values(current.current.savedSessions).some(saved => saved.id === s.id))));
         }
       } catch { /* Ignore obsolete or invalid local snapshots. */ }
     }
@@ -147,7 +152,7 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
       setSession(null);
       publish();
     }
-  }, [commit, contextKey, enabled, publish, storageKey]);
+  }, [commit, contextKey, enabled, publish, storageKey, savedSessionsKey]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -170,7 +175,7 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
         const retry = acknowledgments.current.get(playerId) === payload.id;
         const result = applyPhoneCommand(current.current.session, playerId, payload as PhoneCommand, current.current.world);
         const acknowledge = () => { acknowledgments.current.set(playerId, payload.id); };
-        if (result.action && result.session && current.current.commitAction) {
+        if ((result.action || result.completedSession) && result.session && current.current.commitAction) {
           actionInFlight.current = true;
           void current.current.commitAction(result.action, result.completedSession ?? result.session).then(saved => {
             if (!saved) return;
@@ -261,7 +266,7 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
     // A GM selection is authoritative but is not a command from the phone.
     // Preserve its sequence so the next phone close/reopen is never discarded.
     if (result.session) result.session = { ...result.session, sequences: latest.sequences };
-    if (result.action && result.session && current.current.commitAction) {
+    if ((result.action || result.completedSession) && result.session && current.current.commitAction) {
       actionInFlight.current = true;
       void current.current.commitAction(result.action, result.completedSession ?? result.session).then(saved => { if (saved) commit(typeof saved === "object" ? saved : result.session); })
         .catch(() => undefined).finally(() => { actionInFlight.current = false; });
@@ -335,7 +340,7 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
   }, [commit]);
   const monkeySourceIds = Object.values(revealCache.current.get(PHONE_MODE.MONKEY_TAMER_REVEAL) ?? {})
     .flatMap((entry) => entry.monkeyReveal && entry.sourcePlayerId ? [entry.sourcePlayerId] : []);
-  return { session: active, showSaved: commit, toggle, close, reset, confirmMonkey, confirmFox, confirmInvestigator, confirmWasherwoman, confirmGypsy, sendGM, resolveColossus, resolvePriest, monkeySourceIds, consensus: getHuntConsensus(active), resolveHunt };
+  return { session: active, toggle, close, reset, confirmMonkey, confirmFox, confirmInvestigator, confirmWasherwoman, confirmGypsy, sendGM, resolveColossus, resolvePriest, monkeySourceIds, consensus: getHuntConsensus(active), resolveHunt };
 }
 
 export function usePlayerPhoneActions(roomId?: string, playerId?: string) {

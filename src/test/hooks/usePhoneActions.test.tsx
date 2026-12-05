@@ -62,7 +62,8 @@ afterEach(() => { cleanup(); bus.receivers.clear(); vi.restoreAllMocks(); vi.use
 
 it("recovers committed eye information over the existing private topic after missed delivery, phone refresh and GM storage loss", () => {
   const receipt: InformationResult = { id: "answer", receiverId: "victim", powerId: "private-power", cycleId: "cycle", role: "e04", revision: 1,
-    visible: true, cards: [{ roleId: "a06", name: "Secret target" }], targetIds: ["secret-target-id"], requiredDeathIds: [] };
+    visible: true, cards: [{ roleId: "a06", name: "Secret target" }], targetIds: ["secret-target-id"], requiredDeathIds: [],
+    conditions: { receiverId: "victim", poisoned: true, inverted: false, poisonIds: ["private-poison-source"], illusionIds: {}, legacyIllusions: [] } };
   const props = { roomId: "room", contextKey: "night:1", enabled: true, world, onAction: vi.fn(), informationResults: [] as InformationResult[] };
   const gm = renderHook(p => useGMPhoneActions(p), { initialProps: props });
   const victim = renderHook(() => usePlayerPhoneActions("room", "victim"));
@@ -76,6 +77,7 @@ it("recovers committed eye information over the existing private topic after mis
   expect(other.result.current.information).toEqual([]);
   const intended = bus.sent.filter(m => m.topic === "phone-room-victim" && m.event === "state");
   expect(JSON.stringify(intended)).not.toContain("private-power");
+  expect(JSON.stringify(intended)).not.toContain("private-poison-source");
   expect(JSON.stringify(intended)).not.toContain("secret-target-id");
   victim.unmount(); gm.unmount(); window.localStorage.clear();
   renderHook(() => useGMPhoneActions({ ...props, informationResults: [receipt] }));
@@ -100,6 +102,45 @@ it("restores a checkpoint's resolved phone result without browser cache or anoth
   expect(gm.result.current.session?.id).toBe("committed");
   expect(phone.result.current.session?.investigatorReveal?.count).toBe(2);
   expect(onAction).not.toHaveBeenCalled();
+});
+
+it("publishes corrected durable results and discards a reverted session from active and local caches", () => {
+  const observerWorld = { ...world, players: world.players.map(p => p.id === "victim" ? { ...p, abilityRole: "a07" as const } : p) };
+  const resolved: PhoneSession = { id: "committed", cycleId: "cycle", lineKey: "washer-line", mode: PHONE_MODE.WASHERWOMAN_CHECK,
+    sourcePlayerId: "victim", participantIds: ["victim"], votes: {}, sequences: {}, visible: true,
+    washerwomanReveal: { targetPlayerId: "witch", numbers: [4] } };
+  const onAction = vi.fn();
+  const props = { roomId: "room", contextKey: "night:1", enabled: true, world: observerWorld, onAction };
+  const gm = renderHook(({ saved }: { saved: Record<string, PhoneSession> }) => useGMPhoneActions({ ...props, savedSessions: saved }), { initialProps: { saved: { result: resolved } as Record<string, PhoneSession> } });
+  const phone = renderHook(() => usePlayerPhoneActions("room", "victim"));
+  expect(phone.result.current.session?.washerwomanReveal?.numbers).toEqual([4]);
+  gm.rerender({ saved: { result: { ...resolved, resultRevision: 2, washerwomanReveal: { targetPlayerId: "witch", numbers: [] } } } });
+  expect(phone.result.current.session?.washerwomanReveal?.numbers).toEqual([]);
+  gm.rerender({ saved: {} });
+  expect(phone.result.current.session).toBeNull();
+  act(() => gm.result.current.toggle(PHONE_MODE.WASHERWOMAN_CHECK, "washer-line", "victim"));
+  expect(gm.result.current.session?.id).not.toBe(resolved.id);
+  expect(gm.result.current.session?.washerwomanReveal).toBeUndefined();
+  gm.unmount();
+  const restored = renderHook(() => useGMPhoneActions({ ...props, savedSessions: {} }));
+  expect(restored.result.current.session?.id).not.toBe(resolved.id);
+  expect(onAction).not.toHaveBeenCalled();
+});
+
+it("keeps a no-effect Ignore pending until its exact durable completion succeeds", async () => {
+  const shamanWorld = { ...world, players: [...world.players, player("shaman", "e03")] };
+  let finish: (saved: boolean) => void = () => undefined;
+  const commitAction = vi.fn(() => new Promise<boolean>(resolve => { finish = resolve; }));
+  const onComplete = vi.fn(), onAction = vi.fn();
+  const gm = renderHook(() => useGMPhoneActions({ roomId: "room", contextKey: "night:2", enabled: true, world: shamanWorld, onAction, onComplete, commitAction }));
+  const phone = renderHook(() => usePlayerPhoneActions("room", "shaman"));
+  act(() => gm.result.current.toggle(PHONE_MODE.SHAMAN_SAVE, "shaman-line", "shaman"));
+  act(() => phone.result.current.send("ignore"));
+  expect(phone.result.current.pending).toBe(true);
+  expect(commitAction).toHaveBeenCalledWith(undefined, expect.objectContaining({ ignored: true }));
+  await act(async () => { finish(true); await Promise.resolve(); });
+  expect(phone.result.current.pending).toBe(false); expect(phone.result.current.session?.ignored).toBe(true);
+  expect(onComplete).not.toHaveBeenCalled(); expect(onAction).not.toHaveBeenCalled();
 });
 
 it("publishes the checkpoint's canonical answer when a failed-write retry resolved another local random candidate", async () => {

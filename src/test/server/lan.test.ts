@@ -404,6 +404,28 @@ describe("offline LAN server", () => {
     await expect.poll(() => messages.length).toBe(1);
   });
 
+  it("atomically corrects queue uses with a checkpoint, preserves concurrent requests, and rolls back invalid operations", async () => {
+    const gm = await device(true), phone = await device();
+    const game = await room(gm), other = await room(gm, "OTHER");
+    const actor = await player(phone, game.id, "Actor"), target = await player(phone, game.id, "Target"), outsider = await player(phone, other.id, "Outside");
+    const rpc = (name: string, args: object = {}, sender = gm) => sender.request("rpc", { name, args: { p_room_id: game.id, ...args } });
+    for (const id of ["old", "concurrent"]) expect((await rpc("submit_room_player_action", { p_request: { id, kind: "v10-assassinate", actorPlayerId: id === "old" ? actor.id : target.id, targetPlayerId: id === "old" ? target.id : actor.id } }, phone)).status).toBe(200);
+    const checkpoint = { version: 11, state: { corrected: true } };
+    const command = { id: "correction", expectedRevision: 0, checkpoint, players: [{ id: target.id, is_alive: false }],
+      decision: { requestId: "old", accepted: true, uses: 2 }, actionSync: { removeRequestIds: [], powerUses: { v10: { [actor.id]: 1 } } } };
+    const invalid = await rpc("commit_gm_checkpoint", { p_command: { ...command, actionSync: { ...command.actionSync, powerUses: { v10: { [outsider.id]: 1 } } } } });
+    expect(invalid.status).toBe(400);
+    expect((await rpc("read_gm_checkpoint")).data).toMatchObject({ revision: 0, checkpoint: null });
+    expect((await gm.query({ table: "players", filters: [["id", target.id]], cardinality: "single" })).data.is_alive).toBe(true);
+    const saved = await rpc("commit_gm_checkpoint", { p_command: command });
+    expect(saved.data).toMatchObject({ status: "saved", playerActionState: { requests: [{ id: "concurrent" }], powerUses: { v10: { [actor.id]: 1 } } } });
+    expect((await rpc("commit_gm_checkpoint", { p_command: command })).data.status).toBe("duplicate");
+    await lan.close(); await start();
+    const recoveredGM = await device(true);
+    expect((await rpc("read_gm_checkpoint", {}, recoveredGM)).data).toMatchObject({ checkpoint, revision: 1,
+      playerActionState: { powerUses: { v10: { [actor.id]: 1 } }, requests: [{ id: "concurrent" }] } });
+  });
+
   it("commits approval, phase, roster and checkpoint once and recovers them after restart", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const gm = await device(true), phone = await device();

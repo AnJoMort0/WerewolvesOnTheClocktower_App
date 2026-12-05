@@ -77,7 +77,7 @@ try {
   await cdp.call("Page.reload", {}, gm); await cdp.wait(gm, "!!document.querySelector('[role=dialog]')");
   await close(); await eye("Fortune Teller Vision");
   result = (await saved()).informationResults.find(r => r.id === identity); assert.deepEqual(result.cards, cards); assert.equal(result.revision, 1);
-  await cdp.click(gm, "Replace this information"); await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.informationResults.find(x=>x.id===${JSON.stringify(identity)})?.revision===2)`);
+  assert.equal(await cdp.evaluate(gm, "document.body.innerText.includes('Replace this information')"), false);
   await close();
   const row = name => `([...document.querySelectorAll('div.bg-card.border.rounded-lg.p-2')].find(r=>r.querySelector('span.font-body.text-sm.flex-1')?.textContent===${JSON.stringify(name)}))`;
   // Hunter's ordinary assassination produces the pending victim observed below.
@@ -119,7 +119,7 @@ try {
   assert.deepEqual((await saved()).informationResults.find(r => r.role === "m02"), seerReceipt);
   assert.equal((await saved()).werewolfSeerUsed, true);
   assert.equal(externalRequests.length, 0); assert.equal(errors.length, 0, errors.join("\n"));
-  console.log("PASS: private eye results including a Prophet-retained Ghost, failed-write identical retry, per-item illusion/poison, intentional revision, phone/GM refresh, stable Little Girl/Lamplighter/Spider/Spy/Mime/Seer and unchanged history/acquisition/uses; prepared LAN with external requests blocked.");
+  console.log("PASS: private eye results including a Prophet-retained Ghost, failed-write identical retry, per-item illusion/poison, unchanged result stability, phone/GM refresh, stable Little Girl/Lamplighter/Spider/Spy/Mime/Seer and unchanged history/acquisition/uses; prepared LAN with external requests blocked.");
 } finally {
   await closeBrowser(cdp, browser); await lan?.close();
   await removeBrowserRunDirectory(temporary, "wotct-information-");

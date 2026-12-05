@@ -109,7 +109,7 @@ export const en: Translation = {
   },
 
   ui: {
-    information: { nonePoisoned: "No poisoned players", confused: "Confused information", replace: "Replace this information" },
+    information: { nonePoisoned: "No poisoned players", confused: "Confused information" },
     actions,
     travellers: {
       joinTitle: "Join as a Traveller?",

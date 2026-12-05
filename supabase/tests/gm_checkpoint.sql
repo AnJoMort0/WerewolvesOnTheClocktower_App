@@ -212,4 +212,40 @@ BEGIN
 END;
 $$;
 
+-- Phase 8: queue corrections share the checkpoint/decision/roster transaction.
+SET LOCAL ROLE anon;
+DO $$
+DECLARE
+  r uuid; other_room uuid; actor uuid; victim uuid; outsider uuid; command jsonb; reply jsonb; failed boolean := false;
+BEGIN
+  INSERT INTO public.rooms(code,language) VALUES ('P8FIX','en') RETURNING id INTO r;
+  INSERT INTO public.rooms(code,language) VALUES ('P8OUT','en') RETURNING id INTO other_room;
+  INSERT INTO public.players(room_id,name) VALUES (r,'Actor') RETURNING id INTO actor;
+  INSERT INTO public.players(room_id,name) VALUES (r,'Victim') RETURNING id INTO victim;
+  INSERT INTO public.players(room_id,name) VALUES (other_room,'Outsider') RETURNING id INTO outsider;
+  PERFORM public.submit_room_player_action(r,jsonb_build_object('id','old','kind','v10-assassinate','actorPlayerId',actor,'targetPlayerId',victim));
+  PERFORM public.submit_room_player_action(r,jsonb_build_object('id','concurrent','kind','v10-assassinate','actorPlayerId',victim,'targetPlayerId',actor));
+  command := jsonb_build_object('id','correction','expectedRevision',0,'checkpoint','{"version":11,"state":{"corrected":true}}'::jsonb,
+    'decision',jsonb_build_object('requestId','old','accepted',true,'uses',2),
+    'players',jsonb_build_array(jsonb_build_object('id',victim,'is_alive',false)),
+    'actionSync',jsonb_build_object('removeRequestIds','[]'::jsonb,'powerUses',jsonb_build_object('v10',jsonb_build_object(actor::text,1))));
+  BEGIN
+    PERFORM public.commit_gm_checkpoint(r,jsonb_set(command,'{actionSync,powerUses}',jsonb_build_object('v10',jsonb_build_object(outsider::text,1))));
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'GM_CHECKPOINT_INVALID_ACTION_SYNC' THEN RAISE; END IF;
+    failed := true;
+  END;
+  IF NOT failed OR public.read_gm_checkpoint(r)->>'revision' <> '0'
+    OR (SELECT NOT is_alive FROM public.players WHERE id=victim)
+    OR (SELECT jsonb_array_length(player_action_state->'requests') FROM public.rooms WHERE id=r) <> 2 THEN
+    RAISE EXCEPTION 'Invalid action sync did not roll back the whole command.';
+  END IF;
+  reply := public.commit_gm_checkpoint(r,command);
+  IF reply->>'status' <> 'saved' OR reply#>>ARRAY['playerActionState','powerUses','v10',actor::text] <> '1'
+    OR reply#>>'{playerActionState,requests,0,id}' <> 'concurrent'
+    OR jsonb_array_length(reply#>'{playerActionState,requests}') <> 1 THEN RAISE EXCEPTION 'Atomic action sync lost the concurrent request or corrected uses.'; END IF;
+  IF public.commit_gm_checkpoint(r,command)->>'status' <> 'duplicate' THEN RAISE EXCEPTION 'Atomic correction retry was not idempotent.'; END IF;
+END;
+$$;
+
 ROLLBACK;

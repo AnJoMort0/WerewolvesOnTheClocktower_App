@@ -406,7 +406,7 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
 
   function commitGMCheckpoint(room, command) {
     if (!isObject(command)) throw failure("GM_CHECKPOINT_INVALID_COMMAND");
-    const { id, expectedRevision, checkpoint, phase, decision, players = [], roomStatus, gameOver } = command;
+    const { id, expectedRevision, checkpoint, phase, decision, actionSync, players = [], roomStatus, gameOver } = command;
     if (typeof id !== "string" || !id.trim() || id.trim().length > 100
       || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0
       || !isCheckpointEnvelope(checkpoint)
@@ -446,6 +446,19 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
         p_request_id: decision.requestId, p_mutation_id: id, p_accepted: decision.accepted, p_power_uses: decision.uses,
       });
       if (action.status !== "resolved") return stale;
+      nextRoom = { ...nextRoom, player_action_state: action.state };
+    }
+    if (actionSync !== undefined) {
+      if (!isObject(actionSync) || !Array.isArray(actionSync.removeRequestIds) || actionSync.removeRequestIds.length > 200
+        || !isObject(actionSync.powerUses) || Object.keys(actionSync.powerUses).length > 100
+        || Object.values(actionSync.powerUses).some(uses => !isObject(uses) || Object.keys(uses).length > 100
+          || Object.keys(uses).some(actorId => !state.players.some(player => player.id === actorId && player.room_id === room.id)))) {
+        throw failure("GM_CHECKPOINT_INVALID_ACTION_SYNC");
+      }
+      action = syncRoomPlayerActions(nextRoom.player_action_state, {
+        p_expected_revision: nextRoom.player_action_state?.revision ?? 0,
+        p_remove_request_ids: actionSync.removeRequestIds, p_power_uses: actionSync.powerUses,
+      });
       nextRoom = { ...nextRoom, player_action_state: action.state };
     }
     const changes = new Map();

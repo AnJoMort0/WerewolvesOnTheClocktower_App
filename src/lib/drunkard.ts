@@ -1,4 +1,14 @@
 import { isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
+import type { GMGameState } from "./gmGameState";
+
+/** Original and acquired Drunkard mechanics share the same poison inversion. */
+export function drunkardMechanicPlayers(state: Pick<GMGameState, "roleAssignments" | "actorCopiedRole" | "mimeCopiedRole" | "mimeMechanicalRole" | "dogWolfStates">): Set<string> {
+  const isDrunkard = (id: string) => state.roleAssignments[id] === "a01" || state.roleAssignments[id] === "a04" && state.actorCopiedRole === "a01";
+  return new Set(Object.keys(state.roleAssignments).filter(id => isDrunkard(id)
+    || state.roleAssignments[id] === "a03" && state.mimeCopiedRole === "a01" && !!state.mimeMechanicalRole
+    || state.dogWolfStates[id]?.actorCopiedRole === "a01"
+    || !!state.dogWolfStates[id]?.ownerPlayerId && isDrunkard(state.dogWolfStates[id].ownerPlayerId!)));
+}
 
 const DRUNKARD_CHARACTER_PREFIX = "a01:";
 

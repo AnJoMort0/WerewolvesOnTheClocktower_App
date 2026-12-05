@@ -1,30 +1,42 @@
 import type { GMGameState } from "./gmGameState";
-import { findInformation, resolveIdentity, saveInformation, type EyeRole, type InformationCard } from "./information";
+import { findInformation, resolveIdentity, saveInformation, captureInformationConditions, type InformationConditions, type EyeRole, type InformationCard, type InformationResult } from "./information";
 import { getLittleGirlAnswerKind, LITTLE_GIRL_POISONED_ANSWERS } from "./gameRules";
 import { LIMITED_USE_ROLES, ROLES, isRoleId, type RoleId } from "./roles";
 import { replayAttacks } from "./attackResolution";
-import { applySourceEffect, effectSource, sourceHasHistory } from "./sourceEffects";
-import { readPowerState, writePowerState } from "./powerUsage";
-import { saveAttacks } from "./attackState";
+import { applySourceEffect, effectSource, sourceHasHistory, revertSourceEffect } from "./sourceEffects";
+import { readPowerState, writePowerState, spentPowerUses, powerRoles } from "./powerUsage";
+import { saveAttacks, revertAttackEvent } from "./attackState";
 import { EMPTY_ACTOR_POWER_STATE } from "./actor";
+import { revertAcquiredPowerActions } from "./selectionActions";
+import { reconcileDeaths } from "./deathLifecycle";
+import { clearScriptActors } from "./scriptActionTracking";
 
 export type MimeCandidate = { displayRole: RoleId; mechanicalRole: RoleId; cornerRole: RoleId | null };
 export type InformationContext = {
   players: readonly { id: string; name: string; seat_position: number | null; is_traveller?: boolean }[];
   abilities: Readonly<Record<string, RoleId>>; illusions: ReadonlySet<string>; poisoned: boolean;
   seerTargetId?: string; mimeCandidates?: readonly MimeCandidate[]; random?: () => number;
+  conditions?: InformationConditions;
 };
 
 /** One resolution path for originals and copies. Retry persists this resolved plan. */
-export function resolveEyeInformation(state: GMGameState, receiver: string, role: EyeRole, context: InformationContext, replace = false): GMGameState {
+export function resolveEyeInformation(state: GMGameState, receiver: string, role: EyeRole, context: InformationContext): GMGameState {
+  if (context.conditions) context = { ...context, poisoned: context.conditions.poisoned,
+    illusions: new Set([...context.conditions.legacyIllusions, ...Object.entries(context.conditions.illusionIds).filter(([, ids]) => ids.length).map(([id]) => id)]) };
   const old = findInformation(state, receiver, role);
-  if (old && !replace) return saveInformation(state, receiver, role, () => old);
+  const changed = old && state.gameCyclePhase === "night" && old.inputs !== undefined && old.inputs !== eyeInputs(state, old, context);
+  if (old && !changed) {
+    const reopened = saveInformation(state, receiver, role, () => old);
+    return { ...reopened, informationResults: reopened.informationResults.map(r => r.id === old.id ? { ...r,
+      inputs: old.inputs ?? eyeInputs(state, old, context), conditions: context.conditions ?? old.conditions ?? captureInformationConditions(state, receiver, context.poisoned, context.illusions) } : r) };
+  }
   const random = context.random ?? Math.random;
   const pick = <T,>(items: readonly T[]): T => {
     if (!items.length) throw new Error("No information target is available.");
     return items[Math.floor(random() * items.length)];
   };
   let next = state;
+  if (old && changed && role === "f02") for (const id of old.actionIds ?? []) next = revertSourceEffect(next, id);
   let targetIds: string[] = [];
   let cards: InformationCard[] = [];
   const pool = Object.values(state.roleAssignments);
@@ -83,7 +95,7 @@ export function resolveEyeInformation(state: GMGameState, receiver: string, role
       const roleId = resolveIdentity(state.roleAssignments[id], context.illusions.has(id), context.poisoned,
         (Object.keys(ROLES) as RoleId[]).filter(r => !pool.includes(r)), random);
       cards = [{ roleId }];
-      if (!old && !context.poisoned) next = applySourceEffect(next, { source: effectSource(state, receiver, role), targetId: id, effect: "spied_on" });
+      if (!context.poisoned) next = applySourceEffect(next, { source: effectSource(state, receiver, role), targetId: id, effect: "spied_on" });
       break;
     }
     case "m02": {
@@ -108,5 +120,67 @@ export function resolveEyeInformation(state: GMGameState, receiver: string, role
   }
   const observations = role === "v21" && targetIds.length > 0 && !context.poisoned && !["host", "burned", "cursed"].some(e => state.playerEffects[receiver]?.has(e as import("./effects").StatusEffect))
     ? [{ playerId: receiver, effect: "clothes_charred" as const }] : [];
-  return saveInformation(next, receiver, role, () => ({ cards, targetIds, observations }), replace);
+  const inputs = eyeInputs(next, { role, receiverId: receiver, targetIds }, context);
+  // Preserve each unaffected item, including its already resolved random answer.
+  if (old?.inputs && changed && ["e04", "v01", "v23"].includes(role)) {
+    const previous: unknown[] = JSON.parse(old.inputs), current: unknown[] = JSON.parse(inputs);
+    cards = cards.map((card, i) => {
+      const index = previous.findIndex(input => JSON.stringify(input) === JSON.stringify(current[i]));
+      return index >= 0 && old.cards[index] ? old.cards[index] : card;
+    });
+  }
+  const actionIds = [...(old?.actionIds ?? []).filter(id => !next.sourceEffects.applications.some(a => a.id === id && a.reverted)), ...next.sourceEffects.applications.filter(a => !state.sourceEffects.applications.some(prior => prior.id === a.id)).map(a => a.id),
+    ...next.gameplay.attacks.events.filter(a => !state.gameplay.attacks.events.some(prior => prior.id === a.id)).map(a => a.id)];
+  return saveInformation(next, receiver, role, () => ({ cards, targetIds, observations, inputs, actionIds,
+    conditions: context.conditions ?? captureInformationConditions(state, receiver, context.poisoned, context.illusions),
+    allocationId: old?.allocationId ?? state.powerAllocationIds[receiver] ?? null }), !!changed);
+}
+
+/** Only inputs used by this answer; own saves/history/acquisition are not inputs. */
+export function eyeInputs(state: GMGameState, result: Pick<InformationResult, "role" | "receiverId" | "targetIds">, context: InformationContext): string {
+  const { role, receiverId, targetIds } = result;
+  if (role === "a03") return "acquired";
+  const identity = (id: string, actual = state.roleAssignments[id]) => context.illusions.has(id) ? [id, "a06"] : [id, actual, context.poisoned];
+  switch (role) {
+    case "e04": return JSON.stringify(state.lastNightDeadPlayerIds.map(id => {
+      const death = [...state.gameplay.deaths.records].reverse().find(d => d.playerId === id && d.finalized && !d.revoked);
+      return identity(id, death && isRoleId(death.ability) ? death.ability : state.roleAssignments[id]);
+    }));
+    case "v01": return JSON.stringify(replayAttacks(state.gameplay.attacks).successful.filter(a => state.playerStatuses[a.targetId] === "dead-this-night")
+      .map(a => [a.id, a.targetId, a.source.playerId && context.illusions.has(a.source.playerId) ? "a06" : [a.source.label, a.source.mechanicalRole, context.poisoned]]));
+    case "v23": {
+      const targets = state.spiderCaughtBySource[receiverId] ?? [];
+      return JSON.stringify(targets.length ? targets.map(id => identity(id)) : [["empty", context.poisoned]]);
+    }
+    case "v21": return JSON.stringify(targetIds.map(id => [identity(id), context.illusions.has(id) ? null : [context.abilities[id], spentPowerUses(state, id, context.abilities[id])]]));
+    case "f02":
+    case "m02": return JSON.stringify(targetIds.map(id => identity(id)));
+  }
+}
+
+export function revertEyeInformation(state: GMGameState, id: string): GMGameState {
+  const result = state.informationResults.find(r => r.id === id && r.cycleId === state.gameplay.cycle.id);
+  if (!result) return state;
+  let next = state;
+  for (const actionId of result.actionIds ?? []) {
+    next = revertAttackEvent(next, actionId);
+    next = revertSourceEffect(next, actionId);
+  }
+  const sameAllocation = (result.allocationId ?? null) === (state.powerAllocationIds[result.receiverId] ?? null);
+  if (result.role === "m02" && sameAllocation && powerRoles(state)[result.receiverId] === "m02") next = writePowerState(next, result.receiverId, { werewolfSeerUsed: false });
+  if (result.role === "a03" && sameAllocation && state.roleAssignments[result.receiverId] === "a03" && state.mimeMechanicalRole) {
+    next = revertAcquiredPowerActions(next, result.receiverId, new Set([effectSource(next, result.receiverId, state.mimeMechanicalRole).powerId]));
+    next = { ...next, mimeCopiedRole: null, mimeMechanicalRole: null, mimeCornerRole: null, mimePowerState: { ...EMPTY_ACTOR_POWER_STATE } };
+  }
+  return reconcileDeaths({ ...clearScriptActors(next, result.lineKeys ?? [], [result.receiverId]), informationResults: next.informationResults.filter(r => r.id !== id),
+    usedNightPowerKeys: new Set([...next.usedNightPowerKeys].filter(key => !key.startsWith(`${next.nightNumber}:${result.role}:${result.receiverId}:`))),
+    gameLogEvents: next.gameLogEvents.filter(l => l.actionId !== id),
+  });
+}
+
+export function sealInformationActions(before: GMGameState, after: GMGameState): GMGameState {
+  return { ...after, informationResults: after.informationResults.map(r => before.informationResults.some(old => old.id === r.id) ? r : {
+    ...r, lineKeys: Object.entries(after.completedScriptLineActors).filter(([key, ids]) => ids.includes(r.receiverId)
+      && !before.completedScriptLineActors[key]?.includes(r.receiverId)).map(([key]) => key),
+  }) };
 }

@@ -312,7 +312,7 @@ export interface CommonActionStrings {
 
 /** Static translatable UI strings. */
 export interface UIStrings {
-  information: { confused: string; replace: string; nonePoisoned: string };
+  information: { confused: string; nonePoisoned: string };
   actions: CommonActionStrings;
   monkeyReveal: { noCard: string };
   foxReveal: {
