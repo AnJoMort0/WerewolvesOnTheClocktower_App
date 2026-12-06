@@ -12,8 +12,8 @@ import { verifyFloatingControls, dragScriptToCircle, captureControlEvidence } fr
 import { localHostedEnvironment } from "./helpers/localSupabase.mjs";
 const temporary = mkdtempSync(resolve(tmpdir(), "wotct-phase8-"));
 const errors = [], externalRequests = [], attempts = [];
-let failProtection = false, failCorrection = false, failVictoryBoundary = false;
-const correctionAttempts = [], victoryAttempts = [];
+let failProtection = false, failCorrection = false, failVictoryBoundary = false, failReturn = false;
+const correctionAttempts = [], victoryAttempts = [], returnAttempts = [];
 let lan, browser, cdp, base, environment, vite, roomId;
 const hosted = process.env.PHASE8_HOSTED === "1";
 async function wait(page, expression) {
@@ -42,12 +42,17 @@ try {
       if (failCorrection || correctionAttempts.some(a => a.id === command.id)) correctionAttempts.push(command);
       if (failProtection || attempts.some(a => a.id === command.id)) attempts.push(command);
       if (failVictoryBoundary || victoryAttempts.some(a => a.id === command.id)) victoryAttempts.push(command);
-      if (!failProtection && !failCorrection && !failVictoryBoundary) return false;
+      if (failReturn || returnAttempts.some(a => a.id === command.id)) returnAttempts.push(command);
+      if (!failProtection && !failCorrection && !failVictoryBoundary && !failReturn) return false;
       void client.call('Fetch.failRequest', { requestId, errorReason: 'Aborted' }, message.sessionId).catch(e => errors.push(e.message));
       return true;
     },
   }));
-  const english = async page => { await cdp.evaluate(page, "localStorage.setItem('preferred_language','en');window.phase8BeforeReload=true"); await cdp.call("Page.reload", {}, page); await wait(page,"!window.phase8BeforeReload && !!document.querySelector('#root')?.children.length"); };
+  const reload = async (page, ready) => {
+    await cdp.evaluate(page, 'window.phase8BeforeReload=true'); await cdp.call('Page.reload', {}, page);
+    await wait(page, `!window.phase8BeforeReload && (${ready})`);
+  };
+  const english = async page => { await cdp.evaluate(page, "localStorage.setItem('preferred_language','en')"); await reload(page, "!!document.querySelector('#root')?.children.length"); };
   console.log(`Phase 8 ${hosted ? "local hosted" : "prepared LAN"}: ordinary room setup`);
   const gm = await cdp.page(base); await english(gm); await cdp.click(gm, hosted ? "Create Room" : "Start LAN game");
   await wait(gm, "!!document.querySelector('#advanced-toggle')");
@@ -68,7 +73,7 @@ try {
   if (await cdp.evaluate(gm, "document.querySelector('#advanced-toggle').getAttribute('aria-checked')==='false'")) await cdp.evaluate(gm, "document.querySelector('#advanced-toggle').click()");
   await wait(gm,`(${read}).then(r=>r?.checkpoint?.state.advancedEnabled===true)`);
   const code = hosted ? (await environment.rest(`rooms?id=eq.${roomId}`))[0].code : await cdp.evaluate(gm, `fetch('/api/lan/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({table:'rooms',filters:[['id',${JSON.stringify(roomId)}]],cardinality:'single'})}).then(r=>r.json()).then(r=>r.data.code)`);
-  const roles = { Actor: "a04", Paranoid: "v10", Knight: "v07", Wolf: "e01", Angel: "v18", Other: "v02", SpareWolf: "m01", Hunter: "v08", Hood: "v08b", Cupid: "s01", Washer: "a07", Bunny: "v05", Investigator: "v29", Shaman: "e03", Witch: "e02" }, phones = {};
+  const roles = { Actor: "a04", Paranoid: "v10", Knight: "v07", Wolf: "e01", Angel: "v18", Other: "v02", SpareWolf: "m01", Hunter: "v08", Hood: "v08b", Cupid: "s01", Washer: "a07", Bunny: "v05", Investigator: "v29", Shaman: "e03", Witch: "e02", Dog: "a02" }, phones = {};
   for (const name of Object.keys(roles)) {
     console.log(`Phase 8: joining ${name}`);
     const phone = await cdp.page(`${base}/join/${code}`); await english(phone);
@@ -103,6 +108,31 @@ try {
   await action("Knight", `drag:role-v10:${ids.Paranoid}`);
   await action("Other", `drag:role-v10:${ids.Paranoid}`);
   await action("Paranoid", "manual-kill::manual");
+  // An ordinary day death must expose Angel before Tribunal finalization.
+  await action('Investigator', 'manual-permanent::manual');
+  await cdp.evaluate(gm, `(${row('Investigator')}).click()`);
+  await cdp.revealContextAction(gm, `drag:role-v18:${ids.Angel}`);
+  await dismiss();
+  failReturn = true; await action('Investigator', `drag:role-v18:${ids.Angel}`);
+  await wait(gm, "document.body.innerText.includes('The room could not be updated.')");
+  assert.equal((await state()).returnActions.length, 0);
+  assert.equal((await state()).angelCharges, 0);
+  failReturn = false; await action('Investigator', `drag:role-v18:${ids.Angel}`);
+  await wait(gm, `(${read}).then(r=>r.checkpoint.state.returnActions.some(a=>a.source.playerId==='${ids.Angel}'&&!a.reverted))`);
+  assert.ok(returnAttempts.length >= 2);
+  assert.ok(returnAttempts.every(a=>JSON.stringify(a)===JSON.stringify(returnAttempts[0])), 'Angel retry changed command bytes');
+  const dayReturn = (await state()).returnActions.find(a=>!a.reverted);
+  assert.equal(dayReturn.targetId, ids.Investigator);
+  assert.equal(dayReturn.source.mechanicalRole, 'v18');
+  assert.equal(dayReturn.dueNight, 2);
+  assert.equal((await state()).angelCharges, 1);
+  // Correct only this queue, then its death, before continuing the same game.
+  await action('Investigator', `revert:${dayReturn.id}`);
+  await wait(gm, `(${read}).then(r=>r.checkpoint.state.angelCharges===0)`);
+  assert.ok((await state()).permanentlyDead.includes(ids.Investigator));
+  const dayAttack = (await state()).gameplay.attacks.events.find(a=>a.kind==='attack'&&a.targetId===ids.Investigator&&!a.reverted);
+  await action('Investigator', `revert:${dayAttack.id}`);
+  await wait(gm, `(${read}).then(r=>!r.checkpoint.state.permanentlyDead.includes('${ids.Investigator}'))`);
   assert.equal((await state()).actorCopiedRole, null);
   await cdp.click(gm, "Start Tribunal");
   await wait(gm, `(${read}).then(r=>['Knight','Other','Paranoid','Wolf'].every(n=>r.checkpoint.state.permanentlyDead.includes(${JSON.stringify(ids)}[n])))`);
@@ -120,9 +150,30 @@ try {
   await wait(phones.Angel,"!!document.querySelector('button[aria-label=Other]')");
   await cdp.evaluate(phones.Angel,"document.querySelector('button[aria-label=Other]').click()"); await cdp.click(phones.Angel,"Confirm"); await cdp.click(gm,"Accept");
   await wait(gm, "!!document.querySelector('img[title=" + JSON.stringify("Will Resurrect") + "]')");
-  s=await state();assert.equal(s.permanentlyDead.includes(ids.Other),true);assert.equal(s.returnActions.filter(a=>a.kind==='angel').length,1);
-  await cdp.call('Page.reload',{},gm);await wait(gm,"!!document.querySelector('img[title=" + JSON.stringify("Will Resurrect") + "]')");
+  s=await state();assert.equal(s.permanentlyDead.includes(ids.Other),true);assert.equal(s.returnActions.filter(a=>a.kind==='angel'&&!a.reverted).length,1);
+  await action('Paranoid', `drag:role-v18:${ids.Angel}`);
+  s = await state();
+  const originalQueue = s.returnActions.find(a=>!a.reverted&&a.source.playerId===ids.Angel);
+  const secondQueue = s.returnActions.find(a=>!a.reverted&&a.targetId===ids.Paranoid);
+  assert.equal(secondQueue.targetId, ids.Paranoid);
+  assert.equal(s.angelCharges, 2);
+  await action('Paranoid', `revert:${secondQueue.id}`);
+  s = await state();
+  assert.deepEqual(s.returnActions.find(a=>a.id===originalQueue.id), originalQueue);
+  assert.equal(s.angelCharges, 1);
+  await action('Paranoid', `drag:role-v18:${ids.Angel}`);
+  await reload(gm,"!!document.querySelector('img[title=" + JSON.stringify("Will Resurrect") + "]') && !document.querySelector('[aria-busy=true]')");
+  assert.equal((await state()).returnActions.filter(a=>!a.reverted&&!a.completed).length, 2);
   await cdp.click(gm,"Next Night");await wait(gm,`(${read}).then(r=>r.checkpoint.state.nightNumber===2&&!r.checkpoint.state.permanentlyDead.includes('${ids.Other}'))`);
+  s = await state();
+  assert.equal(s.permanentlyDead.includes(ids.Paranoid), false);
+  assert.equal(s.paranoidCharges, 0); assert.equal(s.actorCopiedRole, null);
+  assert.equal(s.angelCharges, 2);
+  assert.ok(s.returnActions.filter(a=>!a.reverted).every(a=>a.completed));
+  console.log('PASS ordinary day/Tribunal Angel availability, separate queues/correction, failed identical retry, GM refresh and next-night return');
+  // Dog chooses its owner at its approved second-night position.
+  await action('Angel', `drag:role-a02:${ids.Dog}`);
+  await wait(gm, `(${read}).then(r=>r.checkpoint.state.dogWolfStates['${ids.Dog}']?.ownerPlayerId==='${ids.Angel}')`);
   assert.equal(await cdp.evaluate(gm,"!!document.querySelector('img[title=" + JSON.stringify("Will Resurrect") + "]')"),false);
   // Real script drags in the continuous game, followed by their own source corrections.
   for (const touch of [false, true]) {
@@ -282,18 +333,44 @@ try {
   await cdp.evaluate(gm, `document.querySelector('[data-phone-mode="washerwoman-check"]').click()`);
   await wait(phones.Washer, "document.querySelector('[role=status] strong')?.textContent.trim()==='0'");
   assert.equal(Object.values((await state()).phoneSessions).find(s=>s.id===washerResult.id).resultRevision, 2);
-  await cdp.call('Page.reload', {}, phones.Washer);
-  await wait(phones.Washer, "document.querySelector('[role=status] strong')?.textContent.trim()==='0'");
+  await reload(phones.Washer, "document.querySelector('[role=status] strong')?.textContent.trim()==='0'");
   // A different phone never receives the Washerwoman's result.
   assert.equal(await cdp.evaluate(phones.Hunter, "!!document.querySelector('[role=dialog]') || document.body.innerText.includes('Washerwoman')"), false);
   await cdp.click(gm, 'Close'); await delay(600);
+  // Acquire an observer after the prevented/saved attacks have already happened.
+  // Returning the first Idol ended Actor's old power; the second choice is legal.
+  await action('Washer', `drag:role-a04:${ids.Actor}`);
+  await action('Washer', 'manual-permanent::manual');
+  await wait(gm, `(${read}).then(r=>r.checkpoint.state.actorCopiedRole==='a07')`);
+  await wait(phones.Actor, "document.body.innerText.includes('Washerwoman')");
+  const acquiredControl = `[...document.querySelectorAll('[data-phone-mode="washerwoman-check"]')].find(b=>b.closest('[data-script-actions]')?.closest('[draggable]')?.innerText.includes('Actor'))`;
+  await wait(gm, `!!(${acquiredControl})`);
+  await cdp.evaluate(gm, `(${acquiredControl}).click()`);
+  await wait(phones.Actor, "!!document.querySelector('button[aria-label=Bunny]:not(:disabled)')");
+  await cdp.evaluate(phones.Actor, "document.querySelector('button[aria-label=Bunny]').click()"); await cdp.click(phones.Actor, 'Confirm');
+  // The saved attack leaves blood/damage; the independent Witch poison leaves a stain.
+  await wait(gm, `(${read}).then(r=>Object.values(r.checkpoint.state.phoneSessions).some(s=>s.sourcePlayerId==='${ids.Actor}'&&s.washerwomanReveal?.numbers.join(',')==='1,2,4'))`);
+  const acquiredResult = Object.values((await state()).phoneSessions).find(s=>s.sourcePlayerId===ids.Actor&&s.washerwomanReveal);
+  assert.equal(acquiredResult.washerwomanReveal.targetPlayerId, ids.Bunny);
+  await cdp.evaluate(phones.Actor, 'window.phase8ObserverReload=true'); await cdp.call('Page.reload', {}, phones.Actor);
+  await wait(phones.Actor, "!window.phase8ObserverReload && ['1. Bloodied Clothes','2. Stained Clothes','4. Damaged Clothes'].every(t=>document.querySelector('[role=status]')?.textContent.includes(t))");
+  assert.equal(await cdp.evaluate(phones.Hunter, "!!document.querySelector('[role=dialog]')"), false);
+  await cdp.click(gm, 'Close'); await delay(600);
+  const washerDeath = (await state()).gameplay.attacks.events.find(a=>a.kind==='attack'&&a.targetId===ids.Washer&&!a.reverted);
+  await action('Washer', `revert:${washerDeath.id}`);
+  await wait(gm, `(${read}).then(r=>r.checkpoint.state.actorCopiedRole===null&&!Object.values(r.checkpoint.state.phoneSessions).some(s=>s.id==='${acquiredResult.id}'))`);
+  assert.deepEqual(Object.values((await state()).phoneSessions).find(s=>s.id===washerResult.id).washerwomanReveal.numbers, []);
+  await wait(phones.Actor, "!document.querySelector('[role=dialog]')");
+  console.log('PASS late Actor observer acquired after saved attacks, private result/refresh and acquisition correction retaining the independent original result');
   const stableLogs = (await state()).gameLogEvents;
-  await cdp.evaluate(gm, `document.querySelector('[data-line-checkbox]').click()`);
-  await delay(600);
-  assert.deepEqual((await state()).gameLogEvents, stableLogs, 'an unrelated script tick appended derived logs');
+  for (let update = 0; update < 3; update++) {
+    const revision = await cdp.evaluate(gm, `(${read}).then(r=>r.revision)`);
+    await cdp.evaluate(gm, `document.querySelector('[data-line-checkbox]').click()`);
+    await wait(gm, `(${read}).then(r=>r.revision>${revision})`);
+    assert.deepEqual((await state()).gameLogEvents, stableLogs, 'an unrelated saved script update appended derived logs');
+  }
   assert.equal(stableLogs.some(e=>e.effect==='acted_tonight'), false, 'activity was recorded as a log row');
-  await cdp.call('Page.reload', {}, gm);
-  await wait(gm, "document.body.innerText.includes('End Night 2') && !document.querySelector('[aria-busy=true]')");
+  await reload(gm, "document.body.innerText.includes('End Night 2') && !document.querySelector('[aria-busy=true]')");
   await delay(1800);
   assert.deepEqual((await state()).gameLogEvents, stableLogs, 'refresh or projection appended derived logs');
   assert.equal((await icons('Hood')).includes('Damaged Clothes'), false);
@@ -304,6 +381,51 @@ try {
   await wait(gm, `(${read}).then(r=>r.checkpoint.state.gameCyclePhase==='day')`);
   await wait(gm, `!(${row('Wolf')}).querySelector('img[title="Acted Tonight"]')`);
   assert.equal((await icons('Wolf')).includes('Acted Tonight'), false, 'dawn retained a night activity marker');
+  // The original's two uses are spent. Dog's acquired uses remain independent.
+  await action('Investigator', 'manual-permanent::manual');
+  await action('Investigator', `drag:role-v18:${ids.Dog}`);
+  s = await state();
+  const copiedQueue = s.returnActions.find(a=>!a.reverted&&!a.completed&&a.source.playerId===ids.Dog);
+  assert.equal(copiedQueue.targetId, ids.Investigator);
+  assert.equal(copiedQueue.dueNight, 3);
+  assert.notEqual(copiedQueue.source.powerId, originalQueue.source.powerId);
+  assert.equal(s.angelCharges, 2); assert.equal(s.dogWolfStates[ids.Dog].powerState.angelCharges, 1);
+  await action('Investigator', `revert:${copiedQueue.id}`);
+  s = await state();
+  assert.equal(s.dogWolfStates[ids.Dog].powerState.angelCharges, 0); assert.equal(s.angelCharges, 2);
+  assert.ok(s.permanentlyDead.includes(ids.Investigator));
+  await cdp.click(phones.Dog, 'Resurrect');
+  await wait(phones.Dog, "!!document.querySelector('button[aria-label=Investigator]:not(:disabled)')");
+  await cdp.evaluate(phones.Dog, "document.querySelector('button[aria-label=Investigator]').click()");
+  await cdp.click(phones.Dog, 'Confirm'); await cdp.click(gm, 'Accept');
+  await wait(gm, `(${read}).then(r=>r.checkpoint.state.returnActions.some(a=>!a.reverted&&!a.completed&&a.source.playerId==='${ids.Dog}'))`);
+  const allocationsBeforeReturn = (await state()).powerAllocationIds;
+  for (const page of [gm, phones.Dog, phones.Investigator]) {
+    await cdp.evaluate(page, 'window.phase8ReturnReload=true'); await cdp.call('Page.reload', {}, page);
+    await wait(page, "!window.phase8ReturnReload && !!document.querySelector('#root')?.children.length");
+  }
+  await wait(gm, "document.body.innerText.includes('Start Tribunal') && !document.querySelector('[aria-busy=true]')");
+  assert.ok((await icons('Investigator')).includes('Will Resurrect'));
+  await cdp.click(gm, 'Start Tribunal'); await cdp.click(gm, 'Next Night');
+  await wait(gm, `(${read}).then(r=>r.checkpoint.state.nightNumber===3&&!r.checkpoint.state.permanentlyDead.includes('${ids.Investigator}'))`);
+  // The existing structural phase marker follows the phase command. Capture the
+  // complete saved section before testing refresh; require exactly one marker.
+  await wait(gm, `(${read}).then(r=>r.checkpoint.state.gameLogEvents.some(e=>e.action==='phase'&&e.phase==='night'&&e.phaseNumber===3))`);
+  s = await state();
+  assert.equal(s.gameLogEvents.filter(e=>e.action==='phase'&&e.phase==='night'&&e.phaseNumber===3).length, 1);
+  assert.equal(s.gameLogEvents.filter(e=>e.action==='resurrect'&&e.target?.id===ids.Investigator).length, 1);
+  assert.equal(s.angelCharges, 2); assert.equal(s.dogWolfStates[ids.Dog].powerState.angelCharges, 1);
+  assert.notEqual(s.powerAllocationIds[ids.Investigator], allocationsBeforeReturn[ids.Investigator]);
+  const returnedAllocation = s.powerAllocationIds[ids.Investigator], returnedLogs = s.gameLogEvents;
+  await cdp.evaluate(gm, 'window.phase8SettlementReload=true'); await cdp.call('Page.reload', {}, gm);
+  await wait(gm, "!window.phase8SettlementReload && document.body.innerText.includes('End Night 3') && !document.querySelector('[aria-busy=true]')");
+  assert.equal((await state()).powerAllocationIds[ids.Investigator], returnedAllocation);
+  assert.deepEqual((await state()).gameLogEvents, returnedLogs);
+  await cdp.click(gm, 'End Night 3'); await wait(gm, "document.body.innerText.includes('Start Tribunal')");
+  console.log('PASS independent Dog–Angel contextual/phone queue, source correction/refund, private/GM refresh and exactly-once next-night allocation/log recovery');
+  // Retain the earlier continuous game's living/dead Village outcome coverage.
+  await action('Paranoid', 'manual-permanent::manual');
+  assert.ok((await state()).permanentlyDead.includes(ids.Paranoid));
   // The same game reaches a Village endgame with both Lovers, Cupid and the
   // non-Werewolf Evil Witch still alive. Red-X alone cannot satisfy Village.
   console.log('Phase 8: ordinary victory boundary, correction and personal outcomes');
@@ -347,7 +469,7 @@ try {
   await action('SpareWolf', 'manual-permanent::manual');
   await wait(gm, "document.body.innerText.includes('Village Victory') && document.body.innerText.includes('No, continue')");
   const display = await cdp.page(`${base}/display/${roomId}`, gm);
-  await wait(display, "!!document.querySelector('button[aria-label=QR]') && document.body.innerText.includes('Tribunal 2')");
+  await wait(display, "!!document.querySelector('button[aria-label=QR]') && document.body.innerText.includes('Tribunal 3')");
   await cdp.click(gm, 'Yes, end it');
   for (const name of ['Washer', 'Paranoid']) await wait(phones[name], "document.body.innerText.includes('Victory!') && document.body.innerText.includes('Village Victory')");
   for (const name of ['Other', 'Hunter', 'Cupid', 'Witch', 'Wolf']) await wait(phones[name], "document.body.innerText.includes('Defeat') && document.body.innerText.includes('Village Victory')");
@@ -362,5 +484,5 @@ try {
     await wait(phones[name], `!window.phase8OutcomeReload && document.body.innerText.includes('${name === 'Other' ? 'Defeat' : 'Victory!'}') && document.body.innerText.includes('Village Victory')`);
   }
   assert.equal(errors.length,0,errors.join('\n'));assert.equal(externalRequests.length,0);
-  console.log('PASS continuous setup/join/seating/manual assignment → night → day attacks → Tribunal deaths/Tetanus/Actor phone → approved Angel queue/refresh → next-night return; failed/identical protection retry, script/list correction, intrinsic prevention, saved Clothes/Alert/activity, disguise, phone correction/new attempt/GM refresh, failed/identical information correction retry, private refresh, stable log refresh and dawn → pending wolf attacks/failed identical Tribunal retry → Village despite unfulfilled Lovers/Cupid, decline/refresh/death correction/reconsideration → saved personal outcomes, shared display and private refresh; no fixture injection/external requests.');
+  console.log('PASS continuous setup/join/seating/manual assignment → day/Tribunal deaths/Tetanus/Actor → original Angel failed identical retry, queue correction/refresh and next-night returns → protection, prevention/saved Clothes, real scrolling drags, Traveller/Gambler, private correction/new attempts → late Actor observer acquisition/private refresh/withdrawal → repeated durable unrelated updates and stable logs → independent Dog–Angel contextual/phone correction/refresh/next-night return → pending wolf attacks/failed identical Tribunal retry → Village despite unfulfilled Lovers/Cupid, decline/refresh/death correction/reconsideration → living/dead personal outcomes, shared display and private refresh; no fixture injection/external requests.');
 } finally { await closeBrowser(cdp,browser);await lan?.close();if(environment&&roomId)await environment.rest(`rooms?id=eq.${roomId}`,{method:'DELETE'});await vite?.close();await removeBrowserRunDirectory(temporary,'wotct-phase8-'); }
