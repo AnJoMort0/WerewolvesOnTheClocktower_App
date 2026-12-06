@@ -91,6 +91,18 @@ try {
   assert.equal(await cdp.evaluate(otherPhone, "!!document.querySelector('[data-cupid-couple]')"), false);
   await cdp.wait(gm, `(${read}).then(r=>{ if(r.checkpoint.state.gameCyclePhase==='day') return true; [...document.querySelectorAll('button')].find(b=>!b.disabled&&b.textContent.trim()==='End Night 1')?.click(); return false; })`);
   await cdp.click(gm, "Start Tribunal"); await cdp.click(gm, "Next Night"); await cdp.wait(gm, "document.body.innerText.includes('End Night 2')");
+  const usageGeometry = async (coarse = false) => {
+    await cdp.wait(gm, "[...document.querySelectorAll('[role=checkbox][aria-label^=\"Cupid Immunity\"]')].every(b=>{const r=b.getBoundingClientRect(),s=getComputedStyle(b);return Math.abs(r.width-parseFloat(s.width))<0.01&&Math.abs(r.height-parseFloat(s.height))<0.01})");
+    const boxes = await cdp.evaluate(gm, `Array.from(document.querySelectorAll('[role=checkbox][aria-label^="Cupid Immunity"]')).map(b=>{const r=b.getBoundingClientRect(),t=b.closest('label').getBoundingClientRect();return {width:r.width,height:r.height,targetWidth:t.width,targetHeight:t.height,script:!!b.closest('[draggable]')?.querySelector('[data-line-checkbox]')}})`);
+    assert.ok(boxes.length >= 4, 'original/copied Cupid controls are absent');
+    for (const box of boxes) {
+      assert.equal(Math.round(box.width), box.script ? 20 : 16); assert.equal(Math.round(box.height), Math.round(box.width));
+      if (coarse) assert.ok(Math.round(box.targetWidth) >= 44 && Math.round(box.targetHeight) >= 44, 'coarse-pointer usage target shrank');
+    }
+  };
+  await usageGeometry();
+  await cdp.call('Emulation.setTouchEmulationEnabled', { enabled: true }, gm); await usageGeometry(true);
+  await cdp.call('Emulation.setTouchEmulationEnabled', { enabled: false }, gm);
   for (const name of ["Cupid", "Dog"]) {
     await cdp.evaluate(gm, `${row(name)}.querySelector('[role=checkbox][aria-label^="Cupid Immunity"]').click()`);
     await cdp.wait(gm, `(${read}).then(r=>${name === "Cupid" ? "r.checkpoint.state.cupidCharges" : `r.checkpoint.state.dogWolfStates[${JSON.stringify(id(name))}].powerState.cupidCharges`}===1)`);
@@ -142,6 +154,7 @@ try {
   for (const phone of [actorPhone, collectorPhone]) await cdp.wait(phone, "document.querySelector('[data-cupid-couple]')?.textContent.includes('Lover B')");
   await clickArrow("Actor"); await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.actorPowerState.cupidCharges===1)`);
   await clickArrow("Collector"); await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.collectorCopies[${JSON.stringify(id("Collector"))}]?.powerState.cupidCharges===1)`);
+  await usageGeometry();
   await status("Cupid"); await cdp.contextAction(gm, "manual-resurrect::manual");
   await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.actorCopiedRole===null && !r.checkpoint.state.collectorCopies[${JSON.stringify(id("Collector"))}])`);
   for (const phone of [actorPhone, collectorPhone]) await cdp.wait(phone, "document.querySelector('[data-cupid-couple]')?.textContent.includes('Lover A')");

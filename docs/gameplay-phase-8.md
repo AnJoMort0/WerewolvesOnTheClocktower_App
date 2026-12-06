@@ -1,5 +1,7 @@
 # Phase 8 — Physical playtest regression closure
 
+Current follow-up: [Phase 8B](#phase-8b--second-physical-playtest-regression-closure) records the second physical-playtest regressions. The dated Slice 1–6 evidence below remains historical.
+
 Owner-approved scope, 4 December 2026. The physical full-game report supersedes conflicting Phase 5–7 implementation assumptions. This is regression closure, not the separate visual overhaul. No deployment, production SQL, release, commit, push or merge is authorized.
 
 ## Frozen requirements and delivery order
@@ -260,3 +262,67 @@ The disposable wotct_phase7 stack was stopped with its backup retained. Docker i
 4. **Controls/geometry/privacy:** real mouse wheel, trackpad and touchscreen scrolling while dragging a real script line to the circle, with its source/target retained; cancel without applying. Repeat submenu adjacency/edge flips and keyboard/tap access, long EN/PT/FR labels, Traveller expansion/restore and Gambler scroll/card/Confirm taps. Keep private backdrops opaque on a shared device; verify another phone/shared display does not receive a private answer.
 
 These steps are a handoff, not completed physical evidence. Hardware touch/trackpads, Safari/Firefox, interrupted device sleep, the Lovers balance test, simultaneous-final-death owner cases and broad all-character/audience/architecture audits remain outside the demonstrated automated coverage. All existing owner notes and physical/balance checkboxes remain intact. **Stop at Slice 6; do not begin the separate visual overhaul.**
+
+## Phase 8B — Second physical playtest regression closure
+
+Owner-requested scope, 6 December 2026. This is the focused second-playtest follow-up. The prior Slice 1–6 checks above remain dated evidence; the visual overhaul remains unstarted. Production SQL, deployment, release, commit, push and merge are not authorized or performed.
+
+### Confirmed shared causes and implementation
+
+| Report | Confirmed cause and resulting behavior |
+| --- | --- |
+| Premature flexible faction | `resolveObjectives` assigned Village to every non-Evil/non-Solo character, and its faction flowed into GM indicators, accents, skins, phone metadata and personal victory. Thief/Spy now have an explicit neutral derived objective until an actual choice; reaching night two alone does not select Good. Ownerless Dog also retains its established neutral presentation/objective. An actual choice, conversion, relationship or owner still takes precedence. |
+| Missing alignment actions | The replacement contextual catalogue omitted the former flexible/Sister faction controls; the generic objective menu was gated on Harlot. Source-specific Good/Evil faction choices now use the existing objective-action command and current-cycle correction receipts. Thief/Spy wait until night two, including an applicable Actor copy; Sisters retain their distinct conversion control. Mime/Collector retain their own objective and Dog follows its owner. Poisoned Sister's existing conversion and copied-power rules remain authoritative. |
+| Generic names/artwork | Menus selected a name and icon by broad category, ignoring an intent's named effect. `actionPresentation` uses the existing localized effect/action names and checked-in artwork for both controls and applicable log rows; copying/objectives also use existing artwork. Apply/Revert retain the same slot identity, with the existing arrow replacing the apply icon on Revert. Internal identities, necessary source disambiguation and non-status correction handlers remain intact. AGENTS records this lasting convention. |
+| Detached drag preview | The desktop adapter added 12px to both client coordinates and cloned classes/inline coordinates could still influence preview layout. The fixed preview now preserves the grab point, bounds its offset when the preview is capped, and resets cloned position/margin/animation styles. Hit testing continues using client coordinates, separately from page scrolling; wheel/trackpad scrolling and the touch adapter remain available. |
+| Observation snapshots | Three GM snapshot writers, plus late-Traveller join logging, copied raw saved effects instead of the conditional GM projection. `gmLogSnapshot` captures `gmDisplayEffects` and `visibleEffectIcons` at the action boundary, including acquired and applicable retained Ghost powers. It retains underlying facts for later observers and does not recalculate historical snapshots from the later roster. Current and saved final-circle views use the same projection. The explicit original-Paranoid ancillary writer also now omits observation-only rows. |
+| Prevented-action names | Attack projection changed every non-successful action to `role_action`, discarding its visible Kill/Execution identity. It now retains the attempted action and separately carries successful/prevented/saved outcome. Log presentation shares the existing action artwork and EN/PT/FR kill terminology (`Kill`, `Matar`, `Tuer`), preserving protection detail. Supported legacy attempt rows also receive a named attack presentation. Named return/conversion/copy aliases avoid the same generic fallback. |
+| Cupid sizing | Cupid used 24px boxes and always reserved 44px per label, unlike other 16px list/circle and 20px script counters. It now uses those established dimensions and the shared protection-usage target style; coarse pointers retain 44px interaction targets. Original/acquired sources still share the authoritative grants, allocations, consumption and correction operations. |
+| Gambler Travellers | Player eligibility already included living Travellers and self; the character grid removed every Traveller and the shared guess resolver rejected Traveller role IDs. Both exclusions are removed for Gambler only. The grid has a localized Traveller section and the same GM/phone contract accepts correct self/other-Traveller guesses, preserving living-target, poison, illusion, incorrect-guess and correction rules. Copying Traveller powers remains prohibited. |
+
+The pre-overhaul `dc8c867` catalogue, existing rulebook and Phase 8 contracts were compared before implementation. No new gameplay choice was made. Harlot's established non-Evil fallback for an unchosen faction remains unchanged. Existing manual objective controls and character-specific power timing remain distinct from a new faction choice.
+
+### Authority, compatibility and files
+
+All changes still stage through **runGameCommand → planChanges → useGMCheckpoint.execute**, with checkpoint v11 as the recovery source and retained command identity on retry. Faction choices extend the existing objective receipts and strict application validator to the established chooser roles; no new checkpoint store or format is introduced. Neutral objectives are derived and included in the existing private character projection. Existing saved explicit choices remain authoritative; this fix does not erase saves or historical logs.
+
+No database migration is required: these are application-owned projection, presentation, eligibility and existing command corrections. Hosted/LAN envelopes, transactions, permissions, subscriptions, polling and transport code are unchanged. Slice 3's historical atomic action-sync migration remains a prerequisite for a future hosted rollout. No production connection or SQL application was used.
+
+Files changed cover the shared objective/character/skin projection, contextual intents and corrections, action-presentation catalogue, snapshot projection and attack log projection; GMRoom/PlayerView, PlayerStatusPopover/GameLogModal, Cupid usage styling in NightScript/PlayerCircle/GM list, Gambler's shared picker/resolver, and the pointer adapter. Tests extend the focused mechanics/components and the existing continuous browser/helper. AGENTS, ROADMAP and this handoff record the maintenance convention and evidence. Original artwork, dependencies, rulebook prose, server code and SQL files are unchanged.
+
+### Automated verification
+
+Verification uses the existing pinned Node 26.13.1 runtime through direct entry points equivalent to the repository npm scripts. The final results below are executed evidence, separate from physical acceptance.
+
+| Check | Result |
+| --- | --- |
+| Full Vitest | 83 files / 930 tests passed. |
+| App/Node TypeScript and ESLint | Passed; no lint warnings. |
+| Hosted build and prepared LAN build | Both passed. Hosted output is `.build/phase8b-hosted-app`; prepared LAN remains in `.build/app` and was built last. |
+| Continuous ordinary-control browser, prepared LAN | Passed through the full game with nineteen independent player contexts; no gameplay fixture injection, external HTTP or browser exceptions. |
+| Continuous ordinary-control browser, disposable local hosted | Independently passed the same complete nineteen-player game, including failed identical retries, private/GM refresh and conclusion recovery; no external HTTP or browser exceptions. |
+| Local hosted checkpoint/player-action/timer contracts | All three passed independently on isolated `wotct_phase7`, test fixtures rolled back. |
+| Supplemental relationship/contextual/LAN/hosted/touch browsers | All passed sequentially: independent original/Dog/Actor/Collector arrows and correction; measured normal/coarse-pointer usage geometry; original/copied contextual controls and stable slots; general offline recovery; hosted timer/private/phase recovery; touch hold/image/drop. |
+| Asset inventory / whitespace | All 242 checked-in display images found; git diff --check passed. |
+
+The continuous game begins with room creation, independent player joins, seating and actual assignment controls. It adds Thief/Spy before choice and refresh, then actual Good/Evil controls, source correction and private recovery at night two; byte-checked existing effect/execution/immunity artwork and stable named Apply/Revert slots; actual preview bounds before/during scrolling and pointer-aligned drops; Gambler safely selecting themselves and their Traveller card, then correcting that session and making another guess; an attack without observers, actual observer role changes and unchanged old snapshots; later relevant observations and a rendered named prevented-action row; measured Cupid boxes in script/list/circle; and a final-circle snapshot without night-only activity during Tribunal. It retains the previous continuous correction, failed-identical-retry, acquired observer/Angel, privacy, recovery and final-outcome sequences. It injects no prepared role, roster or checkpoint state.
+
+Draft failures are excluded from acceptance. A new unit fixture advanced the night without its matching gameplay cycle; the fixture was corrected. Browser draft assertions initially searched visible text for an objective that is deliberately exposed through an accessible-name icon, contained a Windows-mangled dash, assumed every WebP retained a filename instead of Vite inlining small images, and classified a nondraggable script line as a list checkbox. Supplemental copied-control geometry waits until both axes of the existing circle layout animation settle. The added historical attack required selecting the still-active attack for a later correction; ordinary role edits also required the existing Confirm Changes action before phone projection. The hosted Traveller geometry check now scopes its selector to the settled open Traveller panel. These assertions were corrected to the actual interface/artifact without changing gameplay rules or increasing timeouts. Earlier failed runs are not reported as passes.
+
+No standalone rulebook build/browser was rerun because rulebook prose and its presentation were unchanged; dynamic skin decisions have unit coverage and appear in the app browsers. No hardware phone/trackpad, Safari or Firefox acceptance was performed. TypeScript checked both app and Node projects; ESLint checked browser and Node sources, including the final extended browser scripts.
+
+Tracking: all eight new Phase 8B implementation entries are checked. No existing gameplay requirement or checkbox was removed, reopened or rewritten; the original physical/balance checkboxes and owner notes remain unchanged. The source/observation maintenance notes in the lifecycle contract and the current evidence pointers in the audit/implementation plan match this handoff.
+
+The isolated `wotct_phase7` test stack was stopped with its backup retained; Docker inspection confirmed the pre-existing development stack remained running. Prepared LAN and the separately built hosted artifact remain only under ignored `.build`. No production SQL, migration application to a live project, deployment, release, commit, push or merge occurred.
+
+### Outstanding physical acceptance
+
+Physical acceptance is **not performed**. All existing owner-controlled physical/balance items and playtest notes remain unchanged. Repeat independently in hosted and fully offline LAN with desktop and touch GM, several actual phones and a shared display:
+
+- Assign Thief/Spy normally, verify neutral GM/phone presentation through night-one refresh, then choose Good/Evil at night two. Correct and reapply the actual source choice; check legitimate Actor access, Dog following and Sisters' distinct conversion timing.
+- Check established names and artwork, independent sources and stable Apply/Revert positions in circle/list; repeat with long EN/PT/FR names. Verify original/acquired Cupid usage appearance, separate grants, consumption and correction.
+- Drag a real script line with mouse, hardware trackpad and touchscreen, scrolling before/during the gesture; verify cursor anchoring, actual target, cancellation and source identity.
+- Log actions before observer access, acquire/copy observers, and log later actions. Earlier snapshots must stay unchanged; relevant Clothes/Alert/activity remain visible only at their actual logged action time. Prevented Hood attacks must retain their named kill action, prevention and protection explanation.
+- Use Gambler's real phone controls to select themselves and another eligible Traveller, make correct/incorrect guesses and correct only the applicable session. Check GM/phone agreement and retained intentional Traveller exclusions elsewhere.
+
+Include phone sleep/reconnect, active-action GM/player refresh and an interrupted write. Record devices, browser/OS, mode, actual source/power/allocation and expected/observed/recovered state. Automated Chromium touch/wheel tests do not certify hardware trackpads, Safari/Firefox or physical acceptance.

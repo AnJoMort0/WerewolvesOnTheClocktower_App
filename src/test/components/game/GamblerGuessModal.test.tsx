@@ -52,7 +52,7 @@ describe("Gambler guess modal", () => {
     const props = { embedded: true, language: "en" as const, onConfirmPlayers: vi.fn(), onConfirmRole };
     const { rerender } = render(<GamblerGuessModal {...props} session={{ ...view, pendingTargetPlayerIds: ["b", "c"] }} />);
     expect(screen.getByTestId("gambler-role-grid")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Gambler" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Gambler" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Bear Tamer" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     expect(onConfirmRole).toHaveBeenCalledWith("v02");

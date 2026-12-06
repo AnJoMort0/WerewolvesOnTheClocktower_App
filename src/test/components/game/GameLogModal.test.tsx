@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { GameLogModal } from "@/components/game/GameLogModal";
-import { LanguageContext } from "@/lib/i18n";
+import { LanguageContext, getTranslation } from "@/lib/i18n";
 import type { GameLogEvent, GameLogPlayerSnapshot } from "@/lib/gameLog";
 
 const snapshot = (id: string, name: string, role: GameLogPlayerSnapshot["role"]): GameLogPlayerSnapshot => ({
@@ -16,6 +16,19 @@ const snapshot = (id: string, name: string, role: GameLogPlayerSnapshot["role"])
 });
 
 describe("GameLogModal", () => {
+  it.each(["en", "pt", "fr"] as const)("retains the named attack and artwork on a prevented legacy attempt in %s", language => {
+    render(<LanguageContext.Provider value={language}><GameLogModal open onOpenChange={vi.fn()} language={language}
+      events={[{ id: "prevented", actionId: "hunt", createdAt: 1, phase: "night", phaseNumber: 2,
+        action: "role_action", attackOutcome: "prevented", actorRole: "e01", target: snapshot("hood", "Hood", "v08b"), detail: "Hunter protection" }]}
+      players={[]} roleAssignments={{}} playerStatuses={{}} permanentlyDead={new Set()} playerEffects={{}}
+      poisonedPlayerId={null} illusionPlayerId={null} /></LanguageContext.Provider>);
+    const row = document.querySelector("[data-log-row]");
+    expect(row).toHaveTextContent(getTranslation(language).ui.actionKill);
+    expect(row).toHaveTextContent(getTranslation(language).ui.attackOutcomes.prevented);
+    expect(row).not.toHaveTextContent(getTranslation(language).ui.gameLog.actionLabels.role_action);
+    expect(row).toHaveTextContent("Hunter protection");
+    expect(row?.querySelector('img[src*="ghost.webp"]')).toBeInTheDocument();
+  });
   it("renders a Traveller power event with its selected target and detail", () => {
     const boneCollector = snapshot("collector", "Collector", "t05");
     const deadPlayer = { ...snapshot("dead", "Mira", "e03"), status: "dead" as const, permanentlyDead: true };

@@ -22,7 +22,7 @@ const player = (
 
 function project(game: GMGameState, roster: Parameters<typeof resolveObjectives>[1] = []): VictoryPlayer[] {
   const objectives = resolveObjectives(game, roster), abilities = powerRoles(game);
-  return Object.keys(game.roleAssignments).map(id => ({ id, role: objectiveRole(objectives[id]),
+  return Object.keys(game.roleAssignments).map(id => ({ id, role: objectiveRole(objectives[id]) ?? game.roleAssignments[id],
     characterRole: abilities[id], objective: objectives[id], alive: !game.permanentlyDead.has(id), effects: game.playerEffects[id] }));
 }
 const restored = (game: GMGameState) => {
@@ -72,7 +72,7 @@ describe("detectAutomaticVictory", () => {
     }
     const project = (game: typeof state): VictoryPlayer[] => {
       const objectives = resolveObjectives(game);
-      return Object.keys(game.roleAssignments).map(id => ({ id, role: objectiveRole(objectives[id]),
+      return Object.keys(game.roleAssignments).map(id => ({ id, role: objectiveRole(objectives[id]) ?? game.roleAssignments[id],
         characterRole: game.roleAssignments[id], alive: !game.permanentlyDead.has(id),
         effects: game.playerEffects[id], objective: objectives[id] }));
     };

@@ -1,9 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ChevronRight, Copy, Heart, Shield, Sparkles, Undo2, Vote } from "lucide-react";
+import { contextActionPresentation } from "@/lib/actionPresentation";
 import { placeContextSlots, type ContextControl } from "@/lib/contextualControls";
-import ghostIcon from "@/assets/display/icons/ghost.webp";
-import ghostResurrectIcon from "@/assets/display/icons/ghost_resurrect.webp";
-import poisonedIcon from "@/assets/display/icons/poisoned.webp";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { useT, useLanguage, getRoleLabel } from "@/lib/i18n";
@@ -11,7 +9,7 @@ import type { AlignmentObjective } from "@/lib/alignment";
 import type { RoleId } from "@/lib/roles";
 
 export type ContextAction = { id: string; slotId?: string; control?: ContextControl; category: string; label: string;
-  onSelect: () => void; pressed?: boolean; correctionId?: string; disabled?: boolean };
+  onSelect: () => void; artwork?: string; pressed?: boolean; correctionId?: string; disabled?: boolean };
 interface PlayerStatusPopoverProps {
   children: React.ReactNode;
   embeddedTrigger?: boolean;
@@ -91,7 +89,7 @@ function ActionCategory({ label, actions, expanded, onExpandedChange }: {
       onPointerLeave={event => { hovering.current = false; if (event.pointerType === "mouse") startBridge(event); }}
       onKeyDown={keyboard}
       onClick={event => { if (event.detail > 0 && hovering.current && expanded) event.preventDefault(); }}>
-      <span className="flex items-center gap-2"><ActionIcon control={actions[0].control} />{label}</span><ChevronRight aria-hidden="true" className="h-4 w-4" />
+      <span className="flex items-center gap-2"><ActionIcon control={actions[0].control} artwork={actions[0].artwork} />{label}</span><ChevronRight aria-hidden="true" className="h-4 w-4" />
     </Button></PopoverTrigger>
     <PopoverContent id={id} ref={content} side={side} align="start" sideOffset={6} collisionPadding={8}
       aria-label={label} data-context-submenu className="context-submenu w-64 max-w-[calc(100vw-1rem)] p-1"
@@ -115,10 +113,10 @@ function ActionCategory({ label, actions, expanded, onExpandedChange }: {
     </PopoverContent>
   </Popover>;
 }
-function ActionIcon({ control }: { control?: ContextControl }) {
+function ActionIcon({ control, artwork: providedArtwork }: { control?: ContextControl; artwork?: string }) {
+  const language = useLanguage();
   const category = control?.category;
-  const artwork = category === "poison" ? poisonedIcon : category === "kill" || category === "permanent" ? ghostIcon
-    : category === "resurrect" ? ghostResurrectIcon : null;
+  const artwork = providedArtwork ?? (control ? contextActionPresentation(control, language).artwork : undefined);
   if (artwork) return <img src={artwork} alt="" className="h-4 w-4 shrink-0 object-contain" />;
   const Icon = category === "protection" ? Shield : category === "copy" ? Copy : category === "relationship" ? Heart
     : category === "tribunal" ? Vote : Sparkles;
@@ -128,7 +126,7 @@ function ActionButton({ action }: { action: ContextAction }) {
   return <Button type="button" size="sm" variant="ghost" data-context-action={action.id}
     data-context-slot={action.slotId} data-attack-id={action.correctionId} disabled={action.disabled}
     aria-pressed={action.pressed} className="context-action flex w-full justify-start gap-2 text-left whitespace-normal" onClick={action.onSelect}>
-    {action.correctionId ? <Undo2 aria-hidden="true" className="h-4 w-4 shrink-0" /> : <ActionIcon control={action.control} />}{action.label}
+    {action.correctionId ? <Undo2 aria-hidden="true" className="h-4 w-4 shrink-0" /> : <ActionIcon control={action.control} artwork={action.artwork} />}{action.label}
   </Button>;
 }
 
@@ -142,7 +140,8 @@ export function PlayerStatusPopover({ children, embeddedTrigger = false, actions
     : `${t("turnSolo")} · ${getRoleLabel(objective, lang)}${playerName ? ` · ${playerName}` : ""}`;
   const alignmentActions: ContextAction[] = alignmentOptions.map(({ objective, playerId, playerName }) => ({
     id: `objective:${objective}:${playerId ?? ""}`, slotId: `objective:${objective}:${playerId ?? ""}`, category: t("contextObjective"),
-    control: { id: `objective:${objective}:${playerId ?? ""}`, category: "objective" },
+    control: { id: `objective:${objective}:${playerId ?? ""}`, category: "objective",
+      effect: objective === "e02" ? "evil_being" : objective === "v01" ? "villager_aligned" : undefined },
     label: objectiveLabel(objective, playerName),
     pressed: alignmentOverride === objective && alignmentSupportTarget === playerId,
     onSelect: () => onSetAlignment?.(objective, playerId),

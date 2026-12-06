@@ -54,6 +54,21 @@ Owner-approved [requirements and implementation order](gameplay-phase-8.md), 4 D
   * [Focused handoff and actual checks](gameplay-phase-8.md#slice-6-implementation-handoff--6-december-2026): 919 tests; extended continuous games passed independently in prepared LAN/local hosted mode through three nights with seventeen player contexts, original/day Angel and copied queues, late acquired observer/private correction, repeated durable updates and log stability. Prior control/drag/conclusion sequences, independent SQL contracts, LAN/hosted recovery and touch checks passed. No new migration; Slice 3's prerequisite remains. Physical acceptance and broad audits stay unchecked. Stop at Slice 6; the separate visual overhaul remains unstarted.
 * [ ] Physical acceptance for every reported regression in hosted and fully offline LAN, including outstanding ordinary Angel/Clothes/log/drag sequences.
 
+## Phase 8B — Second Physical Playtest Regression Closure
+
+Owner-requested focused follow-up, 6 December 2026. Preserve the completed Phase 8 mechanics and separate physical acceptance; the visual overhaul remains unstarted. [Investigation, implementation and verification handoff](gameplay-phase-8.md#phase-8b--second-physical-playtest-regression-closure).
+
+* [x] Flexible alignment: mechanically neutral Thief/Spy before their legitimate choice; matching objective, overline, indicators, artwork and private projection after selection; refresh/checkpoint recovery and character-specific copied-power exceptions.
+* [x] Contextual alignment: restore night-two Good/Evil controls and applicable Sister conversion/correction, retaining actual source identity and eligibility independent of neutral presentation.
+* [x] Established actions: shared visible names and existing artwork throughout the contextual catalogue and named logs; concise Action – Character labels, necessary source disambiguation, stable Apply/Revert slots and the approved revert arrow. Record the convention in AGENTS.
+* [x] Pointer preview: natural cursor anchoring before/during scrolling, actual browser geometry and pointer-aligned drops; retain wheel/trackpad scrolling, touchscreen behavior, cancellation and payload identity.
+* [x] Log snapshots: reuse conditional original/acquired Clothes/Alert/activity visibility at action time, retain underlying observations and historical snapshots, and create no independent observation log rows.
+* [x] Prevented actions: preserve named attack identity, existing artwork, EN/PT/FR terminology, outcome and protection explanation across success/prevention/save/override/correction and original/acquired powers.
+* [x] Cupid usage: consistent visible dimensions, spacing and alignment in script/list/circle, with shared usage styling and coarse-pointer targets; retain independent grants, consumption and correction.
+* [x] Gambler: include self and eligible Travellers in player/character selection on GM and phone, retain other restrictions, safe correct self-guess, incorrect results and current-action correction. Independently verify the extended ordinary-control browser in prepared LAN and disposable local hosted mode.
+
+Progress, 6 December 2026: all eight focused implementation entries are verified. The full suite passed 930 tests; TypeScript, lint, hosted/prepared-LAN builds and all 242 assets passed. The extended nineteen-player continuous game passed independently in prepared LAN and disposable local hosted mode, with copied-Cupid geometry/touch targets, contextual controls, LAN recovery, hosted contracts/timer/phase and touch browsers also passing. See the linked handoff for demonstrated cases, draft failures and remaining limits. No new migration or gameplay ruling; all physical/balance items and owner notes remain unchanged. No existing requirement or checkbox was removed or reopened.
+
 ## Gameplay Fixes
 
 Progress, 4 December 2026 ? hosted upgrade checks now require table DML for application caller roles only. Optional service-role maintenance privileges remain unchanged. Added a disposable production-ACL fixture; production and physical acceptance remain untouched.

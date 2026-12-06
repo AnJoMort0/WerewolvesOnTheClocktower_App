@@ -598,14 +598,14 @@ function ScriptLineDisplay({
         {isBigBadWolfLine && onBigBadWolfChargeToggle != null && (
           <div className="flex items-center gap-2 mt-2">
             {[0, 1].map((idx) => (
-              <label key={idx} className="inline-flex min-h-11 min-w-11 items-center justify-center cursor-pointer"><Checkbox data-game-command checked={(bigBadWolfCharges ?? 0) > idx} aria-label={`${getEffectLabel("immunity_full", lang)} · ${sourcePlayerName ?? getRoleLabel("m01", lang)} · ${idx + 1}`} onCheckedChange={() => onBigBadWolfChargeToggle(idx)} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" /></label>
+              <label key={idx} className="power-usage-target"><Checkbox data-game-command checked={(bigBadWolfCharges ?? 0) > idx} aria-label={`${getEffectLabel("immunity_full", lang)} · ${sourcePlayerName ?? getRoleLabel("m01", lang)} · ${idx + 1}`} onCheckedChange={() => onBigBadWolfChargeToggle(idx)} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" /></label>
             ))}
           </div>
         )}
         {isCupidLine && showCupidCheckboxes && onCupidChargeToggle != null && (
           <div className="flex items-center gap-2 mt-2">
             {[0, 1].map((idx) => (
-              <label key={idx} className="inline-flex min-h-11 min-w-11 items-center justify-center cursor-pointer"><Checkbox data-game-command aria-label={`${getEffectLabel("immunity_cupid", lang)} · ${sourcePlayerName ?? getRoleLabel("s01", lang)} · ${idx + 1}`} checked={(cupidCharges ?? 0) > idx} onCheckedChange={() => onCupidChargeToggle(idx)} className="h-6 w-6 border-primary data-[state=checked]:bg-primary" /></label>
+              <label key={idx} className="power-usage-target"><Checkbox data-game-command aria-label={`${getEffectLabel("immunity_cupid", lang)} · ${sourcePlayerName ?? getRoleLabel("s01", lang)} · ${idx + 1}`} checked={(cupidCharges ?? 0) > idx} onCheckedChange={() => onCupidChargeToggle(idx)} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" /></label>
             ))}
           </div>
         )}

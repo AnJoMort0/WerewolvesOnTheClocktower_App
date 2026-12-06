@@ -64,6 +64,10 @@ export async function dragScriptToCircle(cdp, gm, targetName, sourceId, touch = 
     await cdp.call("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", buttons: 1, clickCount: 1 }, gm);
     await cdp.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: point.x + 15, y: point.y - 15, buttons: 1 }, gm);
     await cdp.wait(gm, "!!document.querySelector('.pointer-drag-image')");
+    const preview = await cdp.evaluate(gm, "document.querySelector('.pointer-drag-image').getBoundingClientRect().toJSON()");
+    const pointer = { x: point.x + 15, y: point.y - 15 };
+    assert.ok(preview.left <= pointer.x && preview.right >= pointer.x && preview.top <= pointer.y && preview.bottom >= pointer.y,
+      'the preview is detached from the grab point');
     await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", windowsVirtualKeyCode: 27 }, gm);
     await cdp.call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", windowsVirtualKeyCode: 27 }, gm);
     await cdp.call("Input.dispatchMouseEvent", { type: "mouseReleased", ...point, button: "left", buttons: 0, clickCount: 1 }, gm);
@@ -81,6 +85,9 @@ export async function dragScriptToCircle(cdp, gm, targetName, sourceId, touch = 
       await delay(150);
     }
     assert.ok(await cdp.evaluate(gm, `scrollY < ${startScroll - 30}`), "wheel/trackpad did not scroll during script drag");
+    const scrolledPreview = await cdp.evaluate(gm, "document.querySelector('.pointer-drag-image').getBoundingClientRect().toJSON()");
+    assert.ok(scrolledPreview.left <= point.x + 15 && scrolledPreview.right >= point.x + 15
+      && scrolledPreview.top <= point.y - 15 && scrolledPreview.bottom >= point.y - 15, 'scrolling detached the preview from the pointer');
   }
   const destination = await cdp.evaluate(gm, `(()=>{const r=${target}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
   console.log("Drag destination", touch, destination, await cdp.evaluate(gm, `document.elementFromPoint(${destination.x},${destination.y})?.closest('button')?.getAttribute('aria-label')`));
@@ -94,6 +101,11 @@ export async function dragScriptToCircle(cdp, gm, targetName, sourceId, touch = 
     await cdp.evaluate(gm, "['touchmove','dragenter','dragover','dragend'].forEach(type=>document.removeEventListener(type,window.phase8TouchRecorder))");
   } else {
     await cdp.call("Input.dispatchMouseEvent", { type: "mouseMoved", ...destination, buttons: 1 }, gm);
+    await delay(80);
+    const geometry = await cdp.evaluate(gm, `(()=>{const r=document.querySelector('.pointer-drag-image').getBoundingClientRect();return {rect:r.toJSON(),hit:document.elementFromPoint(${destination.x},${destination.y})?.closest('button')?.getAttribute('aria-label')}})()`);
+    assert.ok(geometry.rect.left <= destination.x && geometry.rect.right >= destination.x
+      && geometry.rect.top <= destination.y && geometry.rect.bottom >= destination.y, 'preview detached before drop');
+    assert.equal(geometry.hit, targetName, 'the preview intercepted or displaced the actual pointer drop target');
     await cdp.call("Input.dispatchMouseEvent", { type: "mouseReleased", ...destination, button: "left", buttons: 0, clickCount: 1 }, gm);
   }
   await cdp.wait(gm, "window.phase8DragEvents.some(e=>e.type==='drop')");

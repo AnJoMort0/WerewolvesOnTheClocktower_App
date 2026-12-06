@@ -8,6 +8,7 @@ import type { StatusEffect } from "./effects";
 import { MAX_GAME_LOG_EVENTS, type GameLogPlayerSnapshot } from "./gameLog";
 import { powerRoles } from "./powerUsage";
 import { powerDeathSupport } from "./deathLifecycle";
+import { isRoleId, type RoleId } from "./roles";
 
 type Selection = { role: AlignmentObjective | null; supportedPlayerId?: string; factionEffects: StatusEffect[] };
 export type ObjectiveAction = { id: string; cycleId: string; source: AttackSource | null; targetId: string; selectedTargetId: string;
@@ -25,16 +26,16 @@ const applySelection = (game: GMGameState, id: string, value: Selection) => {
 
 /** All objective controls and Harlot inputs run inside the existing checkpoint command. */
 export function changeObjective(game: GMGameState, targetId: string, role: AlignmentObjective | null, supportedPlayerId?: string,
-  actorId?: string, selectedTargetId = targetId): GMGameState {
+  actorId?: string, selectedTargetId = targetId, actorRole: RoleId = "t08"): GMGameState {
   const next = applyPlayerAlignment(game, targetId, role, supportedPlayerId);
   if (next === game) return game;
   const action: ObjectiveAction = { id: createRandomId(), cycleId: game.gameplay.cycle.id,
-    source: actorId ? effectSource(game, actorId, "t08") : null, targetId, selectedTargetId,
+    source: actorId ? effectSource(game, actorId, actorRole) : null, targetId, selectedTargetId,
     before: selection(game, targetId), after: selection(next, targetId), reverted: false,
     allocationId: actorId ? game.powerAllocationIds[actorId] ?? null : null, usedBefore: !!actorId && game.usedTravellerPowerIds.has(actorId), effectIds: [],
     requiredDeathIds: actorId ? powerDeathSupport(game, actorId) : [] };
   const used = new Set(next.usedTravellerPowerIds);
-  if (actorId) used.add(actorId);
+  if (actorId && actorRole === "t08") used.add(actorId);
   return { ...next, usedTravellerPowerIds: used, objectiveActions: [...next.objectiveActions.filter(a => a.cycleId === game.gameplay.cycle.id), action] };
 }
 
@@ -44,7 +45,8 @@ export function applyHarlotObjective(game: GMGameState, actorId: string, selecte
     !game.roleAssignments[id] || game.permanentlyDead.has(id) || game.playerStatuses[id] === "dead-this-night")) return game;
   const recipient = poisoned ? actorId : selectedTargetId, reference = poisoned ? selectedTargetId : actorId;
   const objective = resolveObjectives(game, roster)[reference];
-  return changeObjective(game, recipient, objectiveRole(objective),
+  // Preserve Harlot's established non-Evil fallback for an unchosen faction.
+  return changeObjective(game, recipient, objectiveRole(objective) ?? "v01",
     "playerId" in objective.ref ? objective.ref.playerId : undefined, actorId, selectedTargetId);
 }
 
@@ -59,7 +61,7 @@ export function revertObjectiveAction(game: GMGameState, actionId: string): GMGa
   let next = applySelection(game, action.targetId, last?.after ?? targetActions[0].before);
   for (const effectId of action.effectIds) next = revertSourceEffect(next, effectId);
   const actorId = action.source?.playerId, used = new Set(next.usedTravellerPowerIds);
-  if (actorId && !action.usedBefore && (next.powerAllocationIds[actorId] ?? null) === action.allocationId
+  if (actorId && action.source?.mechanicalRole === "t08" && !action.usedBefore && (next.powerAllocationIds[actorId] ?? null) === action.allocationId
     && !actions.some(a => a.id !== actionId && !a.reverted && a.source?.playerId === actorId && a.allocationId === action.allocationId)) used.delete(actorId);
   next = { ...next, objectiveActions: actions, usedTravellerPowerIds: used,
     gameLogEvents: next.gameLogEvents.filter(l => l.actionId !== action.id) };
@@ -72,7 +74,8 @@ export function sealObjectiveActions(before: GMGameState, next: GMGameState, sna
   const effects = next.sourceEffects.applications.filter(a => !before.sourceEffects.applications.some(old => old.id === a.id));
   const logs = added.map(a => ({ id: createRandomId(), actionId: a.id, createdAt: Date.now(),
     phase: next.gameCyclePhase === "night" ? "night" as const : next.dayPhase, phaseNumber: next.nightNumber,
-    action: "role_action" as const, actorRole: a.source ? "t08" as const : null, actor: a.source?.playerId ? snapshot(a.source.playerId) : null,
+    action: "role_action" as const, actorRole: a.source && isRoleId(a.source.mechanicalRole) ? a.source.mechanicalRole : null, actor: a.source?.playerId ? snapshot(a.source.playerId) : null,
+    effect: a.after.role === "e02" ? "evil_being" as const : a.after.role === "v01" ? "villager_aligned" as const : undefined,
     target: snapshot(a.targetId), detail: a.after.role ? [label(a.after.role),
       a.after.supportedPlayerId ? snapshot(a.after.supportedPlayerId)?.name : null].filter(Boolean).join(" · ") : undefined }));
   if (!added.length) return next;
@@ -110,7 +113,8 @@ export function isObjectiveActions(value: unknown): value is ObjectiveAction[] {
       || !Array.isArray(a.effectIds) || !a.effectIds.every(id)
       || !Array.isArray(a.requiredDeathIds) || !a.requiredDeathIds.every(id)
       || !selectionValid(a.before) || !selectionValid(a.after)
-      || a.source !== null && (!record(a.source) || a.source.kind !== "player" || !id(a.source.playerId) || !id(a.source.powerId) || a.source.mechanicalRole !== "t08" || !id(a.source.label))) return false;
+      || a.source !== null && (!record(a.source) || a.source.kind !== "player" || !id(a.source.playerId) || !id(a.source.powerId)
+        || !["t08", "f01", "f02", "l03"].includes(String(a.source.mechanicalRole)) || !id(a.source.label))) return false;
     seen.add(a.id); return true;
   });
 }

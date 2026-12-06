@@ -522,7 +522,7 @@ export function applyPhoneCommand(session: PhoneSession | null, actorId: string,
       return { session: { ...next, pendingTargetPlayerId: playerIds[0], pendingTargetPlayerIds: playerIds } };
     }
     if (command.type === "guess" && session.pendingTargetPlayerIds?.length && command.targetRoleId
-      && ROLES[command.targetRoleId] && ROLES[command.targetRoleId].category !== "t") {
+      && ROLES[command.targetRoleId]) {
       const correct = session.pendingTargetPlayerIds.some((id) => {
         const player = world.players.find((candidate) => candidate.id === id);
         // An Illusion replaces the hidden character's identity for information

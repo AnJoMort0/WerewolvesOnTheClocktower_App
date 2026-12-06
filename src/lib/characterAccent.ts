@@ -16,7 +16,7 @@ export function getCharacterAffiliation(
   baseRoleId: RoleId | null | undefined,
   objectiveRoleId: RoleId | null | undefined,
   effects: ReadonlySet<StatusEffect>,
-  nightNumber: number,
+  _nightNumber: number,
   alignmentOverride?: RoleId,
 ): CharacterAffiliation {
   if (isSoloObjective(alignmentOverride)) return "independent";
@@ -27,6 +27,6 @@ export function getCharacterAffiliation(
     || EVIL_ROLES.includes(objective) || WEREWOLF_ROLES.includes(objective)) return "evil";
   if (baseRoleId === "s01" || baseRoleId === "as01b") return "independent";
   if (baseRoleId === "a02" && objective === "a02") return "independent";
-  if ((baseRoleId === "f01" || baseRoleId === "f02") && objective === baseRoleId && nightNumber < 2) return "independent";
+  if ((baseRoleId === "f01" || baseRoleId === "f02" || objective === "f01" || objective === "f02") && !alignmentOverride) return "independent";
   return "villager";
 }

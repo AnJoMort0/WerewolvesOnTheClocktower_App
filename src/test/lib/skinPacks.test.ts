@@ -104,13 +104,14 @@ describe("skin packs", () => {
   it("keeps an ownerless Dog neutral on later nights and resolves an owner's known side", () => {
     expect(resolveRoleImage("a02", { flexible: { objectiveRoleId: "a02", nightNumber: 3 } }).source).toBe("default");
     expect(resolveRoleImage("a02", { flexible: { objectiveRoleId: "f02", nightNumber: 1 } }).source).toBe("default");
-    expect(resolveRoleImage("a02", { flexible: { objectiveRoleId: "f02", nightNumber: 2 } }).variant).toBe("good");
+    expect(resolveRoleImage("a02", { flexible: { objectiveRoleId: "f02", nightNumber: 2 } }).source).toBe("default");
     expect(resolveRoleImage("a02", { flexible: { objectiveRoleId: "e01" } }).variant).toBe("evil");
     expect(resolveRoleImage("a02", { flexible: { objectiveRoleId: "s02" } }).variant).toBe("solo");
   });
 
   it.each(["f01", "f02"] as const)("shows %s's chosen side from the second night", (roleId) => {
-    expect(resolveRoleImage(roleId, { flexible: { nightNumber: 2 } }).variant).toBe("good");
+    expect(resolveRoleImage(roleId, { flexible: { nightNumber: 2 } }).source).toBe("default");
+    expect(resolveRoleImage(roleId, { flexible: { nightNumber: 2, effects: ["villager_aligned"] } }).variant).toBe("good");
     expect(resolveRoleImage(roleId, { flexible: { nightNumber: 2, effects: ["evil_being"] } }).variant).toBe("evil");
   });
 

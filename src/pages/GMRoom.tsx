@@ -4,6 +4,8 @@ import { sealSelection, revertSelection } from "@/lib/selectionActions";
 import { phoneInformationLogDetail, presentInformationCard } from "@/lib/informationPresentation";
 import { cleanClothes, observedActors, isObservationEffect } from "@/lib/observations";
 import { gmDisplayEffects } from "@/lib/gmEffectPresentation";
+import { gmLogSnapshot } from "@/lib/gmLogSnapshot";
+import { contextActionPresentation } from "@/lib/actionPresentation";
 import { spendProtectionUse, toggleProtectionUse } from "@/lib/protectionUsage";
 import { findInformation, type EyeRole } from "@/lib/information";
 import { sealInformationActions, revertEyeInformation, resolveEyeInformation } from "@/lib/informationResolution";
@@ -674,8 +676,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
   const effectiveObjectives = useMemo(() => resolveObjectives(gmGameState, players), [gmGameState, players]);
   const objectiveRoleAssignments = useMemo(() => Object.fromEntries(
-    Object.entries(effectiveObjectives).map(([id, objective]) => [id, objectiveRole(objective)]),
-  ), [effectiveObjectives]);
+    Object.entries(effectiveObjectives).map(([id, objective]) => [id, objectiveRole(objective) ?? effectiveRoleAssignments[id]]),
+  ), [effectiveObjectives, effectiveRoleAssignments]);
   const resolvedVictoryPlayers = useMemo<VictoryPlayer[]>(() => players
     .filter(player => player.seat_position !== null && !!effectiveObjectives[player.id])
     .map(player => ({ id: player.id, role: objectiveRoleAssignments[player.id],
@@ -1361,10 +1363,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         const snapshot = (id: string) => {
           const player = players.find(p => p.id === id);
           const state = getState();
-          return player ? { id, name: player.name, role: state.roleAssignments[id] ?? null,
-            status: state.playerStatuses[id] ?? "alive", permanentlyDead: state.permanentlyDead.has(id),
-            poisoned: Object.values(state.poisonTargetsBySource).includes(id), illusion: Object.values(state.illusionTargetsBySource).includes(id),
-            effects: [...(state.playerEffects[id] ?? [])] } : null;
+          return player ? gmLogSnapshot(state, player, players) : null;
         };
         replaceState(reconcileInformationRef.current(before, reconcileActionSessions(getState())));
         replaceState(reconcileDeaths(reconcileRelationships(projectSourceEffects(getState()))));
@@ -1951,7 +1950,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       roleAssignments,
       playerStatuses,
       permanentlyDead: Array.from(permanentlyDead),
-      playerEffects: serializeEffects(playerEffects),
+      playerEffects: serializeEffects(displayedPlayerEffects),
       poisonedPlayerId,
       poisonedPlayerIds: Array.from(poisonedPlayerIds),
       illusionPlayerId,
@@ -2176,16 +2175,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       phase: gameCyclePhase === "day" ? dayPhase : gameCyclePhase,
       phaseNumber: nightNumber,
       action: "traveller_join",
-      target: {
-        id: traveller.id,
-        name: traveller.name,
-        role,
-        status: playerStatuses[playerId] ?? "alive",
-        permanentlyDead: permanentlyDead.has(playerId),
-        poisoned: poisonedPlayerIds.has(playerId),
-        illusion: illusionPlayerIds.has(playerId),
-        effects: Array.from(playerEffects[playerId] || []),
-      },
+      target: { ...gmLogSnapshot(getState(), traveller, players), role },
       participants: [playerId],
     };
     setGameLogEvents((previous) => [...previous, joinEvent].slice(-MAX_GAME_LOG_EVENTS));
@@ -2898,18 +2888,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const getPlayerLogSnapshot = useCallback((playerId: string): GameLogPlayerSnapshot | null => {
     const player = players.find((p) => p.id === playerId);
     if (!player) return null;
-    const role = roleAssignments[playerId] ?? parsePlayerCharacter(player.character).baseRole;
-    return {
-      id: playerId,
-      name: player.name,
-      role,
-      status: playerStatuses[playerId] ?? (permanentlyDead.has(playerId) ? "dead" : "alive"),
-      permanentlyDead: permanentlyDead.has(playerId),
-      poisoned: isPlayerPoisoned(playerId),
-      illusion: illusionPlayerIds.has(playerId),
-      effects: Array.from(playerEffects[playerId] || []),
-    };
-  }, [illusionPlayerIds, isPlayerPoisoned, permanentlyDead, playerEffects, playerStatuses, players, roleAssignments]);
+    return gmLogSnapshot(getState(), player, players);
+  }, [getState, players]);
 
   const getActorSnapshotForRole = useCallback((role: RoleId | null | undefined) => {
     if (!role) return null;
@@ -3435,9 +3415,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       setDayKilledPlayerIds(previous => [...previous, resolvedId]);
       const after = getState();
       const snapshot = (id: string) => {
-        const player = getPlayerLogSnapshot(id);
-        return player ? { ...player, status: after.playerStatuses[id] ?? player.status,
-          effects: [...(after.playerEffects[id] ?? [])] } : null;
+        const player = players.find(p => p.id === id);
+        return player ? gmLogSnapshot(after, player, players) : null;
       };
       const logBase = { createdAt: Date.now(), phase: (gameCyclePhase === "day" ? dayPhase : gameCyclePhase) as GameLogPhase,
         phaseNumber: nightNumber, actionId: actionPlan.id, actor: snapshot(originalParanoidId), actorRole: "v10" as const };
@@ -3447,7 +3426,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       }];
       for (const [id, effects] of Object.entries(after.playerEffects)) {
         for (const effect of effects) {
-          if (before.playerEffects[id]?.has(effect)) continue;
+          if (isObservationEffect(effect) || before.playerEffects[id]?.has(effect)) continue;
           logs.push({ ...logBase, id: createRandomId(), action: "effect_add", target: snapshot(id), effect });
           afterCommit(() => suppressedEffectLogAddsRef.current.add(`${id}:${effect}`));
         }
@@ -4122,9 +4101,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     const category = (key: ContextControl["category"]) => ({ kill: t("actionKill", lang), permanent: t("contextPermaKill", lang),
       poison: t("actionPoison", lang), protection: t("contextProtection", lang), relationship: t("contextRelationship", lang),
       effect: t("contextEffects", lang), copy: t("contextCopy", lang), resurrect: t("actionResurrect", lang), tribunal: t("contextTribunal", lang), objective: t("contextObjective", lang) })[key];
-    const actionName = (control: ContextControl) => control.category === "tribunal"
-      ? control.id === "exile" ? getTranslation(lang).ui.travellers.actionExile : t("actionExecute", lang)
-      : category(control.category);
+    const actionName = (control: ContextControl) => contextActionPresentation(control, lang).name;
     const entries: ContextAction[] = contextualIntents(getState(), phoneWorld, targetId).map(intent => {
       const label = contextControlLabel(intent, { action: category(intent.category), manual: t("contextManual", lang), soldier: t("littleGirlSoldier", lang),
         override: t("manualOverride", lang), roleName: role => getRoleLabel(role, lang), sourceName: id => players.find(p => p.id === id)?.name,
@@ -4139,7 +4116,9 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           else if (intent.operation === "manual-permanent") applyPlayerStatusChange(targetId, "dead", "manual", null, { kind: "permanent", bypassProtection: !!intent.override });
           else if (intent.operation === "manual-resurrect") applyPlayerStatusChange(targetId, "alive");
           else if (intent.sourceId && intent.role) {
-            if (intent.operation === "cupid-protect" || intent.operation === "wolf-protect") replaceState(spendProtectionUse(getState(), intent.sourceId, intent.operation === "cupid-protect" ? "s01" : "m01", isPlayerActingPoisoned(intent.sourceId)));
+            if (intent.operation === "alignment") replaceState(changeObjective(getState(), targetId,
+              intent.effect === "evil_being" ? "e02" : "v01", undefined, intent.sourceId, targetId, intent.role));
+            else if (intent.operation === "cupid-protect" || intent.operation === "wolf-protect") replaceState(spendProtectionUse(getState(), intent.sourceId, intent.operation === "cupid-protect" ? "s01" : "m01", isPlayerActingPoisoned(intent.sourceId)));
             else {
               replaceState(applySourceEffect(getState(), { source: effectSource(getState(), intent.sourceId, intent.role),
                 targetId, effect: intent.operation === "enemy-protect" ? "immunity_onetime" : "immunity_full" }));
@@ -4155,6 +4134,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         onSelect: () => traveller ? handleExile(targetId) : handleExecute(targetId) });
     }
     if (getState().collectorCopies[targetId]) entries.push({ id: "stop-copy", category: t("contextCopy", lang), label: t("stopCopying", lang),
+      artwork: contextActionPresentation({ id: "stop-copy", category: "copy" }, lang).artwork,
       onSelect: () => { void runGameCommand(() => {
         const state = getState(), collectorCopies = { ...state.collectorCopies }, dogWolfStates = { ...state.dogWolfStates };
         delete collectorCopies[targetId]; delete dogWolfStates[targetId];
@@ -4163,6 +4143,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     for (const a of currentApplications(getState())) if (a.cycleId !== getState().gameplay.cycle.id && activeEffectTarget(getState(), a) === targetId) {
       const label = a.effect === "poison" ? t("actionPoison", lang) : a.effect === "illusion" ? t("actionIllusion", lang) : getEffectLabel(a.effect, lang);
       entries.push({ id: `end-effect:${a.id}`, category: t("contextEffects", lang),
+        artwork: contextActionPresentation({ id: `end-effect:${a.id}`, category: "effect", effect: a.effect }, lang).artwork,
         label: `${t("removePrefix", lang)}${label} · ${players.find(p => p.id === a.source.playerId)?.name ?? ""} · ${getRoleLabel(a.source.mechanicalRole as RoleId, lang)}`,
         onSelect: () => { void runGameCommand(() => replaceState(endSourceEffect(getState(), a.id)), {}, `end-effect:${a.id}`); } });
     }
@@ -5819,7 +5800,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                           {mechanicalRoleId === "s01" && nightNumber > 1 && !isPermanentDead && (
                             <div className="flex gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
                               {[0, 1].map((idx) => (
-                                <label key={idx} className="inline-flex min-h-11 min-w-11 items-center justify-center cursor-pointer">
+                                <label key={idx} className="power-usage-target">
                                   <Checkbox
                                     checked={(independentPowerState?.cupidCharges ?? cupidCharges) > idx}
                                     aria-label={`${getEffectLabel("immunity_cupid", lang)} · ${player.name} · ${idx + 1}`}
@@ -5827,7 +5808,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                       if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, cupidCharges: independentPowerState.cupidCharges > idx ? idx : idx + 1 });
                                       else handleCupidChargeToggle(idx);
                                     }}
-                                    className="h-6 w-6 border-primary data-[state=checked]:bg-primary"
+                                    className="h-4 w-4 border-primary data-[state=checked]:bg-primary"
                                   />
                                 </label>
                               ))}
@@ -6180,7 +6161,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         roleAssignments={roleAssignments}
         playerStatuses={playerStatuses}
         permanentlyDead={permanentlyDead}
-        playerEffects={playerEffects}
+        playerEffects={displayedPlayerEffects}
         poisonedPlayerId={poisonedPlayerId}
         poisonedPlayerIds={poisonedPlayerIds}
         illusionPlayerId={illusionPlayerId}

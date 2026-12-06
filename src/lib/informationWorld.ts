@@ -114,7 +114,7 @@ export function informationWorld(state: GMGameState, world: PhoneWorld): PhoneWo
   const drunkards = drunkardMechanicPlayers(state);
   return { ...world, nightNumber: state.nightNumber, players: world.players.map(player => {
     const id = player.id, effects = state.playerEffects[id], power = readPowerState(state, id);
-    const role = objectives[id] ? objectiveRole(objectives[id]) : player.objectiveRole;
+    const role = objectives[id] ? objectiveRole(objectives[id]) ?? undefined : player.objectiveRole;
     return { ...player, displayRole: state.roleAssignments[id], abilityRole: abilities[id], objectiveRole: role, effectiveObjective: objectives[id],
       werewolfTurned: !!effects?.has("werewolf_turned"), villagerAligned: !!effects?.has("villager_aligned"),
       dead: state.permanentlyDead.has(id) || state.playerStatuses[id] === "dead", redX: state.playerStatuses[id] === "dead-this-night",

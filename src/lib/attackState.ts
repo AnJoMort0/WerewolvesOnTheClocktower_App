@@ -64,8 +64,7 @@ export function projectAttackState(state: GMGameState): GMGameState {
     if (event.action !== "kill" && event.action !== "execute" && event.action !== "role_action") return [event];
     const outcome = result.outcomes[attack.id];
     if (outcome === "reverted") return [];
-    return [{ ...event, attackOutcome: outcome, action: outcome === "successful"
-      ? attack.attackKind === "execution" ? "execute" as const : "kill" as const : "role_action" as const }];
+    return [{ ...event, attackOutcome: outcome, action: attack.attackKind === "execution" ? "execute" as const : "kill" as const }];
   });
   return { ...state, playerStatuses, playerEffects, killSources, killSourcePlayerIds, werewolfDeathFlags,
     nightTargetedPlayerIds, dayKilledPlayerIds, gameLogEvents };

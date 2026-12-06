@@ -254,7 +254,7 @@ function resolveFlexibleVariant(
   // These characters choose their side on night two. Their own role ID (or
   // missing phone metadata) does not mean they have already joined Villagers.
   const isPendingObjective = objectiveRoleId === "a02"
-    || ((objectiveRoleId === "f01" || objectiveRoleId === "f02") && (flexible.nightNumber ?? 1) < 2);
+    || objectiveRoleId === "f01" || objectiveRoleId === "f02";
   const hasGoodObjective = !!objectiveRoleId && !isPendingObjective;
 
   if (roleId === "a02") {
@@ -265,7 +265,7 @@ function resolveFlexibleVariant(
 
   if (roleId === "f01" || roleId === "f02") {
     if (isEvil) return "evil";
-    return hasGoodObjective || (flexible.nightNumber ?? 1) >= 2 ? "good" : null;
+    return effects.has("villager_aligned") || hasGoodObjective ? "good" : null;
   }
 
   if (roleId === "l03") {

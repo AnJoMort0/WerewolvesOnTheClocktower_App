@@ -708,7 +708,7 @@ export const PlayerCircle = ({
               {isGM && mechanicalRole === ("s01" as RoleId) && showCupidCheckboxes && !isPermanentlyDead && onCupidChargeToggle && (
                 <div className="flex gap-1 mt-0.5" onClick={(e) => e.stopPropagation()}>
                   {[0, 1].map((idx) => (
-                    <label key={idx} className="inline-flex min-h-11 min-w-11 items-center justify-center cursor-pointer">
+                    <label key={idx} className="power-usage-target">
                       <Checkbox
                         checked={(independentPowerState?.cupidCharges ?? cupidCharges) > idx}
                         aria-label={`${getEffectLabel("immunity_cupid", lang)} · ${seated?.name ?? ""} · ${idx + 1}`}
@@ -716,7 +716,7 @@ export const PlayerCircle = ({
                           if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, cupidCharges: independentPowerState.cupidCharges > idx ? idx : idx + 1 });
                           else onCupidChargeToggle(idx);
                         }}
-                        className="h-6 w-6 border-primary data-[state=checked]:bg-primary"
+                        className="h-4 w-4 border-primary data-[state=checked]:bg-primary"
                       />
                     </label>
                   ))}
@@ -726,7 +726,7 @@ export const PlayerCircle = ({
               {isGM && mechanicalRole === ("m01" as RoleId) && !isPermanentlyDead && onBigBadWolfChargeToggle && (
                 <div className="flex gap-1 mt-0.5" onClick={(e) => e.stopPropagation()}>
                   {[0, 1].map((idx) => (
-                    <label key={idx} className="inline-flex min-h-11 min-w-11 items-center justify-center cursor-pointer">
+                    <label key={idx} className="power-usage-target">
                       <Checkbox
                         checked={(independentPowerState?.bigBadWolfCharges ?? bigBadWolfCharges ?? 0) > idx}
                         aria-label={`${getEffectLabel("immunity_full", lang)} · ${seated.name} · ${idx + 1}`}

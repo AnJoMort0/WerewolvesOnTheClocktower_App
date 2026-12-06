@@ -11,7 +11,7 @@ import { pendingAngelTargetIds } from "./returnActions";
 
 export type ContextCategory = "kill" | "permanent" | "poison" | "protection" | "relationship" | "effect" | "copy" | "resurrect";
 export type ContextIntent = { id: string; category: ContextCategory; sourceId?: string; role?: RoleId; effect?: EffectKind;
-  operation: "drag" | "manual-kill" | "manual-permanent" | "manual-resurrect" | "cupid-protect" | "wolf-protect" | "enemy-protect";
+  operation: "drag" | "manual-kill" | "manual-permanent" | "manual-resurrect" | "cupid-protect" | "wolf-protect" | "enemy-protect" | "alignment";
   action?: string; override?: boolean };
 
 /** Presentation adapter only. Selection invokes the same operation as a script, drag or phone. */
@@ -36,7 +36,14 @@ export function contextualIntents(state: GMGameState, world: PhoneWorld, targetI
   }
   for (const source of world.players) {
     const role = source.abilityRole;
-    if (!role || source.powerless || night && state.nightNumber === 1 && !hasFirstNightAction(role)) continue;
+    if (!role) continue;
+    // Alignment is an objective choice, independent of whether this power wakes on night one.
+    // Mime/Collector keep their own objective; Dog follows its owner.
+    const choosesFaction = (role === "f01" || role === "f02") && [role, "a04"].includes(state.roleAssignments[source.id]);
+    if (source.id === targetId && !source.dead && (choosesFaction && night && state.nightNumber >= 2 || role === "l03")) {
+      for (const effect of ["evil_being", "villager_aligned"] as const) add("relationship", "alignment", source.id, role, undefined, effect);
+    }
+    if (source.powerless || night && state.nightNumber === 1 && !hasFirstNightAction(role)) continue;
     const power = readPowerState(state, source.id), mime = source.mime;
     const dyingHunter = role === "v08" && state.lastNightDeadPlayerIds.some(id => id === source.id
       || state.gameplay.deaths.records.some(d => d.playerId === id && d.ability === "v08b" && d.finalized && !d.revoked));

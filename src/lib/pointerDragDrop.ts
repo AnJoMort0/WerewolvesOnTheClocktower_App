@@ -3,8 +3,8 @@ import { findExplicitDraggableTarget } from "./touchDragDrop";
 /** Native desktop DnD suppresses wheel/trackpad scrolling. Keep the existing
  * DragEvent contract while the pointer owns the gesture; touch retains its hold polyfill. */
 export function installPointerDragDrop(): () => void {
-  let pending: { source: HTMLElement; id: number; x: number; y: number } | null = null;
-  let active: { source: HTMLElement; data: DataTransfer; image: HTMLElement; target: Element | null } | null = null;
+  let pending: { source: HTMLElement; id: number; x: number; y: number; offsetX: number; offsetY: number } | null = null;
+  let active: { source: HTMLElement; data: DataTransfer; image: HTMLElement; target: Element | null; offsetX: number; offsetY: number } | null = null;
   let x = 0, y = 0, frame = 0, suppressClick = false;
   const emit = (target: Element, type: string) => target.dispatchEvent(new DragEvent(type, {
     bubbles: true, cancelable: true, clientX: x, clientY: y, dataTransfer: active?.data,
@@ -22,7 +22,7 @@ export function installPointerDragDrop(): () => void {
   const tick = () => {
     if (!active) return;
     if (!active.source.isConnected) { finish(false); return; }
-    active.image.style.transform = `translate(${x + 12}px, ${y + 12}px)`;
+    active.image.style.transform = `translate(${x - active.offsetX}px, ${y - active.offsetY}px)`;
     const edge = 48;
     const delta = y < edge ? -Math.ceil((edge - y) / 5) : y > innerHeight - edge ? Math.ceil((y - innerHeight + edge) / 5) : 0;
     if (delta) window.scrollBy(0, delta);
@@ -49,7 +49,9 @@ export function installPointerDragDrop(): () => void {
     const control = event.target instanceof Element ? event.target.closest("button,input,select,textarea,a,[role=checkbox]") : null;
     // Seat buttons are also drag handles; nested script/usage controls are ordinary controls.
     if (control && control !== source && !control.hasAttribute("data-drag-handle")) return;
-    pending = { source, id: event.pointerId, x: event.clientX, y: event.clientY };
+    const rect = source.getBoundingClientRect();
+    pending = { source, id: event.pointerId, x: event.clientX, y: event.clientY,
+      offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top };
   };
   const move = (event: PointerEvent) => {
     if (!pending || pending.id !== event.pointerId) return;
@@ -61,8 +63,13 @@ export function installPointerDragDrop(): () => void {
       image.removeAttribute("id"); image.querySelectorAll("[id]").forEach(e => e.removeAttribute("id"));
       image.setAttribute("aria-hidden", "true"); image.setAttribute("inert", "");
       image.classList.add("pointer-drag-image");
-      image.style.width = `${Math.min(pending.source.getBoundingClientRect().width, 320)}px`;
-      active = { source: pending.source, data: new DataTransfer(), image, target: null };
+      const rect = pending.source.getBoundingClientRect(), width = Math.min(rect.width, 320);
+      const offsetX = Math.min(width, Math.max(0, pending.offsetX * width / rect.width));
+      const offsetY = Math.min(rect.height, 160, Math.max(0, pending.offsetY));
+      // Cloned layout classes/inline seat coordinates must not reposition the viewport preview.
+      Object.assign(image.style, { position: "fixed", left: "0px", top: "0px", right: "auto", bottom: "auto", margin: "0px",
+        width: `${width}px`, transition: "none", animation: "none", transform: `translate(${x - offsetX}px, ${y - offsetY}px)` });
+      active = { source: pending.source, data: new DataTransfer(), image, target: null, offsetX, offsetY };
       if (!emit(active.source, "dragstart")) { active = null; pending = null; return; }
       document.body.append(image);
       window.getSelection()?.removeAllRanges();

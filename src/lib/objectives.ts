@@ -4,12 +4,12 @@ import { hasEvilObjective } from "./gameRules";
 import { isSoloObjective, type AlignmentObjective } from "./alignment";
 import type { RoleId } from "./roles";
 
-export type ObjectiveRef = { kind: "village" | "werewolves" | "lovers" }
+export type ObjectiveRef = { kind: "neutral" | "village" | "werewolves" | "lovers" }
   | { kind: "whiteWolf" | "secretLover"; playerId: string };
 export type EffectiveObjective = { ref: ObjectiveRef; supporter: boolean };
 export type ObjectiveRosterPlayer = { id: string; traveller_alignment?: "evil" | "villager" | null };
 export const objectiveKey = (ref: ObjectiveRef): string => "playerId" in ref ? `${ref.kind}:${ref.playerId}` : ref.kind;
-export const objectiveRole = (objective: EffectiveObjective): AlignmentObjective => ({ village: "v01", werewolves: "e02", lovers: "s01", whiteWolf: "s02", secretLover: "as01b" } as const)[objective.ref.kind];
+export const objectiveRole = (objective: EffectiveObjective): AlignmentObjective | null => ({ neutral: null, village: "v01", werewolves: "e02", lovers: "s01", whiteWolf: "s02", secretLover: "as01b" } as const)[objective.ref.kind];
 
 /** Powers, apparent identity and detectable Evil remain separate projections. */
 export function resolveObjectives(game: Pick<GMGameState, "roleAssignments" | "actorCopiedRole" | "drunkardReplacementRole" | "playerEffects" | "alignmentOverrides" | "objectiveSupportTargets" | "dogWolfStates"> & Partial<Pick<GMGameState, "relationships">>, roster: readonly ObjectiveRosterPlayer[] = []): Record<string, EffectiveObjective> {
@@ -45,7 +45,9 @@ export function resolveObjectives(game: Pick<GMGameState, "roleAssignments" | "a
     else {
       const evil = override === "e02" || override !== "v01" && (hasEvilObjective(dog?.objectiveRoleOverride ?? role, effects)
         || !override && roster.some(p => p.id === id && p.traveller_alignment === "evil"));
-      objective = { ref: { kind: evil ? "werewolves" : "village" }, supporter: false };
+      const unselected = !override && !evil && !effects.has("villager_aligned")
+        && (role === "f01" || role === "f02" || role === "a02" && !dog?.objectiveRoleOverride);
+      objective = { ref: { kind: unselected ? "neutral" : evil ? "werewolves" : "village" }, supporter: false };
     }
     visiting.delete(id);
     result[id] = objective;
@@ -57,7 +59,7 @@ export function resolveObjectives(game: Pick<GMGameState, "roleAssignments" | "a
 
 export function isObjectiveRef(value: unknown): value is ObjectiveRef {
   if (!value || typeof value !== "object" || !("kind" in value)) return false;
-  return ["village", "werewolves", "lovers"].includes(String(value.kind))
+  return ["neutral", "village", "werewolves", "lovers"].includes(String(value.kind))
     || ["whiteWolf", "secretLover"].includes(String(value.kind)) && "playerId" in value
       && typeof value.playerId === "string" && value.playerId.length > 0 && value.playerId.length <= 200;
 }

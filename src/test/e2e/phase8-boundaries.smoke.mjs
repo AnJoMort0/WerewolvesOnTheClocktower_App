@@ -1,6 +1,6 @@
 // Continuous ordinary-control regression: no fixture roles or checkpoint injection.
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -73,7 +73,7 @@ try {
   if (await cdp.evaluate(gm, "document.querySelector('#advanced-toggle').getAttribute('aria-checked')==='false'")) await cdp.evaluate(gm, "document.querySelector('#advanced-toggle').click()");
   await wait(gm,`(${read}).then(r=>r?.checkpoint?.state.advancedEnabled===true)`);
   const code = hosted ? (await environment.rest(`rooms?id=eq.${roomId}`))[0].code : await cdp.evaluate(gm, `fetch('/api/lan/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({table:'rooms',filters:[['id',${JSON.stringify(roomId)}]],cardinality:'single'})}).then(r=>r.json()).then(r=>r.data.code)`);
-  const roles = { Actor: "a04", Paranoid: "v10", Knight: "v07", Wolf: "e01", Angel: "v18", Other: "v02", SpareWolf: "m01", Hunter: "v08", Hood: "v08b", Cupid: "s01", Washer: "a07", Bunny: "v05", Investigator: "v29", Shaman: "e03", Witch: "e02", Dog: "a02" }, phones = {};
+  const roles = { Actor: "a04", Paranoid: "v10", Knight: "v07", Wolf: "e01", Angel: "v18", Other: "v02", SpareWolf: "m01", Hunter: "v08", Hood: "v08b", Cupid: "s01", Washer: "v12", Bunny: "v21", Investigator: "v28", Thief: "f01", Spy: "f02", Shaman: "e03", Witch: "e02", Dog: "a02" }, phones = {};
   for (const name of Object.keys(roles)) {
     console.log(`Phase 8: joining ${name}`);
     const phone = await cdp.page(`${base}/join/${code}`); await english(phone);
@@ -99,6 +99,15 @@ try {
   assert.deepEqual(Object.fromEntries(Object.keys(roles).map(n=>[n,assigned[ids[n]]])),roles);
   const dismiss = async () => { await cdp.evaluate(gm, "document.activeElement?.blur()"); await cdp.call('Input.dispatchMouseEvent',{type:'mouseMoved',x:1,y:1},gm); for (let i=0;i<3;i++) { await cdp.call('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',windowsVirtualKeyCode:27},gm); await cdp.call('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',windowsVirtualKeyCode:27},gm); await delay(220); } await wait(gm,"!document.querySelector('[data-radix-popper-content-wrapper]')"); };
   const action = async (name, id) => { await dismiss(); await wait(gm,"!document.querySelector('[aria-busy=true]')"); await cdp.evaluate(gm, `(${row(name)}).click()`); await cdp.contextAction(gm,id); await delay(1200); await dismiss(); };
+  // Phase 8B: the ordinarily assigned flexible characters have no faction before choosing.
+  const assertNeutral = async name => {
+    assert.equal((await state()).playerEffects[ids[name]]?.includes('villager_aligned') ?? false, false);
+    assert.equal(await cdp.evaluate(gm, `!!(${row(name)}).querySelector('img[title="Villager"],img[title="Evil Being"]')`), false);
+    assert.equal(await cdp.evaluate(phones[name], "!!document.querySelector('button[aria-label*=\"win with the Village\"]')"), false);
+  };
+  for (const name of ['Thief', 'Spy']) await assertNeutral(name);
+  await reload(gm, "document.body.innerText.includes('End Night 1') && !document.querySelector('[aria-busy=true]')");
+  for (const name of ['Thief', 'Spy']) { await reload(phones[name], "!!document.querySelector('#root')?.children.length"); await assertNeutral(name); }
   await action("Paranoid", `drag:role-a04:${ids.Actor}`);
   await wait(gm,`(${read}).then(r=>r.checkpoint.state.playerEffects['${ids.Paranoid}']?.includes('idol'))`);
   await cdp.click(gm, "End Night 1");
@@ -171,6 +180,33 @@ try {
   assert.equal(s.angelCharges, 2);
   assert.ok(s.returnActions.filter(a=>!a.reverted).every(a=>a.completed));
   console.log('PASS ordinary day/Tribunal Angel availability, separate queues/correction, failed identical retry, GM refresh and next-night return');
+  for (const name of ['Thief', 'Spy']) await assertNeutral(name);
+  await action('Thief', `alignment:evil_being:${ids.Thief}`);
+  await action('Spy', `alignment:villager_aligned:${ids.Spy}`);
+  const factionChoice = (await state()).objectiveActions.find(a=>a.source?.playerId===ids.Thief&&!a.reverted);
+  assert.equal(factionChoice.source.mechanicalRole, 'f01');
+  await reload(gm, "document.body.innerText.includes('End Night 2') && !document.querySelector('[aria-busy=true]')");
+  await reload(phones.Thief, "!!document.querySelector('button[aria-label*=\"win with the Werewolves\"]')");
+  await reload(phones.Spy, "!!document.querySelector('button[aria-label*=\"win with the Village\"]')");
+  await action('Thief', `revert:${factionChoice.id}`); await assertNeutral('Thief');
+  await action('Thief', `alignment:villager_aligned:${ids.Thief}`);
+  await wait(phones.Thief, "!!document.querySelector('button[aria-label*=\"win with the Village\"]')");
+  console.log('PASS neutral flexible assignment/recovery, actual night-2 Good/Evil choices, source correction and private recovery');
+  const inspectAction = async (name,id) => {
+    await dismiss(); await cdp.evaluate(gm, `(${row(name)}).click()`); await cdp.revealContextAction(gm,id);
+    const result=await cdp.evaluate(gm, `(()=>{const b=document.querySelector('[data-context-action='+CSS.escape(${JSON.stringify(id)})+']');return {text:b.textContent,slot:b.dataset.contextSlot,art:b.querySelector('img')?.getAttribute('src'),undo:!!b.querySelector('svg')}})()`);
+    await dismiss(); return result;
+  };
+  const thiefControl=await inspectAction('Other',`drag:role-f01:${ids.Thief}`);
+  const matchesArtwork = (actual,file) => actual?.includes(file) || actual === `data:image/webp;base64,${readFileSync(resolve('src/assets/display/icons',`${file}.webp`)).toString('base64')}`;
+  assert.equal(thiefControl.text,'Vote Stolen \u2013 Thief'); assert.ok(matchesArtwork(thiefControl.art,'vote_revoked'));
+  const execution=await inspectAction('Other','execute'); assert.ok(matchesArtwork(execution.art,'ghost_executed'));
+  await action('Other',`drag:role-f01:${ids.Thief}`);
+  const stolen=(await state()).sourceEffects.applications.find(a=>a.source.playerId===ids.Thief&&!a.reverted&&a.effect==='vote_revoked');
+  const thiefRevert=await inspectAction('Other',`revert:${stolen.id}`);
+  assert.equal(thiefRevert.text,'Revert Vote Stolen \u2013 Thief'); assert.equal(thiefRevert.slot,thiefControl.slot); assert.ok(thiefRevert.undo);
+  await action('Other',`revert:${stolen.id}`);
+  console.log('PASS established named action/effect artwork, execution artwork and stable Apply/Revert identity');
   // Dog chooses its owner at its approved second-night position.
   await action('Angel', `drag:role-a02:${ids.Dog}`);
   await wait(gm, `(${read}).then(r=>r.checkpoint.state.dogWolfStates['${ids.Dog}']?.ownerPlayerId==='${ids.Angel}')`);
@@ -202,13 +238,15 @@ try {
   await cdp.call('Emulation.setDeviceMetricsOverride', { width: 390, height: 650, deviceScaleFactor: 1, mobile: true }, gamblerPhone);
   await wait(gamblerPhone, "document.body.innerText.includes('You are an Evil Being')");
   await captureControlEvidence(cdp, gamblerPhone, 'traveller-phone');
+  const travellerModal = "[...document.querySelectorAll('[data-game-modal][data-state=open]')].find(m=>m.querySelector('[data-testid=traveller-role-card]'))";
   for (const page of [gamblerPhone, gm]) {
-    await wait(page, "!!document.querySelector('[data-game-modal] [data-game-body]')");
-    const bounds = await cdp.evaluate(page, "(()=>{const m=document.querySelector('[data-game-modal]'),b=m.querySelector('[data-game-body]'),f=m.lastElementChild;return {body:b.getBoundingClientRect().toJSON(),footer:(f===b?m:f).getBoundingClientRect().toJSON(),hasFooter:f!==b,overflow:getComputedStyle(b).overflowY}})()");
+    await wait(page, `!!(${travellerModal}) && !document.querySelector('[aria-busy=true]')`);
+    await delay(250); // Measure and operate the settled Traveller reveal, excluding other/closing panels.
+    const bounds = await cdp.evaluate(page, `(()=>{const m=(${travellerModal}),b=m.querySelector('[data-game-body]'),f=m.lastElementChild;return {body:b.getBoundingClientRect().toJSON(),footer:(f===b?m:f).getBoundingClientRect().toJSON(),hasFooter:f!==b,overflow:getComputedStyle(b).overflowY}})()`);
     assert.equal(bounds.overflow, 'auto'); assert.ok(bounds.hasFooter ? bounds.body.bottom <= bounds.footer.top + 1 : bounds.body.bottom <= bounds.footer.bottom);
-    await cdp.evaluate(page, "document.querySelector('button[aria-label=Expand]').click()");
-    await wait(page, "document.querySelector('[data-game-modal]')?.dataset.expanded==='true'");
-    await cdp.evaluate(page, "document.querySelector('button[aria-label=\"Restore size\"]').click()");
+    await cdp.evaluate(page, `(${travellerModal}).querySelector('button[aria-label=Expand]').click()`);
+    await wait(page, `(${travellerModal})?.dataset.expanded==='true'`);
+    await cdp.evaluate(page, `(${travellerModal}).querySelector('button[aria-label="Restore size"]').click()`);
     const beforeScroll = await cdp.evaluate(page, 'scrollY');
     await cdp.call('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 1, y: 1, deltaX: 0, deltaY: 300 }, page);
     await delay(200); assert.equal(await cdp.evaluate(page, 'scrollY'), beforeScroll, 'the private modal allowed background scrolling');
@@ -217,6 +255,16 @@ try {
   await wait(gm, "document.body.innerText.includes('Drag this Traveller between two players to seat them.')");
   await cdp.evaluate(gm, `(()=>{const source=[...document.querySelectorAll('[draggable=true]')].find(e=>e.title?.startsWith('Gambler'));const target=document.querySelector('[aria-label="Insert after seat 3"]');const dataTransfer=new DataTransfer();source.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer}));target.dispatchEvent(new DragEvent('dragenter',{bubbles:true,dataTransfer}));target.dispatchEvent(new DragEvent('dragover',{bubbles:true,dataTransfer}));target.dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer}));})()`);
   await wait(gm, "!document.querySelector('[draggable=true][title^=Gambler]') && !!document.querySelector('[data-phone-mode=gambler-guess]')");
+  await cdp.evaluate(gm, "document.querySelector('[data-phone-mode=gambler-guess]').click()");
+  await wait(gamblerPhone, "!!document.querySelector('[data-testid=gambler-player-circle] button[aria-label=Other]:not(:disabled)')");
+  await cdp.evaluate(gamblerPhone, "document.querySelector('[data-testid=gambler-player-circle] button[aria-label=Gambler]').click()"); await cdp.click(gamblerPhone, 'Confirm');
+  await wait(gamblerPhone, "!!document.querySelector('[data-testid=gambler-role-grid] button[aria-label=Gambler]')");
+  await cdp.evaluate(gamblerPhone, "document.querySelector('[data-testid=gambler-role-grid] button[aria-label=Gambler]').click()"); await cdp.click(gamblerPhone, 'Confirm');
+  await wait(gamblerPhone, "document.querySelector('[role=status] strong')?.textContent==='YES'");
+  const safeBet = Object.values((await state()).phoneSessions).find(s=>s.gamblerReveal?.roleId==='t02');
+  assert.equal(safeBet.gamblerReveal.correct, true); assert.deepEqual(safeBet.gamblerReveal.playerIds,[safeBet.sourcePlayerId]);
+  assert.equal((await state()).playerStatuses[safeBet.sourcePlayerId]??'alive','alive');
+  await cdp.click(gm, 'Close'); await delay(600); await action('Gambler',`revert:${safeBet.id}`);
   await cdp.evaluate(gm, "document.querySelector('[data-phone-mode=gambler-guess]').click()");
   await wait(gamblerPhone, "!!document.querySelector('[data-testid=gambler-player-circle] button[aria-label=Other]:not(:disabled)')");
   await cdp.evaluate(gamblerPhone, "document.querySelector('[data-testid=gambler-player-circle] button[aria-label=Other]').click()"); await cdp.click(gamblerPhone, 'Confirm');
@@ -241,6 +289,23 @@ try {
   await wait(gamblerPhone, "document.querySelector('[role=status] strong')?.textContent==='YES'");
   await cdp.click(gm, 'Close'); await delay(600);
   console.log('PASS ordinary Evil Traveller expansion/restore, bounded shared body/footer and nonoverlapping scrollable Gambler phone selection');
+  // Observation snapshots use the mechanics present at the instant of the action.
+  await action('Hood', 'drag:kill:manual');
+  const unseenAttack = (await state()).gameplay.attacks.events.find(a=>a.kind==='attack'&&a.targetId===ids.Hood&&!a.reverted);
+  const unseenLog = (await state()).gameLogEvents.find(e=>e.actionId===unseenAttack.id&&e.attackOutcome);
+  assert.equal(unseenLog.action, 'kill'); assert.equal(unseenLog.attackOutcome, 'prevented');
+  for (const participant of [unseenLog.actor,unseenLog.target].filter(Boolean)) assert.ok(participant.effects.every(e=>!e.startsWith('clothes_')&&!['alert','acted_tonight'].includes(e)));
+  for (const [name,role] of [['Washer','a07'],['Bunny','v05'],['Investigator','v29']]) {
+    await dismiss(); await cdp.evaluate(gm, `(${row(name)}).querySelector('[role=combobox]').click()`);
+    await wait(gm, `!![...document.querySelectorAll('[role=option]')].find(e=>e.textContent.trim().startsWith('${role}.'))`);
+    await cdp.evaluate(gm, `[...document.querySelectorAll('[role=option]')].find(e=>e.textContent.trim().startsWith('${role}.')).click()`);
+    await wait(gm, `(${read}).then(r=>r.checkpoint.state.roleAssignments['${ids[name]}']==='${role}')`);
+  }
+  await cdp.click(gm, 'Confirm Changes');
+  await wait(gm, `(${read}).then(r=>r.checkpoint.state.pendingChanges===false)`);
+  assert.deepEqual((await state()).gameLogEvents.find(e=>e.id===unseenLog.id), unseenLog, 'later observers rewrote the historic snapshot');
+  await action('Hood', `revert:${unseenAttack.id}`);
+  console.log('PASS snapshots without observer mechanics and unchanged historical snapshots after ordinary role changes');
   // Continue the same ordinary game into observer/protection/use regressions.
   const icons = async (name) => cdp.evaluate(gm, `Array.from((${row(name)}).querySelectorAll('img[title]')).map(i=>i.title)`);
   const check = async (name, label, index = 0) => {
@@ -249,6 +314,11 @@ try {
   };
   await action('Other', `drag:role-s01:${ids.Cupid}`);
   await action('Hunter', `drag:role-s01:${ids.Cupid}`);
+  const cupidBoxes=await cdp.evaluate(gm, `Array.from(document.querySelectorAll('[role=checkbox][aria-label^="Cupid Immunity"]')).map(b=>{const r=b.getBoundingClientRect(),label=b.closest('label').getBoundingClientRect();return {width:r.width,height:r.height,targetWidth:label.width,targetHeight:label.height,script:!!b.closest('[draggable]')?.querySelector('[data-line-checkbox]')}})`);
+  assert.ok(cupidBoxes.length>=4, 'script/list/circle Cupid controls are missing');
+  for (const box of cupidBoxes) { assert.equal(box.width,box.script?20:16); assert.equal(box.height,box.width); }
+  const immunityControl=await inspectAction('Other',`cupid-protect:immunity_cupid:${ids.Cupid}`);
+  assert.equal(immunityControl.text,'Cupid Immunity \u2013 Cupid'); assert.ok(matchesArtwork(immunityControl.art,'immunity_cupid'));
   // The first checkbox commit fails; retry the same UI intent without rerolling its payload.
   failProtection = true; await check('Cupid', 'Cupid Immunity');
   await wait(gm, "document.body.innerText.includes('The room could not be updated.')");
@@ -276,6 +346,17 @@ try {
   assert.ok((await icons('Bunny')).includes('Bloodied Clothes'));
   assert.ok((await icons('Wolf')).includes('Acted Tonight'));
   assert.equal((await icons('Wolf')).includes('Evil Being'), false);
+  const preventedLog=(await state()).gameLogEvents.find(e=>e.target?.id===ids.Hood&&e.attackOutcome==='prevented');
+  assert.equal(preventedLog.action,'kill'); assert.ok(preventedLog.target.effects.includes('clothes_damaged'));
+  assert.ok(preventedLog.target.effects.includes('alert'));
+  assert.ok((await state()).gameLogEvents.every(e=>!e.effect?.startsWith('clothes_')&&!['alert','acted_tonight'].includes(e.effect)));
+  await cdp.evaluate(gm, "document.querySelector('button[aria-label=\"Game log\"]').click()");
+  await wait(gm, "[...document.querySelectorAll('[data-log-row]')].some(r=>r.textContent.includes('Hood')&&r.textContent.includes('Prevented'))");
+  const namedAttempt=await cdp.evaluate(gm, "(()=>{const r=[...document.querySelectorAll('[data-log-row]')].find(r=>r.textContent.includes('Hood')&&r.textContent.includes('Prevented'));return {text:r.textContent,art:[...r.querySelectorAll('img')].map(i=>i.getAttribute('src'))}})()");
+  assert.ok(namedAttempt.text.includes('Kill')); assert.ok(!namedAttempt.text.includes('Character action'));
+  assert.ok(namedAttempt.art.some(src=>matchesArtwork(src,'ghost')));
+  await cdp.click(gm,'Close'); await delay(500);
+  console.log('PASS consistent Cupid checkbox geometry, existing immunity artwork and rendered named prevented-attack log');
   // Disguise is also source-owned, and one source's checkbox cannot remove another shield.
   await check('SpareWolf', 'Full Immunity');
   await wait(gm, `(${read}).then(r=>r.checkpoint.state.bigBadWolfCharges===1)`);
@@ -318,7 +399,7 @@ try {
   // Correct the actual prevented attack: its private answer and linked log change
   // atomically, retaining the same result and no extra selection/use.
   const washerResult = Object.values((await state()).phoneSessions).find(s => s.washerwomanReveal);
-  const hoodAttack = (await state()).gameplay.attacks.events.find(e => e.kind === 'attack' && e.targetId === ids.Hood);
+  const hoodAttack = (await state()).gameplay.attacks.events.find(e => e.kind === 'attack' && e.targetId === ids.Hood && !e.reverted);
   const revertHood = async () => {
     await dismiss(); await cdp.evaluate(gm, `(${row('Hood')}).click()`);
     await cdp.contextAction(gm, `revert:${hoodAttack.id}`); await dismiss();
@@ -476,6 +557,8 @@ try {
   await wait(display, "document.body.innerText.includes('Village Victory')");
   const finished = hosted ? (await environment.rest(`rooms?id=eq.${roomId}`))[0] : await cdp.evaluate(gm, `fetch('/api/lan/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({table:'rooms',filters:[['id',${JSON.stringify(roomId)}]],cardinality:'single'})}).then(r=>r.json()).then(r=>r.data)`);
   assert.equal(finished.status, 'finished'); assert.equal(finished.game_over_state.kind, 'village');
+  assert.ok(Object.values(finished.game_over_state.gameLog.playerEffects).every(effects=>!effects.includes('acted_tonight')),
+    'the final-circle log snapshot leaked night-only activity into Tribunal');
   for (const name of ['Washer', 'Paranoid']) assert.equal(finished.game_over_state.perPlayer[ids[name]], 'victory');
   for (const name of ['Other', 'Hunter', 'Cupid', 'Witch', 'Wolf']) assert.equal(finished.game_over_state.perPlayer[ids[name]], 'defeat');
   assert.equal((await state()).gameLogEvents.filter(e=>e.action==='game_over').length, 1);

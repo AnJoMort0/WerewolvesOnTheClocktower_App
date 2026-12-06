@@ -8,14 +8,13 @@ import { resolveRoleImage } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
 import type { GameLogEvent, GameLogPlayerSnapshot, GameLogSnapshotPlayer } from "@/lib/gameLog";
 import type { PlayerStatus, StatusEffect } from "@/lib/effects";
+import { logActionPresentation } from "@/lib/actionPresentation";
 import { STATUS_EFFECT_ICONS } from "@/lib/effectPresentation";
 import { PlayerCircle } from "@/components/game/PlayerCircle";
 import { formatGameRuntime } from "@/lib/gameRuntime";
 import poisonedIcon from "@/assets/display/icons/poisoned.webp";
 import illusionIcon from "@/assets/display/icons/illusion.webp";
 import ghostIcon from "@/assets/display/icons/ghost.webp";
-import ghostExecutedIcon from "@/assets/display/icons/ghost_executed.webp";
-import ghostResurrectIcon from "@/assets/display/icons/ghost_resurrect.webp";
 import villagerIcon from "@/assets/display/icons/villager.webp";
 import cardSwitchIcon from "@/assets/display/icons/card_switch.webp";
 
@@ -36,13 +35,9 @@ interface GameLogModalProps {
   illusionPlayerIds?: Set<string>;
 }
 
-function getEventIcon(event: GameLogEvent) {
-  if (event.effect && STATUS_EFFECT_ICONS[event.effect]) return STATUS_EFFECT_ICONS[event.effect];
-  if (event.action === "poison") return poisonedIcon;
-  if (event.action === "illusion") return illusionIcon;
-  if (event.action === "execute") return ghostExecutedIcon;
-  if (event.action === "resurrect") return ghostResurrectIcon;
-  if (event.action === "kill") return ghostIcon;
+function getEventIcon(event: GameLogEvent, language: Language) {
+  const artwork = logActionPresentation(event, language).artwork;
+  if (artwork) return artwork;
   if (event.action === "traveller_power") return "traveller-power";
   if (event.action === "role_change" || event.action === "traveller_join") return cardSwitchIcon;
   return null;
@@ -327,10 +322,8 @@ export function GameLogModal({
                     {group.events.map((event) => {
                       const participants = getEventParticipants(event);
                       const highlighted = !!selectedPlayerId && participants.has(selectedPlayerId);
-                      const eventIcon = getEventIcon(event);
-                      const actionLabel = event.effect
-                        ? `${copy.actionLabels[event.action]}: ${getEffectLabel(event.effect, language)}`
-                        : event.title ?? copy.actionLabels[event.action];
+                      const eventIcon = getEventIcon(event, language);
+                      const actionLabel = logActionPresentation(event, language).name;
                       const actorSelected = !!event.actor && event.actor.id === selectedPlayerId;
                       const targetSelected = !!event.target && event.target.id === selectedPlayerId;
 

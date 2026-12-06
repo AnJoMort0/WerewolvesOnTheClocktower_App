@@ -23,7 +23,7 @@ const roster = (game: ReturnType<typeof fixture>) => Object.keys(game.roleAssign
 }));
 const victory = (game: ReturnType<typeof fixture>): VictoryPlayer[] => {
   const objectives = resolveObjectives(game, roster(game));
-  return Object.keys(game.roleAssignments).map(id => ({ id, role: objectiveRole(objectives[id]), characterRole: game.roleAssignments[id],
+  return Object.keys(game.roleAssignments).map(id => ({ id, role: objectiveRole(objectives[id]) ?? game.roleAssignments[id], characterRole: game.roleAssignments[id],
     alive: !game.permanentlyDead.has(id), effects: game.playerEffects[id], objective: objectives[id] }));
 };
 

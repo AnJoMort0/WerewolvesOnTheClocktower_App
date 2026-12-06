@@ -7,7 +7,7 @@ import { format, getRoleLabel, getTranslation, type Language } from "@/lib/i18n"
 import { PHONE_ACTION_PRESENTATION } from "@/lib/phoneActionPresentation";
 import { PHONE_MODE } from "@/lib/phoneActionModes";
 import type { PhoneView } from "@/lib/phoneActions";
-import { TRAVELLER_ROLES, type RoleId } from "@/lib/roles";
+import { type RoleId } from "@/lib/roles";
 import { getRoleGroup, getRoleTeam, ROLE_DISPLAY_ORDER, ROLE_TEAM_LABELS, type RoleTeam } from "@/lib/rolePresentation";
 import { resolveRoleImage } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
@@ -15,13 +15,14 @@ import { getGamblerPathPlayerIds } from "@/lib/gambler";
 
 const MAP_RADIUS_PERCENT = 39;
 
-const GUESSABLE_ROLES = ROLE_DISPLAY_ORDER.filter((id) => !TRAVELLER_ROLES.includes(id));
+const GUESSABLE_ROLES = ROLE_DISPLAY_ORDER;
 
-const ROLE_SECTIONS: Array<{ team: "villagers" | "evilBeing" | "flexible" | "solo"; teams: RoleTeam[] }> = [
+const ROLE_SECTIONS: Array<{ team: "villagers" | "evilBeing" | "flexible" | "solo" | "traveller"; teams: RoleTeam[] }> = [
   { team: "villagers", teams: ["villagers"] },
   { team: "evilBeing", teams: ["evilBeing"] },
   { team: "flexible", teams: ["flexible", "villagersFlex"] },
   { team: "solo", teams: ["solo"] },
+  { team: "traveller", teams: ["traveller"] },
 ];
 
 export function GamblerGuessModal({ session, language, pending = false, connected = true, embedded = false,

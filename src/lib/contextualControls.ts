@@ -51,6 +51,11 @@ function describeCorrection(state: GMGameState, id: string): ContextControl | nu
   const relationship = state.relationships.actions.find(a => a.id === id);
   if (relationship?.source) return drag(relationship.source.mechanicalRole, relationship.source.playerId, "relationship", undefined, "lover");
   const objective = state.objectiveActions.find(a => a.id === id);
+  if (objective?.source && objective.source.mechanicalRole !== "t08") {
+    const effect = objective.after.role === "e02" ? "evil_being" : "villager_aligned";
+    return { id: `alignment:${effect}:${objective.source.playerId}`, sourceId: objective.source.playerId ?? undefined,
+      role: isRoleId(objective.source.mechanicalRole) ? objective.source.mechanicalRole : undefined, category: "relationship", effect };
+  }
   if (objective?.source) return drag(objective.source.mechanicalRole, objective.source.playerId, "relationship");
   if (objective) return { id: `objective:${objective.after.role ?? "reset"}${objective.after.role ? `:${objective.after.supportedPlayerId ?? ""}` : ""}`,
     category: "objective", objective: objective.after };

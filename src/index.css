@@ -17,6 +17,8 @@
   width: var(--bridge-width); height: var(--bridge-height); clip-path: var(--bridge-path);
 }
 @media (pointer: coarse) { .context-action { min-height: 2.75rem; } }
+.power-usage-target { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+@media (pointer: coarse) { .power-usage-target { min-height: 2.75rem; min-width: 2.75rem; } }
 .pointer-drag-image {
   position: fixed; left: 0; top: 0; z-index: 100;
   pointer-events: none; opacity: .8; max-height: 10rem; overflow: hidden;

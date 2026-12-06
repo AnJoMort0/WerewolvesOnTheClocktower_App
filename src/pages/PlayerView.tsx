@@ -601,6 +601,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
     const objective = characterMetadata.effectiveObjective;
     if (objective) {
       const kind = objective.ref.kind;
+      if (kind === "neutral") return [];
       const labelKey = kind === "whiteWolf" ? (objective.supporter ? "objectiveSupportWhiteWolf" : "objectiveWhiteWolf")
         : kind === "secretLover" ? (objective.supporter ? "objectiveSupportSecretLover" : "objectiveSecretLover")
         : kind === "lovers" ? "objectiveLovers" : kind === "werewolves" ? "objectiveWerewolf" : "objectiveVillage";
