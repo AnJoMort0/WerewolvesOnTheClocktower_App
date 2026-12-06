@@ -1,5 +1,6 @@
 // Real GM controls/drags and private phone projections on the prepared offline app.
 import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
@@ -43,8 +44,13 @@ try {
   await deliverFixtureRoles(cdp, gm, roomId, Object.fromEntries(players.map((p, i) => [p.id, roles[i]])));
   const row = name => `([...document.querySelectorAll('div.bg-card.border.rounded-lg.p-2')].find(r=>r.querySelector('span.font-body.text-sm.flex-1')?.textContent===${JSON.stringify(name)}))`;
   const status = async name => {
-    await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" }, gm);
-    await cdp.call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape" }, gm);
+    await cdp.evaluate(gm, "document.activeElement?.blur()");
+    await cdp.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 }, gm);
+    for (let index = 0; index < 3; index++) {
+      await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, gm);
+      await cdp.call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, gm);
+      await delay(220);
+    }
     await cdp.wait(gm, "!document.querySelector('[data-radix-popper-content-wrapper]')");
     await cdp.wait(gm, `!!${row(name)} && !document.querySelector('[aria-busy=true]')`);
     await cdp.evaluate(gm, `${row(name)}.click()`);
@@ -63,7 +69,7 @@ try {
   };
   await cdp.wait(gm, `(${read}).then(r=>{ if(r.checkpoint.state.gameCyclePhase==='day') return true;
     [...document.querySelectorAll('button')].find(b=>!b.disabled&&b.textContent.trim()==='End Night 1')?.click(); return false; })`);
-  await status("Harlot"); await cdp.click(gm, "Turn Solo · White Werewolf · White");
+  await status("Harlot"); await cdp.contextAction(gm, `objective:s02:${id("White")}`);
   await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.objectiveSupportTargets[${JSON.stringify(id("Harlot"))}]===${JSON.stringify(id("White"))})`);
   // D23 excludes Traveller owners; follow an eligible character whose objective Harlot changes.
   await drag("Dog", "Target");
@@ -90,7 +96,7 @@ try {
   assert.equal(await cdp.evaluate(privateOther, "!!document.querySelector('button[aria-label*=\"your survival is optional\"]')"), false);
   await cdp.call("Page.reload", {}, gm); await cdp.wait(gm, "document.body.innerText.includes('Start Tribunal')");
   await status("Target");
-  await cdp.evaluate(gm, `([...document.querySelectorAll('button')].find(b=>b.textContent.trim().startsWith('Revert #')&&b.textContent.includes('Harlot'))).click()`);
+  await cdp.contextAction(gm, `revert:${action.id}`);
   await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.objectiveActions.find(a=>a.id===${JSON.stringify(action.id)})?.reverted)`);
   state = await saved();
   assert.equal(state.alignmentOverrides[id("Target")], undefined);
@@ -99,13 +105,22 @@ try {
   await cdp.wait(targetPhone, "!document.querySelector('button[aria-label*=\"your survival is optional\"]')");
   // Two subsequent owner changes propagate to a phone even after the owner's permanent death.
   await permanentKill("Target");
-  await status("Target"); await cdp.click(gm, "Turn Evil");
+  await status("Target"); await cdp.contextAction(gm, "objective:e02:");
   await cdp.wait(dogPhone, "!!document.querySelector('button[aria-label*=\"win with the Werewolves\"]')");
-  await status("Target"); await cdp.click(gm, "Turn Villager");
+  state = await saved();
+  const manualObjective = state.objectiveActions.find(a => !a.source && !a.reverted && a.targetId === id("Target") && a.after.role === "e02");
+  await status("Target"); await cdp.revealContextAction(gm, `revert:${manualObjective.id}`);
+  assert.equal(await cdp.evaluate(gm, `document.querySelector('[data-attack-id="${manualObjective.id}"]').dataset.contextSlot`), "objective:e02:");
+  assert.equal(await cdp.evaluate(gm, "!!document.querySelector('[data-context-action=\"objective:e02:\"]')"), false);
+  await cdp.contextAction(gm, `revert:${manualObjective.id}`);
+  await cdp.wait(dogPhone, "!!document.querySelector('button[aria-label*=\"win with the Village\"]')");
+  await status("Target"); await cdp.contextAction(gm, "objective:e02:");
+  await cdp.wait(dogPhone, "!!document.querySelector('button[aria-label*=\"win with the Werewolves\"]')");
+  await status("Target"); await cdp.contextAction(gm, "objective:v01:");
   await cdp.wait(dogPhone, "!!document.querySelector('button[aria-label*=\"win with the Village\"]')");
   await cdp.call("Page.reload", {}, dogPhone);
   await cdp.wait(dogPhone, "!!document.querySelector('button[aria-label*=\"win with the Village\"]')");
-  await status("Target"); await cdp.click(gm, "Turn Solo · White Werewolf · White");
+  await status("Target"); await cdp.contextAction(gm, `objective:s02:${id("White")}`);
   await cdp.wait(dogPhone, "!!document.querySelector('button[aria-label*=\"your survival is optional\"]')");
   for (const name of ["Wolf", "Villager", "Witch", "Hunter"]) {
     await permanentKill(name);

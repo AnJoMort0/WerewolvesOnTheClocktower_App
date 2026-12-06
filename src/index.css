@@ -11,6 +11,17 @@
 @tailwind components;
 @tailwind utilities;
 
+.context-action { min-height: 2.25rem; height: auto; padding: .375rem .5rem; }
+.context-submenu[data-pointer-bridge]::before {
+  content: ""; position: absolute; left: var(--bridge-left); top: var(--bridge-top);
+  width: var(--bridge-width); height: var(--bridge-height); clip-path: var(--bridge-path);
+}
+@media (pointer: coarse) { .context-action { min-height: 2.75rem; } }
+.pointer-drag-image {
+  position: fixed; left: 0; top: 0; z-index: 100;
+  pointer-events: none; opacity: .8; max-height: 10rem; overflow: hidden;
+}
+
 @layer base {
   :root {
     --background: 30 10% 14%;

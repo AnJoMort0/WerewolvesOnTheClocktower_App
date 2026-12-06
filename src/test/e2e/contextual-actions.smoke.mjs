@@ -1,5 +1,6 @@
 // Phase 6: actual contextual controls on the prepared offline app, with external HTTP blocked.
 import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
@@ -50,18 +51,17 @@ try {
   const dismiss = async () => {
     await cdp.evaluate(gm, "document.activeElement?.blur()");
     await cdp.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 }, gm);
-    for (let i = 0; i < 3; i++) await key("Escape");
+    for (let i = 0; i < 3; i++) { await key("Escape"); await delay(220); }
     await cdp.wait(gm, "!document.querySelector('[data-radix-popper-content-wrapper]')");
   };
   const status = async name => { await dismiss(); await cdp.wait(gm, `!!${row(name)}`); await cdp.evaluate(gm, `${row(name)}.scrollIntoView({block:'center'}); ${row(name)}.click()`);
     await cdp.wait(gm, "!!document.querySelector('[data-context-action]')"); };
   const action = async (name, actionId) => { await status(name); await cdp.contextAction(gm, actionId); };
   const revert = async (name, actionId) => {
-    await status(name); await cdp.wait(gm, `!!document.querySelector('[data-attack-id=${JSON.stringify(actionId)}]')`);
-    await cdp.evaluate(gm, `document.querySelector('[data-attack-id=${JSON.stringify(actionId)}]').click()`);
+    await status(name); await cdp.contextAction(gm, `revert:${actionId}`);
   };
   await status("Target");
-  const descriptors = await cdp.evaluate(gm, "[...document.querySelectorAll('[data-context-action]')].map(b=>[b.dataset.contextAction,b.textContent]).sort()");
+  const descriptors = await cdp.evaluate(gm, "[...document.querySelectorAll('[data-context-action],[data-context-ids]')].flatMap(b=>b.dataset.contextIds?JSON.parse(b.dataset.contextIds).map(id=>[id,b.textContent]):[[b.dataset.contextAction,b.textContent]]).sort()");
   assert.ok(!descriptors.some(([a]) => a.includes("v10") || a.includes("v08")), "Irrelevant daytime/death-only powers appeared");
   assert.ok(!descriptors.some(([a]) => a.includes("poison") && a.includes("manual")), "Manual Poison appeared");
   assert.ok(descriptors.some(([a]) => a === `drag:role-v24:${id("Vintner")}`));
@@ -109,10 +109,10 @@ try {
   await cdp.wait(gm, `(${read}).then(r=>!r.checkpoint.state.permanentlyDead.includes(${JSON.stringify(id("Target"))}))`);
   // The circle and list expose exactly the same descriptors.
   await status("Saviour");
-  const listEntries = await cdp.evaluate(gm, "[...document.querySelectorAll('[data-context-action]')].map(b=>b.dataset.contextAction).sort()");
+  const listEntries = await cdp.evaluate(gm, "[...document.querySelectorAll('[data-context-action],[data-context-ids]')].flatMap(b=>b.dataset.contextIds?JSON.parse(b.dataset.contextIds):[b.dataset.contextAction]).sort()");
   await dismiss();
   await cdp.evaluate(gm, "document.querySelector('button[aria-label=Saviour]').click()");
-  assert.deepEqual(await cdp.evaluate(gm, "[...document.querySelectorAll('[data-context-action]')].map(b=>b.dataset.contextAction).sort()"), listEntries);
+  assert.deepEqual(await cdp.evaluate(gm, "[...document.querySelectorAll('[data-context-action],[data-context-ids]')].flatMap(b=>b.dataset.contextIds?JSON.parse(b.dataset.contextIds):[b.dataset.contextAction]).sort()"), listEntries);
   await dismiss();
   await cdp.evaluate(gm, `${row("Saviour")}.querySelector('[data-status-trigger]').focus()`);
   await cdp.wait(gm, "document.activeElement?.hasAttribute('data-status-trigger')");

@@ -3,6 +3,7 @@ import { localizeNightScripts } from "@/lib/nightScript";
 import type { CommonActionStrings, Translation } from "./types";
 
 const actions = {
+  expand: "Expand", collapse: "Restore size",
   open: "Open", close: "Close", reopen: "Reopen", minimize: "Minimize", yes: "YES", no: "NO",
   see: "See", choose: "Choose", confirm: "Confirm", accept: "Accept", deny: "Deny",
   ignore: "Ignore", save: "Save", enter: "Enter", exit: "Exit",

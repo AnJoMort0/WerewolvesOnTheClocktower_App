@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Users, Crown, BookOpen, Download, QrCode } from "lucide-react";
+import { Users, Crown, BookOpen, Download, QrCode, Languages } from "lucide-react";
 import { CharacterGeneratorButton } from "@/components/game/CharacterGeneratorButton";
 import { SkinPackSelectButton } from "@/components/game/SkinPackSelector";
 import villagerIcon from "@/assets/display/icons/villager.webp";
@@ -145,7 +145,7 @@ const Index = () => {
               <SelectContent>
                 {SUPPORTED_LANGUAGES.map((l) => (
                   <SelectItem key={l.code} value={l.code}>
-                    <span className="mr-2">{l.flag}</span>{l.label}
+                    <span className="inline-flex items-center gap-2"><Languages aria-hidden="true" className="h-4 w-4" />{l.label}</span>
                   </SelectItem>
                 ))}
               </SelectContent>

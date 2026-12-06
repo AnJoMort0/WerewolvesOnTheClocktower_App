@@ -5,12 +5,12 @@ import { chooseAttackProtection, hasIntrinsicProtection } from "./immunity";
 import { replayAttacks } from "./attackResolution";
 import { canWhiteWolfTarget } from "./gameRules";
 import type { PhoneWorld } from "./phoneActions";
-import { currentApplications, sourceHasHistory } from "./sourceEffects";
+import { currentApplications, sourceHasHistory, type EffectKind } from "./sourceEffects";
 import { hasFirstNightAction } from "./nightScript";
 import { pendingAngelTargetIds } from "./returnActions";
 
 export type ContextCategory = "kill" | "permanent" | "poison" | "protection" | "relationship" | "effect" | "copy" | "resurrect";
-export type ContextIntent = { id: string; category: ContextCategory; sourceId?: string; role?: RoleId; effect?: string;
+export type ContextIntent = { id: string; category: ContextCategory; sourceId?: string; role?: RoleId; effect?: EffectKind;
   operation: "drag" | "manual-kill" | "manual-permanent" | "manual-resurrect" | "cupid-protect" | "wolf-protect" | "enemy-protect";
   action?: string; override?: boolean };
 
@@ -20,7 +20,7 @@ export function contextualIntents(state: GMGameState, world: PhoneWorld, targetI
   if (!target) return [];
   const night = state.gameCyclePhase === "night", intents: ContextIntent[] = [];
   const applications = currentApplications(state);
-  const add = (category: ContextCategory, operation: ContextIntent["operation"], sourceId?: string, role?: RoleId, action?: string, effect?: string) =>
+  const add = (category: ContextCategory, operation: ContextIntent["operation"], sourceId?: string, role?: RoleId, action?: string, effect?: EffectKind) =>
     intents.push({ id: `${operation}:${action ?? effect ?? ""}:${sourceId ?? "manual"}`, category, operation, sourceId, role, action, effect });
   if (target.dead || target.redX) add("resurrect", "manual-resurrect");
   if (!target.dead) {
@@ -43,7 +43,7 @@ export function contextualIntents(state: GMGameState, world: PhoneWorld, targetI
     const soldier = !!source.soldier && source.dead && state.lastNightDeadPlayerIds.includes(source.id);
     if (night && soldier && !target.dead && source.id !== targetId) add("kill", "drag", source.id, "v09", "role-soldier-kill");
     if (!(source.canWake || night && dyingHunter) || night && source.host) continue;
-    const drag = (category: ContextCategory, action = `role-${role}`, effect?: string) => add(category, "drag", source.id, role, action, effect);
+    const drag = (category: ContextCategory, action = `role-${role}`, effect?: EffectKind) => add(category, "drag", source.id, role, action, effect);
     const own = source.id === targetId;
     if (!target.dead) {
       if (night && role === "e02") drag("poison", "poison");

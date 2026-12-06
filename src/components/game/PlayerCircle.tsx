@@ -7,7 +7,7 @@ import { CHARACTER_ACCENT, getCharacterAffiliation } from "@/lib/characterAccent
 import { useRoleLabel, useT, useLanguage, getEffectLabel, getToast } from "@/lib/i18n";
 import { resolveRoleImage } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
-import { PlayerStatusPopover, type AttackCorrection, type ContextAction } from "./PlayerStatusPopover";
+import { PlayerStatusPopover, type ContextAction } from "./PlayerStatusPopover";
 import type { PlayerStatus, StatusEffect } from "@/lib/effects";
 import { POISON_STATUS_CLASS, STATUS_EFFECT_ICONS, visibleEffectIcons } from "@/lib/effectPresentation";
 import poisonedIcon from "@/assets/display/icons/poisoned.webp";
@@ -63,7 +63,6 @@ interface PlayerCircleProps {
   objectiveRoleAssignments?: Record<string, RoleId>;
   playerStatuses?: Record<string, PlayerStatus>;
   permanentlyDead?: Set<string>;
-  attackCorrections?: (playerId: string) => AttackCorrection[];
   contextualActions?: (playerId: string) => ContextAction[];
   isPlaying?: boolean;
   poisonedPlayerId?: string | null;
@@ -146,7 +145,6 @@ export const PlayerCircle = ({
   objectiveRoleAssignments,
   playerStatuses = {},
   permanentlyDead = new Set(),
-  attackCorrections,
   contextualActions,
   isPlaying,
   poisonedPlayerId,
@@ -462,7 +460,6 @@ export const PlayerCircle = ({
         const showStatusPopover = seated && !onPlayerClick && !hideSensitiveInfo && isGM && isPlaying && contextualActions;
         const wrapStatusControl = (control: React.ReactNode) => seated && showStatusPopover ? (
           <PlayerStatusPopover
-            attackCorrections={attackCorrections?.(seated.id)}
             actions={contextualActions?.(seated.id) ?? []}
             open={openPopoverId === seated.id}
             onOpenChange={(open) => setOpenPopoverId(open ? seated.id : null)}
@@ -498,7 +495,7 @@ export const PlayerCircle = ({
                   ) : null)}
                 </div>
               )}
-              {wrapStatusControl(<SeatControl type={SeatControl === "button" ? "button" : undefined}
+              {wrapStatusControl(<SeatControl data-drag-handle type={SeatControl === "button" ? "button" : undefined}
                 aria-label={SeatControl === "button" ? seated.name : undefined}
                 onClick={onPlayerClick ? () => onPlayerClick(seated.id) : canUnseat ? () => handleUnseat(seated.id) : undefined}
                 className="flex flex-col items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">

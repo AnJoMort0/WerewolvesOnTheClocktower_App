@@ -5,6 +5,22 @@ import { PlayerStatusPopover } from "@/components/game/PlayerStatusPopover";
 import { LanguageContext, t, getRoleLabel } from "@/lib/i18n";
 
 describe("PlayerStatusPopover", () => {
+  it("replaces a manual objective in its existing submenu and restores its apply control after correction", () => {
+    const apply = vi.fn(), revert = vi.fn();
+    const renderMenu = (corrected: boolean) => <LanguageContext.Provider value="en"><PlayerStatusPopover open onSetAlignment={apply}
+      alignmentOptions={[{ objective: "e02" }, { objective: "v01" }]}
+      actions={corrected ? [{ id: "revert:objective", slotId: "objective:e02:", category: "Objective", label: "Legacy label",
+        correctionId: "objective", control: { id: "objective:e02:", category: "objective", objective: { role: "e02" } }, onSelect: revert }] : []}>
+      <button type="button">Player</button></PlayerStatusPopover></LanguageContext.Provider>;
+    const { getByRole, queryByRole, rerender } = render(renderMenu(false));
+    fireEvent.click(getByRole("button", { name: "Objective" }));
+    expect(getByRole("button", { name: "Turn Evil" })).toBeVisible();
+    rerender(renderMenu(true));
+    expect(queryByRole("button", { name: "Turn Evil" })).toBeNull();
+    fireEvent.click(getByRole("button", { name: "Revert Turn Evil" })); expect(revert).toHaveBeenCalledOnce();
+    rerender(renderMenu(false)); expect(getByRole("button", { name: "Turn Evil" })).toBeVisible();
+    expect(apply).not.toHaveBeenCalled();
+  });
   it("uses a direct action for one source and an expandable category for several, restoring focus on submenu Escape", async () => {
     const apply = vi.fn();
     const { getByRole, queryByRole } = render(<LanguageContext.Provider value="en"><PlayerStatusPopover open actions={[
@@ -100,9 +116,10 @@ describe("PlayerStatusPopover", () => {
 
 it("retains source-specific corrections for prevented actions and distinguishes deliberate Override", async () => {
   const onRevert = vi.fn(), onManualOverride = vi.fn();
-  const { getByRole } = render(<LanguageContext.Provider value="en"><PlayerStatusPopover open actions={[{ id: "override", category: "Kill", label: "Manual Override (ignore protection)", onSelect: onManualOverride }]}
-    attackCorrections={[{ id: "attack", label: "Hunter ? prevented", disabled: false, onRevert }]}>
+  const { getByRole } = render(<LanguageContext.Provider value="en"><PlayerStatusPopover open actions={[{ id: "override", category: "Kill", label: "Manual Override (ignore protection)", onSelect: onManualOverride },
+      { id: "revert:attack", category: "Kill", label: "Revert Hunter ? prevented", correctionId: "attack", disabled: false, onSelect: onRevert }]}>
     <button type="button">Player</button></PlayerStatusPopover></LanguageContext.Provider>);
+  fireEvent.click(getByRole("button", { name: "Kill" }));
   fireEvent.click(await waitFor(() => getByRole("button", { name: "Revert Hunter ? prevented" })));
   expect(onRevert).toHaveBeenCalledOnce();
   fireEvent.click(getByRole("button", { name: "Manual Override (ignore protection)" }));

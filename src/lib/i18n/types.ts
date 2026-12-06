@@ -3,9 +3,9 @@ import type { StatusEffect } from "@/lib/effects";
 import type { LocalizedNightScripts, ScriptLine } from "@/lib/nightScript";
 
 export const SUPPORTED_LANGUAGES = [
-  { code: "pt", label: "Português", flag: "🇵🇹" },
-  { code: "fr", label: "Français", flag: "🇫🇷" },
-  { code: "en", label: "English", flag: "🇬🇧" },
+  { code: "pt", label: "Português" },
+  { code: "fr", label: "Français" },
+  { code: "en", label: "English" },
 ] as const;
 
 export type Language = typeof SUPPORTED_LANGUAGES[number]["code"];
@@ -293,6 +293,8 @@ interface TravellerUiStrings {
 
 /** Short reusable labels for buttons and binary results. */
 export interface CommonActionStrings {
+  expand: string;
+  collapse: string;
   open: string;
   close: string;
   reopen: string;

@@ -1,5 +1,6 @@
 // Phase 4B: real GM/phone inputs on the prepared offline app, with failed-write recovery.
 import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
@@ -39,8 +40,13 @@ try {
   await deliverFixtureRoles(cdp, gm, roomId, Object.fromEntries(players.map((p, i) => [p.id, roles[i]])));
   const row = name => `([...document.querySelectorAll('div.bg-card.border.rounded-lg.p-2')].find(r=>r.querySelector('span.font-body.text-sm.flex-1')?.textContent===${JSON.stringify(name)}))`;
   const dismiss = async () => {
-    await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" }, gm);
-    await cdp.call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape" }, gm);
+    await cdp.evaluate(gm, "document.activeElement?.blur()");
+    await cdp.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 }, gm);
+    for (let index = 0; index < 3; index++) {
+      await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, gm);
+      await cdp.call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, gm);
+      await delay(220);
+    }
     await cdp.wait(gm, "!document.querySelector('[data-radix-popper-content-wrapper]')");
   };
   const status = async name => { await dismiss(); await cdp.wait(gm, `!!${row(name)}`); await cdp.evaluate(gm, `${row(name)}.click()`); };
@@ -103,11 +109,11 @@ try {
   for (const name of ["Lover A", "Lover B"]) assert.ok(state.playerEffects[id(name)].includes("immunity_cupid"));
   await secretCheck("NO"); state = await saved(); assert.ok(!state.playerEffects[id("Secret")]?.includes("lover"));
   await cdp.call("Page.reload", {}, gm); await cdp.wait(gm, "document.body.innerText.includes('End Night 2')");
-  await status("Lover A"); await cdp.evaluate(gm, `document.querySelector('button[data-attack-id=${JSON.stringify(originalArrow.id)}]').click()`);
+  await status("Lover A"); await cdp.contextAction(gm, `revert:${originalArrow.id}`);
   await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.cupidCharges===0)`);
   state = await saved(); assert.ok(state.playerEffects[id("Lover B")].includes("immunity_cupid"));
   const dogArrow = state.sourceEffects.applications.find(a => a.source.playerId === id("Dog") && a.targetId === id("Lover B") && a.effect === "immunity_cupid" && !a.reverted);
-  await status("Lover B"); await cdp.evaluate(gm, `document.querySelector('button[data-attack-id=${JSON.stringify(dogArrow.id)}]').click()`);
+  await status("Lover B"); await cdp.contextAction(gm, `revert:${dogArrow.id}`);
   await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.dogWolfStates[${JSON.stringify(id("Dog"))}]?.powerState.cupidCharges===0)`);
   await secretCheck("YES"); await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.playerEffects[${JSON.stringify(id("Secret"))}]?.includes('lover'))`);
   state = await saved(); const replacement = state.relationships.actions.find(a => a.source?.mechanicalRole === "as01b");
@@ -116,7 +122,7 @@ try {
   await cdp.wait(formerLoverPhone, "!!document.querySelector('button[aria-label*=\"Lovers\"]')");
   assert.equal(await cdp.evaluate(formerLoverPhone, "document.body.innerText.includes('Secret')"), false);
   await cdp.wait(dogPhone, "document.querySelector('[data-cupid-couple]')?.textContent.includes('Secret')");
-  await status("Secret"); await cdp.evaluate(gm, `document.querySelector('button[data-attack-id=${JSON.stringify(replacement.id)}]').click()`);
+  await status("Secret"); await cdp.contextAction(gm, `revert:${replacement.id}`);
   await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.relationships.actions.find(a=>a.id===${JSON.stringify(replacement.id)})?.reverted)`);
   await cdp.call("Page.reload", {}, dogPhone); await cdp.wait(dogPhone, "document.querySelector('[data-cupid-couple]')?.textContent.includes('Lover B')");
   await dismiss(); await cdp.click(gm, "End Night 2"); await cdp.wait(gm, "document.body.innerText.includes('Start Tribunal')");

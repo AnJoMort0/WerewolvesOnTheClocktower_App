@@ -1,3 +1,4 @@
+import { correctionControl, correctionSlotId, contextCharacterKey, contextControlLabel, contextSlotId, placeContextSlots, type ContextControl } from "@/lib/contextualControls";
 import { convertPoisonedSisters, poisonedSisterIds } from "@/lib/sisterConversion";
 import { sealSelection, revertSelection } from "@/lib/selectionActions";
 import { phoneInformationLogDetail, presentInformationCard } from "@/lib/informationPresentation";
@@ -26,7 +27,7 @@ import { RoleSelector } from "@/components/game/RoleSelector";
 import { CHARACTER_ACCENT, getCharacterAffiliation } from "@/lib/characterAccent";
 import { NightScript } from "@/components/game/NightScript";
 import { DayTribunalPanel, type DayTribunalPanelHandle } from "@/components/game/DayTribunalPanel";
-import { contextualIntents, type ContextIntent } from "@/lib/contextualActions";
+import { contextualIntents } from "@/lib/contextualActions";
 import { PopoverTrigger } from "@/components/ui/popover";
 import { PlayerStatusPopover, type ContextAction } from "@/components/game/PlayerStatusPopover";
 import { RevealModal } from "@/components/game/RevealModal";
@@ -2508,7 +2509,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     const outcomes = replayAttacks(state.gameplay.attacks).outcomes;
     const ownedEffects = new Set([...state.returnActions, ...state.objectiveActions].flatMap(a => a.effectIds));
     const ownedSaves = new Set(state.returnActions.flatMap(a => a.kind === "conversion" ? a.saveIds : []));
-    return [...state.informationResults.filter(r => r.cycleId === state.gameplay.cycle.id && r.receiverId === playerId).map(r => ({
+    const corrections = [...state.informationResults.filter(r => r.cycleId === state.gameplay.cycle.id && r.receiverId === playerId).map(r => ({
       id: r.id, label: getRoleLabel(r.role, coerceLanguage(room?.language)), disabled: false,
       onRevert: () => { void runGameCommand(() => replaceState(revertEyeInformation(getState(), r.id)), {}, `revert-information:${r.id}`); },
     })), ...Object.values(state.phoneSessions).filter(s => s.cycleId === state.gameplay.cycle.id && s.sourcePlayerId === playerId).map(s => ({
@@ -2533,11 +2534,11 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     })), ...state.returnActions.filter(a => a.cycleId === state.gameplay.cycle.id && !a.reverted && a.targetId === playerId).map(a => ({
       id: a.id, label: [players.find(p => p.id === a.source.playerId)?.name, getRoleLabel(a.kind === "angel" ? "v18" : "m03", coerceLanguage(room?.language)), a.kind === "angel" ? t("angelReturnQueued", coerceLanguage(room?.language)) : null].filter(Boolean).join(" \u00b7 "), disabled: false,
       onRevert: () => { void runGameCommand(() => replaceState(revertReturnAction(getState(), a.id)), {}, `revert-return:${a.id}`); },
-    })), ...state.sourceEffects.applications.filter(a => !ownedEffects.has(a.id) && a.cycleId === state.gameplay.cycle.id && !a.reverted && (a.targetId === playerId || a.source.playerId === playerId || activeEffectTarget(state, a) === playerId) && state.sourceEffects.applications.find(first => first.actionId === a.actionId && first.targetId === a.targetId) === a).map((a, index) => ({
+    })), ...state.sourceEffects.applications.filter(a => !ownedEffects.has(a.id) && a.cycleId === state.gameplay.cycle.id && !a.reverted && (a.targetId === playerId || a.selectedTargetId === playerId || a.source.playerId === playerId || activeEffectTarget(state, a) === playerId) && state.sourceEffects.applications.find(first => first.actionId === a.actionId && (a.source.playerId === playerId || first.targetId === a.targetId)) === a).map((a, index) => ({
       id: a.id, label: [`#${index + 1}`, players.find(p => p.id === a.source.playerId)?.name, isRoleId(a.source.mechanicalRole) ? getRoleLabel(a.source.mechanicalRole, coerceLanguage(room?.language)) : "", a.effect === "poison" ? ui.actionPoison : a.effect === "illusion" ? ui.actionIllusion : getEffectLabel(a.effect, coerceLanguage(room?.language))].filter(Boolean).join(" \u00b7 "), disabled: false,
       onRevert: () => { void runGameCommand(() => replaceState(reconcileDeaths(revertSourceEffect(getState(), a.id))), {}, `revert-effect:${a.id}`); },
     })), ...state.sourceEffects.transfers.filter(t => t.cycleId === state.gameplay.cycle.id && !t.reverted && (t.from === playerId || t.to === playerId)).map(t => ({ id: t.id, label: getRoleLabel("v12", coerceLanguage(room?.language)), disabled: false, onRevert: () => { void runGameCommand(() => replaceState(revertSourceEffect(getState(), t.id)), {}, `revert-transfer:${t.id}`); } })), ...state.gameplay.attacks.events.flatMap((event, index) => {
-      if (event.kind === "protection" || ownedSaves.has(event.id) || event.targetId !== playerId || event.reverted) return [];
+      if (event.kind === "protection" || ownedSaves.has(event.id) || (event.targetId !== playerId && (event.kind !== "attack" || event.selectedTargetId !== playerId)) || event.reverted) return [];
       const role = event.source.mechanicalRole;
       const powerLabel = event.kind === "save" ? ui.attackSave : event.attackKind === "permanent" ? ui.contextPermaKill
         : event.source.kind === "manual" && event.bypassProtection ? ui.manualOverride
@@ -2549,6 +2550,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         event.kind === "attack" ? ui.attackOutcomes[outcomes[event.id]] : undefined].filter(Boolean).join(" · "),
         disabled: false, onRevert: () => revertCurrentAttack(event.id) }];
     })];
+    return corrections.map(correction => ({ ...correction, control: correctionControl(state, correction.id) ?? undefined }));
   }, [getState, players, room?.language, revertCurrentAttack, runGameCommand, replaceState]);
 
   const handleExile = useCallback((playerId: string) => {
@@ -4117,18 +4119,17 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     session => phoneInformationLogDetail(session, coerceLanguage(room?.language), id => players.find(p => p.id === id)?.name));
   const contextualActions = useCallback((targetId: string): ContextAction[] => {
     const lang = coerceLanguage(room?.language);
-    const category = (key: ContextIntent["category"]) => ({ kill: t("actionKill", lang), permanent: t("contextPermaKill", lang),
+    const category = (key: ContextControl["category"]) => ({ kill: t("actionKill", lang), permanent: t("contextPermaKill", lang),
       poison: t("actionPoison", lang), protection: t("contextProtection", lang), relationship: t("contextRelationship", lang),
-      effect: t("contextEffects", lang), copy: t("contextCopy", lang), resurrect: t("actionResurrect", lang) })[key];
+      effect: t("contextEffects", lang), copy: t("contextCopy", lang), resurrect: t("actionResurrect", lang), tribunal: t("contextTribunal", lang), objective: t("contextObjective", lang) })[key];
+    const actionName = (control: ContextControl) => control.category === "tribunal"
+      ? control.id === "exile" ? getTranslation(lang).ui.travellers.actionExile : t("actionExecute", lang)
+      : category(control.category);
     const entries: ContextAction[] = contextualIntents(getState(), phoneWorld, targetId).map(intent => {
-      const source = intent.sourceId ? players.find(p => p.id === intent.sourceId) : null;
-      const publicRole = intent.sourceId ? roleAssignments[intent.sourceId] : null;
-      const label = [category(intent.category), intent.override ? t("manualOverride", lang)
-        : intent.operation.startsWith("manual-") ? t("contextManual", lang)
-        : intent.role ? getRoleLabel(intent.role, lang) : null,
-        source?.name, publicRole && publicRole !== intent.role ? getRoleLabel(publicRole, lang) : null,
-        intent.effect === "illusion" ? t("actionIllusion", lang) : intent.effect ? getEffectLabel(intent.effect as StatusEffect, lang) : null].filter(Boolean).join(" \u00b7 ");
-      return { id: intent.id, category: category(intent.category), label, onSelect: () => {
+      const label = contextControlLabel(intent, { action: category(intent.category), manual: t("contextManual", lang), soldier: t("littleGirlSoldier", lang),
+        override: t("manualOverride", lang), roleName: role => getRoleLabel(role, lang), sourceName: id => players.find(p => p.id === id)?.name,
+        duplicateRoles: new Set(Object.values(abilityRoleAssignments).filter((role, index, roles) => roles.indexOf(role) !== index)) });
+      return { id: intent.id, slotId: contextSlotId(intent), control: intent, category: category(intent.category), label, onSelect: () => {
         // Revalidate at selection; the roster, life or charge may have changed while the menu was open.
         if (!contextualIntents(getState(), phoneWorld, targetId).some(a => a.id === intent.id)) return;
         if (intent.operation === "drag" && intent.action) handleDragAction(intent.action, targetId, intent.sourceId,
@@ -4149,8 +4150,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     });
     if (!permanentlyDead.has(targetId)) {
       const traveller = players.some(p => p.id === targetId && p.is_traveller);
-      entries.push({ id: traveller ? "exile" : "execute", category: t("contextTribunal", lang),
-        label: traveller ? getTranslation(lang).ui.travellers.actionExile : t("actionExecute", lang),
+      entries.push({ id: traveller ? "exile" : "execute", slotId: `tribunal:${traveller ? "exile" : "execute"}:`, control: { id: traveller ? "exile" : "execute", category: "tribunal" }, category: t("contextTribunal", lang),
+        label: `${traveller ? getTranslation(lang).ui.travellers.actionExile : t("actionExecute", lang)} – ${t("contextManual", lang)}`,
         onSelect: () => traveller ? handleExile(targetId) : handleExecute(targetId) });
     }
     if (getState().collectorCopies[targetId]) entries.push({ id: "stop-copy", category: t("contextCopy", lang), label: t("stopCopying", lang),
@@ -4165,8 +4166,36 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         label: `${t("removePrefix", lang)}${label} · ${players.find(p => p.id === a.source.playerId)?.name ?? ""} · ${getRoleLabel(a.source.mechanicalRole as RoleId, lang)}`,
         onSelect: () => { void runGameCommand(() => replaceState(endSourceEffect(getState(), a.id)), {}, `end-effect:${a.id}`); } });
     }
-    return entries;
-  }, [room?.language, getState, phoneWorld, players, roleAssignments, handleDragAction, runGameCommand,
+    const corrections = attackCorrections(targetId);
+    const controls = [...entries.flatMap(a => a.control ? [a.control] : []), ...corrections.flatMap(a => a.control ? [a.control] : [])];
+    const duplicateRoles = new Set(controls.flatMap(a => {
+      const key = contextCharacterKey(a);
+      return key && a.sourceId && controls.some(b => contextCharacterKey(b) === key && b.sourceId && b.sourceId !== a.sourceId) ? [key] : [];
+    }));
+    for (const correction of corrections) {
+      const control = correction.control;
+      let label = control ? contextControlLabel(control, { action: actionName(control), manual: t("contextManual", lang), soldier: t("littleGirlSoldier", lang),
+        override: t("manualOverride", lang), roleName: role => getRoleLabel(role, lang), sourceName: id => players.find(p => p.id === id)?.name, duplicateRoles }) : correction.label;
+      const otherTarget = control?.targetId && control.targetId !== targetId && control.selectedTargetId !== targetId ? control.targetId : null;
+      if (otherTarget) label += ` · ${players.find(p => p.id === otherTarget)?.name ?? getTranslation(lang).ui.gameLog.unknownPlayer}`;
+      entries.push({ id: `revert:${correction.id}`, slotId: control ? correctionSlotId(getState(), control, targetId) : `revert:${correction.id}`, control,
+        category: control ? category(control.category) : t("contextEffects", lang), label: `${t("revertAction", lang)} ${label}`,
+        correctionId: correction.id, disabled: correction.disabled, onSelect: correction.onRevert });
+    }
+    for (const entry of entries) if (entry.control && !entry.correctionId) entry.label = contextControlLabel(entry.control, {
+      action: actionName(entry.control), manual: t("contextManual", lang), override: t("manualOverride", lang),
+      roleName: role => getRoleLabel(role, lang), sourceName: id => players.find(p => p.id === id)?.name, duplicateRoles, soldier: t("littleGirlSoldier", lang) });
+    for (const entry of entries) if (entry.control?.effect && entries.some(other => other.control?.id === entry.control?.id
+      && other.control?.category === entry.control?.category && other.control?.effect !== entry.control?.effect)) {
+      const effect = entry.control.effect;
+      entry.label += ` · ${effect === "poison" ? t("actionPoison", lang) : effect === "illusion" ? t("actionIllusion", lang) : getEffectLabel(effect, lang)}`;
+    }
+    const sorted = placeContextSlots(entries);
+    const repeatedLabels = new Map<string, ContextAction[]>();
+    for (const entry of sorted) repeatedLabels.set(entry.label, [...(repeatedLabels.get(entry.label) ?? []), entry]);
+    for (const siblings of repeatedLabels.values()) if (siblings.length > 1) siblings.forEach((entry, index) => { entry.label += ` · #${index + 1}`; });
+    return sorted;
+  }, [room?.language, getState, phoneWorld, players, abilityRoleAssignments, attackCorrections, handleDragAction, runGameCommand,
     applyPlayerStatusChange, replaceState, isPlayerActingPoisoned, permanentlyDead, handleExile, handleExecute]);
   const applyPhoneAction = useCallback(({ action, targetPlayerId, targetPlayerIds, sourcePlayerId, monkeyReveal, foxReveal, investigatorReveal, washerwomanReveal, gamblerReveal }: PhoneAction, receiptId?: string) => {
     if (action === PHONE_MODE.WEREWOLF_SEER_SAVE && sourcePlayerId) {
@@ -5242,7 +5271,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                   objectiveRoleAssignments={rolesAssigned ? objectiveRoleAssignments : undefined}
                   playerStatuses={playerStatuses}
                   permanentlyDead={permanentlyDead}
-                  attackCorrections={attackCorrections}
                   isPlaying={isPlaying}
                   poisonedPlayerId={poisonedPlayerId}
                   poisonedPlayerIds={poisonedPlayerIds}
@@ -5917,7 +5945,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                         <PlayerStatusPopover
                           embeddedTrigger
                           actions={contextualActions(player.id)}
-                          attackCorrections={attackCorrections(player.id)}
+
                           key={player.id}
                           open={listPopoverId === player.id}
                           onOpenChange={(open) => setListPopoverId(open ? player.id : null)}

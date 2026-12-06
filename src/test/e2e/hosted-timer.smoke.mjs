@@ -268,7 +268,7 @@ try {
     if (!row) throw new Error('Fixture player is missing from the GM roster');
     row.click();
   })()`);
-  await cdp.click(gm, "Execute");
+  await cdp.contextAction(gm, "execute");
   const readCheckpoint = () => rest("rpc/read_gm_checkpoint", { method: "POST", body: JSON.stringify({ p_room_id: roomId }) });
   for (let i = 0; i < 40; i++) {
     if ((await readCheckpoint()).checkpoint?.state?.playerStatuses?.[executed.id] === "dead-this-night") break;

@@ -48,7 +48,8 @@ Owner-approved [requirements and implementation order](gameplay-phase-8.md), 4 D
   * [Focused handoff and actual checks](gameplay-phase-8.md#slice-3-implementation-handoff--5-december-2026): 884 tests; independent continuous ordinary-control LAN/hosted games, failed identical correction retry, private refresh/new attempts, offline recovery/information browsers, hosted contracts and builds passed. Hosted requires the additive atomic action-sync transaction migration before frontend rollout. Physical acceptance remains unchecked; stop before Slice 4.
 * [x] Slice 4: shared victory existence/fulfillment/priority, preserving distinct objectives and supporters.
   * [Focused handoff and actual checks](gameplay-phase-8.md#slice-4-implementation-handoff--5-december-2026): 906 tests; independent continuous ordinary-control LAN/hosted games; red-X/permanent-death, failed identical Tribunal retry, declined-suggestion refresh/correction/reconsideration, shared display and personal conclusion recovery; identified living/dead supporters verified. No new migration; Slice 3's hosted prerequisite remains. Physical/balance acceptance remains unchecked; stop before Slice 5.
-* [ ] Slice 5: stable contextual apply/Revert slots, adjacent submenus, compact icons/labels, drag scrolling, Traveller/Gambler modal layout and interface emoji removal.
+* [x] Slice 5: stable contextual apply/Revert slots, adjacent submenus, compact icons/labels, drag scrolling, Traveller/Gambler modal layout and interface emoji removal.
+  * [Focused handoff and actual checks](gameplay-phase-8.md#slice-5-implementation-handoff--6-december-2026): 919 tests; independent continuous prepared-LAN/local-hosted games, stable submenu geometry, real script mouse/touch scrolling, source/allocation and objective Revert slots, private modal expansion/coverage and touch Gambler card/Confirm selection passed. Contextual/copy/support/recovery browsers, both app builds and rulebook/touch checks passed. No new migration; Slice 3's prerequisite remains. Physical acceptance stays unchecked; stop before Slice 6/integrated closure and the visual overhaul.
 * [ ] Physical acceptance for every reported regression in hosted and fully offline LAN, including outstanding ordinary Angel/Clothes/log/drag sequences.
 
 ## Gameplay Fixes
@@ -309,7 +310,8 @@ Progress, 4 December 2026 — hosted database handoff: the [manual upgrade revie
 
 ### Contextual GM Status Controls
 
-* [ ] Expand the existing GM character status menu to support source-specific character actions and corrections.
+* [x] Expand the existing GM character status menu to support source-specific character actions and corrections.
+  * Closed after Phase 8 Slice 5: circle/list share stable source-owned apply/Revert slots, adjacent/edge-flipped/narrow submenus, concise icons/labels and direct single choices; pointer, keyboard, simulated touch, source death/access loss, copies, refresh and failed identical retry are verified. Physical acceptance remains separate.
   * Reopened for owner-approved Phase 8: physical-playtest requirements are not yet fully verified; see the Phase 8 tracking above.
   * Retain the existing compact status menu as the primary interface.
   * Status categories with multiple available actions should display an arrow indicating an expandable submenu.
@@ -378,8 +380,8 @@ Progress, 4 December 2026 — hosted database handoff: the [manual upgrade revie
 
 ### Reverting Character Actions
 
-* [ ] Allow applicable character actions to be reverted during the current game cycle.
-  * Phase 8 Slice 3 completes linked effects/use/session/result/log/checkpoint correction and new-attempt eligibility. This entry remains unchecked because its apply-to-Revert menu placement clause belongs to Slice 5; no historical rollback is introduced.
+* [x] Allow applicable character actions to be reverted during the current game cycle.
+  * Phase 8 Slice 3 completes linked effects/use/session/result/log/checkpoint correction and new-attempt eligibility. Slice 5 now closes apply-to-Revert menu placement, including submenus/manual objectives, independent receipts/allocations and refresh/retry verification. No historical rollback is introduced; physical acceptance remains separate.
   * Reopened for owner-approved Phase 8: physical-playtest requirements are not yet fully verified; see the Phase 8 tracking above.
   * Once an action has been applied, its corresponding menu option should become a Revert action.
   * For example, Kill - Werewolves becomes Revert Kill - Werewolves.
