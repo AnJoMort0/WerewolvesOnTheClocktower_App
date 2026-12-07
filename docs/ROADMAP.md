@@ -10,9 +10,9 @@ Codex maintains implementation progress during development: tick an implementati
 * [ ] Find out what "Clear previous rooms" button does.
 * [ ] Check if the disappearing timer fix worked
 
-## Decisions and Balance Changes
+## Decisions
 
-* [ ] Physically balance-test whether Lovers (and the future Cannibal) can achieve their objective sufficiently often when an unfulfilled Lovers objective does not block Village victory. The intended rule is unchanged.
+* [ ]
 
 ## Critical Fixes
 
@@ -25,6 +25,133 @@ Codex maintains implementation progress during development: tick an implementati
 ## Additions
 
 * [ ]
+
+The gameplay overhaul, including Phases 8, 8B and 8C, is physically accepted by the owner. Completed implementation and its accepted physical tasks have been removed by explicit owner authorization. Remaining audits, balancing questions, unrelated human tests and future features below are not completed by that acceptance. Lasting policies live in [AGENTS.md](../AGENTS.md) and the [gameplay lifecycle](gameplay-lifecycle.md).
+
+## Gameplay Fixes
+
+### Death, Attacks and Immunities
+
+* [ ] Verify that every death-triggered power respects the distinction between red-X and permanent death.
+  * Characters marked with red-X remain able to act and interact during the night according to their rules.
+  * Night victims become officially dead at dawn.
+  * Character powers must distinguish between tonight's victims and permanently dead characters where appropriate.
+  * Little Red Riding Hood's protection depends on whether the Hunter is permanently dead, rather than whether the Hunter currently has red-X.
+  * Do not change this intentional gameplay behaviour.
+
+### Poison
+
+* [ ] Verify poison interactions involving the Evil Witch, Vintner, Gypsy, Drunkard, Sisters, Harlot, Cupid and all applicable copied powers.
+  * Check normal and poisoned power behaviour.
+  * Check simultaneous poison sources.
+  * Check poison removal, transfer and expiry.
+  * Check that previously applied permanent effects are not unintentionally reverted when poison expires.
+
+## Character Interactions
+
+### Copied Powers
+
+* [ ] Perform a complete gameplay audit of all characters capable of copying, inheriting, acquiring or replacing another character's powers.
+  * Actor.
+  * Mime.
+  * Dog-Wolf.
+  * Bone Collector.
+  * Grave Robber.
+  * Drunkard, where applicable to the inherited or perceived power.
+  * Any other applicable characters.
+  * Verify independent power charges where appropriate, valid targets, poisoned behaviour, persistent effects, objectives, power expiry, resurrection and GM corrections.
+
+* [ ] Verify that independent copied powers do not accidentally share charges, targets, disabled states or information results with the original character, except where explicitly required by the character's rules.
+
+* [ ] Verify that losing a copied power removes or retains its previously applied effects according to the rules of that power.
+  * Do not automatically remove all effects simply because the copying character loses access to the power.
+  * Distinguish temporary effects, persistent effects, relationships and permanent objective changes.
+  * Verify Actor, Mime, Dog-Wolf and Bone Collector interactions.
+
+## Additions
+
+### Contextual GM Status Controls
+
+* [ ] Audit the existing status menu for every character to ensure that all applicable power outcomes can be manually applied or corrected by the GM.
+  * Assassinations.
+  * Poisoning.
+  * Immunities.
+  * Relationships.
+  * Objective changes.
+  * Adoption and ownership.
+  * Curses and delayed deaths.
+  * Copied powers.
+  * Voting effects.
+  * Information results.
+  * Other persistent or temporary effects.
+  * Reuse existing controls where they already provide the required functionality.
+  * Avoid adding unnecessary controls for characters whose existing interface is sufficient.
+  * Contextual controls should complement the existing night script, character actions and power usage controls rather than introduce separate, inconsistent gameplay mechanisms.
+
+## Gameplay Verification
+
+### Victory Conditions
+
+* [ ] Audit every automatic victory condition against the current rulebook and intended character interactions.
+  * Phase 8 Slice 4 verifies shared objective existence/fulfillment/priority, unfulfilled Solo objectives versus Village, identified supporters, copies/conversion/correction/recovery and ordinary-control LAN/hosted conclusions. The broad all-character interaction audit and physical/owner cases remain partial; this entry stays unchecked. See the focused handoff above.
+  * Distinguish character powers from victory objectives.
+  * Account for Harlot objective changes.
+  * Account for Werewolf conversions.
+  * Account for copied powers and their applicable objectives.
+  * Preserve the sole Lover couple; copied Cupid powers inherit it with independent protective arrow charges.
+  * Account for characters supporting another character's Solo objective.
+  * Account for Travellers according to their rules.
+  * Use permanent death rather than red-X when determining whether a character is officially dead.
+  * Ensure that poison never directly changes victory eligibility.
+
+* [ ] Verify simultaneous final deaths and situations where no characters remain alive against the intended game-ending rules.
+
+### Complete Character Gameplay Audit
+
+* [ ] Audit every playable character against their current rulebook entry and intended gameplay behaviour.
+  * Normal power.
+  * Poisoned power.
+  * Valid targets.
+  * Timing and night-script placement.
+  * Power usage and charges.
+  * Red-X and permanent death interactions.
+  * Resurrection.
+  * Immunities.
+  * Persistent and temporary effects.
+  * Copied and acquired powers.
+  * Objective and alignment changes.
+  * Information received and displayed.
+  * Interactions with the Illusionist where applicable.
+  * Interactions with other relevant characters.
+  * Available GM controls.
+  * Current-cycle action reversions.
+  * Game log entries.
+  * Hosted and offline LAN behaviour.
+  * Durable GM recovery.
+
+* [ ] Identify concrete gameplay bugs and missing interactions discovered during the character audit.
+  * Distinguish confirmed bugs from unverified scenarios.
+  * Distinguish missing GM controls from intentionally unsupported actions.
+  * Distinguish actual rule contradictions from intentionally vague or incomplete player-facing explanations.
+  * Do not change intentional character mechanics simply because an alternative implementation appears more conventional.
+  * Do not assume that an interaction is unintended merely because the rulebook does not explicitly describe it.
+  * Request owner clarification when the intended interaction is ambiguous.
+  * Add reproducible regression tests for confirmed gameplay defects.
+  * Document newly discovered gameplay issues and unresolved decisions without automatically expanding the implementation scope.
+
+* [ ] Verify that legitimate gameplay information is displayed only to its intended audience by default.
+  * GM interface.
+  * Individual player phones.
+  * Shared display.
+  * Character-specific information reveals.
+  * Preserve the established trusted-group fair-play philosophy.
+  * Do not introduce unnecessary anti-cheating or authentication infrastructure.
+
+## Decisions and Balance Changes
+
+* [ ] Physically balance-test whether Lovers can achieve their objective sufficiently often when an unfulfilled Lovers objective does not block Village victory. The intended rule is unchanged.
+
+* [ ] Confirm the exact intended behaviour when every character dies simultaneously, including any applicable Solo objectives.
 
 ## Visual and User Experience Overhaul
 
