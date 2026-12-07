@@ -1,4 +1,4 @@
-import { useContext, useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode, type Ref } from "react";
 import { Maximize2, Minimize2, Minus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -17,26 +17,27 @@ function GameHeader({ title, subtitle, action }: { title: string; subtitle?: str
 }
 
 /** Embedded counterpart to GameModal for player actions that retain the player and phase header. */
-export function GamePanel({ title, subtitle, children, footer, className }: {
+export function GamePanel({ title, subtitle, children, footer, className, bodyRef }: {
   title: string;
   subtitle?: string;
   children: ReactNode;
   footer?: ReactNode;
   className?: string;
+  bodyRef?: Ref<HTMLDivElement>;
 }) {
   return <section aria-label={title} className={cn(
     "flex min-w-0 flex-col gap-4 rounded-xl border border-gold/25 bg-card/95 p-4 shadow-lg ring-1 ring-inset ring-gold/10 paper-texture",
     className,
   )}>
     <GameHeader title={title} subtitle={subtitle} />
-    <div data-game-body className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y">{children}</div>
+    <div ref={bodyRef} data-game-body className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y">{children}</div>
     {footer && <div className="shrink-0 border-t border-gold/20 pt-4">{footer}</div>}
   </section>;
 }
 
 /** Shared game dialog layout. Keep role-specific controls in children/footer. */
 export function GameModal({ open, onClose, title, subtitle, closeLabel, dismissible = true,
-  showCloseButton = dismissible, wide = false, children, footer, className }: {
+  showCloseButton = dismissible, wide = false, children, footer, className, bodyRef }: {
   open: boolean;
   onClose: () => void;
   title: string;
@@ -48,6 +49,7 @@ export function GameModal({ open, onClose, title, subtitle, closeLabel, dismissi
   children: ReactNode;
   footer?: ReactNode;
   className?: string;
+  bodyRef?: Ref<HTMLDivElement>;
 }) {
   const minimize = useContext(GameModalMinimizeContext);
   const [expanded, setExpanded] = useState(false);
@@ -75,7 +77,7 @@ export function GameModal({ open, onClose, title, subtitle, closeLabel, dismissi
           <X className="h-5 w-5" />
         </Button>}
       </div>} />
-      <div data-game-body className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y">{children}</div>
+      <div ref={bodyRef} data-game-body className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y">{children}</div>
       {footer && <div className="shrink-0 border-t border-gold/20 pt-4">{footer}</div>}
     </DialogContent>
   </Dialog>;

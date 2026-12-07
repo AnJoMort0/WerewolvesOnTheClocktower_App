@@ -3,8 +3,6 @@ import { PHONE_MODE, type PhoneMode } from "@/lib/phoneActionModes";
 
 export interface ScriptLine {
   text: string;
-  /** Stable v11 checklist position: deleting a step must not retick a different action after refresh. */
-  checkpointIndex?: number;
   /** GM-controlled phone interaction; independent of the translated wording. */
   phoneMode?: PhoneMode;
   requires?: readonly RoleId[];
@@ -110,16 +108,15 @@ type NightScriptText = {
 
 export type LocalizedNightScripts = Record<NightScriptPhase, ScriptStep[]>;
 
-function localizeSteps<Id extends string>(steps: readonly ScriptDefinition<Id>[], text: Record<Id, string>, gap = Infinity): ScriptStep[] {
-  return steps.map((step, index) => ({ ...step, text: text[step.id], checkpointIndex: index + (index >= gap ? 1 : 0) }));
+function localizeSteps<Id extends string>(steps: readonly ScriptDefinition<Id>[], text: Record<Id, string>): ScriptStep[] {
+  return steps.map(step => ({ ...step, text: text[step.id] }));
 }
 
 export function localizeNightScripts(text: NightScriptText): LocalizedNightScripts {
   return {
-    firstNight: localizeSteps(NIGHT_SCRIPT_STEPS.firstNight, text.firstNight, 1),
+    firstNight: localizeSteps(NIGHT_SCRIPT_STEPS.firstNight, text.firstNight),
     secondNight: localizeSteps(NIGHT_SCRIPT_STEPS.secondNight, text.secondNight),
-    normalNight: localizeSteps(NIGHT_SCRIPT_STEPS.normalNight, text.normalNight,
-      NIGHT_SCRIPT_STEPS.normalNight.findIndex(step => step.id === "normal-v17")),
+    normalNight: localizeSteps(NIGHT_SCRIPT_STEPS.normalNight, text.normalNight),
   };
 }
 
@@ -148,8 +145,7 @@ export function parseScriptText(text: string): { segments: Array<{ text: string;
 export function getScriptOrderIndex(roleId: RoleId): number {
   const steps: readonly ScriptDefinition[] = NIGHT_SCRIPT_STEPS.normalNight;
   const index = steps.findIndex((step) => step.requires?.includes(roleId));
-  const gap = steps.findIndex(step => step.id === "normal-v17");
-  return index < 0 ? steps.length + 1 : index + (index >= gap ? 1 : 0);
+  return index < 0 ? steps.length : index;
 }
 
 /** Contextual new actions follow the same first-night power availability as the script. */

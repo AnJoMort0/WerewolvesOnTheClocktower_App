@@ -4,7 +4,7 @@ import { canColossusRetaliate, isColossusTarget, placeColossusLines, resolveColo
 import { applyPhoneCommand, getPhoneParticipants, getPhoneView, reconcilePhoneSession, type PhonePlayer, type PhoneSession, type PhoneWorld } from "@/lib/phoneActions";
 import { EXTRA_DEATH_ROLES, MIME_COPY_ROLES, NO_UNCONDITIONAL_SCRIPT_ROLES, ROLES } from "@/lib/roles";
 import { getScripts } from "@/lib/i18n";
-import { RULEBOOK_NIGHT_SCRIPT } from "@/lib/rulebookContent";
+import { RULEBOOK_NIGHT_SCRIPT } from "@/lib/i18n/rulebookContent";
 import { ROLE_DISPLAY_ORDER } from "@/lib/rolePresentation";
 import { getLittleGirlAnswerKind, LITTLE_GIRL_POISONED_ANSWERS } from "@/lib/gameRules";
 import { resolveKillerCard } from "@/lib/killerCard";

@@ -1,3 +1,4 @@
+import { isRoleId } from "./roles";
 import type { GMGameState } from "./gmGameState";
 import { captureGameplayMutations, undoGameplayMutation, reconcileDeaths } from "./deathLifecycle";
 import { isDeathMutation, type DeathMutation } from "./deathLedger";
@@ -101,6 +102,7 @@ export function isSelectionActions(value: unknown): value is SelectionAction[] {
       || r.allocationId !== null && !id(r.allocationId)
       || r.acquiredPowerId !== null && !id(r.acquiredPowerId) || !s || s.kind !== "player" || !id(s.playerId)
       || !id(s.powerId) || !["a02", "a04", "t05", "t09", "m05", "l02"].includes(String(s.mechanicalRole)) || !id(s.label)
+      || s.actingRole !== undefined && !isRoleId(s.actingRole)
       || !Array.isArray(r.consequenceIds) || !r.consequenceIds.every(id)
       || !Array.isArray(r.revivedDeathIds) || !r.revivedDeathIds.every(id) || !Array.isArray(r.endedEffectIds) || !r.endedEffectIds.every(id)
       || !Array.isArray(r.mutations) || !r.mutations.length || !r.mutations.every(isDeathMutation)) return false;

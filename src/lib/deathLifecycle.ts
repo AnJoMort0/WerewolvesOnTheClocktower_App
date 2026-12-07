@@ -356,7 +356,7 @@ export function reconcileDeaths(state: GMGameState): GMGameState {
 }
 
 /** Derived compatibility flags, never an independently writable Tetanus store. */
-export function projectTetanus(state: GMGameState): GMGameState {
+function projectTetanus(state: GMGameState): GMGameState {
   const playerEffects = { ...state.playerEffects }, tetanusSourcePlayerIds: Record<string, string> = {};
   const active = state.gameplay.deaths.tetanus.filter(t => t.attackId === null && state.gameplay.deaths.records.some(d => d.id === t.deathId && !d.revoked));
   for (const id of new Set([...Object.keys(playerEffects), ...active.map(t => t.targetId)])) {

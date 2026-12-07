@@ -21,7 +21,7 @@ function game() {
   return toggleLover(toggleLover(s, "a"), "b");
 }
 
-describe("Phase 8 projections and protection usage", () => {
+describe("GM projections and protection usage", () => {
   it("shows changed or flexible alignments without redundant printed faction icons", () => {
     expect(visibleEffectIcons("e01", new Set(["evil_being"]))).toEqual([]);
     expect(visibleEffectIcons("v01", new Set(["villager_aligned"]))).toEqual([]);

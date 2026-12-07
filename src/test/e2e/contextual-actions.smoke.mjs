@@ -47,6 +47,8 @@ try {
     await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: value, code: value, windowsVirtualKeyCode,
       ...(value === "Enter" ? { text: "\r", unmodifiedText: "\r" } : {}) }, gm);
     await cdp.call("Input.dispatchKeyEvent", { type: "keyUp", key: value, code: value, windowsVirtualKeyCode }, gm);
+    // Let Radix's animated dismiss layer dispose before the next key targets its parent.
+    await delay(220);
   };
   const dismiss = async () => {
     await cdp.evaluate(gm, "document.activeElement?.blur()");
@@ -120,6 +122,7 @@ try {
   await cdp.wait(gm, "!!document.querySelector('[data-context-action]')");
   await key("Escape");
   // A category preview under the pointer closes before its containing popover.
+  await cdp.wait(gm, "!document.querySelector('[data-context-submenu]')");
   if (await cdp.evaluate(gm, "!!document.querySelector('[data-radix-popper-content-wrapper]')")) await key("Escape");
   await cdp.wait(gm, "!document.querySelector('[data-radix-popper-content-wrapper]')");
   assert.equal(await cdp.evaluate(gm, "document.activeElement?.hasAttribute('data-status-trigger')"), true);

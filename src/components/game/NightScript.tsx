@@ -568,7 +568,7 @@ function ScriptLineDisplay({
           <div className="flex items-center gap-2 mt-2">
             <Checkbox
               checked={isMonkeyLine ? monkeyDisabled : foxDisabled}
-              aria-label={t("powerExhausted", lang)}
+              title={t("powerExhausted", lang)} aria-label={t("powerExhausted", lang)}
               onCheckedChange={() => {
                 onPowerUseChange(!(isMonkeyLine ? monkeyDisabled : foxDisabled));
                 if (isMonkeyLine) onMonkeyDisabledToggle?.();
@@ -576,7 +576,6 @@ function ScriptLineDisplay({
               }}
               className="h-5 w-5 rounded-none border-2 border-blue-400 data-[state=checked]:bg-blue-500 data-[state=checked]:border-blue-500"
             />
-            <span className="text-xs text-muted-foreground">{t("powerExhausted", lang)}</span>
           </div>
         )}
 
@@ -584,14 +583,14 @@ function ScriptLineDisplay({
         {isParanoidLine && !mimeLine && onParanoidChargeToggle != null && (
           <div className="flex items-center gap-2 mt-2">
             {[0, 1].map((idx) => (
-              <Checkbox key={idx} checked={(paranoidCharges ?? 0) > idx} onCheckedChange={() => { onPowerUseChange((paranoidCharges ?? 0) <= idx, idx); onParanoidChargeToggle(idx); }} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
+              <Checkbox key={idx} aria-label={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""} · ${idx + 1}`} checked={(paranoidCharges ?? 0) > idx} onCheckedChange={() => { onPowerUseChange((paranoidCharges ?? 0) <= idx, idx); onParanoidChargeToggle(idx); }} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
             ))}
           </div>
         )}
         {isAngelLine && !mimeLine && onAngelChargeToggle != null && (
           <div className="flex items-center gap-2 mt-2">
             {[0, 1].map((idx) => (
-              <Checkbox key={idx} checked={(angelCharges ?? 0) > idx} onCheckedChange={() => { onPowerUseChange((angelCharges ?? 0) <= idx, idx); onAngelChargeToggle(idx); }} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
+              <Checkbox key={idx} aria-label={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""} · ${idx + 1}`} checked={(angelCharges ?? 0) > idx} onCheckedChange={() => { onPowerUseChange((angelCharges ?? 0) <= idx, idx); onAngelChargeToggle(idx); }} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
             ))}
           </div>
         )}
@@ -611,30 +610,28 @@ function ScriptLineDisplay({
         )}
         {isVampireWolfLine && onVampireWolfToggle != null && (
           <div className="flex items-center gap-2 mt-2">
-            <Checkbox checked={!!vampireWolfUsed} aria-label={t("powerUsed", lang)} onCheckedChange={() => onVampireWolfToggle(sourcePlayerId)} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
-            <span className="text-xs text-muted-foreground">{t("powerUsed", lang)}</span>
+            <Checkbox checked={!!vampireWolfUsed} title={t("powerUsed", lang)} aria-label={t("powerUsed", lang)} onCheckedChange={() => onVampireWolfToggle(sourcePlayerId)} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
           </div>
         )}
         {isJudgeLine && onJudgeChargeToggle != null && (
           <div className="flex items-center gap-2 mt-2">
             {[0, 1].map((idx) => (
-              <Checkbox key={idx} checked={(judgeCharges ?? 0) > idx} onCheckedChange={() => { onPowerUseChange((judgeCharges ?? 0) <= idx, idx); onJudgeChargeToggle(idx); }} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
+              <Checkbox key={idx} aria-label={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""} · ${idx + 1}`} checked={(judgeCharges ?? 0) > idx} onCheckedChange={() => { onPowerUseChange((judgeCharges ?? 0) <= idx, idx); onJudgeChargeToggle(idx); }} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
             ))}
           </div>
         )}
         {isAccuserLine && onAccuserChargeToggle != null && (
           <div className="flex items-center gap-2 mt-2">
             {[0, 1].map((idx) => (
-              <Checkbox key={idx} checked={(accuserCharges ?? 0) > idx} onCheckedChange={() => { onPowerUseChange((accuserCharges ?? 0) <= idx, idx); onAccuserChargeToggle(idx); }} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
+              <Checkbox key={idx} aria-label={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""} · ${idx + 1}`} checked={(accuserCharges ?? 0) > idx} onCheckedChange={() => { onPowerUseChange((accuserCharges ?? 0) <= idx, idx); onAccuserChargeToggle(idx); }} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
             ))}
           </div>
         )}
         {isMotherLine && onMotherCurseChangeToggle != null && (
           <div className="mt-2 flex items-center gap-2">
             <Checkbox checked={motherCurseChangeUsed} onCheckedChange={() => { onPowerUseChange(!motherCurseChangeUsed); onMotherCurseChangeToggle(); }}
-              aria-label={t("powerUsed", lang)}
+              title={t("powerUsed", lang)} aria-label={t("powerUsed", lang)}
               className="h-5 w-5 border-fuchsia-400 data-[state=checked]:border-fuchsia-500 data-[state=checked]:bg-fuchsia-500" />
-            <span className="text-xs text-muted-foreground">{t("powerUsed", lang)}</span>
           </div>
         )}
         </>}
@@ -928,7 +925,7 @@ export const NightScript = ({
       sourceLines: ScriptLine[],
       predicate: (line: ScriptLine) => boolean,
     ) => sourceLines.flatMap((line, arrayIndex) => {
-      const index = line.checkpointIndex ?? arrayIndex;
+      const index = arrayIndex;
       const items: ScriptRenderItem[] = [];
       const progressOrder = source === "normal" ? index : null;
       const isDogWolfChoiceLine = line.requires?.length === 1 && line.requires[0] === "a02";
@@ -1155,7 +1152,7 @@ export const NightScript = ({
         items.push({
           line,
           key: `${nightNumber}:normal:bone-collector:${boneCollectorPlayerId}:${key}`,
-          progressOrder: line.checkpointIndex ?? localizedScripts.normalNight.indexOf(line),
+          progressOrder: localizedScripts.normalNight.indexOf(line),
           sourcePlayerId: boneCollectorPlayerId,
           boneCollectorLine: true,
           actingPoisoned: isPlayerActingPoisoned(boneCollectorPlayerId),
@@ -1176,7 +1173,7 @@ export const NightScript = ({
           candidate.requires?.includes(copiedAbilityRole)
           && !(candidate.requires?.length === 1 && candidate.requires[0] === "a03")
           && candidate.conditionKey !== "spiderWebbedDied"
-        ) addLine(candidate, `${copiedAbilityRole}:${candidate.checkpointIndex ?? index}`);
+        ) addLine(candidate, `${copiedAbilityRole}:${index}`);
       });
       }
     };
@@ -1224,7 +1221,7 @@ export const NightScript = ({
       const items = placeColossusLines(section.items,
         (item) => item.line.conditionKey === "colossusAttacked", (item) => item.line.phoneMode === PHONE_MODE.WEREWOLF_HUNT && !item.mimeLine,
         colossusNightSeed, (item) => item.sourcePlayerId ?? item.key,
-        { getOrder: (item) => item.progressOrder, lastOrder: localizedScripts.normalNight[localizedScripts.normalNight.length - 1]?.checkpointIndex ?? localizedScripts.normalNight.length - 1 });
+        { getOrder: (item) => item.progressOrder, lastOrder: localizedScripts.normalNight.length - 1 });
       let previousOrder: number | null = null;
       return { ...section, items: items.map((item) => {
         if (item.line.conditionKey === "colossusAttacked") return { ...item, progressOrder: previousOrder };

@@ -25,7 +25,7 @@ export function sealPhoneActions(before: GMGameState, after: GMGameState): GMGam
     const old = Object.values(before.phoneSessions).find(previous => previous.id === s.id);
     const resolvedNow = !old || !old.completed && s.completed
       || !hasPhoneInformation(old) && hasPhoneInformation(s) || !old.approvalResult && s.approvalResult;
-    return [key, resolvedNow ? { ...s, cycleId: after.gameplay.cycle.id, actionIds, logIds,
+    return [key, resolvedNow ? { ...s, actingRole: s.actingRole ?? (s.sourcePlayerId ? before.roleAssignments[s.sourcePlayerId] ?? after.roleAssignments[s.sourcePlayerId] : undefined), cycleId: after.gameplay.cycle.id, actionIds, logIds,
       ...(s.sourcePlayerId && powerRoles(before)[s.sourcePlayerId] ? { powerId: effectSource(before, s.sourcePlayerId, powerRoles(before)[s.sourcePlayerId]).powerId } : {}),
       allocationId: s.sourcePlayerId ? after.powerAllocationIds[s.sourcePlayerId] ?? null : null } : s];
   })) };

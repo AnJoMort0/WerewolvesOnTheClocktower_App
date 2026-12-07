@@ -13,7 +13,7 @@ const BONE_COLLECTOR_COPY_KEY = "boneCollectorCopy";
 const PROPHECY_UNTIL_KEY = "prophecyUntil";
 const KNOWN_WEREWOLVES_KEY = "knownWerewolves";
 
-export const OBJECTIVE_EFFECT_IDS = ["lover", "evil_being", "werewolf_turned", "villager_aligned"] as const;
+const OBJECTIVE_EFFECT_IDS = ["lover", "evil_being", "werewolf_turned", "villager_aligned"] as const;
 export type ObjectiveEffectId = typeof OBJECTIVE_EFFECT_IDS[number];
 const objectiveEffectsSet = new Set<string>(OBJECTIVE_EFFECT_IDS);
 

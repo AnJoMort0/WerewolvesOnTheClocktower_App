@@ -26,7 +26,7 @@ const world = (game: GMGameState): PhoneWorld => ({ packBlocked: false, players:
   abilityRole: powerRoles(game)[p.id], displayRole: game.roleAssignments[p.id], canWake: true, powerless: false,
   dead: game.permanentlyDead.has(p.id), redX: false, evil: false, werewolfTurned: false, mime: game.roleAssignments[p.id] === "a03" })) });
 
-describe("Phase 8B alignment, presentation and historical projection", () => {
+describe("Alignment, action presentation and historical projection", () => {
   it("lets Gambler select themselves or another Traveller and guess their character through the shared GM/phone contract", () => {
     const game = createGMGameState(); game.nightNumber = 2;
     game.roleAssignments = { gambler: "t02", traveller: "t04", dead: "t03", village: "v01" }; game.permanentlyDead.add("dead");

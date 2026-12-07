@@ -11,7 +11,7 @@ import { revertAcquiredPowerActions } from "./selectionActions";
 import { reconcileDeaths } from "./deathLifecycle";
 import { clearScriptActors } from "./scriptActionTracking";
 
-export type MimeCandidate = { displayRole: RoleId; mechanicalRole: RoleId; cornerRole: RoleId | null };
+type MimeCandidate = { displayRole: RoleId; mechanicalRole: RoleId; cornerRole: RoleId | null };
 export type InformationContext = {
   players: readonly { id: string; name: string; seat_position: number | null; is_traveller?: boolean }[];
   abilities: Readonly<Record<string, RoleId>>; illusions: ReadonlySet<string>; poisoned: boolean;
@@ -22,13 +22,11 @@ export type InformationContext = {
 /** One resolution path for originals and copies. Retry persists this resolved plan. */
 export function resolveEyeInformation(state: GMGameState, receiver: string, role: EyeRole, context: InformationContext): GMGameState {
   if (context.conditions) context = { ...context, poisoned: context.conditions.poisoned,
-    illusions: new Set([...context.conditions.legacyIllusions, ...Object.entries(context.conditions.illusionIds).filter(([, ids]) => ids.length).map(([id]) => id)]) };
+    illusions: new Set(Object.entries(context.conditions.illusionIds).filter(([, ids]) => ids.length).map(([id]) => id)) };
   const old = findInformation(state, receiver, role);
-  const changed = old && state.gameCyclePhase === "night" && old.inputs !== undefined && old.inputs !== eyeInputs(state, old, context);
+  const changed = old && state.gameCyclePhase === "night" && old.inputs !== eyeInputs(state, old, context);
   if (old && !changed) {
-    const reopened = saveInformation(state, receiver, role, () => old);
-    return { ...reopened, informationResults: reopened.informationResults.map(r => r.id === old.id ? { ...r,
-      inputs: old.inputs ?? eyeInputs(state, old, context), conditions: context.conditions ?? old.conditions ?? captureInformationConditions(state, receiver, context.poisoned, context.illusions) } : r) };
+    return saveInformation(state, receiver, role, () => old);
   }
   const random = context.random ?? Math.random;
   const pick = <T,>(items: readonly T[]): T => {
@@ -137,7 +135,7 @@ export function resolveEyeInformation(state: GMGameState, receiver: string, role
 }
 
 /** Only inputs used by this answer; own saves/history/acquisition are not inputs. */
-export function eyeInputs(state: GMGameState, result: Pick<InformationResult, "role" | "receiverId" | "targetIds">, context: InformationContext): string {
+function eyeInputs(state: GMGameState, result: Pick<InformationResult, "role" | "receiverId" | "targetIds">, context: InformationContext): string {
   const { role, receiverId, targetIds } = result;
   if (role === "a03") return "acquired";
   const identity = (id: string, actual = state.roleAssignments[id]) => context.illusions.has(id) ? [id, "a06"] : [id, actual, context.poisoned];
@@ -179,7 +177,15 @@ export function revertEyeInformation(state: GMGameState, id: string): GMGameStat
 }
 
 export function sealInformationActions(before: GMGameState, after: GMGameState): GMGameState {
-  return { ...after, informationResults: after.informationResults.map(r => before.informationResults.some(old => old.id === r.id) ? r : {
+  const resolved = after.informationResults.filter(r => !before.informationResults.some(old => old.id === r.id));
+  // A result can own several distinct consequences. Only its empty use marker
+  // is superseded, and only by a meaningful log of one of its own operations.
+  const represented = new Set(resolved.filter(r => after.gameLogEvents.some(log =>
+    log.actionId && r.actionIds?.includes(log.actionId) && log.action !== "role_action"
+    && !before.gameLogEvents.some(old => old.id === log.id))).map(r => r.id));
+  return { ...after, gameLogEvents: after.gameLogEvents.filter(log => !(log.action === "role_action"
+    && log.actionId && represented.has(log.actionId) && !log.detail && !log.title && !log.attackOutcome)),
+    informationResults: after.informationResults.map(r => before.informationResults.some(old => old.id === r.id) ? r : {
     ...r, lineKeys: Object.entries(after.completedScriptLineActors).filter(([key, ids]) => ids.includes(r.receiverId)
       && !before.completedScriptLineActors[key]?.includes(r.receiverId)).map(([key]) => key),
   }) };

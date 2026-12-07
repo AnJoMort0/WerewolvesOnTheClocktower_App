@@ -6,7 +6,7 @@ import { resolveObjectives, objectiveRole } from "./objectives";
 import { EVIL_ROLES } from "./roles";
 import { WASHERWOMAN_CLOTHES } from "./washerwoman";
 import { hasPhoneInformation, reconcilePhoneInformation, phoneInformationInputs } from "./phoneActions";
-import { resolveEyeInformation, eyeInputs, revertEyeInformation } from "./informationResolution";
+import { resolveEyeInformation, revertEyeInformation } from "./informationResolution";
 import { writePowerState } from "./powerUsage";
 import { revertPhoneAction } from "./phoneActionCorrection";
 import { applyAttack, revertAttackEvent, makeAttackObservations } from "./attackState";
@@ -31,16 +31,7 @@ export function reconcileCurrentInformation(before: GMGameState, after: GMGameSt
     if (findInformation(next, result.receiverId, result.role)?.id !== result.id
       || result.role !== "a03" && powerRoles(next, retainedPowerPlayers(next))[result.receiverId] !== result.role) continue;
     const world = informationWorld(next, base);
-    const priorWorld = informationWorld(before, base);
-    const priorConditions = result.conditions ?? captureInformationConditions(before, result.receiverId,
-      !!priorWorld.players.find(p => p.id === result.receiverId)?.actingPoisoned, new Set(priorWorld.players.filter(p => p.illusion).map(p => p.id)));
-    const conditions = reconcileInformationConditions(before, next, priorConditions);
-    if (result.inputs === undefined) {
-      const prior = informationWorld(before, base);
-      const inputs = eyeInputs(before, result, { players: prior.players, abilities: powerRoles(before, retainedPowerPlayers(before)),
-        illusions: new Set(prior.players.filter(p => p.illusion).map(p => p.id)), poisoned: !!prior.players.find(p => p.id === result.receiverId)?.actingPoisoned });
-      next = { ...next, informationResults: next.informationResults.map(r => r.id === result.id ? { ...r, inputs } : r) };
-    }
+    const conditions = reconcileInformationConditions(before, next, result.conditions);
     next = resolveEyeInformation(next, result.receiverId, result.role, {
       players: world.players, abilities: powerRoles(next, retainedPowerPlayers(next)), illusions: new Set(world.players.filter(p => p.illusion).map(p => p.id)),
       poisoned: !!world.players.find(p => p.id === result.receiverId)?.actingPoisoned,
@@ -55,12 +46,13 @@ export function reconcileCurrentInformation(before: GMGameState, after: GMGameSt
     let world = phoneResultWorld(before, next, session, base);
     const old = Object.values(before.phoneSessions).find(s => s.id === session.id && hasPhoneInformation(s));
     const priorWorld = old ? phoneResultWorld(before, before, old, base) : world;
-    const captured = session.sourcePlayerId ? session.conditions ?? captureInformationConditions(old ? before : next, session.sourcePlayerId,
+    const captured = old ? old.conditions : session.sourcePlayerId ? captureInformationConditions(next, session.sourcePlayerId,
       !!priorWorld.players.find(p => p.id === session.sourcePlayerId)?.actingPoisoned, new Set(priorWorld.players.filter(p => p.illusion).map(p => p.id))) : undefined;
-    const conditions = captured ? old ? reconcileInformationConditions(before, next, captured) : captured : undefined;
-    if (conditions) world = applyInformationConditions(world, conditions);
-    const initialInputs = old && session.informationInputs === undefined ? phoneInformationInputs(old, phoneResultWorld(before, before, old, base)) : undefined;
-    const reconciled = reconcilePhoneInformation(initialInputs ? { ...session, informationInputs: initialInputs } : session, world);
+    if (!captured) throw new Error("The resolved phone information is missing its conditions.");
+    const conditions = old ? reconcileInformationConditions(before, next, captured) : captured;
+    world = applyInformationConditions(world, conditions);
+    const initialInputs = !old ? phoneInformationInputs(session, world) : null;
+    const reconciled = reconcilePhoneInformation(initialInputs === null ? session : { ...session, informationInputs: initialInputs }, world);
     if (!reconciled) { next = revertPhoneAction(next, session.id); continue; }
     const revised = conditions ? { ...reconciled, conditions } : reconciled;
     if (revised.resultRevision !== session.resultRevision && session.sourcePlayerId
@@ -92,7 +84,7 @@ export function reconcileCurrentInformation(before: GMGameState, after: GMGameSt
 function applyInformationConditions(world: PhoneWorld, conditions: InformationConditions): PhoneWorld {
   return { ...world, players: world.players.map(player => ({ ...player,
     ...(player.id === conditions.receiverId ? { actingPoisoned: conditions.poisoned } : {}),
-    illusion: !!conditions.illusionIds[player.id]?.length || conditions.legacyIllusions.includes(player.id),
+    illusion: !!conditions.illusionIds[player.id]?.length,
   })) };
 }
 

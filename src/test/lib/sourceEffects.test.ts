@@ -7,12 +7,30 @@ import { startGameplayCycle } from "@/lib/gameplayActions";
 import type { GMGameState } from "@/lib/gmGameState";
 import type { EffectKind } from "@/lib/sourceEffects";
 import type { RoleId } from "@/lib/roles";
+import { resolveEyeInformation, sealInformationActions } from "@/lib/informationResolution";
+import type { GameLogEvent } from "@/lib/gameLog";
 
 const apply = (s: GMGameState, owner: string, role: RoleId, effect: EffectKind, targetId = "a") => applySourceEffect(s, { source: effectSource(s, owner, role), targetId, effect });
 const hit = (s: GMGameState, targetId = "a") => applyAttack(s, { attackKind: "manual", source: { kind: "manual", playerId: null, powerId: "manual", mechanicalRole: "manual", label: "manual" }, targetId, selectedTargetId: targetId, blocked: false, bypassProtection: false, intrinsicProtection: false, observations: [] });
 const nextNight = (s: GMGameState): GMGameState => ({ ...s, nightNumber: s.nightNumber + 1, gameplay: startGameplayCycle(s.gameplay, s.nightNumber + 1) });
 
 describe("source application lifecycle", () => {
+  it.each([false, true])("logs a resolved Spy once, retaining the sole generic record when poisoned=%s", poisoned => {
+    const before = createGMGameState(); before.roleAssignments = { spy: "f02", target: "v02", other: "v01" };
+    let next = resolveEyeInformation(before, "spy", "f02", { players: [{ id: "spy", name: "Spy", seat_position: 0 },
+      { id: "target", name: "Target", seat_position: 1 }], abilities: before.roleAssignments, illusions: new Set(), poisoned, random: () => 0 });
+    const result = next.informationResults[0];
+    const generic: GameLogEvent = { id: "generic", action: "role_action", actionId: result.id, actorRole: "f02", createdAt: 1, phase: "night", phaseNumber: 1 };
+    const distinct: GameLogEvent = { ...generic, id: "other-action", actionId: "unrelated", detail: "An independent action" };
+    next.gameLogEvents = [generic, distinct];
+    next = sealInformationActions(before, sealSourceEffects(before, next, () => null));
+    expect(next.gameLogEvents.map(log => log.id)).toContain(distinct.id);
+    expect(next.gameLogEvents.some(log => log.id === generic.id)).toBe(poisoned);
+    expect(next.gameLogEvents.filter(log => log.effect === "spied_on")).toHaveLength(poisoned ? 0 : 1);
+    const reopened = sealInformationActions(next, resolveEyeInformation(next, "spy", "f02", {
+      players: [], abilities: before.roleAssignments, illusions: new Set(), poisoned, random: () => { throw new Error("rerolled"); } }));
+    expect(reopened.gameLogEvents).toEqual(next.gameLogEvents);
+  });
   it("keeps poison binary while independently correcting overlapping sources", () => {
     let s = apply(apply(createGMGameState(), "witch", "e02", "poison"), "wine", "v24", "poison");
     expect(new Set(Object.values(s.poisonTargetsBySource))).toEqual(new Set(["a"]));

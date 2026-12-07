@@ -121,7 +121,7 @@ The GM can select targets, reveal information, and approve actions from the comp
 - **Resume after stopping:** double-click the launcher again and reopen the saved GM room address. Clicking **Start LAN game** creates a new room.
 - **Reconnect a phone:** return to its game tab or refresh it. If you need to join again, use the same room and the same name to recover the existing player.
 - **Recover as GM:** reopen the GM room link, or enter the room code on the home screen and choose **Recover as GM**. The room opens at the latest confirmed save. Enter the LAN host PIN first if prompted.
-- **Keep offline saves:** retain the game's hidden `.lan` folder when moving or updating the prepared kit.
+- **Keep offline saves:** retain the game's hidden `.lan` folder when recovering or moving the same game version. Update the application only between games, then create a new game; saves from an earlier application version are not supported.
 
 ## If something does not work
 
@@ -147,3 +147,5 @@ The cards were redrawn in a unified personal style so the full cast feels like i
 ## AI transparency
 
 The game design, character interactions, priorities, corrections, and creative direction are human-led. AI-assisted tools have been used during implementation: the application began as a Lovable project and later moved to a repository-based workflow with Codex assistance, allowing the maintainer to inspect, change, and correct the code directly.
+
+Maintainers can find current architecture, testing and hosting instructions in the [development guide](development.md), the [database guide](database.md), and the [LAN release guide](releasing-lan.md). Remaining work is tracked in the owner-maintained [roadmap](ROADMAP.md).

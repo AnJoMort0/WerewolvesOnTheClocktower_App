@@ -114,7 +114,8 @@ export function isObjectiveActions(value: unknown): value is ObjectiveAction[] {
       || !Array.isArray(a.requiredDeathIds) || !a.requiredDeathIds.every(id)
       || !selectionValid(a.before) || !selectionValid(a.after)
       || a.source !== null && (!record(a.source) || a.source.kind !== "player" || !id(a.source.playerId) || !id(a.source.powerId)
-        || !["t08", "f01", "f02", "l03"].includes(String(a.source.mechanicalRole)) || !id(a.source.label))) return false;
+        || !["t08", "f01", "f02", "l03"].includes(String(a.source.mechanicalRole)) || !id(a.source.label)
+        || a.source.actingRole !== undefined && !isRoleId(a.source.actingRole))) return false;
     seen.add(a.id); return true;
   });
 }

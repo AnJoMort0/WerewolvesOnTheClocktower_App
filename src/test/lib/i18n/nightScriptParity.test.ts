@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getScripts, SUPPORTED_LANGUAGES } from "@/lib/i18n";
 import type { ScriptLine } from "@/lib/nightScript";
-import { RULEBOOK_NIGHT_SCRIPT, type RulebookNightPhase, type RulebookNightScriptLine } from "@/lib/rulebookContent";
+import { RULEBOOK_NIGHT_SCRIPT, type RulebookNightPhase, type RulebookNightScriptLine } from "@/lib/i18n/rulebookContent";
 
 const PHASES = ["firstNight", "secondNight", "normalNight"] as const satisfies readonly RulebookNightPhase[];
 const ANALOG_DICE_ROLLS = new Set(["first-general.2", "normal-general"]);
@@ -22,12 +22,6 @@ function appRoleSignature(lines: readonly ScriptLine[]) {
 }
 
 describe("night script parity", () => {
-  it("preserves existing checklist positions around removed first-night and betrayal steps", () => {
-    expect(getScripts("en").firstNight.find(line => line.id === "first-s01")?.checkpointIndex).toBe(3);
-    const normal = getScripts("en").normalNight;
-    const secret = normal.find(line => line.id === "normal-as01b")!;
-    expect(normal.find(line => line.id === "normal-v17")?.checkpointIndex).toBe(secret.checkpointIndex! + 2);
-  });
   it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))("renders the corresponding rulebook steps in %s", (language) => {
     for (const phase of PHASES) {
       const analog = sharedRulebookSteps(phase);

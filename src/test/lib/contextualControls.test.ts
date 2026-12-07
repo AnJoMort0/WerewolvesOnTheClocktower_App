@@ -2,11 +2,17 @@ import { describe, expect, it } from "vitest";
 import { createGMGameState, decodeGMCheckpoint, encodeGMCheckpoint } from "@/lib/gmGameState";
 import { contextGroup, contextControlLabel, contextSlotId, correctionControl, correctionSlotId, placeContextSlots, type ContextControl } from "@/lib/contextualControls";
 import { contextualIntents } from "@/lib/contextualActions";
-import { applySourceEffect, effectSource } from "@/lib/sourceEffects";
+import { applySourceEffect, effectSource, transferPoison } from "@/lib/sourceEffects";
 import { applyAttack } from "@/lib/attackState";
 import { createDogWolfState } from "@/lib/dogWolf";
 import { powerRoles } from "@/lib/powerUsage";
 import { sealSelection } from "@/lib/selectionActions";
+import { PHONE_MODE } from "@/lib/phoneActionModes";
+import { resolveEyeInformation } from "@/lib/informationResolution";
+import { sealPhoneActions } from "@/lib/phoneActionCorrection";
+import { captureInformationConditions } from "@/lib/information";
+import { contextActionPresentation } from "@/lib/actionPresentation";
+import { getRoleLabel } from "@/lib/i18n";
 import type { PhoneWorld } from "@/lib/phoneActions";
 import type { RoleId } from "@/lib/roles";
 
@@ -102,4 +108,55 @@ describe("contextual apply/correction slots", () => {
     expect(contextControlLabel(control, { ...options, duplicateRoles: new Set(["v10"]) })).toBe("Kill – Paranoid · Alice");
     expect(contextControlLabel({ id: "drag:role-soldier-kill:alice", category: "kill" }, { ...options, soldier: "Soldier" })).toBe("Kill – Soldier");
   });
+  it.each(["a02", "a03", "a04", "t05"] as const)("names the actual %s actor without changing its Witch power or correction slot", actingRole => {
+    let state = game("e02"); state.roleAssignments.copy = actingRole;
+    state = applySourceEffect(state, { source: effectSource(state, "copy", "e02"), targetId: "target", effect: "poison" });
+    const id = state.sourceEffects.applications[0].id;
+    const control = correctionControl(state, id)!;
+    const slot = contextSlotId(control);
+    state.roleAssignments.copy = "v01";
+    const restored = decodeGMCheckpoint(encodeGMCheckpoint(state))!;
+    const corrected = correctionControl(restored, id)!;
+    expect(corrected).toMatchObject({ role: "e02", actingRole, sourceId: "copy" });
+    expect(contextSlotId(corrected)).toBe(slot);
+    expect(contextControlLabel(corrected, { action: "Poison", manual: "Manual", override: "Override",
+      roleName: role => role, sourceName: () => "Player B", duplicateRoles: new Set() })).toBe(`Poison – ${actingRole}`);
+  });
+  it.each(["a02", "a03", "a04", "t05"] as const)("retains %s presentation for information, phone and transfer corrections through role changes", actingRole => {
+    const informationBefore = game("f02"); informationBefore.roleAssignments.copy = actingRole;
+    const information = resolveEyeInformation(informationBefore, "copy", "f02", { players: world(informationBefore).players,
+      abilities: informationBefore.roleAssignments, illusions: new Set(), poisoned: false, random: () => 0 });
+    const phoneBefore = game("v04"); phoneBefore.roleAssignments.copy = actingRole;
+    const phone = sealPhoneActions(phoneBefore, { ...phoneBefore, phoneSessions: { result: {
+      id: "phone-result", lineKey: "2:fox", mode: PHONE_MODE.FOX_TAMER_CHECK, sourcePlayerId: "copy", participantIds: ["copy"],
+      votes: {}, sequences: {}, informationInputs: "[]", conditions: captureInformationConditions(phoneBefore, "copy", false, new Set()),
+      foxReveal: { targetPlayerId: "target", playerIds: ["target"], result: "clear", foxRanAway: false },
+    } } });
+    let transfer = game("e02"); transfer.roleAssignments.copy = actingRole;
+    transfer = applySourceEffect(transfer, { source: effectSource(transfer, "source", "e02"), targetId: "target", effect: "poison" });
+    transfer = transferPoison(transfer, effectSource(transfer, "copy", "v12"), "target", "copy");
+    for (const [state, id, mechanicalRole] of [[information, information.informationResults[0].id, "f02"],
+      [phone, "phone-result", "v04"], [transfer, transfer.sourceEffects.transfers[0].id, "v12"]] as const) {
+      state.gameLogEvents = [];
+      state.roleAssignments.copy = "v01";
+      const restored = decodeGMCheckpoint(encodeGMCheckpoint(state))!;
+      expect(restored).not.toBeNull();
+      const control = correctionControl(restored, id)!;
+      expect(control).toMatchObject({ sourceId: "copy", actingRole });
+      expect(contextSlotId(control)).toBe(`revert:${id}`);
+      expect(correctionSlotId(restored, control, "copy")).toBe(`revert:${id}`);
+      expect(contextGroup(control)).toBeNull();
+      for (const language of ["en", "pt", "fr"] as const) {
+        const presentation = contextActionPresentation(control, language);
+        expect(presentation.name).toBe(getRoleLabel(mechanicalRole, language));
+        expect(presentation.artwork).toBeUndefined();
+        expect(contextControlLabel(control, { action: presentation.name, manual: "Manual", override: "Override",
+          roleName: role => getRoleLabel(role, language), sourceName: () => "Player B", duplicateRoles: new Set() }))
+          .toBe(`${getRoleLabel(mechanicalRole, language)} – ${getRoleLabel(actingRole, language)}`);
+      }
+      expect(placeContextSlots([{ id: "unrelated", slotId: "revert:a" }, { id, slotId: contextSlotId(control), control }]).map(entry => entry.slotId))
+        .toEqual(["revert:a", `revert:${id}`].sort());
+    }
+  });
+
 });

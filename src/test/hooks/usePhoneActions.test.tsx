@@ -63,9 +63,9 @@ beforeEach(() => { vi.useFakeTimers(); window.localStorage.clear(); bus.dropStat
 afterEach(() => { cleanup(); bus.receivers.clear(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
 it("recovers committed eye information over the existing private topic after missed delivery, phone refresh and GM storage loss", () => {
-  const receipt: InformationResult = { id: "answer", receiverId: "victim", powerId: "private-power", cycleId: "cycle", role: "e04", revision: 1,
-    visible: true, cards: [{ roleId: "a06", name: "Secret target" }], targetIds: ["secret-target-id"], requiredDeathIds: [],
-    conditions: { receiverId: "victim", poisoned: true, inverted: false, poisonIds: ["private-poison-source"], illusionIds: {}, legacyIllusions: [] } };
+  const receipt: InformationResult = { id: "answer", receiverId: "victim", powerId: "private-power", cycleId: "cycle", role: "e04", actingRole: "e04", revision: 1,
+    visible: true, inputs: "[]", cards: [{ roleId: "a06", name: "Secret target" }], targetIds: ["secret-target-id"], requiredDeathIds: [],
+    conditions: { receiverId: "victim", poisoned: true, inverted: false, poisonIds: ["private-poison-source"], illusionIds: {} } };
   const props = { roomId: "room", contextKey: "night:1", enabled: true, world, onAction: vi.fn(), informationResults: [] as InformationResult[] };
   const gm = renderHook(p => useGMPhoneActions(p), { initialProps: props });
   const victim = renderHook(() => usePlayerPhoneActions("room", "victim"));

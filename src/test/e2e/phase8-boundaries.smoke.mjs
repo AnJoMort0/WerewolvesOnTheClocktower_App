@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { execFileSync } from "node:child_process";
-import { createServer } from "vite";
+import { createServer, preview } from "vite";
 import { setTimeout as delay } from "node:timers/promises";
 import { createLanServer } from "../../../server/lan/server.mjs";
 import { closeBrowser, openBrowser, readLanCheckpoint, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
@@ -29,7 +29,9 @@ try {
     const status=JSON.parse(execFileSync(process.execPath,['node_modules/supabase/dist/supabase.js','status','-o','json','--workdir',process.env.LOCAL_SUPABASE_WORKDIR],{encoding:'utf8',stdio:['ignore','pipe','pipe']}));
     publicKey=status.ANON_KEY||status.PUBLISHABLE_KEY;
     process.env.VITE_SUPABASE_URL=environment.api;process.env.VITE_SUPABASE_PUBLISHABLE_KEY=publicKey;process.env.VITE_PUBLIC_APP_URL=base;
-    vite=await createServer({configFile:'config/vite.config.ts',server:{host:'127.0.0.1',port:4198,strictPort:true,hmr:false}});await vite.listen();
+    if (process.env.PHASE8_HOSTED_BUILD === '1') vite = await preview({ configFile: 'config/vite.config.ts',
+      build: { outDir: resolve('.build/phase8-hosted-app') }, preview: { host: '127.0.0.1', port: 4198, strictPort: true } });
+    else { vite=await createServer({configFile:'config/vite.config.ts',server:{host:'127.0.0.1',port:4198,strictPort:true,hmr:false}});await vite.listen(); }
   }
   else { lan = createLanServer({ distDir: resolve(".build/app"), dataDir: resolve(temporary, "data"), joinBaseUrl: () => base });
     await new Promise(done => lan.server.listen(0, "127.0.0.1", done)); base = `http://127.0.0.1:${lan.server.address().port}`; }

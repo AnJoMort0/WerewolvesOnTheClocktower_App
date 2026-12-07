@@ -181,6 +181,7 @@ try {
   await wait(phones.Spy, "!!document.querySelector('[role=dialog]')"); await wait(phones.Dog, "!!document.querySelector('[role=dialog]')");
   let spyState = await state(); const originalSpy = spyState.informationResults.find(r => r.receiverId === ids.Spy), copiedSpy = spyState.informationResults.find(r => r.receiverId === ids.Dog);
   assert.equal(spyState.gameLogEvents.filter(e => e.effect === 'spied_on').length, 2);
+  assert.equal(spyState.gameLogEvents.filter(e => e.action === 'role_action' && [originalSpy.id, copiedSpy.id].includes(e.actionId)).length, 0, 'Spy result produced redundant generic use logs');
   await cdp.evaluate(gm, "document.querySelector('[role=dialog] button[aria-label=Close]').click()"); await wait(gm, "!document.querySelector('[role=dialog]') && !document.querySelector('[aria-busy=true]')");
   await cdp.evaluate(gm, `(${spyControl}).click()`); await wait(phones.Spy, "!!document.querySelector('[role=dialog]')");
   await cdp.evaluate(gm, "document.querySelector('[role=dialog] button[aria-label=Close]').click()"); await wait(gm, "!document.querySelector('[role=dialog]') && !document.querySelector('[aria-busy=true]')");
@@ -200,13 +201,17 @@ try {
     await wait(gamblerPhone, "!!document.querySelector('[data-testid=gambler-role-grid]')");
     await cdp.evaluate(gamblerPhone, `document.querySelector('[data-testid=gambler-role-grid] button[aria-label=${JSON.stringify(character)}]').click()`);
   };
-  await freshGuess('Werewolf'); failGuess = true;
+  await freshGuess('Werewolf');
+  await cdp.call('Emulation.setDeviceMetricsOverride', { width: 390, height: 700, deviceScaleFactor: 1, mobile: true }, gamblerPhone);
+  assert.ok(await cdp.evaluate(gamblerPhone, "(()=>{const b=document.querySelector('[data-game-body]'); b.scrollTop=b.scrollHeight; return b.scrollTop>0})()"), 'long character grid did not scroll');
+  failGuess = true;
   const failedStart = commands.length;
   await cdp.click(gamblerPhone, 'Confirm'); await wait(gm, "document.body.innerText.includes('The room could not be updated.')");
   assert.ok(Object.values((await state()).phoneSessions).every(s => s.mode !== 'gambler-guess' || !s.completed));
   failGuess = false;
   await wait(gamblerPhone, "document.querySelector('[role=status] strong')?.textContent==='NO'");
   assert.equal((await state()).playerStatuses[ids.Gambler], 'dead-this-night');
+  assert.ok(await cdp.evaluate(gamblerPhone, "(()=>{const b=document.querySelector('[data-game-body]'),r=document.querySelector('[role=status] strong').getBoundingClientRect(),v=b.getBoundingClientRect();return b.scrollTop===0&&r.top>=v.top&&r.bottom<=v.bottom})()"), 'Gambler answer remained outside the scrolling viewport');
   const failedAttempts = commands.slice(failedStart);
   assert.ok(failedAttempts.length >= 3); assert.ok(failedAttempts.every(c => JSON.stringify(c) === JSON.stringify(failedAttempts[0])), 'failed guess retry changed command identity/payload');
   assert.notEqual(Object.values((await state()).phoneSessions).find(s => s.mode === 'gambler-guess').id, first.id);

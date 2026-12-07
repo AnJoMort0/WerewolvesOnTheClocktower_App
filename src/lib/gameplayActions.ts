@@ -4,8 +4,8 @@ import { MAX_GAME_LOG_EVENTS, type GameLogEvent } from "@/lib/gameLog";
 import { createAttackLedger, isAttackLedger } from "@/lib/attackResolution";
 import { createDeathLedger, isDeathLedger } from "@/lib/deathLedger";
 
-/** Phase 1 migrates the original Paranoid only. Copies keep their dedicated stores. */
-export type OriginalPowerInstance = {
+/** Original Paranoid receipts use this allocation; acquired powers retain their dedicated stores. */
+type OriginalPowerInstance = {
   id: string;
   playerId: string;
   roleId: "v10";
@@ -68,7 +68,7 @@ export function reconcileOriginalPowerInstances(before: GMGameState, after: GMGa
   return changed ? { ...after.gameplay, powerInstances } : after.gameplay;
 }
 
-export function readOriginalParanoidUses(state: GMGameState, playerId: string): number {
+function readOriginalParanoidUses(state: GMGameState, playerId: string): number {
   if (state.roleAssignments[playerId] !== "v10") throw new Error("The original Paranoid power is unavailable.");
   return state.paranoidCharges;
 }

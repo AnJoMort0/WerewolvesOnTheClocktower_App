@@ -2,7 +2,7 @@ import { PHONE_MODE } from "@/lib/phoneActionModes";
 import { describe, expect, it } from "vitest";
 import { EVIL_ROLES, EXTRA_DEATH_ROLES } from "@/lib/roles";
 import { getScripts } from "@/lib/i18n";
-import { RULEBOOK_NIGHT_SCRIPT } from "@/lib/rulebookContent";
+import { RULEBOOK_NIGHT_SCRIPT } from "@/lib/i18n/rulebookContent";
 import { ROLE_DISPLAY_ORDER } from "@/lib/rolePresentation";
 import { applyPhoneCommand, getPhoneView, reconcilePhoneSession, shouldExhaustMonkeyPower, type PhonePlayer, type PhoneSession, type PhoneWorld } from "@/lib/phoneActions";
 

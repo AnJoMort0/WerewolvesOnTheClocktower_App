@@ -9,7 +9,7 @@ import { RoleSelector } from "@/components/game/RoleSelector";
 import { SkinPackSelectButton } from "@/components/game/SkinPackSelector";
 import { LanguageContext, coerceLanguage, format, getRoleLabel, getToast, getTranslation, t, type Language } from "@/lib/i18n";
 import { copyText } from "@/lib/clipboard";
-import { RULEBOOK_NIGHT_SCRIPT, type RulebookNightPhase } from "@/lib/rulebookContent";
+import { RULEBOOK_NIGHT_SCRIPT, type RulebookNightPhase } from "@/lib/i18n/rulebookContent";
 import { assignRoles, type RoleId } from "@/lib/roles";
 import { autoFixRoleSelection, getRoleSeatConflict, validateRoleSelection } from "@/lib/roleValidation";
 import { getActiveSeasonalRoleIds, resolveRoleImage, type SkinPackId } from "@/lib/skinPacks";

@@ -6,13 +6,13 @@ import { normalizeStatusEffect } from "@/lib/effects";
 import { EMPTY_ACTOR_POWER_STATE } from "@/lib/actor";
 
 /** One life ending, supported by any of its independent successful attacks. */
-export type DeathInstance = {
+type DeathInstance = {
   id: string; playerId: string; cycleId: string; nightNumber: number;
   attackIds: string[]; role: string; ability: string; effects: string[];
   finalized: boolean; returned: boolean; revoked: boolean; exile: boolean;
   knightResolved: boolean; loverResolved: boolean;
 };
-export type TetanusTrigger = {
+type TetanusTrigger = {
   id: string; deathId: string; targetId: string; source: AttackSource; attackId: string | null; dueNightNumber: number;
 };
 // Only the death-dependent state below is journalled. This is not a room rollback.

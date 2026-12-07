@@ -1,7 +1,9 @@
-import { getEffectLabel, getTranslation, type Language } from "./i18n";
+import { getEffectLabel, getRoleLabel, getTranslation, type Language } from "./i18n";
 import { STATUS_EFFECT_ICONS } from "./effectPresentation";
 import type { ContextControl } from "./contextualControls";
 import type { GameLogEvent } from "./gameLog";
+import { getPhoneActionTitle } from "./phoneActionPresentation";
+import { PHONE_MODE } from "./phoneActionModes";
 import ghostIcon from "@/assets/display/icons/ghost.webp";
 import executedIcon from "@/assets/display/icons/ghost_executed.webp";
 import exiledIcon from "@/assets/display/icons/ghost_exiled.webp";
@@ -13,7 +15,12 @@ import soloIcon from "@/assets/display/icons/solo.webp";
 
 /** Operation/category IDs address mechanics; visible identities use the established artwork and vocabulary. */
 export function contextActionPresentation(control: ContextControl, language: Language): { name: string; artwork?: string } {
-  const copy = getTranslation(language).ui;
+  const translation = getTranslation(language), copy = translation.ui;
+  if (control.presentation) {
+    const presentation = control.presentation;
+    return { name: presentation.kind === "information" ? getRoleLabel(presentation.role, language)
+      : getPhoneActionTitle(presentation.kind === "phone" ? presentation.mode : PHONE_MODE.GYPSY_POISON_CHECK, translation) };
+  }
   if (control.effect === "poison") return { name: copy.actionPoison, artwork: poisonedIcon };
   if (control.effect === "illusion") return { name: copy.actionIllusion, artwork: illusionIcon };
   if (control.effect) return { name: control.id.startsWith("alignment:")

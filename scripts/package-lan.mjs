@@ -24,7 +24,7 @@ if (existsSync(kitDist)) {
 }
 cpSync(resolve(root, ".build/app"), kitDist, { recursive: true });
 cpSync(resolve(root, "server/lan"), resolve(kit, "server/lan"), { recursive: true });
-for (const file of ["scripts/lan.mjs", "scripts/start-lan.ps1", "Start LAN Game.cmd", "docs/offline-lan.md", ".nvmrc"]) copyFileSync(resolve(root, file), resolve(kit, file));
+for (const file of ["scripts/lan.mjs", "scripts/start-lan.ps1", "Start LAN Game.cmd", ".nvmrc"]) copyFileSync(resolve(root, file), resolve(kit, file));
 const kitDocsImages = resolve(kit, "docs/images");
 const obsoleteHeroImages = resolve(kit, "images");
 if (kitDocsImages !== resolve(root, ".build/lan-kit/docs/images") || obsoleteHeroImages !== resolve(root, ".build/lan-kit/images")) throw new Error("Invalid package image directory.");
@@ -35,10 +35,14 @@ for (const generatedImages of [kitDocsImages, obsoleteHeroImages]) {
   }
 }
 cpSync(resolve(root, "docs/images"), kitDocsImages, { recursive: true });
-writeFileSync(resolve(kit, "README.md"), readFileSync(resolve(root, "docs/README.md"), "utf8")
+const linkMaintainerDocs = text => text.replace(/\((development|database|releasing-lan|ROADMAP)\.md(#[^)]+)?\)/g,
+  "(https://github.com/AnJoMort0/WerewolvesOnTheClocktower_App/blob/main/docs/$1.md$2)");
+writeFileSync(resolve(kit, "docs/offline-lan.md"), linkMaintainerDocs(readFileSync(resolve(root, "docs/offline-lan.md"), "utf8")
+  .replaceAll("(README.md)", "(../README.md)")));
+writeFileSync(resolve(kit, "README.md"), linkMaintainerDocs(readFileSync(resolve(root, "docs/README.md"), "utf8")
   .replaceAll("(images/", "(docs/images/")
   .replaceAll('src="images/', 'src="docs/images/')
-  .replaceAll("(offline-lan.md)", "(docs/offline-lan.md)"));
+  .replaceAll("(offline-lan.md)", "(docs/offline-lan.md)")));
 const licenses = resolve(kit, "licenses");
 mkdirSync(licenses, { recursive: true });
 for (const font of ["cinzel", "crimson-text"]) copyFileSync(resolve(root, `node_modules/@fontsource/${font}/LICENSE`), resolve(licenses, `${font}.txt`));

@@ -9,7 +9,7 @@ import { currentApplications, sourceHasHistory, type EffectKind } from "./source
 import { hasFirstNightAction } from "./nightScript";
 import { pendingAngelTargetIds } from "./returnActions";
 
-export type ContextCategory = "kill" | "permanent" | "poison" | "protection" | "relationship" | "effect" | "copy" | "resurrect";
+type ContextCategory = "kill" | "permanent" | "poison" | "protection" | "relationship" | "effect" | "copy" | "resurrect";
 export type ContextIntent = { id: string; category: ContextCategory; sourceId?: string; role?: RoleId; effect?: EffectKind;
   operation: "drag" | "manual-kill" | "manual-permanent" | "manual-resurrect" | "cupid-protect" | "wolf-protect" | "enemy-protect" | "alignment";
   action?: string; override?: boolean };

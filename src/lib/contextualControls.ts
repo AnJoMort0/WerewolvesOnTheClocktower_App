@@ -3,20 +3,26 @@ import type { ContextIntent } from "./contextualActions";
 import { isRoleId, type RoleId } from "./roles";
 import { effectSource, type EffectKind } from "./sourceEffects";
 import type { AlignmentObjective } from "./alignment";
+import type { EyeRole } from "./information";
+import type { PhoneMode } from "./phoneActionModes";
 
 /** Presentation identity only; receipts and the existing command handlers own correction. */
 export type ContextControl = Pick<ContextIntent, "id" | "sourceId" | "role" | "effect" | "override"> & {
   category: ContextIntent["category"] | "tribunal" | "objective"; targetId?: string; selectedTargetId?: string;
   powerId?: string; allocationId?: string | null;
+  actingRole?: RoleId;
+  presentation?: { kind: "information"; role: EyeRole } | { kind: "phone"; mode: PhoneMode } | { kind: "poison-transfer" };
   objective?: { role: AlignmentObjective | null; supportedPlayerId?: string };
 };
 
 export function correctionControl(state: GMGameState, id: string): ContextControl | null {
   const control = describeCorrection(state, id);
   if (!control) return null;
-  const targeted = [...state.gameplay.attacks.events, ...state.selectionActions, ...state.objectiveActions,
+  if (control.presentation) return control;
+  const targeted = [...state.gameplay.attacks.events, ...state.selectionActions, ...state.relationships.actions, ...state.objectiveActions,
     ...state.returnActions, ...state.sourceEffects.applications].find(a => a.id === id);
-  return { ...control, targetId: targeted?.targetId ?? undefined,
+  return { ...control, actingRole: targeted && "source" in targeted ? targeted.source?.actingRole : undefined,
+    targetId: targeted && "targetId" in targeted ? targeted.targetId ?? undefined : undefined,
     selectedTargetId: targeted && "selectedTargetId" in targeted ? targeted.selectedTargetId : undefined,
     powerId: targeted && "source" in targeted ? targeted.source?.powerId : undefined,
     allocationId: targeted && "allocationId" in targeted ? targeted.allocationId
@@ -24,6 +30,18 @@ export function correctionControl(state: GMGameState, id: string): ContextContro
 }
 
 function describeCorrection(state: GMGameState, id: string): ContextControl | null {
+  const information = state.informationResults.find(r => r.id === id);
+  if (information) return { id: `revert:${id}`, category: "effect", sourceId: information.receiverId, role: information.role,
+    actingRole: information.actingRole, powerId: information.powerId, allocationId: information.allocationId,
+    presentation: { kind: "information", role: information.role } };
+  const session = Object.values(state.phoneSessions).find(s => s.id === id);
+  if (session) return { id: `revert:${id}`, category: "effect", sourceId: session.sourcePlayerId ?? undefined,
+    actingRole: session.actingRole, powerId: session.powerId, allocationId: session.allocationId,
+    presentation: { kind: "phone", mode: session.mode } };
+  const transfer = state.sourceEffects.transfers.find(t => t.id === id);
+  if (transfer) return { id: `revert:${id}`, category: "effect", sourceId: transfer.source.playerId ?? undefined,
+    role: "v12", actingRole: transfer.source.actingRole, powerId: transfer.source.powerId,
+    presentation: { kind: "poison-transfer" } };
   const drag = (role: string, sourceId: string | null, category: ContextControl["category"], action = `role-${role}`, effect?: EffectKind): ContextControl => ({
     id: `drag:${action}:${sourceId ?? "manual"}`, category, sourceId: sourceId ?? undefined,
     role: isRoleId(role) ? role : undefined, effect,
@@ -78,7 +96,7 @@ function describeCorrection(state: GMGameState, id: string): ContextControl | nu
   return null;
 }
 
-export const CONTEXT_CATEGORY_ORDER = ["kill", "permanent", "poison", "protection", "relationship", "effect", "copy", "resurrect", "tribunal", "objective"] as const;
+const CONTEXT_CATEGORY_ORDER = ["kill", "permanent", "poison", "protection", "relationship", "effect", "copy", "resurrect", "tribunal", "objective"] as const;
 
 /** Visible groups describe mechanics, never the internal effect implementation. */
 export function contextGroup(control: ContextControl): "kill" | "poison" | "protection" | "relationship" | "blockers" | "clothing" | "votes" | "spider" | "copy" | "resurrect" | "objective" | null {
@@ -101,7 +119,7 @@ export function contextGroup(control: ContextControl): "kill" | "poison" | "prot
 /** Replace an apply slot, retaining every independently identified receipt. */
 export function placeContextSlots<T extends { id: string; slotId?: string; control?: ContextControl; correctionId?: string }>(entries: T[]): T[] {
   const occupied = new Set(entries.flatMap(a => a.correctionId && a.slotId ? [a.slotId] : []));
-  const order = (a: T) => a.control ? CONTEXT_CATEGORY_ORDER.indexOf(a.control.category) : CONTEXT_CATEGORY_ORDER.length;
+  const order = (a: T) => a.control && !a.control.presentation ? CONTEXT_CATEGORY_ORDER.indexOf(a.control.category) : CONTEXT_CATEGORY_ORDER.length;
   return entries.filter(a => a.correctionId || !a.slotId || !occupied.has(a.slotId)).sort((a, b) =>
     order(a) - order(b) || (a.slotId ?? a.id).localeCompare(b.slotId ?? b.id));
 }
@@ -111,23 +129,26 @@ export function contextControlLabel(control: ContextControl, options: {
   sourceName: (id: string) => string | undefined; duplicateRoles: ReadonlySet<string>; soldier?: string;
 }): string {
   const key = contextCharacterKey(control);
+  const role = control.actingRole ?? control.role;
   const character = key === "soldier" && options.soldier ? options.soldier
-    : control.override ? options.override : control.role ? options.roleName(control.role) : options.manual;
+    : control.override ? options.override : role ? options.roleName(role) : options.manual;
   return `${options.action} – ${character}${key && control.sourceId && options.duplicateRoles.has(key)
     ? ` · ${options.sourceName(control.sourceId) ?? character}` : ""}`;
 }
 
 /** A granted Soldier attack is distinct from the Captain's assignment action. */
 export const contextCharacterKey = (control: ContextControl): string | undefined =>
-  control.id.startsWith("drag:role-soldier-kill:") ? "soldier" : control.role;
+  control.id.startsWith("drag:role-soldier-kill:") ? "soldier" : control.actingRole ?? control.role;
 
 export const contextSlotId = (control: ContextControl): string => {
+  if (control.presentation) return control.id;
   const effect = control.effect === "devil_advocate_execution" ? "immunity_execution" : control.effect?.replace(/_(dog|mime)$/, "");
   if (control.category === "objective") return control.id;
   return `${control.category}:${control.id}:${control.category === "poison" ? "" : effect ?? ""}`;
 };
 
 export function correctionSlotId(state: GMGameState, control: ContextControl, targetId: string): string {
+  if (control.presentation) return contextSlotId(control);
   const otherTarget = control.targetId && control.targetId !== targetId && control.selectedTargetId !== targetId;
   const currentSource = control.sourceId && control.role && state.roleAssignments[control.sourceId]
     ? effectSource(state, control.sourceId, control.role) : null;

@@ -410,7 +410,7 @@ describe("offline LAN server", () => {
     const actor = await player(phone, game.id, "Actor"), target = await player(phone, game.id, "Target"), outsider = await player(phone, other.id, "Outside");
     const rpc = (name: string, args: object = {}, sender = gm) => sender.request("rpc", { name, args: { p_room_id: game.id, ...args } });
     for (const id of ["old", "concurrent"]) expect((await rpc("submit_room_player_action", { p_request: { id, kind: "v10-assassinate", actorPlayerId: id === "old" ? actor.id : target.id, targetPlayerId: id === "old" ? target.id : actor.id } }, phone)).status).toBe(200);
-    const checkpoint = { version: 11, state: { corrected: true } };
+    const checkpoint = { version: 12, state: { corrected: true } };
     const command = { id: "correction", expectedRevision: 0, checkpoint, players: [{ id: target.id, is_alive: false }],
       decision: { requestId: "old", accepted: true, uses: 2 }, actionSync: { removeRequestIds: [], powerUses: { v10: { [actor.id]: 1 } } } };
     const invalid = await rpc("commit_gm_checkpoint", { p_command: { ...command, actionSync: { ...command.actionSync, powerUses: { v10: { [outsider.id]: 1 } } } } });

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createGMGameState, decodeGMCheckpoint, encodeGMCheckpoint, type GMGameState } from "@/lib/gmGameState";
-import { findInformation, resolveObservation, type ObservationPlayer, type EyeRole } from "@/lib/information";
+import { findInformation, captureInformationConditions, resolveObservation, type ObservationPlayer, type EyeRole } from "@/lib/information";
 import { resolveEyeInformation, revertEyeInformation, type InformationContext } from "@/lib/informationResolution";
 import { presentInformationCard } from "@/lib/informationPresentation";
 import { applyAttack, makeAttackObservations, revertAttackEvent, saveAttacks, projectAttackState } from "@/lib/attackState";
@@ -261,7 +261,7 @@ describe("information from resolved contributions", () => {
     s = projectSourceEffects(resolveEyeInformation(cleanClothes(restored(s), "source"), "source", "v21", context(s)));
     expect(s.playerEffects.source.has("clothes_charred")).toBe(false);
     s.nightNumber = 2; s.gameplay.cycle.nightNumber = 2;
-    s.phoneSessions.monkey = { id: "monkey-result", lineKey: "monkey", sourcePlayerId: "copy", mode: PHONE_MODE.MONKEY_TAMER_REVEAL, participantIds: ["copy"], votes: {}, sequences: {}, monkeyReveal: { targetPlayerId: "first", roleId: "e01", evil: true } };
+    s.phoneSessions.monkey = { id: "monkey-result", lineKey: "monkey", sourcePlayerId: "copy", mode: PHONE_MODE.MONKEY_TAMER_REVEAL, participantIds: ["copy"], votes: {}, sequences: {}, informationInputs: "[]", conditions: captureInformationConditions(s, "copy", false, new Set()), monkeyReveal: { targetPlayerId: "first", roleId: "e01", evil: true } };
     s = projectSourceEffects(s); expect(s.playerEffects.copy.has("clothes_bloodied")).toBe(true);
     s.monkeyDisabled = false; s = projectSourceEffects(restored(s)); expect(s.playerEffects.copy.has("clothes_bloodied")).toBe(true);
     s = projectSourceEffects(cleanClothes(s, "copy")); expect(s.playerEffects.copy.has("clothes_bloodied")).toBe(false);

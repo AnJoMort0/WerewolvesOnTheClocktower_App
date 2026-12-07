@@ -2348,6 +2348,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const attackSource = useCallback((label: string, playerId?: string | null, mechanicalRole?: string): AttackSource => ({
     kind: label === "e01" && !playerId ? "pack" : playerId ? "player" : "manual",
     playerId: playerId ?? null, mechanicalRole: mechanicalRole ?? (playerId ? abilityRoleAssignments[playerId] : null) ?? label,
+    actingRole: playerId ? getState().roleAssignments[playerId] : undefined,
     // The actual player and copied power remain distinct from its public card.
     powerId: playerId && isRoleId(mechanicalRole ?? abilityRoleAssignments[playerId]) ? effectSource(getState(), playerId, (mechanicalRole ?? abilityRoleAssignments[playerId]) as RoleId).powerId : playerId ? `${playerId}:${label}:${getState().gameplay.cycle.id}` : label,
     label,
@@ -2873,7 +2874,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     if (!source) return null;
     if (source === "s01-suicide") return "s01";
     if (source === "t02-suicide") return "t02";
-    if (source === "soldier" || source === "soldado") return "v09";
+    if (source === "soldier") return "v09";
     if (isRoleId(source)) return source;
     return null;
   }, []);
@@ -3931,18 +3932,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           return;
         }
         const currentSourcedTargetId = sourcedEffectTargets[motherId]?.cursed;
-        const sourcedCursedTargets = new Set(Object.values(sourcedEffectTargets)
-          .map((targets) => targets.cursed)
-          .filter((target): target is string => !!target));
-        const legacyTargetId = !currentSourcedTargetId && roleAssignments[motherId] === "m07"
-          ? Object.entries(playerEffects).find(([playerId, effects]) => (
-              effects.has("cursed")
-              && !sourcedCursedTargets.has(playerId)
-              && !permanentlyDead.has(playerId)
-              && playerStatuses[playerId] !== "dead"
-            ))?.[0]
-          : undefined;
-        const currentTargetId = currentSourcedTargetId ?? legacyTargetId;
+        const currentTargetId = currentSourcedTargetId;
         if (currentTargetId === targetPlayerId) return;
         const replacingActiveCurse = !!currentTargetId
           && !permanentlyDead.has(currentTargetId)
@@ -3954,15 +3944,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           if (used) return;
           if (powerState) updateIndependentPowerState({ ...powerState, motherCurseChangeUsed: true });
           else setMotherCurseChangeUsed(true);
-        }
-        if (legacyTargetId) {
-          setPlayerEffects((previous) => {
-            const next = { ...previous };
-            const effects = new Set(next[legacyTargetId] || []);
-            effects.delete("cursed");
-            next[legacyTargetId] = effects;
-            return next;
-          });
         }
         applySourcedEffect(motherId, targetPlayerId, "cursed");
         if (!meta.fromPhone) markScriptRoleAction("m07", motherId);
@@ -4022,7 +4003,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       && (!dogEvilCupidState || nextDogEnemyCount >= 2)) {
       markScriptRoleAction(actionRole, sourcePlayerId);
     }
-  }, [washerwomanInGame, lastNightDeadPlayerIds, mimePlayerId, mimeMechanicalRole, gameCyclePhase, playerEffects, independentPowerStates, getStoredDogWolfFallbackState, roleAssignments, dogWolfStates, recordSpiderCatch, markScriptRoleAction, astronomerBlocksWerewolvesTonight, isPlayerActingPoisoned, werewolfPackPoisoned, packHuntTargets, logCubHunt, setPackHuntTargets, room?.language, room?.status, abilityRoleAssignments, permanentlyDead, handleIndependentPowerStateChange, travellerUses, players, recordGameEvent, getPlayerLogSnapshot, setTravellerUses, handlePlayerStatusChange, usedTravellerPowerIds, playerStatuses, setUsedTravellerPowerIds, setPlayerEffects, recordTravellerPowerEvent, pickRandomPlayer, beginBoneCollectorCopy, applySourcedEffect, colossusReadyPlayerIds, setColossusUsedPlayerIds, toggleEffect, nightNumber, poisonTargetsBySource, handleShamanDrop, getRolePlayerId, illusionTargetsBySource, handleSetIllusion, dogWolfPlayerIds, activeDogWolfPlayerIds, setDogWolfOwner, setDogWolfStates, actorPlayerId, actorIdolUses, effectiveActorCopiedRole, actorIdolPlayerId, sourcedEffectTargets, afterCommit, setSaviourLastTarget, setVillageElderLastTarget, gmSnapshotLoaded, angelCharges, setDayKilledPlayerIds, spiderWebbedDied, spiderDayChangeUsed, setSpiderDayChangeUsed, motherCurseChangeUsed, setMotherCurseChangeUsed, dayPhase, getState, planning, replaceState, attackSource]);
+  }, [washerwomanInGame, lastNightDeadPlayerIds, mimePlayerId, mimeMechanicalRole, gameCyclePhase, playerEffects, independentPowerStates, getStoredDogWolfFallbackState, roleAssignments, dogWolfStates, recordSpiderCatch, markScriptRoleAction, astronomerBlocksWerewolvesTonight, isPlayerActingPoisoned, werewolfPackPoisoned, packHuntTargets, logCubHunt, setPackHuntTargets, room?.language, room?.status, abilityRoleAssignments, permanentlyDead, handleIndependentPowerStateChange, travellerUses, players, recordGameEvent, getPlayerLogSnapshot, setTravellerUses, handlePlayerStatusChange, usedTravellerPowerIds, playerStatuses, setUsedTravellerPowerIds, recordTravellerPowerEvent, pickRandomPlayer, beginBoneCollectorCopy, applySourcedEffect, colossusReadyPlayerIds, setColossusUsedPlayerIds, toggleEffect, nightNumber, poisonTargetsBySource, handleShamanDrop, getRolePlayerId, illusionTargetsBySource, handleSetIllusion, dogWolfPlayerIds, activeDogWolfPlayerIds, setDogWolfOwner, setDogWolfStates, actorPlayerId, actorIdolUses, effectiveActorCopiedRole, actorIdolPlayerId, sourcedEffectTargets, afterCommit, setSaviourLastTarget, setVillageElderLastTarget, gmSnapshotLoaded, angelCharges, setDayKilledPlayerIds, spiderWebbedDied, spiderDayChangeUsed, setSpiderDayChangeUsed, motherCurseChangeUsed, setMotherCurseChangeUsed, dayPhase, getState, planning, replaceState, attackSource]);
 
   const applyDragAction = useCallback((...args: Parameters<typeof resolveDragAction>) => {
     const before = getState();
@@ -4136,12 +4117,16 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     for (const a of currentApplications(getState())) if (a.cycleId !== getState().gameplay.cycle.id && activeEffectTarget(getState(), a) === targetId) {
       const label = a.effect === "poison" ? t("actionPoison", lang) : a.effect === "illusion" ? t("actionIllusion", lang) : getEffectLabel(a.effect, lang);
       entries.push({ id: `end-effect:${a.id}`, category: t("contextEffects", lang),
-        control: { id: `end-effect:${a.id}`, category: "effect", effect: a.effect, sourceId: a.source.playerId ?? undefined, role: a.source.mechanicalRole as RoleId },
+        control: { id: `end-effect:${a.id}`, category: "effect", effect: a.effect, sourceId: a.source.playerId ?? undefined,
+          role: a.source.mechanicalRole as RoleId, actingRole: a.source.actingRole },
         artwork: contextActionPresentation({ id: `end-effect:${a.id}`, category: "effect", effect: a.effect }, lang).artwork,
         label: `${t("removePrefix", lang)}${label} · ${players.find(p => p.id === a.source.playerId)?.name ?? ""} · ${getRoleLabel(a.source.mechanicalRole as RoleId, lang)}`,
         onSelect: () => { void runGameCommand(() => replaceState(endSourceEffect(getState(), a.id)), {}, `end-effect:${a.id}`); } });
     }
     const corrections = attackCorrections(targetId);
+    for (const entry of [...entries, ...corrections]) if (entry.control?.sourceId) {
+      entry.control.actingRole ??= getState().roleAssignments[entry.control.sourceId];
+    }
     const controls = [...entries.flatMap(a => a.control ? [a.control] : []), ...corrections.flatMap(a => a.control ? [a.control] : [])];
     const duplicateRoles = new Set(controls.flatMap(a => {
       const key = contextCharacterKey(a);
@@ -4159,8 +4144,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         category: control ? category(control.category) : t("contextEffects", lang), label: `${t("revertAction", lang)} ${label}`,
         correctionId: correction.id, disabled: correction.disabled, onSelect: correction.onRevert });
     }
-    for (const entry of entries) if (entry.control && !entry.correctionId && entry.id !== "stop-copy" && !entry.id.startsWith("end-effect:")) entry.label = contextControlLabel(entry.control, {
-      action: actionName(entry.control), manual: t("contextManual", lang), override: t("manualOverride", lang),
+    for (const entry of entries) if (entry.control && !entry.correctionId && entry.id !== "stop-copy") entry.label = contextControlLabel(entry.control, {
+      action: `${entry.id.startsWith("end-effect:") ? t("removePrefix", lang) : ""}${actionName(entry.control)}`, manual: t("contextManual", lang), override: t("manualOverride", lang),
       roleName: role => getRoleLabel(role, lang), sourceName: id => players.find(p => p.id === id)?.name, duplicateRoles, soldier: t("littleGirlSoldier", lang) });
     for (const entry of entries) if (entry.control?.effect && entries.some(other => other.control?.id === entry.control?.id
       && other.control?.category === entry.control?.category && other.control?.effect !== entry.control?.effect)) {
@@ -5653,7 +5638,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                           {isShaman && !isPermanentDead && (
                             <div className="flex gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
                               {[0, 1].map((idx) => (
-                                <Checkbox
+                                <Checkbox title={`${tt("powerUsed")} · ${player.name} · ${idx + 1}`} aria-label={`${tt("powerUsed")} · ${player.name} · ${idx + 1}`}
                                   key={idx}
                                   checked={(independentPowerState?.shamanCharges ?? shamanCharges) > idx}
                                   onCheckedChange={() => {
@@ -5673,7 +5658,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                             <div className="flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
                               <Checkbox
                                 checked={mechanicalRoleId === "v26" ? independentPowerState?.monkeyDisabled ?? monkeyDisabled : independentPowerState?.foxDisabled ?? foxDisabled}
-                                aria-label={tt("powerExhausted")}
+                                title={tt("powerExhausted")} aria-label={tt("powerExhausted")}
                                 onCheckedChange={() => {
                                   if (mechanicalRoleId === "v26") {
                                     if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, monkeyDisabled: !independentPowerState.monkeyDisabled });
@@ -5687,18 +5672,16 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                 }}
                                 className="h-4 w-4 rounded-none border-2 border-blue-400 data-[state=checked]:bg-blue-500 data-[state=checked]:border-blue-500"
                               />
-                              <span className="text-[9px] text-muted-foreground">{tt("powerExhausted")}</span>
                             </div>
                           )}
                           {(mechanicalRoleId === "t01" || mechanicalRoleId === "t03" || isBoneCollector) && !isPermanentDead && (
                             <div className="flex items-center gap-1 flex-shrink-0" onClick={(event) => event.stopPropagation()}>
                               <Checkbox
                                 checked={usedTravellerPowerIds.has(player.id)}
-                                aria-label={tt("powerUsed")}
+                                title={tt("powerUsed")} aria-label={tt("powerUsed")}
                                 onCheckedChange={() => toggleTravellerPowerUsed(player.id)}
                                 className="h-4 w-4 rounded-none border-2 border-blue-400 data-[state=checked]:bg-blue-500 data-[state=checked]:border-blue-500"
                               />
-                              <span className="text-[9px] text-muted-foreground">{tt("powerUsed")}</span>
                             </div>
                           )}
                           {mechanicalRoleId === "t06" && !isPermanentDead && (
@@ -5707,7 +5690,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                 <Checkbox
                                   key={index}
                                   checked={(bureaucratUsesByPlayer[player.id] ?? 0) > index}
-                                  aria-label={`${tt("powerUsed")} ${index + 1}`}
+                                  title={`${tt("powerUsed")} ${index + 1}`} aria-label={`${tt("powerUsed")} ${index + 1}`}
                                   onCheckedChange={() => toggleBureaucratUse(player.id, index)}
                                   className="h-4 w-4 rounded-none border-2 border-blue-400 data-[state=checked]:bg-blue-500 data-[state=checked]:border-blue-500"
                                 />
@@ -5718,7 +5701,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                           {mechanicalRoleId === "v10" && (!isPermanentDead || prophecyPowerPlayerIds.has(player.id)) && (
                             <div className="flex gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
                               {[0, 1].map((idx) => (
-                                <Checkbox
+                                <Checkbox title={`${tt("powerUsed")} · ${player.name} · ${idx + 1}`} aria-label={`${tt("powerUsed")} · ${player.name} · ${idx + 1}`}
                                   key={idx}
                                   checked={(independentPowerState?.paranoidCharges ?? paranoidCharges) > idx}
                                   onCheckedChange={() => {
@@ -5735,7 +5718,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                           {mechanicalRoleId === "v18" && (!isPermanentDead || prophecyPowerPlayerIds.has(player.id)) && (
                             <div className="flex gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
                               {[0, 1].map((idx) => (
-                                <Checkbox
+                                <Checkbox title={`${tt("powerUsed")} · ${player.name} · ${idx + 1}`} aria-label={`${tt("powerUsed")} · ${player.name} · ${idx + 1}`}
                                   key={idx}
                                   checked={(independentPowerState?.angelCharges ?? angelCharges) > idx}
                                   onCheckedChange={() => {
@@ -5755,7 +5738,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                 <Checkbox
                                   key={idx}
                                   checked={(independentPowerState?.bigBadWolfCharges ?? bigBadWolfCharges) > idx}
-                                  aria-label={`${getEffectLabel("immunity_full", lang)} · ${player.name} · ${idx + 1}`}
+                                  title={`${getEffectLabel("immunity_full", lang)} · ${player.name} · ${idx + 1}`} aria-label={`${getEffectLabel("immunity_full", lang)} · ${player.name} · ${idx + 1}`}
                                   onCheckedChange={() => {
                                     if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, bigBadWolfCharges: independentPowerState.bigBadWolfCharges > idx ? idx : idx + 1 });
                                     else handleBigBadWolfChargeToggle(idx);
@@ -5770,7 +5753,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                             <div className="flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
                               <Checkbox
                                 checked={independentPowerState?.spiderDayChangeUsed ?? spiderDayChangeUsed}
-                                aria-label={tt("powerUsed")}
+                                title={tt("powerUsed")} aria-label={tt("powerUsed")}
                                 onCheckedChange={() => {
                                   if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, spiderDayChangeUsed: !independentPowerState.spiderDayChangeUsed });
                                   else setSpiderDayChangeUsed((value) => !value);
@@ -5778,7 +5761,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                 }}
                                 className="h-4 w-4 border-primary data-[state=checked]:bg-primary"
                               />
-                              <span className="text-[9px] text-muted-foreground">{tt("powerUsed")}</span>
                             </div>
                           )}
                           {mechanicalRoleId === "m07" && (!isPermanentDead || prophecyPowerPlayerIds.has(player.id)) && (
@@ -5790,10 +5772,9 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                   else setMotherCurseChangeUsed((value) => !value);
                                   setNightRoleUse("m07", player.id, !(independentPowerState?.motherCurseChangeUsed ?? motherCurseChangeUsed));
                                 }}
-                                aria-label={tt("powerUsed")}
+                                title={tt("powerUsed")} aria-label={tt("powerUsed")}
                                 className="h-4 w-4 border-fuchsia-400 data-[state=checked]:bg-fuchsia-500"
                               />
-                              <span className="text-[9px] text-muted-foreground">{tt("powerUsed")}</span>
                             </div>
                           )}
                           {/* Werewolf Seer: no checkbox (unlimited uses) */}
@@ -5804,7 +5785,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                 <label key={idx} className="power-usage-target">
                                   <Checkbox
                                     checked={(independentPowerState?.cupidCharges ?? cupidCharges) > idx}
-                                    aria-label={`${getEffectLabel("immunity_cupid", lang)} · ${player.name} · ${idx + 1}`}
+                                    title={`${getEffectLabel("immunity_cupid", lang)} · ${player.name} · ${idx + 1}`} aria-label={`${getEffectLabel("immunity_cupid", lang)} · ${player.name} · ${idx + 1}`}
                                     onCheckedChange={() => {
                                       if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, cupidCharges: independentPowerState.cupidCharges > idx ? idx : idx + 1 });
                                       else handleCupidChargeToggle(idx);
@@ -5816,7 +5797,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                             </div>
                           )}
           {mechanicalRoleId === "t09" && !isPermanentDead && <div className="flex gap-1">
-            {[0, 1].map(index => <Checkbox key={index} aria-label={`${tt("powerUsed")} ${index + 1}`}
+            {[0, 1].map(index => <Checkbox key={index} title={`${tt("powerUsed")} ${index + 1}`} aria-label={`${tt("powerUsed")} ${index + 1}`}
               checked={(travellerUses[player.id] ?? 0) > index}
               onCheckedChange={() => setTravellerUses(previous => ({ ...previous, [player.id]: (previous[player.id] ?? 0) > index ? index : index + 1 }))} />)}
           </div>}
@@ -5825,11 +5806,10 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
             <div className="flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
               <Checkbox
                 checked={independentPowerState?.vampireWolfUsed ?? vampireWolfUsed}
-                aria-label={tt("powerUsed")}
+                title={tt("powerUsed")} aria-label={tt("powerUsed")}
                 onCheckedChange={() => toggleVampireChoice(player.id)}
                 className="h-4 w-4 border-primary data-[state=checked]:bg-primary"
               />
-              <span className="text-[9px] text-muted-foreground">{tt("powerUsed")}</span>
             </div>
           )}
           {/* Vampire victim: distinct square blue checkbox = keeps power */}
@@ -5839,7 +5819,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                 id={`conversion-retain-list-${player.id}`}
                 checked={conversionFor(gmGameState, player.id)?.keepsPower ?? true}
                 onCheckedChange={() => toggleConversionRetention(player.id)}
-                aria-label={tt("keepsPowers")}
+                title={tt("keepsPowers")} aria-label={tt("keepsPowers")}
                 className="h-4 w-4 rounded-none border-2 border-blue-400 data-[state=checked]:bg-blue-500 data-[state=checked]:border-blue-500"
               />
             </label>
@@ -5848,7 +5828,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                           {mechanicalRoleId === "v13" && !isPermanentDead && (
                             <div className="flex gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
                               {[0, 1].map((idx) => (
-                                <Checkbox
+                                <Checkbox title={`${tt("powerUsed")} · ${player.name} · ${idx + 1}`} aria-label={`${tt("powerUsed")} · ${player.name} · ${idx + 1}`}
                                   key={idx}
                                   checked={(independentPowerState?.judgeCharges ?? judgeCharges) > idx}
                                   onCheckedChange={() => {
@@ -5865,7 +5845,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                           {mechanicalRoleId === "v14" && !isPermanentDead && (
                             <div className="flex gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
                               {[0, 1].map((idx) => (
-                                <Checkbox
+                                <Checkbox title={`${tt("powerUsed")} · ${player.name} · ${idx + 1}`} aria-label={`${tt("powerUsed")} · ${player.name} · ${idx + 1}`}
                                   key={idx}
                                   checked={(independentPowerState?.accuserCharges ?? accuserCharges) > idx}
                                   onCheckedChange={() => {
@@ -5881,14 +5861,14 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                           {isActor && !dogState && !isPermanentDead && (
                             <div className="flex gap-1 flex-shrink-0" onClick={(event) => event.stopPropagation()}>
                               {[0, 1].map((idx) => (
-                                <Checkbox key={idx} checked={actorIdolUses > idx} onCheckedChange={() => setActorIdolUses((uses) => uses > idx ? idx : idx + 1)} className="h-4 w-4 border-primary data-[state=checked]:bg-primary" />
+                                <Checkbox title={`${tt("powerUsed")} · ${player.name} · ${idx + 1}`} aria-label={`${tt("powerUsed")} · ${player.name} · ${idx + 1}`} key={idx} checked={actorIdolUses > idx} onCheckedChange={() => setActorIdolUses((uses) => uses > idx ? idx : idx + 1)} className="h-4 w-4 border-primary data-[state=checked]:bg-primary" />
                               ))}
                             </div>
                           )}
                           {dogState && mechanicalRoleId === "a04" && !isPermanentDead && (
                             <div className="flex gap-1 flex-shrink-0" onClick={(event) => event.stopPropagation()}>
                               {[0, 1].map((idx) => (
-                                <Checkbox
+                                <Checkbox title={`${tt("powerUsed")} · ${player.name} · ${idx + 1}`} aria-label={`${tt("powerUsed")} · ${player.name} · ${idx + 1}`}
                                   key={idx}
                                   checked={dogState.actorIdolUses > idx}
                                   onCheckedChange={() => {

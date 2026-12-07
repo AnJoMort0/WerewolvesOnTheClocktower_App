@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { createLanServer } from "../../../server/lan/server.mjs";
 import { closeBrowser, deliverFixtureRoles, openBrowser, readLanCheckpoint, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
 
@@ -70,14 +71,24 @@ try {
     }
   }
   const openStatus = async seat => {
+    await cdp.evaluate(gm, "document.activeElement?.blur()");
+    await cdp.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 }, gm);
+    for (let index=0; index<3; index++) {
+      await cdp.call("Input.dispatchKeyEvent", {type:"keyDown",key:"Escape",code:"Escape",windowsVirtualKeyCode:27}, gm);
+      await cdp.call("Input.dispatchKeyEvent", {type:"keyUp",key:"Escape",code:"Escape",windowsVirtualKeyCode:27}, gm);
+      await delay(220);
+    }
+    await cdp.wait(gm, "!document.querySelector('[data-context-root]') && !document.querySelector('[aria-busy=true]')");
     await cdp.evaluate(gm, `document.querySelector('button[aria-label="Status ${seat}"]').click()`);
     await cdp.wait(gm, "!!document.querySelector('[role=dialog]')");
   };
   const objectiveSaved = async (seat, objective) => cdp.wait(gm,
     `(${read}).then(saved => saved?.checkpoint?.state?.alignmentOverrides?.[${JSON.stringify(roster[seat].id)}] === ${JSON.stringify(objective)})`);
-  for (const [label, objective] of [["Turn Evil", "e02"], ["Turn Villager", "v01"], ["Turn Solo - s01", "s01"], ["Turn Solo - s02", "s02"], ["Turn Solo - as01b", "as01b"]]) {
+  // Establish the actual couple before testing support for its objective.
+  for (const seat of [5,6]) { await openStatus(seat); await cdp.contextAction(gm, `drag:role-s01:${roster[2].id}`); }
+  for (const [objective, source] of [["e02", ""], ["v01", ""], ["s01", ""], ["s02", roster[3].id], ["as01b", roster[4].id]]) {
     await openStatus(0);
-    await cdp.click(gm, label);
+    await cdp.contextAction(gm, `objective:${objective}:${source}`);
     await objectiveSaved(0, objective);
     await cdp.call("Page.reload", {}, gm);
     await cdp.wait(gm, "!!document.querySelector('button[aria-label=\"Status 0\"]')");
@@ -86,10 +97,10 @@ try {
     assert.equal(player.character.split("|")[0], "v02");
   }
   await openStatus(0);
-  await cdp.click(gm, "Remove alignment change");
+  await cdp.contextAction(gm, "objective:reset");
   await cdp.wait(gm, `(${read}).then(saved => !saved?.checkpoint?.state?.alignmentOverrides?.[${JSON.stringify(roster[0].id)}])`);
   await openStatus(7);
-  await cdp.click(gm, "Turn Solo - s01");
+  await cdp.contextAction(gm, "objective:s01:");
   await objectiveSaved(7, "s01");
   await cdp.call("Page.reload", {}, gm);
   await cdp.wait(gm, "!!document.querySelector('button[aria-label=\"Status 7\"]')");

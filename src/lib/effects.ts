@@ -55,21 +55,9 @@ export type PlayerStatus = "alive" | "poisoned" | "dead-this-night" | "dead";
 
 const STATUS_EFFECT_SET = new Set<string>(STATUS_EFFECTS);
 
-const LEGACY_STATUS_EFFECT_ALIASES: Record<string, StatusEffect> = {
-  soldado: "soldier",
-  inocentado: "acquitted",
-  anfitrião: "host",
-  profecia: "prophecy",
-  acusado: "accused",
-  acusado_next: "accused_next",
-  namorado: "lover",
-  incendiado: "burned",
-};
-
 export function normalizeStatusEffect(value: unknown): StatusEffect | null {
   if (typeof value !== "string") return null;
-  const normalized = LEGACY_STATUS_EFFECT_ALIASES[value] ?? value;
-  return STATUS_EFFECT_SET.has(normalized) ? normalized as StatusEffect : null;
+  return STATUS_EFFECT_SET.has(value) ? value as StatusEffect : null;
 }
 
 export function normalizeStatusEffectSet(values: Iterable<unknown> | null | undefined): Set<StatusEffect> {

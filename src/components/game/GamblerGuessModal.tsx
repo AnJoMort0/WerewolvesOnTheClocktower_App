@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, Dices, Route, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GameModal, GamePanel } from "./GameModal";
@@ -62,6 +62,14 @@ export function GamblerGuessModal({ session, language, pending = false, connecte
   const endpointSet = new Set(endpoints);
   const choosingRole = !!session.pendingTargetPlayerIds?.length && !session.gamblerReveal;
   const reveal = session.gamblerReveal;
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const previousResult = useRef({ id: session.id, revealed: !!reveal });
+  const revealed = !!reveal;
+  useLayoutEffect(() => {
+    const previous = previousResult.current;
+    if (previous.id === session.id && !previous.revealed && revealed && bodyRef.current) bodyRef.current.scrollTop = 0;
+    previousResult.current = { id: session.id, revealed };
+  }, [session.id, revealed]);
   const ignored = session.ignored === true;
   const visibleRoles = GUESSABLE_ROLES.filter((roleId) => {
     const group = getRoleGroup(roleId);
@@ -211,7 +219,7 @@ export function GamblerGuessModal({ session, language, pending = false, connecte
   const title = getRoleLabel("t02", language);
   const panelClass = `max-h-[calc(100dvh-12rem)] border-violet-400/40 ring-violet-400/10 ${PHONE_ACTION_PRESENTATION[PHONE_MODE.GAMBLER_GUESS].iconClass}`;
   return embedded
-    ? <GamePanel title={title} subtitle={subtitle} footer={footer} className={panelClass}>{content}</GamePanel>
+    ? <GamePanel title={title} subtitle={subtitle} footer={footer} className={panelClass} bodyRef={bodyRef}>{content}</GamePanel>
     : <GameModal open onClose={onClose ?? (() => undefined)} title={title} subtitle={subtitle} closeLabel={actions.close}
-      showCloseButton={false} dismissible={!!onClose && !pending && connected} footer={footer} wide>{content}</GameModal>;
+      showCloseButton={false} dismissible={!!onClose && !pending && connected} footer={footer} bodyRef={bodyRef} wide>{content}</GameModal>;
 }

@@ -31,7 +31,7 @@ export type PoisonTransfer = { id: string; cycleId: string; source: AttackSource
 export type SourceEffects = { applications: EffectApplication[]; transfers: PoisonTransfer[]; hostBloodiedPlayerIds: string[]; conversions?: SisterConversion[] };
 export const createSourceEffects = (): SourceEffects => ({ applications: [], transfers: [], hostBloodiedPlayerIds: [] });
 
-export function effectExpiry(role: RoleId, effect: EffectKind, night: number, mime = false): EffectExpiry {
+function effectExpiry(role: RoleId, effect: EffectKind, night: number, mime = false): EffectExpiry {
   if (effect === "burned" || ["adoptive_dad", "adoptive_dad_dog", "prophecy", "soldier", "webbed", "webbed_dog", "cursed", "spied_on", "accused", "accused_dog", "devil_advocate_used", "devil_advocate_used_dog"].includes(effect)) return null;
   if (role === "v24" || role === "m01" || role === "v11" || role === "f01" || role === "t04") return { boundary: "night", night: night + 1, role };
   if (effect === "poison" || effect === "illusion") return { boundary: "turn", night: night + 1, role: mime && role === "e02" ? "a03" : role };
@@ -91,7 +91,7 @@ export function effectSource(state: GMGameState, playerId: string, role: RoleId)
     : state.roleAssignments[playerId] === "a03" ? String(state.nightNumber)
     : state.roleAssignments[playerId] === "a04" ? `${state.actorCopiedRole}:${state.actorCopyNoticeNight}`
     : state.collectorCopies[playerId] ? state.collectorCopies[playerId].id : state.roleAssignments[playerId];
-  return { kind: "player", playerId, mechanicalRole: role, label: role, powerId: `${playerId}:${role}:${acquisition}` };
+  return { kind: "player", playerId, mechanicalRole: role, actingRole: state.roleAssignments[playerId], label: role, powerId: `${playerId}:${role}:${acquisition}` };
 }
 
 /** Compatibility maps and status icons are views, never a second effect authority. */
@@ -171,7 +171,7 @@ export function projectSourceEffects(state: GMGameState): GMGameState {
 }
 
 /** Record source membership even when overlapping protection keeps the flag true. */
-export function recordSourceProtection(state: GMGameState): GMGameState {
+function recordSourceProtection(state: GMGameState): GMGameState {
   const managed = state.sourceEffects.applications.filter(a => ATTACK_SHIELDS.some(s => s === a.effect));
   const targets = new Set(managed.map(a => a.targetId));
   const additions: ProtectionChange[] = [...targets].map((targetId): ProtectionChange => {
@@ -337,7 +337,8 @@ export function isSourceEffects(v: unknown): v is SourceEffects {
   if (!object(v) || !Array.isArray(v.hostBloodiedPlayerIds) || !v.hostBloodiedPlayerIds.every(id) || !Array.isArray(v.applications) || !Array.isArray(v.transfers)) return false;
   const seen = new Set<string>();
   const identity = (x: unknown) => { if (!id(x) || seen.has(x)) return false; seen.add(x); return true; };
-  const source = (s: unknown) => object(s) && ["player", "manual", "pack"].includes(String(s.kind)) && (s.playerId === null || id(s.playerId)) && id(s.powerId) && isRoleId(s.mechanicalRole) && id(s.label);
+  const source = (s: unknown) => object(s) && ["player", "manual", "pack"].includes(String(s.kind)) && (s.playerId === null || id(s.playerId)) && id(s.powerId) && isRoleId(s.mechanicalRole) && id(s.label)
+    && (s.actingRole === undefined || isRoleId(s.actingRole));
   for (const a of v.applications) {
     if (!object(a) || !identity(a.id) || !id(a.actionId) || !id(a.cycleId) || !source(a.source) || !id(a.targetId) || !id(a.selectedTargetId)
       || a.allocationId !== null && !id(a.allocationId)

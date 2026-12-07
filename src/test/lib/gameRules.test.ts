@@ -15,7 +15,6 @@ import {
 describe("poisoned information rules", () => {
   it("maps every supported LittleGirl source to its answer category", () => {
     expect(getLittleGirlAnswerKind("soldier")).toBe("soldier");
-    expect(getLittleGirlAnswerKind("soldado")).toBe("soldier");
     expect(getLittleGirlAnswerKind("s01-suicide")).toBe("suicide");
     expect(getLittleGirlAnswerKind("t02-suicide")).toBe("suicide");
     expect(getLittleGirlAnswerKind("e01")).toBe("werewolves");

@@ -49,12 +49,10 @@ it("keeps semantic gameplay validation in the application while storage preserve
   }
 });
 
-it("leaves old and future gameplay compatibility decisions to the app", () => {
-  for (const version of [1, 2, 3, 4, 6, 42]) {
-    const wire = { version, state: { futureRole: "future_role", effects: ["future_votes_triple"], newCharge: 3 } };
+it("stores an opaque future format while the app rejects unsupported gameplay", () => {
+    const wire = { version: 42, state: { futureRole: "future_role", effects: ["future_votes_triple"], newCharge: 3 } };
     expect(isCheckpointEnvelope(wire)).toBe(true);
     expect(decodeGMCheckpoint(wire)).toBeNull();
-  }
 });
 
 it("rejects malformed, unsafe, cyclic, oversized and excessively nested storage envelopes", () => {

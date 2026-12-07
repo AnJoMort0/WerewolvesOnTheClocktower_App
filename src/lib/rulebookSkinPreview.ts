@@ -1,5 +1,5 @@
 import type { RulebookSkinPreviewValue } from "@/lib/skinPacks";
-import type { RulebookCharacterId } from "@/lib/rulebookContent";
+import type { RulebookCharacterId } from "@/lib/i18n/rulebookContent";
 import { isRoleId } from "@/lib/roles";
 
 type SkinPreviewOverrides = Partial<Record<RulebookCharacterId, RulebookSkinPreviewValue>>;

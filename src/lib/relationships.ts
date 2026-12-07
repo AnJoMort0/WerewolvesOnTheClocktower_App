@@ -1,3 +1,4 @@
+import { isRoleId } from "./roles";
 import type { GMGameState } from "./gmGameState";
 import type { AttackSource } from "./attackResolution";
 import { effectSource, applySourceEffect, revertSourceEffect } from "./sourceEffects";
@@ -6,9 +7,9 @@ import { powerDeathSupport } from "./deathLifecycle";
 import { createRandomId } from "./randomId";
 import { MAX_GAME_LOG_EVENTS, type GameLogPlayerSnapshot } from "./gameLog";
 
-export type RelationshipAction = { id: string; cycleId: string; source: AttackSource | null;
+type RelationshipAction = { id: string; cycleId: string; source: AttackSource | null;
   before: string[]; added: string[]; removed: string[]; requiredActionIds: string[]; requiredDeathIds: string[]; reverted: boolean };
-export type CupidSupport = { source: AttackSource; requiredDeathIds: string[] };
+type CupidSupport = { source: AttackSource; requiredDeathIds: string[] };
 export type Relationships = { actions: RelationshipAction[]; cupidSupport: CupidSupport[]; corrections: string[];
   concealedLovers: { playerId: string; actionId: string; members: string[]; objectiveActionIds: string[] }[] };
 export const createRelationships = (): Relationships => ({ actions: [], cupidSupport: [], corrections: [], concealedLovers: [] });
@@ -115,7 +116,8 @@ export function isRelationships(v: unknown): v is Relationships {
   const id = (x: unknown): x is string => typeof x === "string" && x.length > 0 && x.length <= 200;
   const ids = (x: unknown): x is string[] => Array.isArray(x) && x.every(id) && new Set(x).size === x.length;
   const source = (s: unknown) => object(s) && s.kind === "player" && id(s.playerId) && id(s.powerId) && id(s.label)
-    && (s.mechanicalRole === "s01" || s.mechanicalRole === "as01b");
+    && (s.mechanicalRole === "s01" || s.mechanicalRole === "as01b")
+    && (s.actingRole === undefined || isRoleId(s.actingRole));
   if (!object(v) || !Array.isArray(v.actions) || !Array.isArray(v.cupidSupport) || !ids(v.corrections) || !Array.isArray(v.concealedLovers)
     || !v.concealedLovers.every(c => object(c) && id(c.playerId) && id(c.actionId) && ids(c.members) && c.members.length === 2 && c.members.includes(c.playerId) && ids(c.objectiveActionIds))) return false;
   const seen = new Set<string>();

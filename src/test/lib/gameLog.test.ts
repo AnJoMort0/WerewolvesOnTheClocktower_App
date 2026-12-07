@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { normalizeGameLogSnapshot } from "@/lib/gameLog";
 
 describe("normalizeGameLogSnapshot", () => {
-  it("restores a durable post-game snapshot and normalizes legacy effects", () => {
+  it("restores a durable post-game snapshot", () => {
     const snapshot = normalizeGameLogSnapshot({
       runtimeMs: 120_000,
       events: [{
@@ -11,7 +11,7 @@ describe("normalizeGameLogSnapshot", () => {
         phase: "night",
         phaseNumber: 2,
         action: "effect_add",
-        effect: "namorado",
+        effect: "lover",
       }],
       players: [{
         id: "player-1",
@@ -23,7 +23,7 @@ describe("normalizeGameLogSnapshot", () => {
       roleAssignments: { "player-1": "v01", invalid: "not-a-role" },
       playerStatuses: { "player-1": "dead", invalid: "missing" },
       permanentlyDead: ["player-1"],
-      playerEffects: { "player-1": ["namorado", "immunity_full"] },
+      playerEffects: { "player-1": ["lover", "immunity_full"] },
       poisonedPlayerId: null,
       poisonedPlayerIds: [],
       illusionPlayerId: "player-1",

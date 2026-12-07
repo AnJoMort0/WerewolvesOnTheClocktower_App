@@ -85,7 +85,7 @@ describe("Swan Tamer night information", () => {
 });
 
 describe("NightScript phone controls", () => {
-  it("keeps a copied Collector line's saved identity after a preceding night step is removed", () => {
+  it("uses the current script position for a copied Collector line", () => {
     const onScriptLinesChange = vi.fn();
     const index = getScriptOrderIndex("e03");
     render(<NightScript {...baseProps} nightNumber={3} activeRoles={new Set(["t05"])}
@@ -1023,6 +1023,9 @@ describe("NightScript Actor copy", () => {
     expect(container.textContent).not.toContain("Domador da Raposa");
     const foxCheckbox = Array.from(container.querySelectorAll('button[role="checkbox"]'))
       .find((checkbox) => !checkbox.hasAttribute("data-line-checkbox"));
+    expect(foxCheckbox).toHaveAccessibleName(getTranslation("pt").ui.powerExhausted);
+    expect(foxCheckbox).toHaveAttribute("title", getTranslation("pt").ui.powerExhausted);
+    expect(container.textContent).not.toContain(getTranslation("pt").ui.powerExhausted);
     fireEvent.click(foxCheckbox!);
     expect(onActorPowerStateChange).toHaveBeenCalledWith(expect.objectContaining({ foxDisabled: true }));
   });

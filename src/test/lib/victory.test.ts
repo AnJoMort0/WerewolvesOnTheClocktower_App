@@ -107,7 +107,7 @@ describe("detectAutomaticVictory", () => {
     expect(playerWinsVictoryGroup(converted, "whiteWolf")).toBe(false);
   });
   it("uses the same normalized effects for all victory checks in one evaluation", () => {
-    const lover: VictoryPlayer = { ...player("lover", "v01"), effects: ["namorado"].values() };
+    const lover: VictoryPlayer = { ...player("lover", "v01"), effects: ["lover"].values() };
     expect(playerWinsVictoryGroup(lover, "village")).toBe(false);
   });
 

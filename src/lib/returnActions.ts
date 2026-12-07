@@ -8,7 +8,7 @@ import { readPowerState, writePowerState, resetPowerUses, powerRoles, spentPower
 import { EMPTY_ACTOR_POWER_STATE, type ActorPowerState } from "@/lib/actor";
 import { createRandomId } from "@/lib/randomId";
 import { MAX_GAME_LOG_EVENTS, type GameLogPlayerSnapshot } from "@/lib/gameLog";
-import type { RoleId } from "@/lib/roles";
+import { isRoleId, type RoleId } from "@/lib/roles";
 
 type Base = { id: string; cycleId: string; source: AttackSource; requestId: string | null; selectedTargetId: string;
   targetId: string; allocationId: string | null; reverted: boolean; effectIds: string[]; requiredDeathIds: string[] };
@@ -162,7 +162,7 @@ export function isReturnActions(value: unknown): value is ReturnAction[] {
       || (a.requestId !== null && (!id(a.requestId) || requests.has(a.requestId)))
       || (a.allocationId !== null && !id(a.allocationId)) || typeof a.reverted !== "boolean" || !ids(a.effectIds) || !ids(a.requiredDeathIds)
       || !obj(a.source) || a.source.kind !== "player" || !id(a.source.playerId) || !id(a.source.powerId)
-      || a.source.label !== a.source.mechanicalRole) return false;
+      || a.source.label !== a.source.mechanicalRole || a.source.actingRole !== undefined && !isRoleId(a.source.actingRole)) return false;
     seen.add(a.id); if (typeof a.requestId === "string") requests.add(a.requestId);
     if (a.kind === "angel") return a.source.mechanicalRole === "v18" && id(a.deathId)
       && typeof a.dueNight === "number" && Number.isSafeInteger(a.dueNight) && a.dueNight > 0

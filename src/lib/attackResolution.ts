@@ -1,6 +1,7 @@
 import { createRandomId } from "@/lib/randomId";
 import { chooseAttackProtection } from "@/lib/immunity";
 import type { StatusEffect } from "@/lib/effects";
+import { isRoleId, type RoleId } from "@/lib/roles";
 
 export const ATTACK_SHIELDS = ["immunity_full", "immunity_cupid", "immunity_werewolf", "immunity_execution", "immunity_onetime"] as const;
 export type AttackShield = typeof ATTACK_SHIELDS[number];
@@ -10,6 +11,7 @@ export type AttackSource = {
   playerId: string | null;
   powerId: string;
   mechanicalRole: string;
+  actingRole?: RoleId;
   label: string;
 };
 export type AttackObservation = { playerId: string; effect: StatusEffect | "targeted"; requiresSuccess?: boolean };
@@ -42,9 +44,9 @@ export type AttackSave = EventBase & {
   observations?: AttackObservation[];
 };
 export type ProtectionChange = EventBase & { kind: "protection"; targetId: string; shields: AttackShield[]; changed: AttackShield[]; effectApplications?: string[] };
-export type AttackEvent = Attack | AttackSave | ProtectionChange;
+type AttackEvent = Attack | AttackSave | ProtectionChange;
 export type AttackLedger = { events: AttackEvent[]; observationBaseline: AttackObservation[]; finalizedIds: string[] };
-export type AttackOutcome = "prevented" | "successful" | "saved" | "reverted";
+type AttackOutcome = "prevented" | "successful" | "saved" | "reverted";
 export const createAttackLedger = (): AttackLedger => ({ events: [], observationBaseline: [], finalizedIds: [] });
 
 /** Replay only the current cycle's attack/protection sequence, never room snapshots. */
@@ -127,8 +129,9 @@ const object = (v: unknown): v is Record<string, unknown> => v !== null && typeo
 const id = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 200;
 const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every(id);
 const source = (v: unknown): boolean => object(v) && ["pack", "player", "manual"].includes(String(v.kind))
-  && (v.playerId === null || id(v.playerId)) && id(v.powerId) && id(v.mechanicalRole) && id(v.label);
-export const OBSERVATION_EFFECTS = ["targeted", "clothes_damaged", "clothes_bloodied", "clothes_stained", "clothes_charred", "alert", "acted_tonight"] as const;
+  && (v.playerId === null || id(v.playerId)) && id(v.powerId) && id(v.mechanicalRole) && id(v.label)
+  && (v.actingRole === undefined || isRoleId(v.actingRole));
+const OBSERVATION_EFFECTS = ["targeted", "clothes_damaged", "clothes_bloodied", "clothes_stained", "clothes_charred", "alert", "acted_tonight"] as const;
 const observation = (v: unknown): boolean => object(v) && id(v.playerId) && OBSERVATION_EFFECTS.some(e => e === v.effect)
   && (v.requiresSuccess === undefined || typeof v.requiresSuccess === "boolean");
 function costPath(path: unknown): boolean {

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createGMGameState, encodeGMCheckpoint, decodeGMCheckpoint, type GMGameState } from "@/lib/gmGameState";
 import { resolveEyeInformation, revertEyeInformation } from "@/lib/informationResolution";
-import { findInformation } from "@/lib/information";
+import { findInformation, captureInformationConditions } from "@/lib/information";
 import { informationWorld, reconcileCurrentInformation } from "@/lib/informationWorld";
 import { applySourceEffect, effectSource, revertSourceEffect, transferPoison } from "@/lib/sourceEffects";
 import { applyAttack, revertAttackEvent, saveAttacks, makeAttackObservations } from "@/lib/attackState";
@@ -42,7 +42,7 @@ const recovered = (s: GMGameState) => { const restored = decodeGMCheckpoint(enco
 const session = (s: GMGameState, mode: PhoneSession["mode"]): PhoneSession => ({ id: "session", lineKey: "1:line", sourcePlayerId: "source", mode,
   cycleId: s.gameplay.cycle.id, participantIds: ["source"], votes: {}, sequences: {}, visible: true });
 
-describe("Phase 8 current-action corrections", () => {
+describe("Current-action information corrections", () => {
   it("keeps completion identities within checkpoint bounds for legal large Gambler groups and separates corrected attempts", () => {
     const s = game(); s.roleAssignments.source = "t02";
     const pending = { ...session(s, PHONE_MODE.GAMBLER_GUESS), id: "0123456789abcdef0123456789abcdef" };
@@ -137,7 +137,7 @@ describe("Phase 8 current-action corrections", () => {
     let s = game(); s.roleAssignments.source = "v26"; s.nightNumber = 2; s.gameplay.cycle.nightNumber = 2;
     s = applySourceEffect(s, { source: effectSource(s, "illusionist", "a06"), targetId: "first", effect: "illusion", expires: { boundary: "turn", night: 2, role: "a06" } });
     s.phoneSessions.monkey = { ...session(s, PHONE_MODE.MONKEY_TAMER_REVEAL), monkeyReveal: resolveMonkeyReveal("source", "first", world(s))! };
-    s = reconcile(s, s); const receipt = s.phoneSessions.monkey;
+    s = reconcile({ ...s, phoneSessions: {} }, s); const receipt = s.phoneSessions.monkey;
     const expired = reconcile(s, expireSourceEffects(s, "turn", 2, ["a06"]));
     expect(expired.phoneSessions.monkey.monkeyReveal).toEqual(receipt.monkeyReveal);
     expect(expired.phoneSessions.monkey.resultRevision).toBe(receipt.resultRevision);
@@ -224,7 +224,7 @@ describe("Phase 8 current-action corrections", () => {
   });
 });
 
-describe("Phase 8 durable phone corrections", () => {
+describe("Durable phone action corrections", () => {
   it("withdraws only the erroneous acquired power's session, preserving the original selection and its script", () => {
     const s = game(); s.roleAssignments.source = "a04"; s.actorCopiedRole = null;
     const originalPower = effectSource(s, "source", "a04").powerId;
@@ -252,7 +252,7 @@ describe("Phase 8 durable phone corrections", () => {
       intrinsicProtection: false, bypassProtection: false, observations: makeAttackObservations("second", src, "individual") }).state;
     s.gameplay.attacks.observationBaseline.push({ playerId: "second", effect: "clothes_stained" });
     s = cleanClothes(s, "second", "session");
-    s.phoneSessions.priest = { ...session(s, PHONE_MODE.PRIEST_CONFESSION), priestReveal: { targetPlayerId: "second", roleId: "v02" } };
+    s.phoneSessions.priest = { ...session(s, PHONE_MODE.PRIEST_CONFESSION), informationInputs: "[]", conditions: captureInformationConditions(s, "source", false, new Set()), priestReveal: { targetPlayerId: "second", roleId: "v02" } };
     const cleaned = projectSourceEffects(s);
     expect(cleaned.playerEffects.second.has("clothes_damaged")).toBe(false);
     const restored = projectSourceEffects(revertPhoneAction(recovered(cleaned), "session"));
@@ -265,7 +265,7 @@ describe("Phase 8 durable phone corrections", () => {
   it("reconciles Gambler's consequence and result without self-invalidation or erasing an independent attack", () => {
     let s = game(); s.roleAssignments.source = "t02"; s.nightNumber = 2; s.gameplay.cycle.nightNumber = 2;
     s.phoneSessions.gambler = { ...session(s, PHONE_MODE.GAMBLER_GUESS), gamblerReveal: { playerIds: ["first"], roleId: "e01", correct: true } };
-    s = reconcile(s, s);
+    s = reconcile({ ...s, phoneSessions: {} }, s);
     const illusion = applySourceEffect(s, { source: effectSource(s, "illusionist", "a06"), targetId: "first", effect: "illusion" });
     const wrong = reconcile(s, illusion);
     expect(wrong.phoneSessions.gambler.gamblerReveal?.correct).toBe(false); expect(wrong.playerStatuses.source).toBe("dead-this-night");
@@ -283,7 +283,7 @@ describe("Phase 8 durable phone corrections", () => {
     s = applyAttack(s, { source, targetId: "second", selectedTargetId: "second", attackKind: "group-hunt", blocked: true,
       intrinsicProtection: false, bypassProtection: false, observations: makeAttackObservations("second", source, "group-hunt") }).state;
     const result = { ...session(s, PHONE_MODE.WASHERWOMAN_CHECK), visible: false, washerwomanReveal: resolveWasherwomanReveal("source", "second", world(s))! };
-    s.phoneSessions.washer = result; s = reconcile(s, s);
+    s.phoneSessions.washer = result; s = reconcile({ ...s, phoneSessions: {} }, s);
     const next = reconcile(s, revertAttackEvent(s, s.gameplay.attacks.events[0].id));
     expect(next.phoneSessions.washer).toMatchObject({ id: result.id, visible: false, resultRevision: 2, washerwomanReveal: { numbers: [] } });
     expect(reconcile(next, next).phoneSessions).toEqual(next.phoneSessions);
@@ -305,7 +305,7 @@ describe("Phase 8 durable phone corrections", () => {
     s = poison(s, "source");
     const w = world(s), result = kind === "monkey" ? { monkeyReveal: resolveMonkeyReveal("source", "second", w)! } : { foxReveal: resolveFoxReveal("source", "second", w)! };
     s.phoneSessions.result = { ...session(s, kind === "monkey" ? PHONE_MODE.MONKEY_TAMER_REVEAL : PHONE_MODE.FOX_TAMER_CHECK), ...result };
-    s = reconcile(s, s);
+    s = reconcile({ ...s, phoneSessions: {} }, s);
     const next = reconcile(s, revertSourceEffect(s, s.sourceEffects.applications[0].id));
     expect(next.phoneSessions.result.resultRevision).toBe(2);
     expect(next.monkeyDisabled).toBe(false); expect(next.foxDisabled).toBe(false);
@@ -350,17 +350,31 @@ describe("Phase 8 durable phone corrections", () => {
     expect(planPlayerActionSync(s, queue)?.powerUses.v10).toEqual({ source: 1, copy: 2 });
   });
 
-  it("rejects malformed dependency and receipt fields while retaining checkpoint v11 readers", () => {
+  it("requires resolved information descriptors while recovering unresolved authorization", () => {
     const s = resolve(game());
-    const wire = encodeGMCheckpoint(s);
-    expect(decodeGMCheckpoint(wire)).not.toBeNull();
-    s.informationResults[0].inputs = "not-json";
-    expect(decodeGMCheckpoint(encodeGMCheckpoint(s))).toBeNull();
-    delete s.informationResults[0].inputs;
+    s.phoneSessions.pending = session(s, PHONE_MODE.GYPSY_POISON_CHECK);
     expect(decodeGMCheckpoint(encodeGMCheckpoint(s))).not.toBeNull();
-    const invalid = structuredClone(s);
-    invalid.informationResults[0].conditions!.illusionIds.unknownPlayer = [];
+    s.phoneSessions.pending.gypsyReveal = resolveGypsyReveal("first", world(s))!.reveal;
+    const completed = reconcile({ ...s, phoneSessions: {} }, s);
+    expect(decodeGMCheckpoint(encodeGMCheckpoint(completed))).not.toBeNull();
+    for (const collection of ["informationResults", "phoneSessions"] as const) {
+      for (const field of collection === "informationResults" ? ["inputs", "conditions"] : ["informationInputs", "conditions"]) {
+        const wire = structuredClone(encodeGMCheckpoint(completed)) as { state: Record<string, Record<string, unknown> | Record<string, unknown>[]> };
+        const entries = wire.state[collection];
+        const receipt = Array.isArray(entries) ? entries[0] : entries.pending as Record<string, unknown>;
+        delete receipt[field];
+        expect(decodeGMCheckpoint(wire)).toBeNull();
+      }
+    }
+    const malformed = resolve(game());
+    malformed.informationResults[0].inputs = "not-json";
+    expect(decodeGMCheckpoint(encodeGMCheckpoint(malformed))).toBeNull();
+    const invalid = resolve(game());
+    invalid.informationResults[0].conditions.illusionIds.unknownPlayer = [];
     expect(decodeGMCheckpoint(encodeGMCheckpoint(invalid))).toBeNull();
-    const restored = recovered(s); const random = vi.spyOn(Math, "random"); reconcile(s, restored); expect(random).not.toHaveBeenCalled(); random.mockRestore();
+    const restored = recovered(completed), random = vi.spyOn(Math, "random");
+    reconcile(restored, restored);
+    expect(random).not.toHaveBeenCalled();
+    random.mockRestore();
   });
 });

@@ -111,6 +111,7 @@ export type PhonePlayer = {
 };
 export type PhoneWorld = { players: PhonePlayer[]; packBlocked: boolean; packHuntTargets?: string[]; nightNumber?: number };
 export type PhoneSession = {
+  actingRole?: RoleId;
   conditions?: InformationConditions;
   informationInputs?: string;
   cycleId?: string;
@@ -220,6 +221,7 @@ export function isSavedPhoneSessions(value: unknown): value is Record<string, Ph
       || !object(s.votes) || !Object.values(s.votes).every(id) || !object(s.sequences) || !Object.values(s.sequences).every(integer)
       || ["visible", "completed", "ignored", "whiteWolfSolo", "alignmentChanged"].some(k => s[k] !== undefined && typeof s[k] !== "boolean")
       || ["pendingTargetPlayerIds", "excludedHuntTargets", "requiredDeathIds", "actionIds", "logIds"].some(k => s[k] !== undefined && !ids(s[k]))
+      || s.actingRole !== undefined && !isRoleId(s.actingRole)
       || s.cycleId !== undefined && !id(s.cycleId)
       || s.powerId !== undefined && !id(s.powerId)
       || s.allocationId !== undefined && s.allocationId !== null && !id(s.allocationId)
@@ -233,7 +235,8 @@ export function isSavedPhoneSessions(value: unknown): value is Record<string, Ph
     for (const key of ["monkeyReveal", "foxReveal", "gypsyReveal", "investigatorReveal", "washerwomanReveal", "priestReveal", "gamblerReveal"]) {
       const r = s[key];
       if (r === undefined) continue;
-      if (!object(r) || (key !== "gamblerReveal" && !id(r.targetPlayerId))) return false;
+      if (!object(r) || (key !== "gamblerReveal" && !id(r.targetPlayerId))
+        || typeof s.informationInputs !== "string" || !isInformationConditions(s.conditions)) return false;
       if (["foxReveal", "gypsyReveal", "investigatorReveal", "gamblerReveal"].includes(key) && !ids(r.playerIds)) return false;
       if (["monkeyReveal", "priestReveal", "gamblerReveal"].includes(key) && !isRoleId(r.roleId)) return false;
       if (key === "monkeyReveal" && typeof r.evil !== "boolean"
@@ -740,7 +743,7 @@ export function getPhoneView(session: PhoneSession | null, viewerId: string, wor
 export function reconcilePhoneInformation(session: PhoneSession, world: PhoneWorld): PhoneSession | null {
   const inputs = phoneInformationInputs(session, world);
   if (inputs === null || session.informationInputs === inputs) return session;
-  if (session.informationInputs === undefined) return { ...session, informationInputs: inputs };
+  if (session.informationInputs === undefined) throw new Error("The resolved phone information is missing its inputs.");
   const source = session.sourcePlayerId;
   if (!source) return null;
   let updated: PhoneSession | null = null;

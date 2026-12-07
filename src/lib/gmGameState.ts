@@ -108,7 +108,7 @@ export function createGMGameState() {
 
 export type GMGameState = ReturnType<typeof createGMGameState>;
 
-const GM_CHECKPOINT_VERSION = 11;
+const GM_CHECKPOINT_VERSION = 12;
 const SET_FIELDS = [
   "permanentlyDead", "nightTargetedPlayerIds", "clothesPersistentCharredPlayerIds", "completedScriptLineKeys",
   "usedNightPowerKeys", "trackedActedTonightPlayerIds", "trackedAlertPlayerIds", "colossusUsedPlayerIds",
@@ -142,7 +142,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isStringList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every(item => typeof item === "string");
 
-/** New games only: every field is required in version 11; older formats are incompatible. */
+/** New games only: every field is required in version 12; older formats are incompatible. */
 export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
   if (!isRecord(checkpoint) || checkpoint.version !== GM_CHECKPOINT_VERSION || !isRecord(checkpoint.state)) return null;
   const wire = checkpoint.state;
@@ -198,8 +198,7 @@ export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
     || a.consequenceIds.some(id => !gameplay.deaths.consequences.some(c => c.id === id))
     || a.endedEffectIds.some(id => !savedEffects.applications.some(e => e.id === id)))) return null;
   const validConditions = (conditions: InformationConditions | undefined) => !conditions || !!assignments[conditions.receiverId]
-    && conditions.poisonIds.every(id => savedEffects.applications.some(a => a.id === id && a.effect === "poison") || !!assignments[id])
-    && conditions.legacyIllusions.every(id => !!assignments[id])
+    && conditions.poisonIds.every(id => savedEffects.applications.some(a => a.id === id && a.effect === "poison"))
     && Object.entries(conditions.illusionIds).every(([playerId, ids]) => !!assignments[playerId] && ids.every(id => savedEffects.applications.some(a => a.id === id && a.effect === "illusion")));
   if (wire.informationResults.some(r => r.cycleId !== gameplay.cycle.id || !assignments[r.receiverId] || !validConditions(r.conditions)
     || r.targetIds.some(id => !assignments[id]) || r.requiredDeathIds.some(id => !gameplay.deaths.records.some(d => d.id === id)))

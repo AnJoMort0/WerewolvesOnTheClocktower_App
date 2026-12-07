@@ -1,4 +1,4 @@
-import { RULEBOOK_CHARACTERS } from "@/lib/rulebookContent";
+import { RULEBOOK_CHARACTERS } from "@/lib/i18n/rulebookContent";
 import { localizeNightScripts } from "@/lib/nightScript";
 import type { CommonActionStrings, Translation } from "./types";
 

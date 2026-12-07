@@ -11,7 +11,7 @@ const game = () => { const s = createGMGameState(); s.roleAssignments = { actor:
 const hit = (s: ReturnType<typeof game>, targetId: string) => applyAttack(s, { attackKind: "individual", source: { kind: "player", playerId: "idol", powerId: "idol:v10", mechanicalRole: "v10", label: "v10" }, targetId, selectedTargetId: targetId, blocked: false, intrinsicProtection: false, bypassProtection: false, observations: [] });
 const recover = (s: ReturnType<typeof game>) => { const result = decodeGMCheckpoint(encodeGMCheckpoint(s)); expect(result).not.toBeNull(); return result!; };
 
-describe("Phase 8 death boundaries", () => {
+describe("Death and phase boundaries", () => {
   it("acquires Actor and Dog-Actor powers at permanent death, once, with recoverable correction", () => {
     const initial = game(); initial.playerEffects.idol = new Set(["idol"]);
     initial.dogWolfStates.dog = { ...createDogWolfState(), actorModeActive: true, actorIdolPlayerId: "idol" };

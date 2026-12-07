@@ -9,7 +9,7 @@ import type { RoleId } from "@/lib/roles";
 import { useSkinPack } from "@/lib/skinPackContext";
 import type { RulebookSkinPreviewValue } from "@/lib/skinPacks";
 import { handleRulebookSkinPreviewChange } from "@/lib/rulebookSkinPreview";
-import { RULEBOOK_TEXT, type RulebookCharacterId } from "@/lib/rulebookContent";
+import { RULEBOOK_TEXT, type RulebookCharacterId } from "@/lib/i18n/rulebookContent";
 import { RulebookLoreNotes } from "./RulebookLoreNotes";
 
 interface RulebookModalProps {

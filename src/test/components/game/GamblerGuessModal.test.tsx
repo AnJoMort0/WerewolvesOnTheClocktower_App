@@ -13,6 +13,22 @@ const view: PhoneView = {
 };
 
 describe("Gambler guess modal", () => {
+  it.each([false, true])("reveals a newly confirmed answer once in the existing body (embedded=%s)", embedded => {
+    const props = { embedded, language: "en" as const, onConfirmPlayers: vi.fn(), onConfirmRole: vi.fn() };
+    const selecting = { ...view, pendingTargetPlayerIds: ["b", "c"] };
+    const { rerender } = render(<GamblerGuessModal {...props} session={selecting} />);
+    const body = document.querySelector<HTMLDivElement>("[data-game-body]")!;
+    body.scrollTop = 800;
+    rerender(<GamblerGuessModal {...props} pending session={selecting} />);
+    expect(body.scrollTop).toBe(800);
+    const completed = { ...selecting, completed: true, gamblerReveal: { playerIds: ["b", "c"], roleId: "v02" as const, correct: true } };
+    rerender(<GamblerGuessModal {...props} session={completed} />);
+    expect(body.scrollTop).toBe(0);
+    expect(screen.getByRole("status")).toHaveTextContent("YES");
+    body.scrollTop = 200;
+    rerender(<GamblerGuessModal {...props} connected={false} session={{ ...completed }} />);
+    expect(body.scrollTop).toBe(200);
+  });
   it("calculates both circular paths including their endpoints", () => {
     const ids = players.map((player) => player.id);
     expect(getGamblerPathPlayerIds(ids, "a", "d")).toEqual(["a", "b", "c", "d"]);
