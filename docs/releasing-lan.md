@@ -37,7 +37,7 @@ lan-v0.2.0
 2. Open **Releases** and select **Draft a new release**.
 3. Select **Choose a tag**, enter the new tag (for example `lan-v0.2.0`), and create it from the commit containing the changes. Usually this is the latest commit on `main`.
 4. Give the release a readable title, such as **LAN v0.2.0**.
-5. Describe the changes players will notice. Mention new characters, rule changes, important fixes, and whether saved games from the previous release can continue.
+5. Describe the changes players will notice. Mention new characters, rule changes and important fixes. Updates happen between games: start a new game with the new application version; historical game saves are not supported.
 6. Select **Publish release**. There is no need to attach files manually.
 
 Publishing starts the **Windows LAN download** workflow in [`.github/workflows/lan-release.yml`](../.github/workflows/lan-release.yml). It checks out the tagged commit, installs the pinned Node.js version, runs the automated tests and type check, creates the portable LAN package, and attaches these two files to the release:

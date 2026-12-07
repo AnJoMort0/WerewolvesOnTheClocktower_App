@@ -25,7 +25,7 @@ import {
   type RulebookCharacterId,
   type RulebookCharacterTypeId,
   type RulebookSectionBlock,
-} from "@/lib/rulebookContent";
+} from "@/lib/i18n/rulebookContent";
 
 export const RULEBOOK_TOP_ID = "rulebook-top";
 export const RULEBOOK_SUMMARY_ID = "rulebook-summary";

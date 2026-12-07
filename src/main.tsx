@@ -1,11 +1,11 @@
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import { polyfill } from "mobile-drag-drop";
-import { scrollBehaviourDragImageTranslateOverride } from "mobile-drag-drop/scroll-behaviour";
 import "mobile-drag-drop/default.css";
 import { getLanConfig, prepareLanStorage } from "@/lib/lanMode";
 import { ApplicationBoundary, StartupFailure } from "@/components/ApplicationBoundary";
-import { blockDragSourceContextMenu, blockImplicitImageDrag, findExplicitDraggableTarget } from "@/lib/touchDragDrop";
+import { blockDragSourceContextMenu, blockImplicitImageDrag, findExplicitDraggableTarget, findDragDropTarget, scrollTouchDragImage } from "@/lib/touchDragDrop";
+import { installPointerDragDrop } from "@/lib/pointerDragDrop";
 
 // Use the same explicit drag sources on touch and mouse. A short hold keeps
 // ordinary taps responsive and lets a vertical swipe scroll before drag starts.
@@ -15,11 +15,14 @@ polyfill({
   forceApply: true,
   holdToDrag: 250,
   dragImageCenterOnTouch: true,
-  dragImageTranslateOverride: scrollBehaviourDragImageTranslateOverride,
+  dragImageTranslateOverride: scrollTouchDragImage,
+  elementFromPoint: findDragDropTarget,
   tryFindDraggableTarget: findExplicitDraggableTarget,
 });
 document.addEventListener("dragstart", blockImplicitImageDrag, true);
 document.addEventListener("contextmenu", blockDragSourceContextMenu, true);
+const removePointerDragDrop = installPointerDragDrop();
+if (import.meta.hot) import.meta.hot.dispose(removePointerDragDrop);
 
 async function mount() {
   const container = document.getElementById("root");

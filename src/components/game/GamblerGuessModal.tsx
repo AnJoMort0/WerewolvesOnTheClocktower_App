@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, Dices, Route, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GameModal, GamePanel } from "./GameModal";
@@ -7,7 +7,7 @@ import { format, getRoleLabel, getTranslation, type Language } from "@/lib/i18n"
 import { PHONE_ACTION_PRESENTATION } from "@/lib/phoneActionPresentation";
 import { PHONE_MODE } from "@/lib/phoneActionModes";
 import type { PhoneView } from "@/lib/phoneActions";
-import { TRAVELLER_ROLES, type RoleId } from "@/lib/roles";
+import { type RoleId } from "@/lib/roles";
 import { getRoleGroup, getRoleTeam, ROLE_DISPLAY_ORDER, ROLE_TEAM_LABELS, type RoleTeam } from "@/lib/rolePresentation";
 import { resolveRoleImage } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
@@ -15,17 +15,18 @@ import { getGamblerPathPlayerIds } from "@/lib/gambler";
 
 const MAP_RADIUS_PERCENT = 39;
 
-const GUESSABLE_ROLES = ROLE_DISPLAY_ORDER.filter((id) => !TRAVELLER_ROLES.includes(id));
+const GUESSABLE_ROLES = ROLE_DISPLAY_ORDER;
 
-const ROLE_SECTIONS: Array<{ team: "villagers" | "evilBeing" | "flexible" | "solo"; teams: RoleTeam[] }> = [
+const ROLE_SECTIONS: Array<{ team: "villagers" | "evilBeing" | "flexible" | "solo" | "traveller"; teams: RoleTeam[] }> = [
   { team: "villagers", teams: ["villagers"] },
   { team: "evilBeing", teams: ["evilBeing"] },
   { team: "flexible", teams: ["flexible", "villagersFlex"] },
   { team: "solo", teams: ["solo"] },
+  { team: "traveller", teams: ["traveller"] },
 ];
 
 export function GamblerGuessModal({ session, language, pending = false, connected = true, embedded = false,
-  onConfirmPlayers, onConfirmRole, onIgnore, onClose, onReopen }: {
+  onConfirmPlayers, onConfirmRole, onIgnore, onClose }: {
   session: PhoneView;
   language: Language;
   pending?: boolean;
@@ -35,7 +36,6 @@ export function GamblerGuessModal({ session, language, pending = false, connecte
   onConfirmRole: (roleId: RoleId) => void;
   onIgnore?: () => void;
   onClose?: () => void;
-  onReopen?: () => void;
 }) {
   const ui = getTranslation(language).ui;
   const text = ui.phoneActions;
@@ -62,6 +62,14 @@ export function GamblerGuessModal({ session, language, pending = false, connecte
   const endpointSet = new Set(endpoints);
   const choosingRole = !!session.pendingTargetPlayerIds?.length && !session.gamblerReveal;
   const reveal = session.gamblerReveal;
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const previousResult = useRef({ id: session.id, revealed: !!reveal });
+  const revealed = !!reveal;
+  useLayoutEffect(() => {
+    const previous = previousResult.current;
+    if (previous.id === session.id && !previous.revealed && revealed && bodyRef.current) bodyRef.current.scrollTop = 0;
+    previousResult.current = { id: session.id, revealed };
+  }, [session.id, revealed]);
   const ignored = session.ignored === true;
   const visibleRoles = GUESSABLE_ROLES.filter((roleId) => {
     const group = getRoleGroup(roleId);
@@ -104,11 +112,7 @@ export function GamblerGuessModal({ session, language, pending = false, connecte
     setLongerPath(false);
   };
 
-  if (session.visible === false) return onReopen ? (
-    <Button variant="secondary" disabled={pending || !connected} onClick={onReopen}>
-      <Dices className="mr-2 h-4 w-4" />{actions.open}
-    </Button>
-  ) : null;
+  if (session.visible === false) return null;
 
   const playerCircle = <div className="space-y-2">
     <div data-testid="gambler-player-circle" className="relative mx-auto aspect-square w-full max-w-[300px]">
@@ -215,7 +219,7 @@ export function GamblerGuessModal({ session, language, pending = false, connecte
   const title = getRoleLabel("t02", language);
   const panelClass = `max-h-[calc(100dvh-12rem)] border-violet-400/40 ring-violet-400/10 ${PHONE_ACTION_PRESENTATION[PHONE_MODE.GAMBLER_GUESS].iconClass}`;
   return embedded
-    ? <GamePanel title={title} subtitle={subtitle} footer={footer} className={panelClass}>{content}</GamePanel>
+    ? <GamePanel title={title} subtitle={subtitle} footer={footer} className={panelClass} bodyRef={bodyRef}>{content}</GamePanel>
     : <GameModal open onClose={onClose ?? (() => undefined)} title={title} subtitle={subtitle} closeLabel={actions.close}
-      showCloseButton={false} dismissible={!!onClose && !pending && connected} footer={footer} wide>{content}</GameModal>;
+      showCloseButton={false} dismissible={!!onClose && !pending && connected} footer={footer} bodyRef={bodyRef} wide>{content}</GameModal>;
 }

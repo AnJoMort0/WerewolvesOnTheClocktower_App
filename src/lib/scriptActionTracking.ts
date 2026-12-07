@@ -1,5 +1,18 @@
 import type { ActorPowerState } from "@/lib/actor";
 import type { RoleId } from "@/lib/roles";
+import type { GMGameState } from "./gmGameState";
+
+/** Withdraw only this action's actors; a shared line may retain another action. */
+export function clearScriptActors(state: GMGameState, keys: readonly string[], actorIds: readonly string[]): GMGameState {
+  const completedScriptLineActors = { ...state.completedScriptLineActors };
+  const completedScriptLineKeys = new Set(state.completedScriptLineKeys), scriptActionLineKeys = new Set(state.scriptActionLineKeys);
+  for (const key of keys) {
+    const remaining = (completedScriptLineActors[key] ?? []).filter(id => !actorIds.includes(id));
+    if (remaining.length) completedScriptLineActors[key] = remaining;
+    else { delete completedScriptLineActors[key]; completedScriptLineKeys.delete(key); scriptActionLineKeys.delete(key); }
+  }
+  return { ...state, completedScriptLineActors, completedScriptLineKeys, scriptActionLineKeys };
+}
 
 // The GM may untick a use to correct a mistake. Only spending a use is an action.
 const numericUses = ["shamanCharges", "paranoidCharges", "angelCharges", "bigBadWolfCharges", "cupidCharges", "judgeCharges", "accuserCharges"] as const;

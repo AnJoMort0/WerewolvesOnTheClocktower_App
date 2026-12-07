@@ -1,8 +1,9 @@
-import { RULEBOOK_CHARACTERS } from "@/lib/rulebookContent";
+import { RULEBOOK_CHARACTERS } from "@/lib/i18n/rulebookContent";
 import { localizeNightScripts } from "@/lib/nightScript";
 import type { CommonActionStrings, Translation } from "./types";
 
 const actions = {
+  expand: "Expandir", collapse: "Restaurar tamanho",
   open: "Abrir", close: "Fechar", reopen: "Reabrir", minimize: "Minimizar", yes: "SIM", no: "NÃO",
   see: "Ver", choose: "Escolher", confirm: "Confirmar", accept: "Aceitar", deny: "Recusar",
   ignore: "Ignorar", save: "Salvar", enter: "Entrar", exit: "Sair",
@@ -14,7 +15,6 @@ export const pt: Translation = {
   scripts: localizeNightScripts({
     firstNight: {
       "first-general.1": "Esta noite não terá mortos.",
-      "first-t02": "O {Apostador} acorda, aponta para um grupo de jogadores e pergunta discretamente ao Narrador se um deles tem uma personagem específica.",
       "first-t08": "A {Cortesã} acorda e pode escolher um jogador. Se a equipa mudar, o Narrador acorda o jogador para o informar.",
       "first-s01": "O {Cupido} acorda e escolhe dois jogadores que serão Namorados. O {Cupido} adormece e os Namorados serão agora tocados e podem se conhecer. Se um Namorado morre, o outro se suicida. O objetivo dos Namorados e do {Cupido} é que os Namorados sejam os últimos sobreviventes. Enquanto os Namorados estiverem vivos, o jogo continua.",
       "first-m05": "O {Cupido Malvado} acorda e escolhe dois jogadores que serão Inimigos. O {Cupido Malvado} adormece e os Inimigos serão tocados e podem se conhecer. Se um Inimigo consegue condenar o outro a execução, o primeiro recebe imunidade na próxima tentativa de assassinato.",
@@ -54,7 +54,7 @@ export const pt: Translation = {
       "normal-v15": "O {Piromaníaco} acorda. São-lhe mostradas as pessoas inocentadas no último tribunal. Ele decide, ao indicar ou mostrar o polegar para baixo, se quer ou não incendiar a casa de uma delas.",
       "normal-e02": "A {Bruxa Malvada} acorda e escolhe um jogador que irá envenenar esta noite.",
       "normal-v24": "O {Vinicultor} acorda e escolhe um jogador que irá envenenar mas que recebe imunidade.",
-      "normal-v20": "A {Empregada} acorda e é-lhe revelada a distância até a pessoa envenenada.",
+      "normal-v20": "A {Empregada} acorda e são-lhe reveladas as distâncias a todos os jogadores envenenados.",
       "normal-v12": "A {Cigana} acorda e indica 3 vizinhos. Se um deles estiver envenenado, ele perde o veneno e a {Cigana} passa a estar envenenada.",
       "normal-a06": "O {Ilusionista} acorda e indica o jogador cuja a identidade será obstruída.",
       "normal-e04": "(Alguém morreu) A {Vidente} acorda e é-lhe revelado o papel dos mortos de ontem.",
@@ -69,7 +69,6 @@ export const pt: Translation = {
       "normal-v09.2": "O {Capitão} acorda e escolhe um jogador que será um SOLDADO durante esta noite e o próximo dia.",
       "normal-s01": "O {Cupido} acorda e decide com o polegar se quer usar uma das suas duas flechas de proteção para dar imunidade aos Namorados esta noite.",
       "normal-as01b": "O {Amante Secreto} acorda e aponta para um jogador, e será revelado se é um dos Namorados. Se for o caso, esse Namorado será tocado e pode acordar para lhe ser revelado o seu Amante, que substitui o antigo Namorado.",
-      "normal-as01b.2": "Um dos {Namorados} foi traído pelo outro com o {Amante Secreto}.",
       "normal-v17": "O {Salvador} acorda e indica quem será imune durante esta noite e o dia.",
       "normal-v22": "O {Pedro} acorda (todas as noites). Se ele acusou alguém em Tribunal, é-lhe indicado se essas pessoas são Lobisomens. Relembro que o {Pedro} não pode levar a mesma pessoa a Tribunal duas vezes.",
       "normal-e01": "Os {Lobisomens} acordam e escolhem em conjunto uma vitima que irão assassinar esta noite.",
@@ -96,6 +95,7 @@ export const pt: Translation = {
   }),
 
   scriptDynamic: {
+    secretLoverBetrayed: "Um dos {Namorados} foi traído pelo outro com o {Amante Secreto}.",
     bearGrowl: "O {Urso} rosna.",
     bearSilent: "O {Urso} não rosna.",
     bearConfused: "O {Urso} está confuso.",
@@ -110,6 +110,7 @@ export const pt: Translation = {
   },
 
   ui: {
+    information: { nonePoisoned: "Nenhum jogador envenenado", confused: "Informação confusa" },
     actions,
     travellers: {
       joinTitle: "Entrar como Viajante?",
@@ -124,6 +125,7 @@ export const pt: Translation = {
       requestDescription: "{name} quer entrar como Viajante.",
       setupTitle: "Atribuir Viajante",
       alignmentVillager: "Aldeão",
+      chooseAlignment: "Alinhamento inicial",
       alignmentEvil: "Criatura Malvada",
       revealVillagerTitle: "És um Aldeão",
       revealEvilTitle: "És uma Criatura Malvada",
@@ -226,11 +228,13 @@ export const pt: Translation = {
     assassinationRequestError: "Não foi possível enviar o pedido.",
     gmPlayerActionTitle: "Ação de jogador",
     gmV10AssassinationRequest: "{actor} escolheu {target} com o poder de {role}. Aceitar marca o X vermelho.",
-    gmV18ResurrectionRequest: "{actor} escolheu {target} com o poder de {role}. Aceitar ressuscita o jogador se ele for um Fantasma.",
+    gmT09ResurrectionRequest: "{actor} escolheu {target} com o poder de {role}. Aceitar ressuscita imediatamente um Fantasma dessa personagem.",
+    gmT09ResurrectionComplete: "{actor} usou o poder de ressurreição de {role}.",
+    gmV18ResurrectionRequest: "{actor} escolheu {target} com o poder de {role}. Aceitar agenda o regresso do Fantasma para o início da próxima noite.",
     gmV23WebRequest: "{actor} escolheu {target} com o poder de {role}. Aceitar move a teia para esse jogador.",
     gmT05CopyRequest: "{actor} pede para copiar o poder do jogador que morreu mais recentemente. Aceitar concede-lhe esse poder temporariamente.",
     gmV10AssassinationComplete: "{actor} escolheu assassinar {target}.",
-    gmV18ResurrectionComplete: "{actor} escolheu ressuscitar {target}.",
+    gmV18ResurrectionComplete: "{actor} agendou o regresso de {target} para o início da próxima noite.",
     gmV23WebComplete: "{actor} escolheu colocar a teia em {target}.",
     gmT05CopyComplete: "{actor} copiou o poder do jogador que morreu mais recentemente.",
     gmPlayerActionDenied: "A ação de {actor} sobre {target} foi recusada.",
@@ -314,6 +318,27 @@ export const pt: Translation = {
     turnSolo: "Tornar Solo",
     removeAlignmentChange: "Remover mudança de equipa",
     actionKill: "Matar",
+    deathCorrectionNeeded: "Uma escolha dependente foi alterada. Revê os poderes copiados ou a troca de personagens afetados nos controlos do Mestre de Jogo.",
+    relationshipCorrectionNeeded: "Uma correção da relação criaria mais de dois Namorados. Revê as ações da relação afetadas nos controlos do Mestre de Jogo.",
+    attackSave: "Salvar",
+    attackOutcomes: { prevented: "Impedido", successful: "Bem-sucedido", saved: "Salvo", reverted: "Revertido" },
+    manualOverride: "Forçar morte (ignorar proteção)",
+    contextActions: "Ações do Mestre",
+    contextManual: "Manual",
+    contextPermaKill: "Morte permanente",
+    contextProtection: "Proteção",
+    contextRelationship: "Relações",
+    contextEffects: "Efeitos",
+    contextPowerBlockers: "Bloqueios de poderes",
+    contextClothing: "Roupa",
+    contextVotes: "Votos",
+    contextSpider: "Aranha",
+    contextCopy: "Cópia",
+    contextObjective: "Objetivo",
+    contextTribunal: "Tribunal",
+    revertAction: "Reverter",
+    executionRedHoodContext: "O Capuchinho Vermelho nomeou este jogador e o Caçador votou contra ele.",
+    finalizedCorrectionPending: "Morte definitiva: usar uma correção do Mestre de Jogo. A correção dos efeitos dependentes está pendente.",
     actionExecute: "Executar",
     actionIllusion: "Ilusão",
     actionPermaDeath: "Morte Permanente",
@@ -333,6 +358,7 @@ export const pt: Translation = {
       accused_next: "Acusado no último Tribunal",
       accused_dog: "Acusado (Cão)",
       accused_next_dog: "Acusado no último Tribunal (Cão)",
+      will_resurrect: "Vai Ressuscitar",
       alert: "Alerta",
       werewolf_turned: "Virar Lobisomem",
       enemy: "Inimigo",
@@ -409,7 +435,7 @@ export const pt: Translation = {
       infoSleepwalkerPoisoned: "O Sonâmbulo está envenenado. Hóspede aplicado a {name}.",
       infoSaviourPoisoned: "O Salvador está envenenado. Imunidade dada a {name}.",
       infoPiromaniacPoisoned: "O Piromaníaco está envenenado. Incendiou {name} ao acaso.",
-      infoAngelPoisoned: "O Anjo está envenenado. Ressuscitou {name} ao acaso.",
+      infoAngelPoisoned: "O Anjo está envenenado. {name} foi escolhido ao acaso para regressar na próxima noite.",
       infoParanoidPoisoned: "O Paranoico está envenenado. Matou {name} ao acaso.",
       infoVintnerPoisoned: "O Vinicultor está envenenado. Veneno e imunidade dados a {name} ao acaso.",
       infoBornFireWolf: "{name} (Lobisomem) foi incendiado e morreu!",
@@ -434,6 +460,7 @@ export const pt: Translation = {
       errGraveRobberOnlyGhost: "O Rouba-Túmulos só pode trocar com jogadores permanentemente mortos.",
     },
     validations: {
+      spyNeedsAbsentRole: "O Espião exige que pelo menos uma personagem não esteja em jogo.",
       essentialMissing: "{label} em falta!",
       fewWerewolves: "Poucos Lobisomens ({n}/{expected})",
       duplicateRole: "{label} duplicado ({n})!",
@@ -469,6 +496,7 @@ export const pt: Translation = {
     powerExhausted: "Poder esgotado",
     powerUsed: "Poder usado",
     keepsPowers: "Mantém os poderes",
+    angelReturnQueued: "Regresso na próxima noite",
     diedOfTetanus: "morreu de Tétano.",
     diedSimple: "morreu.",
     has2VotesAgainst: "tem 2 votos contra.",
@@ -476,6 +504,8 @@ export const pt: Translation = {
     noVote: "não tem voto.",
     bureaucratPoisoned: "está envenenado e não pode tornar os votos deste Tribunal anónimos.",
     currentObjective: "Objetivo atual: {objective}",
+    objectiveSupportWhiteWolf: "apoiar a vitória do Lobisomem Branco (não precisas de sobreviver)",
+    objectiveSupportSecretLover: "apoiar o Amante Secreto e o seu par (não precisas de sobreviver)",
     objectiveLovers: "vencer com os Namorados",
     objectiveEvilBeing: "vencer com as Criaturas Malvadas",
     objectiveWerewolf: "vencer com os Lobisomens",
@@ -636,7 +666,7 @@ export const pt: Translation = {
     nightScript: {
       dogArticle: "O",
       boyIllusion: "ILUSÃO",
-      dogHousemaidDistance: "O {Cão} acorda e é-lhe revelada a distância até à pessoa envenenada",
+      dogHousemaidDistance: "O {Cão} acorda e são-lhe reveladas as distâncias a todos os jogadores envenenados",
       mimeOnlyLines: {
         v10: {
           text: "O {Paranoico} acorda e escolhe um jogador para assassinar imediatamente.",

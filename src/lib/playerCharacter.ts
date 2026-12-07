@@ -1,5 +1,6 @@
 import { isRoleId, type RoleId } from "@/lib/roles";
 import { normalizeStatusEffect } from "@/lib/effects";
+import { isObjectiveRef, type EffectiveObjective } from "./objectives";
 
 const METADATA_SEPARATOR = "|";
 const OWNER_ROLE_KEY = "owner";
@@ -12,7 +13,7 @@ const BONE_COLLECTOR_COPY_KEY = "boneCollectorCopy";
 const PROPHECY_UNTIL_KEY = "prophecyUntil";
 const KNOWN_WEREWOLVES_KEY = "knownWerewolves";
 
-export const OBJECTIVE_EFFECT_IDS = ["lover", "evil_being", "werewolf_turned", "villager_aligned"] as const;
+const OBJECTIVE_EFFECT_IDS = ["lover", "evil_being", "werewolf_turned", "villager_aligned"] as const;
 export type ObjectiveEffectId = typeof OBJECTIVE_EFFECT_IDS[number];
 const objectiveEffectsSet = new Set<string>(OBJECTIVE_EFFECT_IDS);
 
@@ -21,6 +22,10 @@ function isObjectiveEffect(effect: unknown): effect is ObjectiveEffectId {
 }
 
 export type PlayerCharacterMetadata = {
+  cupidCoupleNames?: string[];
+  effectiveObjective?: EffectiveObjective;
+  objectiveSourceName?: string;
+  powersDisabled?: boolean;
   advancedEnabled?: boolean;
   ownerRole: RoleId | null;
   ownerPlayerId: string | null;
@@ -50,6 +55,20 @@ export function parsePlayerCharacterMetadata(character: string | null | undefine
   if (!character?.includes(METADATA_SEPARATOR)) return metadata;
   const rawMetadata = character.slice(character.indexOf(METADATA_SEPARATOR) + 1);
   const params = new URLSearchParams(rawMetadata);
+  try {
+    const names: unknown = JSON.parse(params.get("cupidCouple") ?? "null");
+    if (Array.isArray(names) && names.length <= 2 && names.every(n => typeof n === "string" && n.length <= 200)) metadata.cupidCoupleNames = names;
+  } catch { /* Optional private pair projection. */ }
+  const objectiveValue = params.get("objective");
+  if (objectiveValue) {
+    try {
+      const value: unknown = JSON.parse(objectiveValue);
+      if (value && typeof value === "object" && "ref" in value && isObjectiveRef(value.ref)
+        && "supporter" in value && typeof value.supporter === "boolean") metadata.effectiveObjective = { ref: value.ref, supporter: value.supporter };
+    } catch { /* Ignore malformed optional phone metadata. */ }
+  }
+  metadata.objectiveSourceName = params.get("objectiveSource") ?? undefined;
+  if (params.has("powersDisabled")) metadata.powersDisabled = params.get("powersDisabled") === "1";
   if (params.has("advanced")) metadata.advancedEnabled = params.get("advanced") === "1";
   const ownerRole = params.get(OWNER_ROLE_KEY);
   if (isRoleId(ownerRole)) metadata.ownerRole = ownerRole;
@@ -77,6 +96,10 @@ export function encodePlayerCharacterMetadata(
   metadata: Partial<PlayerCharacterMetadata>,
 ): string {
   const params = new URLSearchParams();
+  if (metadata.cupidCoupleNames) params.set("cupidCouple", JSON.stringify(metadata.cupidCoupleNames));
+  if (metadata.effectiveObjective) params.set("objective", JSON.stringify(metadata.effectiveObjective));
+  if (metadata.objectiveSourceName) params.set("objectiveSource", metadata.objectiveSourceName);
+  if (metadata.powersDisabled) params.set("powersDisabled", "1");
   if (metadata.advancedEnabled) params.set("advanced", "1");
   if (metadata.ownerRole) params.set(OWNER_ROLE_KEY, metadata.ownerRole);
   if (metadata.ownerPlayerId) params.set(OWNER_PLAYER_KEY, metadata.ownerPlayerId);

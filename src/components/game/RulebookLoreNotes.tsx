@@ -3,7 +3,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getTranslation, type Language } from "@/lib/i18n";
-import { RULEBOOK_TEXT } from "@/lib/rulebookContent";
+import { RULEBOOK_TEXT } from "@/lib/i18n/rulebookContent";
 
 type LoreNote = { anchor: HTMLButtonElement; text: string; hover: boolean };
 

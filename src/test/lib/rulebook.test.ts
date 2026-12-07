@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BEGINNER_ROLE_SET, ALL_ROLE_IDS } from "@/lib/roles";
 import { getRoleLabel } from "@/lib/i18n";
 import { getRulebookHtml, RULEBOOK_SUMMARY_ID } from "@/lib/rulebook";
-import { RULEBOOK_CHARACTERS, RULEBOOK_NIGHT_SCRIPT, RULEBOOK_TEXT, type RulebookCharacter, type RulebookSectionBlock } from "@/lib/rulebookContent";
+import { RULEBOOK_CHARACTERS, RULEBOOK_NIGHT_SCRIPT, RULEBOOK_TEXT, type RulebookCharacter, type RulebookSectionBlock } from "@/lib/i18n/rulebookContent";
 import { ROLE_DISPLAY_ORDER } from "@/lib/rolePresentation";
 
 describe("in-app rulebook rendering", () => {

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { GameLogModal } from "@/components/game/GameLogModal";
-import { LanguageContext } from "@/lib/i18n";
+import { LanguageContext, getTranslation } from "@/lib/i18n";
 import type { GameLogEvent, GameLogPlayerSnapshot } from "@/lib/gameLog";
 
 const snapshot = (id: string, name: string, role: GameLogPlayerSnapshot["role"]): GameLogPlayerSnapshot => ({
@@ -16,6 +16,19 @@ const snapshot = (id: string, name: string, role: GameLogPlayerSnapshot["role"])
 });
 
 describe("GameLogModal", () => {
+  it.each(["en", "pt", "fr"] as const)("retains the named attack and artwork on a prevented legacy attempt in %s", language => {
+    render(<LanguageContext.Provider value={language}><GameLogModal open onOpenChange={vi.fn()} language={language}
+      events={[{ id: "prevented", actionId: "hunt", createdAt: 1, phase: "night", phaseNumber: 2,
+        action: "role_action", attackOutcome: "prevented", actorRole: "e01", target: snapshot("hood", "Hood", "v08b"), detail: "Hunter protection" }]}
+      players={[]} roleAssignments={{}} playerStatuses={{}} permanentlyDead={new Set()} playerEffects={{}}
+      poisonedPlayerId={null} illusionPlayerId={null} /></LanguageContext.Provider>);
+    const row = document.querySelector("[data-log-row]");
+    expect(row).toHaveTextContent(getTranslation(language).ui.actionKill);
+    expect(row).toHaveTextContent(getTranslation(language).ui.attackOutcomes.prevented);
+    expect(row).not.toHaveTextContent(getTranslation(language).ui.gameLog.actionLabels.role_action);
+    expect(row).toHaveTextContent("Hunter protection");
+    expect(row?.querySelector('img[src*="ghost.webp"]')).toBeInTheDocument();
+  });
   it("renders a Traveller power event with its selected target and detail", () => {
     const boneCollector = snapshot("collector", "Collector", "t05");
     const deadPlayer = { ...snapshot("dead", "Mira", "e03"), status: "dead" as const, permanentlyDead: true };
@@ -60,12 +73,13 @@ describe("GameLogModal", () => {
     expect(logRow?.querySelector("svg.lucide-zap")).toBeInTheDocument();
   });
 
-  it("renders dense collapsible rows and filters them by clicked participants", () => {
+  it("renders dense rows, omits legacy activity rows and filters by clicked participants", () => {
     const witch = snapshot("witch", "Beatrice", "e02");
     const wolf = snapshot("wolf", "Alexandre", "e01");
     const events: GameLogEvent[] = [
       { id: "poison", createdAt: 1_700_000_000_000, phase: "night", phaseNumber: 1, action: "poison", actor: witch, target: wolf },
       { id: "kill", createdAt: 1_700_000_060_000, phase: "night", phaseNumber: 1, action: "kill", actor: wolf, target: witch },
+      { id: "legacy-activity", createdAt: 1_700_000_060_001, phase: "night", phaseNumber: 1, action: "effect_add", effect: "acted_tonight", target: wolf },
     ];
 
     render(
@@ -99,4 +113,17 @@ describe("GameLogModal", () => {
     expect(document.querySelector("[data-selected-player]")).toHaveTextContent("Highlighting: Beatrice");
     document.querySelectorAll("[data-log-row]").forEach((row) => expect(row).toHaveClass("bg-primary/10"));
   });
+});
+
+it("distinguishes prevented, saved and successful attack outcomes in the log", () => {
+  render(<LanguageContext.Provider value="en"><GameLogModal open onOpenChange={vi.fn()} language="en"
+    events={(["prevented", "saved", "successful"] as const).map((attackOutcome, index) => ({
+      id: `attack-${index}`, createdAt: index + 1, phase: "night" as const, phaseNumber: 1,
+      action: "role_action" as const, attackOutcome,
+    }))}
+    players={[]} roleAssignments={{}} playerStatuses={{}} permanentlyDead={new Set()}
+    playerEffects={{}} poisonedPlayerId={null} illusionPlayerId={null} /></LanguageContext.Provider>);
+  expect(screen.getByText("Prevented")).toBeInTheDocument();
+  expect(screen.getByText("Saved")).toBeInTheDocument();
+  expect(screen.getByText("Successful")).toBeInTheDocument();
 });

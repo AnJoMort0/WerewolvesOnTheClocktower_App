@@ -1,3 +1,4 @@
+import { presentInformationCard } from "@/lib/informationPresentation";
 import { RoleSelector } from "@/components/game/RoleSelector";
 import { isSoloObjective } from "@/lib/alignment";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -8,8 +9,7 @@ import { Clock, Crosshair, Eye, EyeOff, X, Moon, Sun, Scale, BookOpen, RotateCcw
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { EVIL_ROLES, ROLES, WEREWOLF_ROLES, type RoleId } from "@/lib/roles";
-import { FortuneTellerRevealModal } from "@/components/game/FortuneTellerRevealModal";
-import { RevealModal, type RevealCard } from "@/components/game/RevealModal";
+import { RevealModal } from "@/components/game/RevealModal";
 import { GameOverModal } from "@/components/game/GameOverModal";
 import { GameLogModal } from "@/components/game/GameLogModal";
 import { MonkeyRevealModal } from "@/components/game/MonkeyRevealModal";
@@ -105,27 +105,8 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
   });
   const [roomPlayers, setRoomPlayers] = useState<RoomPlayer[]>([]);
   const [characterKey, setCharacterKey] = useState(0);
-  const [fortuneTellerReveal, setFortuneTellerReveal] = useState(false);
-  const [fortuneTellerData, setFortuneTellerData] = useState<{
-    deadPlayerIds: string[];
-    illusionPlayerId: string | null;
-    illusionPlayerIds?: string[];
-    isFortuneTellerPoisoned: boolean;
-    fakeMap: Record<string, string> | null;
-    roleAssignments: Record<string, RoleId>;
-  } | null>(null);
-  const [littleGirlReveal, setLittleGirlReveal] = useState(false);
-  const [littleGirlCards, setLittleGirlCards] = useState<RevealCard[]>([]);
-  const [lamplighterReveal, setLamplighterReveal] = useState(false);
-  const [lamplighterCards, setLamplighterCards] = useState<RevealCard[]>([]);
-  const [lvReveal, setLvReveal] = useState(false);
-  const [lvCards, setLvCards] = useState<RevealCard[]>([]);
-  const [spiderReveal, setSpiderReveal] = useState(false);
-  const [spiderCards, setSpiderCards] = useState<RevealCard[]>([]);
-  const [spyReveal, setSpyReveal] = useState(false);
-  const [spyCards, setSpyCards] = useState<RevealCard[]>([]);
-  const [mimeReveal, setMimeReveal] = useState(false);
-  const [mimeCards, setMimeCards] = useState<RevealCard[]>([]);
+  const [dismissedInformation, setDismissedInformation] = useState<string | null>(null);
+  const activeInformation = phone.information.find(r => r.visible && `${r.id}:${r.revision}` !== dismissedInformation);
   const [phaseInfo, setPhaseInfo] = useState<RoomPhaseInfo | null>(null);
   const phaseInfoRef = useRef<RoomPhaseInfo | null>(null);
   const [timerState, setTimerState] = useState<TimerState | null>(null);
@@ -447,7 +428,6 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
     const roomId = player?.room_id ?? (storedPlayer && storedPlayer.playerId === playerId ? storedPlayer.roomId : null);
     let roomChannel: ReturnType<typeof supabase.channel> | null = null;
     let playersChannel: ReturnType<typeof supabase.channel> | null = null;
-    let fortuneTellerChannel: ReturnType<typeof supabase.channel> | null = null;
 
     if (roomId) {
       roomChannel = supabase
@@ -495,96 +475,6 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
           }
         )
         .subscribe();
-
-      // Listen for FortuneTeller reveal broadcasts
-      fortuneTellerChannel = supabase
-        .channel(`fortune-teller-reveal-${roomId}`)
-        .on("broadcast", { event: "fortune-teller-reveal" }, (payload) => {
-          const broadcast = payload.payload;
-          const legacyViewer = parsePlayerCharacter(playerRef.current?.character).displayRole === "e04";
-          const data = broadcast.byPlayerId?.[playerId] ?? (legacyViewer ? broadcast : null);
-          if (broadcast.show && data) {
-            setFortuneTellerData({
-              deadPlayerIds: data.deadPlayerIds,
-              illusionPlayerId: data.illusionPlayerId,
-              illusionPlayerIds: data.illusionPlayerIds,
-              isFortuneTellerPoisoned: !!data.isFortuneTellerPoisoned,
-              fakeMap: data.fakeMap || null,
-              roleAssignments: data.roleAssignments || {},
-            });
-            setFortuneTellerReveal(true);
-          } else if (!broadcast.show || data) {
-            setFortuneTellerReveal(false);
-          }
-        })
-        .subscribe();
-
-      // Reveal channels: Little Girl, Lamplighter, Werewolf Seer
-      const littleGirlCh = supabase.channel(`little-girl-reveal-${roomId}`)
-        .on("broadcast", { event: "little-girl-reveal" }, (payload) => {
-          const d = payload.payload;
-          const legacyViewer = parsePlayerCharacter(playerRef.current?.character).displayRole === "v01";
-          const result = d.byPlayerId?.[playerId] ?? (legacyViewer ? d : null);
-          if (d.show && result) { setLittleGirlCards(result.cards || []); setLittleGirlReveal(true); }
-          else if (!d.show || result) { setLittleGirlReveal(false); }
-        }).subscribe();
-      const lamplighterCh = supabase.channel(`lamplighter-reveal-${roomId}`)
-        .on("broadcast", { event: "lamplighter-reveal" }, (payload) => {
-          const d = payload.payload;
-          const legacyViewer = parsePlayerCharacter(playerRef.current?.character).displayRole === "v21";
-          const result = d.byPlayerId?.[playerId] ?? (legacyViewer ? d : null);
-          if (d.show && result?.role && ROLES[result.role as RoleId]) {
-            const def = ROLES[result.role as RoleId];
-            const checkboxes = Array.isArray(result.charges) && result.charges.length > 0 ? result.charges : undefined;
-            setLamplighterCards([{ image: def.image, label: getRoleLabel(result.role as RoleId, language), roleId: result.role as RoleId, checkboxes }]);
-            setLamplighterReveal(true);
-          } else if (!d.show || result) { setLamplighterReveal(false); }
-        }).subscribe();
-      let werewolfSeerRevision = 0;
-      const lvCh = supabase.channel(`werewolf-seer-reveal-${roomId}`)
-        .on("broadcast", { event: "lv-reveal" }, async (payload) => {
-          const d = payload.payload;
-          const legacyViewer = parsePlayerCharacter(playerRef.current?.character).displayRole === "m02";
-          const result = d.byPlayerId?.[playerId] ?? (legacyViewer ? d : null);
-          if (d.show && !result) return;
-          const revision = ++werewolfSeerRevision;
-          if (d.show && result?.victimId && result.role && ROLES[result.role as RoleId]) {
-            const def = ROLES[result.role as RoleId];
-            const { data: vp } = await supabase.from("players").select("name").eq("id", result.victimId).single();
-            if (cancelled || revision !== werewolfSeerRevision) return;
-            setLvCards([{ name: vp?.name, image: def.image, label: getRoleLabel(result.role as RoleId, language), roleId: result.role as RoleId }]);
-            setLvReveal(true);
-          } else if (!d.show || result) { setLvReveal(false); }
-        }).subscribe();
-
-      const spiderCh = supabase.channel(`spider-reveal-${roomId}`)
-        .on("broadcast", { event: "spider-reveal" }, (payload) => {
-          const d = payload.payload;
-          const legacyViewer = parsePlayerCharacter(playerRef.current?.character).displayRole === "v23";
-          const result = d.byPlayerId?.[playerId] ?? (legacyViewer ? d : null);
-          if (d.show && result) { setSpiderCards(result.cards || []); setSpiderReveal(true); }
-          else if (!d.show || result) { setSpiderReveal(false); }
-        }).subscribe();
-
-      const spyCh = supabase.channel(`spy-reveal-${roomId}`)
-        .on("broadcast", { event: "spy-reveal" }, (payload) => {
-          const d = payload.payload;
-          const legacyViewer = parsePlayerCharacter(playerRef.current?.character).displayRole === "f02";
-          const result = d.byPlayerId?.[playerId] ?? (legacyViewer ? d : null);
-          if (d.show && result) { setSpyCards(result.cards || []); setSpyReveal(true); }
-          else if (!d.show || result) { setSpyReveal(false); }
-        }).subscribe();
-
-      const mimeCh = supabase.channel(`mime-reveal-${roomId}`)
-        .on("broadcast", { event: "mime-reveal" }, (payload) => {
-          const d = payload.payload;
-          const legacyViewer = parsePlayerCharacter(playerRef.current?.character).displayRole === "a03";
-          const result = d.byPlayerId?.[playerId] ?? (legacyViewer ? d : null);
-          if (d.show && result) {
-            setMimeCards(result.cards || []);
-            setMimeReveal(true);
-          }
-        }).subscribe();
 
       const gameOverCh = supabase.channel(`game-over-${roomId}`)
         .on("broadcast", { event: "game-over" }, (payload) => {
@@ -649,13 +539,6 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
         supabase.removeChannel(playerChannel);
         if (roomChannel) supabase.removeChannel(roomChannel);
         if (playersChannel) supabase.removeChannel(playersChannel);
-        if (fortuneTellerChannel) supabase.removeChannel(fortuneTellerChannel);
-        supabase.removeChannel(littleGirlCh);
-        supabase.removeChannel(lamplighterCh);
-        supabase.removeChannel(lvCh);
-        supabase.removeChannel(spiderCh);
-        supabase.removeChannel(spyCh);
-        supabase.removeChannel(mimeCh);
         supabase.removeChannel(gameOverCh);
         supabase.removeChannel(playerActionCh);
       };
@@ -666,7 +549,6 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
       supabase.removeChannel(playerChannel);
       if (roomChannel) supabase.removeChannel(roomChannel);
       if (playersChannel) supabase.removeChannel(playersChannel);
-      if (fortuneTellerChannel) supabase.removeChannel(fortuneTellerChannel);
     };
   }, [applyGameOver, applyPhaseAndTimer, applyRoomPlayerActionState, clearFakePlayerActionPending, language, playerId, player?.room_id]);
 
@@ -684,7 +566,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
   const isMimeCopying = !!characterMetadata.mimeCopiedRole;
   const isBoneCollectorCopying = !!characterMetadata.boneCollectorCopiedRole;
   const displayRole = characterMetadata.boneCollectorCopiedRole ?? characterMetadata.mimeCopiedRole ?? characterMetadata.dogActorCopiedRole ?? parsedCharacter.displayRole;
-  const copiedActionRole = characterMetadata.dogActorCopiedRole
+  const copiedActionRole = characterMetadata.powersDisabled ? null : characterMetadata.dogActorCopiedRole
     ?? (
       parsedCharacter.baseRole === "a02"
       || parsedCharacter.actorCopiedRole === "a02"
@@ -716,6 +598,18 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
   const getSkinImage = (roleId: RoleId) => resolveRoleImage(roleId, { skinPackId }).src;
   const objectiveIndicators = (() => {
     const indicators: Array<{ id: string; image: string; label: string }> = [];
+    const objective = characterMetadata.effectiveObjective;
+    if (objective) {
+      const kind = objective.ref.kind;
+      if (kind === "neutral") return [];
+      const labelKey = kind === "whiteWolf" ? (objective.supporter ? "objectiveSupportWhiteWolf" : "objectiveWhiteWolf")
+        : kind === "secretLover" ? (objective.supporter ? "objectiveSupportSecretLover" : "objectiveSecretLover")
+        : kind === "lovers" ? "objectiveLovers" : kind === "werewolves" ? "objectiveWerewolf" : "objectiveVillage";
+      const source = characterMetadata.objectiveSourceName;
+      return [{ id: "effective-objective", image: kind === "village" ? villagerIcon : kind === "werewolves" ? werewolfIcon : soloIcon,
+        label: `${t(labelKey, language)}${objective.supporter && source ? ` \u00b7 ${source}` : ""}` }];
+    }
+
     for (const effect of characterMetadata.objectiveEffects) {
       if (effect === "villager_aligned") {
         indicators.push({ id: effect, image: villagerIcon, label: t("objectiveVillage", language) });
@@ -749,13 +643,6 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
     return indicators;
   })();
 
-  const isFortuneTeller = displayRole === "e04";
-  const isLittleGirl = displayRole === "v01";
-  const isLamplighter = displayRole === "v21";
-  const isWerewolfSeer = displayRole === "m02";
-  const isSpider = displayRole === "v23";
-  const isSpy = displayRole === "f02";
-  const isMime = parsedCharacter.baseRole === "a03";
   const isBoneCollector = parsedCharacter.baseRole === "t05";
   const playerIsDead = !!player && !player.is_alive;
   const hasRetainedProphecyPower = playerIsDead && isProphecyRetentionActive(
@@ -1240,8 +1127,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
               {phone.session?.mode === PHONE_MODE.MONKEY_TAMER_REVEAL && roomStatus === "playing" ? (
                 <MonkeyRevealModal key={phone.session.id} session={phone.session} language={language} embedded
                   pending={phone.pending} connected={phone.connected}
-                  onConfirm={(id) => phone.send("confirm", id)} onClose={() => phone.send("close")}
-                  onReopen={() => phone.send("reopen")} onRoleClick={(roleId) => openRulebook(roleId)} />
+                  onConfirm={(id) => phone.send("confirm", id)} onRoleClick={(roleId) => openRulebook(roleId)} />
               ) : phone.session?.mode === PHONE_MODE.FOX_TAMER_CHECK && roomStatus === "playing" ? (
                 <FoxRevealModal key={phone.session.id} session={phone.session} language={language} embedded
                   pending={phone.pending} connected={phone.connected}
@@ -1263,7 +1149,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
                   pending={phone.pending} connected={phone.connected}
                   onConfirmPlayers={(playerIds) => phone.send("confirm", playerIds[0], playerIds)}
                   onConfirmRole={(roleId) => phone.send("guess", undefined, undefined, roleId)}
-                  onIgnore={() => phone.send("ignore")} onReopen={() => phone.send("reopen")} />
+                  onIgnore={() => phone.send("ignore")} />
               ) : phone.session && roomStatus === "playing" && playerId ? (
                 <PhoneActionScreen key={phone.session.id} session={phone.session} playerId={playerId}
                   language={language} pending={phone.pending} connected={phone.connected} onSend={phone.send}
@@ -1520,6 +1406,11 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
                     <h2 className="font-display text-3xl font-bold text-gradient-blood">
                       {displayRole ? getRoleLabel(displayRole, language) : player.character}
                     </h2>
+                    {characterMetadata.cupidCoupleNames?.length === 2 && (
+                      <p className="text-sm" data-cupid-couple>
+                        {t("objectiveLovers", language)}: {characterMetadata.cupidCoupleNames.join(" · ")}
+                      </p>
+                    )}
                     {objectiveIndicators.length > 0 && (
                       <div className="flex justify-center gap-2">
                         {objectiveIndicators.map((indicator) => (
@@ -1665,41 +1556,12 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
         )}
       </motion.div>
 
-      {/* FortuneTeller Reveal Modal - only for FortuneTeller player */}
-      {(isFortuneTeller || fortuneTellerReveal) && fortuneTellerData && (
-        <FortuneTellerRevealModal
-          open={fortuneTellerReveal}
-          onClose={() => setFortuneTellerReveal(false)}
-          deadPlayerIds={fortuneTellerData.deadPlayerIds}
-          illusionPlayerId={fortuneTellerData.illusionPlayerId}
-          illusionPlayerIds={fortuneTellerData.illusionPlayerIds}
-          roleAssignments={fortuneTellerData.roleAssignments}
-          players={roomPlayers}
-          isFortuneTellerPoisoned={fortuneTellerData.isFortuneTellerPoisoned}
-          precomputedFakeMap={fortuneTellerData.fakeMap}
-          dismissible={false}
-          onRoleClick={(roleId) => openRulebook(roleId)}
-        />
-      )}
+      <RevealModal language={language} open={!!activeInformation}
+        onClose={() => activeInformation && setDismissedInformation(`${activeInformation.id}:${activeInformation.revision}`)}
+        title={activeInformation ? getRoleLabel(activeInformation.role, language) : ""}
+        cards={activeInformation?.cards.map(card => presentInformationCard(card, language)) ?? []}
+        dismissible={activeInformation?.role === "a03"} onRoleClick={(roleId) => openRulebook(roleId)} />
 
-      {(isLittleGirl || littleGirlReveal) && (
-        <RevealModal language={language} open={littleGirlReveal} onClose={() => setLittleGirlReveal(false)} title={t("revealLittleGirlTitle", language)} subtitle={t("revealLittleGirlSubtitle", language)} cards={littleGirlCards} dismissible={false} onRoleClick={(roleId) => openRulebook(roleId)} />
-      )}
-      {(isLamplighter || lamplighterReveal) && (
-        <RevealModal language={language} open={lamplighterReveal} onClose={() => setLamplighterReveal(false)} title={t("revealLamplighterTitle", language)} subtitle={t("revealLamplighterSubtitle", language)} cards={lamplighterCards} dismissible={false} onRoleClick={(roleId) => openRulebook(roleId)} />
-      )}
-      {(isWerewolfSeer || lvReveal) && (
-        <RevealModal language={language} open={lvReveal} onClose={() => setLvReveal(false)} title={t("revealVampireWolfTitle", language)} subtitle={t("revealVampireWolfSubtitle", language)} cards={lvCards} dismissible={false} onRoleClick={(roleId) => openRulebook(roleId)} />
-      )}
-      {(isSpider || spiderReveal) && (
-        <RevealModal language={language} open={spiderReveal} onClose={() => setSpiderReveal(false)} title={t("spiderEyeReveal", language)} cards={spiderCards} dismissible={false} onRoleClick={(roleId) => openRulebook(roleId)} />
-      )}
-      {(isSpy || spyReveal) && (
-        <RevealModal language={language} open={spyReveal} onClose={() => setSpyReveal(false)} title={t("spyEyeReveal", language)} cards={spyCards} dismissible={false} onRoleClick={(roleId) => openRulebook(roleId)} />
-      )}
-      {(isMime || mimeReveal) && (
-        <RevealModal language={language} open={mimeReveal} onClose={() => setMimeReveal(false)} title={getRoleLabel("a03", language)} cards={mimeCards} dismissible={false} actionLabel="OK" onRoleClick={(roleId) => openRulebook(roleId)} />
-      )}
       <RulebookModal
         open={rulebookOpen}
         onOpenChange={setRulebookOpen}

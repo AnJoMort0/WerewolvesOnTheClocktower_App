@@ -3,7 +3,6 @@ import {
   canWhiteWolfTarget,
   countAdjacentEvilPairs,
   getCircularDistances,
-  getFortuneTellerFalseRoles,
   getGuaranteedWrongCount,
   getLittleGirlAnswerKind,
   getLivingSeatGroup,
@@ -16,7 +15,6 @@ import {
 describe("poisoned information rules", () => {
   it("maps every supported LittleGirl source to its answer category", () => {
     expect(getLittleGirlAnswerKind("soldier")).toBe("soldier");
-    expect(getLittleGirlAnswerKind("soldado")).toBe("soldier");
     expect(getLittleGirlAnswerKind("s01-suicide")).toBe("suicide");
     expect(getLittleGirlAnswerKind("t02-suicide")).toBe("suicide");
     expect(getLittleGirlAnswerKind("e01")).toBe("werewolves");
@@ -36,14 +34,7 @@ describe("poisoned information rules", () => {
     }
   });
 
-  it("gives the poisoned Fortune Teller eligible distinct false roles before repeating", () => {
-    const dead = ["first", "second", "third"];
-    const assignments = { first: "v01", second: "v01", third: "v02", diviner: "e04", other: "v02", wolf: "e01", witch: "e02" } as const;
-    expect(getFortuneTellerFalseRoles(dead, assignments, () => 0)).toEqual({
-      first: "e01", second: "e02", third: "e01",
-    });
-    expect(getFortuneTellerFalseRoles(dead, { first: "v01", diviner: "e04" })).toEqual({});
-  });
+
 });
 
 it("uses nearest living seats in both directions, wrapping and deduplicating the last neighbor", () => {

@@ -9,11 +9,7 @@ describe("resolveKillerCard", () => {
       label: "Soldado",
       roleId: "v09",
     });
-    expect(resolveKillerCard("soldado", {}, null, "pt")).toMatchObject({
-      image: ROLES.v09.image,
-      label: "Soldado",
-      roleId: "v09",
-    });
+
   });
 
   it("uses the plural Werewolves label for the normal werewolf kill", () => {

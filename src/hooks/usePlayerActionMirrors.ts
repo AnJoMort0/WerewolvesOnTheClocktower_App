@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { createPlayerActionRequestId, type PlayerActionKind } from "@/lib/playerActions";
+import { broadcastMirror, broadcastOnSubscription } from "@/lib/realtimeBroadcast";
 
 export type PlayerActionMirror = { id: string; actorPlayerId: string; kind: PlayerActionKind };
 const kinds = new Set<PlayerActionKind>(["t09-resurrect", "v10-assassinate", "v18-resurrect", "v23-web"]);
@@ -16,9 +17,9 @@ export function usePlayerActionMirror(roomId: string | undefined, actorPlayerId:
   const closeCallback = useRef(onClose);
   closeCallback.current = onClose;
   const publish = useCallback((value: PlayerActionMirror | null, previousId?: string) => {
-    void channel.current?.send({ type: "broadcast", event: "player-action-mode", payload: {
+    if (channel.current) void broadcastMirror(channel.current, "player-action-mode", {
       ...(value ?? { id: previousId, actorPlayerId, kind: null }),
-    } });
+    });
   }, [actorPlayerId]);
 
   useEffect(() => {
@@ -80,7 +81,7 @@ export function useGMPlayerActionMirrors(roomId: string | undefined, enabled: bo
       setModes((previous) => previous[mode.actorPlayerId]?.id === mode.id ? previous : { ...previous, [mode.actorPlayerId]: mode });
     }).subscribe((status) => {
       if (status !== "SUBSCRIBED") return;
-      void active.send({ type: "broadcast", event: "player-action-mode-sync-request", payload: {} });
+      void broadcastOnSubscription(active, "player-action-mode-sync-request", {});
     });
     return () => { channel.current = null; void supabase.removeChannel(active); };
   }, [roomId]);
@@ -91,7 +92,7 @@ export function useGMPlayerActionMirrors(roomId: string | undefined, enabled: bo
       if (next[mode.actorPlayerId]?.id === mode.id) delete next[mode.actorPlayerId];
       return next;
     });
-    void channel.current?.send({ type: "broadcast", event: "player-action-mode-closed", payload: mode });
+    if (channel.current) void broadcastMirror(channel.current, "player-action-mode-closed", mode);
   }, []);
   return { mode: enabled ? Object.values(modes).find(canOpen) ?? null : null, close };
 }

@@ -16,8 +16,8 @@ describe("Monkey reveal modal", () => {
   });
 
   it("requires choosing and confirming a player, then preserves a revealed card when reopened", () => {
-    const onConfirm = vi.fn(), onClose = vi.fn(), onReopen = vi.fn(), onRoleClick = vi.fn();
-    const props = { language: "en" as const, onConfirm, onClose, onReopen, onRoleClick };
+    const onConfirm = vi.fn(), onClose = vi.fn(), onRoleClick = vi.fn();
+    const props = { language: "en" as const, onConfirm, onClose, onRoleClick };
     const { rerender } = render(<MonkeyRevealModal {...props} session={view} />);
     expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Confirm" })).toBeVisible();
@@ -37,8 +37,8 @@ describe("Monkey reveal modal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledOnce();
     rerender(<MonkeyRevealModal {...props} session={{ ...resolved, visible: false }} />);
-    fireEvent.click(screen.getByRole("button", { name: "Reopen" }));
-    expect(onReopen).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: "Reopen" })).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
     rerender(<MonkeyRevealModal {...props} session={{ ...resolved, visible: true }} />);
     expect(screen.getByRole("img", { name: "Werewolf" })).toBeInTheDocument();
     expect(onConfirm).toHaveBeenCalledTimes(1);

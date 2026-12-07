@@ -7,6 +7,23 @@ import { ROLES } from "@/lib/roles";
 import { resolveRoleImage, SKIN_PACK_ORDER } from "@/lib/skinPacks";
 
 describe("PlayerCircle drag and power controls", () => {
+  it("exposes the same Paranoid and Angel usage counts and independent copy edits on the circle", () => {
+    const original = vi.fn(), copied = vi.fn();
+    const players = ["paranoid", "angel"].map((id, seat_position) => ({ id, name: id, seat_position, character: null, is_alive: true }));
+    const { getAllByRole, rerender } = render(<PlayerCircle isGM isPlaying totalSlots={2} players={players}
+      onDropPlayer={vi.fn()} roleAssignments={{ paranoid: "v10", angel: "v18" }} paranoidCharges={1} angelCharges={2}
+      onParanoidChargeToggle={original} onAngelChargeToggle={vi.fn()} />);
+    const boxes = getAllByRole("checkbox");
+    expect(boxes.map(box => box.getAttribute("aria-checked"))).toEqual(["true", "false", "true", "true"]);
+    fireEvent.click(boxes[1]); expect(original).toHaveBeenCalledWith(1);
+    rerender(<PlayerCircle isGM isPlaying totalSlots={2} players={players} onDropPlayer={vi.fn()}
+      roleAssignments={{ paranoid: "v10", angel: "v18" }} baseRoleAssignments={{ paranoid: "a04", angel: "v18" }}
+      independentPowerStates={{ paranoid: { ...EMPTY_ACTOR_POWER_STATE, paranoidCharges: 1 } }}
+      onIndependentPowerStateChange={copied} onParanoidChargeToggle={original} />);
+    fireEvent.click(getAllByRole("checkbox")[0]);
+    expect(copied).toHaveBeenCalledWith("paranoid", expect.objectContaining({ paranoidCharges: 0 }));
+    expect(original).toHaveBeenCalledTimes(1);
+  });
   it.each(SKIN_PACK_ORDER)("keeps poison separate from affiliation and private in the %s skin", (skinPackId) => {
     const props = { isGM: true, isPlaying: true, totalSlots: 1, onDropPlayer: vi.fn(),
       players: [{ id: "bear", name: "Bear", seat_position: 0, character: "v02", is_alive: true }],
@@ -62,7 +79,7 @@ describe("PlayerCircle drag and power controls", () => {
     expect(getByText("Bear")).toHaveClass("text-foreground");
     expect(getByText("Wolf")).toHaveClass("text-foreground");
   });
-  it("drags Monkey and ready Colossus copies with their own source IDs", () => {
+  it("keeps scheduled Monkey reveal in the script and drags ready Colossus copies with their own source IDs", () => {
     const { container, rerender } = render(<PlayerCircle isGM isPlaying totalSlots={4} onDropPlayer={vi.fn()}
       players={["colossus", "actor", "monkey", "waiting"].map((id, seat_position) => ({ id, name: id, seat_position, character: "v27", is_alive: true }))}
       roleAssignments={{ colossus: "v27", actor: "v27", monkey: "v26", waiting: "v27" }}
@@ -71,12 +88,12 @@ describe("PlayerCircle drag and power controls", () => {
       playerStatuses={{ colossus: "dead-this-night", actor: "dead-this-night" }}
       colossusReadyPlayerIds={new Set(["colossus", "actor"])} />);
     const sources = Array.from(container.querySelectorAll('[draggable="true"]'));
-    expect(sources).toHaveLength(3);
+    expect(sources).toHaveLength(2);
     sources.forEach((node, index) => {
       const dataTransfer = { setData: vi.fn(), effectAllowed: "" };
       fireEvent.dragStart(node, { dataTransfer });
-      expect(dataTransfer.setData).toHaveBeenCalledWith("sourcePlayerId", ["colossus", "actor", "monkey"][index]);
-      expect(dataTransfer.setData).toHaveBeenCalledWith("action", index === 2 ? "role-v26" : "role-v27");
+      expect(dataTransfer.setData).toHaveBeenCalledWith("sourcePlayerId", ["colossus", "actor"][index]);
+      expect(dataTransfer.setData).toHaveBeenCalledWith("action", "role-v27");
     });
     rerender(<PlayerCircle isGM isPlaying totalSlots={1} onDropPlayer={vi.fn()}
       players={[{ id: "colossus", name: "Colossus", seat_position: 0, character: "v27", is_alive: false }]}
@@ -200,7 +217,7 @@ describe("PlayerCircle drag and power controls", () => {
     const { getAllByRole, rerender } = render(<PlayerCircle isGM isPlaying totalSlots={2}
       players={[{ id: "monkey", name: "Monkey", seat_position: 0, character: "v26", is_alive: true },
         { id: "actor", name: "Actor", seat_position: 1, character: "a04:v26", is_alive: true }]}
-      onDropPlayer={vi.fn()} onPlayerStatusChange={onPlayerStatusChange}
+      onDropPlayer={vi.fn()} contextualActions={() => [{ id: "manual-kill", category: "Kill", label: "Kill", onSelect: onPlayerStatusChange }]}
       roleAssignments={{ monkey: "v26", actor: "v26" }} baseRoleAssignments={{ monkey: "v26", actor: "a04" }}
       monkeyDisabled onMonkeyDisabledToggle={onMonkeyDisabledToggle}
       independentPowerStates={{ actor: { ...EMPTY_ACTOR_POWER_STATE, monkeyDisabled: true } }}

@@ -1,8 +1,9 @@
-import { RULEBOOK_CHARACTERS } from "@/lib/rulebookContent";
+import { RULEBOOK_CHARACTERS } from "@/lib/i18n/rulebookContent";
 import { localizeNightScripts } from "@/lib/nightScript";
 import type { CommonActionStrings, Translation } from "./types";
 
 const actions = {
+  expand: "Agrandir", collapse: "Rétablir la taille",
   open: "Ouvrir", close: "Fermer", reopen: "Rouvrir", minimize: "Réduire", yes: "OUI", no: "NON",
   see: "Voir", choose: "Choisir", confirm: "Confirmer", accept: "Accepter", deny: "Refuser",
   ignore: "Ignorer", save: "Sauver", enter: "Entrer", exit: "Quitter",
@@ -14,7 +15,6 @@ export const fr: Translation = {
   scripts: localizeNightScripts({
     firstNight: {
       "first-general.1": "Cette nuit n'aura pas de morts.",
-      "first-t02": "Le {Parieur} se réveille, désigne un groupe de joueurs et demande discrètement au Meneur si l'un d'eux possède un personnage précis.",
       "first-t08": "La {Courtisane} se réveille et peut choisir un joueur. Si son camp change, le Narrateur le réveille pour le lui annoncer.",
       "first-s01": "Le {Cupidon} se réveille et choisit deux joueurs qui seront Amoureux. Le {Cupidon} s'endort et les Amoureux seront maintenant touchés et peuvent se connaître. Si un Amoureux meurt, l'autre se suicide. L'objectif des Amoureux et du {Cupidon} est que les Amoureux soient les derniers survivants. Tant que les Amoureux sont en vie, le jeu continue.",
       "first-m05": "Le {Méchant Cupidon} se réveille et choisit deux joueurs qui seront Ennemis. Le {Méchant Cupidon} s'endort et les Ennemis seront touchés et peuvent se connaître. Si un Ennemi parvient à faire condamner l'autre à l'exécution, le premier reçoit une immunité contre la prochaine tentative d'assassinat.",
@@ -54,7 +54,7 @@ export const fr: Translation = {
       "normal-v15": "Le {Pyromane} se réveille. Les personnes innocentées au dernier Tribunal lui sont montrées. Il décide, en pointant ou en montrant le pouce vers le bas, s'il veut ou non incendier la maison de l'une d'elles.",
       "normal-e02": "La {Méchante Sorcière} se réveille et choisit un joueur qu'elle empoisonnera cette nuit.",
       "normal-v24": "Le {Vigneron} se réveille et indique quel joueur il souhaite empoisonner. Le joueur reçoit également immunité.",
-      "normal-v20": "La {Domestique} se réveille et la distance jusqu'à la personne empoisonnée lui est révélée.",
+      "normal-v20": "La {Domestique} se réveille et les distances jusqu'à tous les joueurs empoisonnés lui sont révélées.",
       "normal-v12": "La {Gitane} se réveille et indique 3 voisins. Si l'un d'eux est empoisonné, il perd le poison et la {Gitane} devient empoisonnée.",
       "normal-a06": "L'{Illusionniste} se réveille et indique le joueur dont l'identité sera obstruée.",
       "normal-e04": "(Quelqu'un est mort) La {Voyante} se réveille et les rôles des morts d'hier lui sont révélés.",
@@ -69,7 +69,6 @@ export const fr: Translation = {
       "normal-v09.2": "Le {Capitaine} se réveille et choisit un joueur qui sera un SOLDAT pendant cette nuit et le jour suivant.",
       "normal-s01": "Le {Cupidon} se réveille et décide avec le pouce s'il veut utiliser l'une de ses deux flèches de protection pour donner une immunité aux Amoureux cette nuit.",
       "normal-as01b": "L'{Arnacœur} se réveille et pointe un joueur, et il lui sera révélé s'il s'agit de l'un des Amoureux. Si c'est le cas, cet Amoureux sera touché et pourra se réveiller pour découvrir son Amant, qui remplace l'ancien Amoureux.",
-      "normal-as01b.2": "L'un des {Amoureux} a été trahi par l'autre avec l'{Arnacœur}.",
       "normal-v17": "Le {Sauveur} se réveille et indique qui sera immunisé pendant cette nuit et le jour.",
       "normal-v22": "L'{Enfant} se réveille (toutes les nuits). S'il a accusé quelqu'un au Tribunal, il lui est indiqué si ces personnes sont des Loups-garous. Je rappelle que l'{Enfant} ne peut pas amener la même personne au Tribunal deux fois.",
       "normal-e01": "Les {Loups-garous} se réveillent et choisissent ensemble une victime qu'ils assassineront cette nuit.",
@@ -96,6 +95,7 @@ export const fr: Translation = {
   }),
 
   scriptDynamic: {
+    secretLoverBetrayed: "L'un des {Amoureux} a été trahi par l'autre avec l'{Arnacœur}.",
     bearGrowl: "L'{Ours} grogne.",
     bearSilent: "L'{Ours} ne grogne pas.",
     bearConfused: "L'{Ours} est confus.",
@@ -110,6 +110,7 @@ export const fr: Translation = {
   },
 
   ui: {
+    information: { nonePoisoned: "Aucun joueur empoisonné", confused: "Information confuse" },
     actions,
     travellers: {
       joinTitle: "Rejoindre comme Voyageur ?",
@@ -124,6 +125,7 @@ export const fr: Translation = {
       requestDescription: "{name} souhaite rejoindre comme Voyageur.",
       setupTitle: "Attribuer le Voyageur",
       alignmentVillager: "Villageois",
+      chooseAlignment: "Alignement initial",
       alignmentEvil: "Créature Maléfique",
       revealVillagerTitle: "Tu es Villageois",
       revealEvilTitle: "Tu es une Créature Maléfique",
@@ -226,11 +228,13 @@ export const fr: Translation = {
     assassinationRequestError: "Impossible d'envoyer la demande.",
     gmPlayerActionTitle: "Action de joueur",
     gmV10AssassinationRequest: "{actor} a choisi {target} avec le pouvoir de {role}. Accepter marque la croix rouge.",
-    gmV18ResurrectionRequest: "{actor} a choisi {target} avec le pouvoir de {role}. Accepter ressuscite le joueur s'il est un Fantôme.",
+    gmT09ResurrectionRequest: "{actor} a choisi {target} avec le pouvoir de {role}. Accepter ressuscite immédiatement un Fantôme de ce personnage.",
+    gmT09ResurrectionComplete: "{actor} a utilisé le pouvoir de résurrection de {role}.",
+    gmV18ResurrectionRequest: "{actor} a choisi {target} avec le pouvoir de {role}. Accepter programme le retour du Fantôme au début de la prochaine nuit.",
     gmV23WebRequest: "{actor} a choisi {target} avec le pouvoir de {role}. Accepter déplace la toile vers ce joueur.",
     gmT05CopyRequest: "{actor} demande à copier le pouvoir du joueur mort le plus récemment. Accepter lui accorde temporairement ce pouvoir.",
     gmV10AssassinationComplete: "{actor} a choisi d’assassiner {target}.",
-    gmV18ResurrectionComplete: "{actor} a choisi de ressusciter {target}.",
+    gmV18ResurrectionComplete: "{actor} a programmé le retour de {target} au début de la prochaine nuit.",
     gmV23WebComplete: "{actor} a choisi de placer sa toile sur {target}.",
     gmT05CopyComplete: "{actor} a copié le pouvoir du joueur mort le plus récemment.",
     gmPlayerActionDenied: "L’action de {actor} visant {target} a été refusée.",
@@ -314,6 +318,27 @@ export const fr: Translation = {
     turnSolo: "Rendre Solo",
     removeAlignmentChange: "Retirer le changement de camp",
     actionKill: "Tuer",
+    deathCorrectionNeeded: "Un choix dépendant a changé. Vérifiez les pouvoirs copiés ou l’échange de personnages concernés dans les commandes du Maître du Jeu.",
+    relationshipCorrectionNeeded: "Une correction de relation créerait plus de deux Amoureux. Vérifiez les actions de relation concernées dans les commandes du Maître du Jeu.",
+    attackSave: "Sauver",
+    attackOutcomes: { prevented: "Empêché", successful: "Réussi", saved: "Sauvé", reverted: "Annulé" },
+    manualOverride: "Forcer la mort (ignorer la protection)",
+    contextActions: "Actions du MJ",
+    contextManual: "Manuel",
+    contextPermaKill: "Mort définitive",
+    contextProtection: "Protection",
+    contextRelationship: "Relations",
+    contextEffects: "Effets",
+    contextPowerBlockers: "Blocages des pouvoirs",
+    contextClothing: "Vêtements",
+    contextVotes: "Votes",
+    contextSpider: "Araignée",
+    contextCopy: "Copie",
+    contextObjective: "Objectif",
+    contextTribunal: "Tribunal",
+    revertAction: "Annuler",
+    executionRedHoodContext: "Le Petit Chaperon Rouge a nommé ce joueur et le Chasseur a voté contre lui.",
+    finalizedCorrectionPending: "Mort définitive : utiliser une correction du Maître du Jeu. La correction des effets dépendants reste à implémenter.",
     actionExecute: "Exécuter",
     actionIllusion: "Illusion",
     actionPermaDeath: "Mort Définitive",
@@ -333,6 +358,7 @@ export const fr: Translation = {
       accused_next: "Accusé au dernier Tribunal",
       accused_dog: "Accusé (Chien)",
       accused_next_dog: "Accusé au dernier Tribunal (Chien)",
+      will_resurrect: "Ressuscitera",
       alert: "Alerte",
       werewolf_turned: "Transformé en Loup-garou",
       enemy: "Ennemi",
@@ -409,7 +435,7 @@ export const fr: Translation = {
       infoSleepwalkerPoisoned: "Le Somnambule est empoisonné. Hôte appliqué à {name}.",
       infoSaviourPoisoned: "Le Sauveur est empoisonné. Immunité donnée à {name}.",
       infoPiromaniacPoisoned: "Le Pyromane est empoisonné. A incendié {name} au hasard.",
-      infoAngelPoisoned: "L'Ange est empoisonné. A ressuscité {name} au hasard.",
+      infoAngelPoisoned: "L'Ange est empoisonné. {name} a été choisi au hasard pour revenir la prochaine nuit.",
       infoParanoidPoisoned: "Le Paranoïaque est empoisonné. A tué {name} au hasard.",
       infoVintnerPoisoned: "Le Vigneron est empoisonné. Poison et immunité donnés à {name} au hasard.",
       infoBornFireWolf: "{name} (Loup-garou) a été incendié et est mort !",
@@ -434,6 +460,7 @@ export const fr: Translation = {
       errGraveRobberOnlyGhost: "Le Pilleur de Tombes ne peut échanger qu'avec des joueurs définitivement morts.",
     },
     validations: {
+      spyNeedsAbsentRole: "L'Espion exige qu'au moins un personnage soit absent de la partie.",
       essentialMissing: "{label} manquant !",
       fewWerewolves: "Trop peu de Loups-garous ({n}/{expected})",
       duplicateRole: "{label} en double ({n}) !",
@@ -469,6 +496,7 @@ export const fr: Translation = {
     powerExhausted: "Pouvoir épuisé",
     powerUsed: "Pouvoir utilisé",
     keepsPowers: "Garde ses pouvoirs",
+    angelReturnQueued: "Retour à la prochaine nuit",
     diedOfTetanus: "est mort du Tétanos.",
     diedSimple: "est mort.",
     has2VotesAgainst: "a 2 votes contre.",
@@ -476,6 +504,8 @@ export const fr: Translation = {
     noVote: "n'a pas de vote.",
     bureaucratPoisoned: "est empoisonné et ne peut pas rendre les votes de ce Tribunal anonymes.",
     currentObjective: "Objectif actuel : {objective}",
+    objectiveSupportWhiteWolf: "soutenir la victoire du Loup-garou Blanc (votre survie est facultative)",
+    objectiveSupportSecretLover: "soutenir l'Amant Secret et son partenaire (votre survie est facultative)",
     objectiveLovers: "gagner avec les Amoureux",
     objectiveEvilBeing: "gagner avec les Créatures Maléfiques",
     objectiveWerewolf: "gagner avec les Loups-garous",
@@ -636,7 +666,7 @@ export const fr: Translation = {
     nightScript: {
       dogArticle: "Le",
       boyIllusion: "ILLUSION",
-      dogHousemaidDistance: "Le {Chien} se réveille et la distance jusqu'à la personne empoisonnée lui est révélée",
+      dogHousemaidDistance: "Le {Chien} se réveille et les distances jusqu'à tous les joueurs empoisonnés lui sont révélées",
       mimeOnlyLines: {
         v10: {
           text: "Le {Paranoïaque} se réveille et choisit un joueur à assassiner immédiatement.",

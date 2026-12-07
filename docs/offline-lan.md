@@ -105,6 +105,8 @@ Keep the same IP and port between sessions if you want phones to reuse their bro
 
 ## Saving, restarting, and backups
 
+Update the application only between games, then create a new game using that version. Same-version refresh, reconnect, brief interruption and server restart recovery remain supported. Historical checkpoints and games from a previous application version are not converted or resumed after an update; keep backups intact rather than editing them to force compatibility.
+
 - The server replaces **`.lan/games.json`** through a temporary file. The save contains the rooms, players, latest GM checkpoint, timer, pending day actions and latest GM broadcasts. A malformed save stops startup and leaves the file in place.
 - The GM checkpoint holds hidden assignments, effects, charges, the night script's progress and the game log. Approvals and phase transitions save the checkpoint and related shared updates together. Routine GM changes are grouped into brief background saves. After a sudden failure, recovery resumes from the latest confirmed save.
 - After a restart or on a replacement device, enter the existing LAN GM PIN if prompted. Reopen the **same GM room URL**, or enter the room code on the home screen and select **Recover as GM**. **Start LAN game** creates a new room. Phone-action and runtime presentation snapshots use the existing periodic host backup.

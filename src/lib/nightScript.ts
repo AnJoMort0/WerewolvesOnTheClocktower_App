@@ -23,7 +23,6 @@ type ScriptDefinition<Id extends string = string> = {
 const NIGHT_SCRIPT_STEPS = {
   firstNight: [
     { id: "first-general.1" },
-    { id: "first-t02", requires: ["t02"], phoneMode: PHONE_MODE.GAMBLER_GUESS },
     { id: "first-t08", requires: ["t08"], phoneMode: PHONE_MODE.HARLOT_CONVERT },
     { id: "first-s01", requires: ["s01"], phoneMode: PHONE_MODE.CUPID_PAIR },
     { id: "first-m05", requires: ["m05"], phoneMode: PHONE_MODE.EVIL_CUPID_PAIR },
@@ -78,7 +77,6 @@ const NIGHT_SCRIPT_STEPS = {
     { id: "normal-v09.2", requires: ["v09"], phoneMode: PHONE_MODE.CAPTAIN_APPOINT_SOLDIER },
     { id: "normal-s01", requires: ["s01"], conditionKey: "cupidHasCharges" },
     { id: "normal-as01b", requires: ["as01b"], phoneMode: PHONE_MODE.SECRET_LOVER_CHECK },
-    { id: "normal-as01b.2", requires: ["as01b"], conditionKey: "secretLoverBetrayed" },
     { id: "normal-v17", requires: ["v17"], phoneMode: PHONE_MODE.SAVIOUR_PROTECT },
     { id: "normal-v22", requires: ["v22"] },
     { id: "normal-e01", requires: WEREWOLF_ROLES, phoneMode: PHONE_MODE.WEREWOLF_HUNT },
@@ -111,7 +109,7 @@ type NightScriptText = {
 export type LocalizedNightScripts = Record<NightScriptPhase, ScriptStep[]>;
 
 function localizeSteps<Id extends string>(steps: readonly ScriptDefinition<Id>[], text: Record<Id, string>): ScriptStep[] {
-  return steps.map((step) => ({ ...step, text: text[step.id] }));
+  return steps.map(step => ({ ...step, text: text[step.id] }));
 }
 
 export function localizeNightScripts(text: NightScriptText): LocalizedNightScripts {
@@ -148,4 +146,9 @@ export function getScriptOrderIndex(roleId: RoleId): number {
   const steps: readonly ScriptDefinition[] = NIGHT_SCRIPT_STEPS.normalNight;
   const index = steps.findIndex((step) => step.requires?.includes(roleId));
   return index < 0 ? steps.length : index;
+}
+
+/** Contextual new actions follow the same first-night power availability as the script. */
+export function hasFirstNightAction(roleId: RoleId): boolean {
+  return (NIGHT_SCRIPT_STEPS.firstNight as readonly ScriptDefinition[]).some(step => step.requires?.includes(roleId));
 }

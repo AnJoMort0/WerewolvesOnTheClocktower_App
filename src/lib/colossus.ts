@@ -11,7 +11,7 @@ export function canColossusRetaliate(player: {
 export function isColossusTarget(player: {
   dead: boolean; redX: boolean; actedTonight?: boolean; host?: boolean;
 }): boolean {
-  return !player.dead && !player.redX && !!player.actedTonight && !player.host;
+  return !player.dead && !!player.actedTonight && !player.host;
 }
 
 /** Poison redirects to a different eligible target; it never falls back to the

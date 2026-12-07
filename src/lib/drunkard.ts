@@ -1,4 +1,14 @@
-import { isRoleId, type RoleId } from "@/lib/roles";
+import { isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
+import type { GMGameState } from "./gmGameState";
+
+/** Original and acquired Drunkard mechanics share the same poison inversion. */
+export function drunkardMechanicPlayers(state: Pick<GMGameState, "roleAssignments" | "actorCopiedRole" | "mimeCopiedRole" | "mimeMechanicalRole" | "dogWolfStates">): Set<string> {
+  const isDrunkard = (id: string) => state.roleAssignments[id] === "a01" || state.roleAssignments[id] === "a04" && state.actorCopiedRole === "a01";
+  return new Set(Object.keys(state.roleAssignments).filter(id => isDrunkard(id)
+    || state.roleAssignments[id] === "a03" && state.mimeCopiedRole === "a01" && !!state.mimeMechanicalRole
+    || state.dogWolfStates[id]?.actorCopiedRole === "a01"
+    || !!state.dogWolfStates[id]?.ownerPlayerId && isDrunkard(state.dogWolfStates[id].ownerPlayerId!)));
+}
 
 const DRUNKARD_CHARACTER_PREFIX = "a01:";
 
@@ -29,6 +39,11 @@ export function pickDrunkardReplacement(
   return candidates[Math.floor(random() * candidates.length)];
 }
 
+/** Once dealt, a hidden identity is stable even if another player acquires it. */
+export function keepDrunkardReplacement(role: RoleId | null, excludedRoles: Iterable<RoleId>, playing: boolean): boolean {
+  return role !== null && (playing || getDrunkardReplacementCandidates(excludedRoles).includes(role));
+}
+
 export function encodeDrunkardCharacter(replacementRole: RoleId): string {
   return `${DRUNKARD_CHARACTER_PREFIX}${replacementRole}`;
 }
@@ -43,7 +58,7 @@ export function applyDrunkardReplacement(
   assignments: Record<string, RoleId>,
   replacementRole: RoleId | null,
 ): Record<string, RoleId> {
-  if (!replacementRole) return assignments;
+  if (!isCopyableRole(replacementRole)) return assignments;
   const drunkardId = Object.entries(assignments).find(([, role]) => role === "a01")?.[0];
   return drunkardId ? { ...assignments, [drunkardId]: replacementRole } : assignments;
 }

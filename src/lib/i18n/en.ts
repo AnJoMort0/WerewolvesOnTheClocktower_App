@@ -1,8 +1,9 @@
-import { RULEBOOK_CHARACTERS } from "@/lib/rulebookContent";
+import { RULEBOOK_CHARACTERS } from "@/lib/i18n/rulebookContent";
 import { localizeNightScripts } from "@/lib/nightScript";
 import type { CommonActionStrings, Translation } from "./types";
 
 const actions = {
+  expand: "Expand", collapse: "Restore size",
   open: "Open", close: "Close", reopen: "Reopen", minimize: "Minimize", yes: "YES", no: "NO",
   see: "See", choose: "Choose", confirm: "Confirm", accept: "Accept", deny: "Deny",
   ignore: "Ignore", save: "Save", enter: "Enter", exit: "Exit",
@@ -14,7 +15,6 @@ export const en: Translation = {
   scripts: localizeNightScripts({
     firstNight: {
       "first-general.1": "There will be no deaths tonight.",
-      "first-t02": "The {Gambler} wakes up, points at a group of players, and discreetly asks the Narrator whether one of them has a specific character.",
       "first-t08": "The {Harlot} wakes up and may choose a player. If their alignment changes, the Narrator wakes them up to tell them.",
       "first-s01": "{Cupid} wakes up and chooses two players who will become Lovers. {Cupid} goes back to sleep, and the Lovers are now touched so they can wake up and get to know each other. If one Lover dies, the other commits suicide. The goal of the Lovers and {Cupid} is for the Lovers to be the last survivors. The game continues for as long as both Lovers are alive.",
       "first-m05": "{Evil Cupid} wakes up and chooses two players who will become Enemies. {Evil Cupid} goes back to sleep, and the Enemies are touched so they can wake up and get to know each other. If one Enemy manages to have the other condemned to execution, the first gains immunity from the next assassination attempt.",
@@ -54,7 +54,7 @@ export const en: Translation = {
       "normal-v15": "The {Pyromaniac} wakes up. The players acquitted at the previous Tribunal are shown. By pointing at one of them or showing a thumbs-down, the {Pyromaniac} decides whether to set one of their homes on fire.",
       "normal-e02": "The {Evil Witch} wakes up and chooses a player to poison tonight.",
       "normal-v24": "The {Vintner} wakes up and chooses a player to poison; that player also receives immunity.",
-      "normal-v20": "The {Housemaid} wakes up and learns the distance to the poisoned player.",
+      "normal-v20": "The {Housemaid} wakes up and learns the distances to all poisoned players.",
       "normal-v12": "The {Gypsy} wakes up and indicates 3 neighboring players. If one of them is poisoned, that player loses the poison and the {Gypsy} becomes poisoned instead.",
       "normal-a06": "The {Illusionist} wakes up and indicates the player whose identity will be obscured.",
       "normal-e04": "(Someone died) The {Fortune Teller} wakes up and is shown the roles of those who died yesterday.",
@@ -69,7 +69,6 @@ export const en: Translation = {
       "normal-v09.2": "The {Captain} wakes up and chooses a player who will be a SOLDIER during this night and the following day.",
       "normal-s01": "{Cupid} wakes up and uses a thumb signal to decide whether to spend one of their two protective arrows to grant the Lovers immunity tonight.",
       "normal-as01b": "The {Secret Lover} wakes up and points at a player; it is revealed whether that player is one of the Lovers. If so, that Lover is touched and may wake up to learn the identity of their new Lover, who replaces the previous Lover.",
-      "normal-as01b.2": "One of the {Lovers} was betrayed by the other with the {Secret Lover}.",
       "normal-v17": "The {Saviour} wakes up and indicates who will be immune during this night and the following day.",
       "normal-v22": "The {Boy} wakes up every night. If they accused anyone at the Tribunal, they are told whether those players are Werewolves. Remember that the {Boy} cannot bring the same player to the Tribunal twice.",
       "normal-e01": "The {Werewolves} wake up and jointly choose a victim to assassinate tonight.",
@@ -96,6 +95,7 @@ export const en: Translation = {
   }),
 
   scriptDynamic: {
+    secretLoverBetrayed: "One of the {Lovers} was betrayed by the other with the {Secret Lover}.",
     bearGrowl: "The {Bear} growls.",
     bearSilent: "The {Bear} does not growl.",
     bearConfused: "The {Bear} is confused.",
@@ -110,6 +110,7 @@ export const en: Translation = {
   },
 
   ui: {
+    information: { nonePoisoned: "No poisoned players", confused: "Confused information" },
     actions,
     travellers: {
       joinTitle: "Join as a Traveller?",
@@ -124,6 +125,7 @@ export const en: Translation = {
       requestDescription: "{name} wants to join as a Traveller.",
       setupTitle: "Assign Traveller",
       alignmentVillager: "Villager",
+      chooseAlignment: "Starting alignment",
       alignmentEvil: "Evil Being",
       revealVillagerTitle: "You are a Villager",
       revealEvilTitle: "You are an Evil Being",
@@ -226,11 +228,13 @@ export const en: Translation = {
     assassinationRequestError: "The request could not be sent.",
     gmPlayerActionTitle: "Player action",
     gmV10AssassinationRequest: "{actor} chose {target} using {role}'s power. Accepting marks the red X.",
-    gmV18ResurrectionRequest: "{actor} chose {target} using {role}'s power. Accepting resurrects the player if they are a Ghost.",
+    gmT09ResurrectionRequest: "{actor} chose {target} using {role}'s power. Accepting resurrects a matching Ghost immediately.",
+    gmT09ResurrectionComplete: "{actor} used {role}'s resurrection power.",
+    gmV18ResurrectionRequest: "{actor} chose {target} using {role}'s power. Accepting queues the Ghost's return for the beginning of next night.",
     gmV23WebRequest: "{actor} chose {target} using {role}'s power. Accepting moves the web to that player.",
     gmT05CopyRequest: "{actor} asks to copy the power of the most recently deceased player. Accept to grant this temporary copy.",
     gmV10AssassinationComplete: "{actor} chose to assassinate {target}.",
-    gmV18ResurrectionComplete: "{actor} chose to resurrect {target}.",
+    gmV18ResurrectionComplete: "{actor} queued {target}'s return for the beginning of next night.",
     gmV23WebComplete: "{actor} chose to web {target}.",
     gmT05CopyComplete: "{actor} copied the power of the most recently deceased player.",
     gmPlayerActionDenied: "{actor}'s action targeting {target} was denied.",
@@ -314,6 +318,27 @@ export const en: Translation = {
     turnSolo: "Turn Solo",
     removeAlignmentChange: "Remove alignment change",
     actionKill: "Kill",
+    deathCorrectionNeeded: "A dependent choice has changed. Review the affected copied powers or role exchange using the GM controls.",
+    relationshipCorrectionNeeded: "A relationship correction would create more than two Lovers. Review the affected relationship actions using the GM controls.",
+    attackSave: "Save",
+    attackOutcomes: { prevented: "Prevented", successful: "Successful", saved: "Saved", reverted: "Reverted" },
+    manualOverride: "Manual Override (ignore protection)",
+    contextActions: "GM actions",
+    contextManual: "Manual",
+    contextPermaKill: "Perma-Kill",
+    contextProtection: "Protection",
+    contextRelationship: "Relationships",
+    contextEffects: "Effects",
+    contextPowerBlockers: "Power blockers",
+    contextClothing: "Clothing",
+    contextVotes: "Votes",
+    contextSpider: "Spider",
+    contextCopy: "Copy",
+    contextObjective: "Objective",
+    contextTribunal: "Tribunal",
+    revertAction: "Revert",
+    executionRedHoodContext: "Little Red Riding Hood nominated this player and the Hunter voted against them.",
+    finalizedCorrectionPending: "Finalized death: use a GM correction. Dependent death correction is pending.",
     actionExecute: "Execute",
     actionIllusion: "Illusion",
     actionPermaDeath: "Permanent Death",
@@ -333,6 +358,7 @@ export const en: Translation = {
       accused_next: "Accused last Tribunal",
       accused_dog: "Accused (Dog)",
       accused_next_dog: "Accused last Tribunal (Dog)",
+      will_resurrect: "Will Resurrect",
       alert: "Alert",
       werewolf_turned: "Turned Werewolf",
       enemy: "Enemy",
@@ -409,7 +435,7 @@ export const en: Translation = {
       infoSleepwalkerPoisoned: "The Sleepwalker is poisoned. Host applied to {name}.",
       infoSaviourPoisoned: "The Saviour is poisoned. Immunity granted to {name}.",
       infoPiromaniacPoisoned: "The Pyromaniac is poisoned. {name}'s home was set on fire at random.",
-      infoAngelPoisoned: "The Angel is poisoned. {name} was resurrected at random.",
+      infoAngelPoisoned: "The Angel is poisoned. {name} was randomly selected to return next night.",
       infoParanoidPoisoned: "The Paranoid is poisoned. {name} was killed at random.",
       infoVintnerPoisoned: "The Vintner is poisoned. Poison and immunity were given to {name} at random.",
       infoBornFireWolf: "{name} (Werewolf) was set on fire and died!",
@@ -434,6 +460,7 @@ export const en: Translation = {
       errGraveRobberOnlyGhost: "The Grave Robber may only swap with permanently dead players.",
     },
     validations: {
+      spyNeedsAbsentRole: "The Spy requires at least one character to be absent from the game.",
       essentialMissing: "Missing {label}!",
       fewWerewolves: "Too few Werewolves ({n}/{expected})",
       duplicateRole: "Duplicate {label} ({n})!",
@@ -469,6 +496,7 @@ export const en: Translation = {
     powerExhausted: "Power exhausted",
     powerUsed: "Power used",
     keepsPowers: "Keeps powers",
+    angelReturnQueued: "Queued for next night",
     diedOfTetanus: "died of Tetanus.",
     diedSimple: "died.",
     has2VotesAgainst: "has 2 votes against them.",
@@ -476,6 +504,8 @@ export const en: Translation = {
     noVote: "has no vote.",
     bureaucratPoisoned: "is poisoned and cannot make the votes anonymous at this Tribunal.",
     currentObjective: "Current objective: {objective}",
+    objectiveSupportWhiteWolf: "support the White Werewolf's victory (your survival is optional)",
+    objectiveSupportSecretLover: "support the Secret Lover and their partner (your survival is optional)",
     objectiveLovers: "win with the Lovers",
     objectiveEvilBeing: "win with the Evil Beings",
     objectiveWerewolf: "win with the Werewolves",
@@ -636,7 +666,7 @@ export const en: Translation = {
     nightScript: {
       dogArticle: "The",
       boyIllusion: "ILLUSION",
-      dogHousemaidDistance: "The {Dog} wakes up and learns the distance to the poisoned player",
+      dogHousemaidDistance: "The {Dog} wakes up and learns the distances to all poisoned players",
       mimeOnlyLines: {
         v10: {
           text: "The {Paranoid} wakes up and chooses a player to assassinate immediately.",

@@ -42,7 +42,7 @@ AI-assisted development has been used for implementation, first through Lovable 
 
 ## Technology
 
-For measured asset/database sizes, Realtime message estimates, free-tier capacity, and outstanding reliability work, see the [free-tier audit](free-tier-audit.md).
+See [operational guidance](#traffic-capacity-and-diagnostics) for traffic and recovery constraints. Historical capacity calculations are dated evidence, not current service guarantees.
 
 - Frontend: React, TypeScript, Vite, Tailwind CSS, and shadcn/ui
 - Package manager: npm with `package-lock.json`
@@ -67,7 +67,7 @@ The normal Vite development/preview servers use Supabase Cloud and require inter
 - `src/components/game/PhoneRevealSelection.tsx`: common phone and GM target picker and reveal controls
 - `src/lib`: roles, localisation, night script, rulebook content, and join URL helpers
 - `src/lib/roles.ts` owns playable roles, eligibility and prerequisites. `src/lib/rolePresentation.ts` owns their rulebook presentation metadata.
-- `src/lib/nightScript.ts` owns digital step order and metadata. Use the named step keys in the three locale files for wording. The analogue script remains in `src/lib/rulebookContent.ts`.
+- `src/lib/nightScript.ts` owns digital step order and metadata. Use the named step keys in the three locale files for wording. The analogue script remains in `src/lib/i18n/rulebookContent.ts`.
 - `src/test`: automated tests grouped to mirror the application folders, plus shared test setup
 - `scripts`: maintenance scripts, including artwork optimisation
 - `server/lan`: offline room storage, event relay, and static app server
@@ -85,7 +85,7 @@ The normal Vite development/preview servers use Supabase Cloud and require inter
 
 The root retains npm's manifests, the editor's `tsconfig.json`, shadcn's `components.json`, application `index.html`, environment/version settings, and the double-click launcher. These files serve their tools' standard discovery or the player's launch flow. Original artwork stays available for editing. The game and rulebook import the checked-in display assets. `node_modules` remains ignored in the location npm requires.
 
-Room and player routes scope recovery to the current game. The GM browser resolves mechanics and random outcomes. The versioned GM checkpoint is saved by Supabase or the LAN server. Commands can commit the checkpoint alongside related roster, phase, timer and day-action changes. `src/lib/gmCheckpointClient.ts` describes the save, retry and revision contract. Phones continue reading public phase, assignment and action projections through their existing interfaces. The display has a public seating projection and a log button on the shared display. See the [trusted-group recovery design](privacy-and-gm-recovery-proposal.md).
+Room and player routes scope recovery to the current game. The GM browser resolves mechanics and random outcomes. The versioned GM checkpoint is saved by Supabase or the LAN server. Commands can commit the checkpoint alongside related roster, phase, timer and day-action changes. `src/lib/gmCheckpointClient.ts` describes the save, retry and revision contract. Phones continue reading public phase, assignment and action projections through their existing interfaces. The display has a public seating projection and a log button on the shared display. See [authority and current-game recovery](#authority-and-current-game-recovery).
 
 ## Requirements
 
@@ -231,7 +231,7 @@ The rulebook has its own HTML and React entry in `src/rulebook`. It uses the sha
 1. Commit and push the application and `.github/workflows/rulebook-pages.yml` to the repository's `main` branch.
 2. On GitHub, open **Settings → Pages**. Under **Build and deployment**, set **Source** to **GitHub Actions**. Do not select the `docs` folder as a branch publishing source; this rulebook requires its own build.
 3. Open **Actions → Publish rulebook → Run workflow**, select `main`, and run it. Later pushes to `main` rebuild and publish automatically. If the default branch has another name, update the workflow's `branches` setting.
-4. When the deployment succeeds, open the URL shown by the workflow's **github-pages** environment. For this repository it is **https://anjomort0.github.io/WerewolvesOnTheClocktower_App/**. The player README already links to this address with `?lang=en`.
+4. When the deployment succeeds, open the URL shown by the workflow's **github-pages** environment. For this repository it is **<https://anjomort0.github.io/WerewolvesOnTheClocktower_App/>**. The player README already links to this address with `?lang=en`.
 
 Use `?lang=pt` or `?lang=fr` for the other languages. Character links use ordinary page anchors, for example `?lang=en#v27`; they survive refreshes without SPA route redirects. Only the `.build/rulebook` artifact is published. No Supabase secrets, Node server, custom domain, or other website configuration is required. The workflow uses the Pages base path reported by GitHub, so assets work at the repository subpath. GitHub Pages must be available for the repository under the owner's plan and visibility settings.
 
@@ -263,86 +263,23 @@ Direct refreshes on deployed routes are supported by `public/_redirects`.
 
 ## Supabase
 
-The hosted app connects from each browser directly to Supabase. Cloudflare Pages serves the static Vite build; it does not host the database or require a Pages Function or Worker. A normal Pages deployment does not change the database schema.
+The [database guide](database.md) describes the authoritative fresh-install baseline, disposable local verification, existing production evidence and manual SQL Editor workflow. The owner maintains two hosted databases. Neither is deployed through the Supabase CLI, and no application workflow applies production migrations automatically. Do not replay the baseline against either existing database or change their historical migration records.
 
-The current production project reference is:
+### Checkpoint storage and migration criteria
 
-```text
-ahbkwclivorvwndnmblz
-```
+Gameplay schemas and checkpoint versions belong to the application. Hosted and LAN storage validate only the stable `{ version, state }` envelope, safe JSON, resource bounds and transaction metadata. Ordinary character/effect/checkpoint fields and structurally valid role-prefixed action identifiers need no database migration. Schema, permission or transaction/protocol changes require the affected backend contracts and a genuine database change. Keep room/actor/target checks, revisions, deduplication, locking and atomic commits.
 
-### Test migrations locally
+The app strictly decodes checkpoint v12. Updates happen between games, so there are no historical gameplay-save readers or conversions. Current-version reconnect, refresh, GM recovery, uncertain-write handling and LAN server restart recovery remain required. An incompatible save is rejected without deleting unrelated browser preferences or user data.
 
-With Docker Desktop running, install dependencies and start the local Supabase stack from the repository root:
+### Test the baseline locally
 
-```sh
-npm ci
-npx --no-install supabase start
-```
+Use Docker Desktop and the repository-pinned Supabase CLI in an isolated local work directory/project. Preserve existing development stacks and their saved rooms. Never run a reset against a linked production project. Follow [database verification](database.md) for fresh-baseline and reference-schema comparison, the production-ACL fixture and independent timer/player-action/checkpoint contracts.
 
-The CLI applies the committed migrations to the local database when it starts. To replay them in a disposable **local** database after editing a migration, run `npx --no-install supabase db reset --local --no-seed`. Run `npm run test:timer-local` and `npm run test:player-actions-local` for the timer and atomic player-action contracts as the `anon` database role. These suites use the local Docker database container and roll back their test rooms. Also run `npm run test:hosted-timer-local` and `npm run test:hosted-phase-local` for the real browser against local Supabase. Run the focused unit and LAN tests with:
+### Hosted configuration
 
-```sh
-npm test -- src/test/lib/timerState.test.ts src/test/lib/timerAlarm.test.ts src/test/server/lan.test.ts src/test/integrations/lanClient.test.ts
-```
+Use a project URL and matching publishable key (`sb_publishable_...`) for the browser. Never use `sb_secret_...` or a service-role secret in Vite: `VITE_` values are public build inputs. This trusted-table app does not sign players in with Supabase Auth. Its application calls use anon/authenticated privileges and SECURITY INVOKER RPCs; service-role table DML is not a prerequisite.
 
-Use `npx --no-install supabase migration list --local` to inspect the local migration history. These commands require no production credentials and do not use the linked project. Keep any keys printed by `supabase start` out of commits.
-
-Hosted deployment of the atomic day-action client requires the additive `20261129235126_atomic_room_player_actions.sql` migration first. Its submit, resolve, and sync functions preserve unrelated requests. Reload old game tabs before playing with the rebuilt client so every active participant uses the same request contract. Test the SQL and hosted browser paths locally before coordinating a production rollout.
-
-The [cleanup integration guide](premerge-integration.md) lists rollout order, backup and rollback considerations, saved-game compatibility, and the physical checklist.
-
-### Reuse the current production backend
-
-For a new Cloudflare Pages site that should use the existing game data:
-
-1. Open the current project in the [Supabase Dashboard](https://supabase.com/dashboard/projects) and open its **Connect** dialog. Copy the project URL and a **publishable key**.
-2. If the project does not yet have a publishable key, create one under **Project Settings → API Keys**. Supabase is deprecating the legacy `anon` key by the end of 2026; prefer a key beginning with `sb_publishable_`.
-3. Add those two values to the Pages **Production** environment as shown in [Hosted deployment](#hosted-deployment).
-
-Do not use a secret key (`sb_secret_...`) or legacy `service_role` key in this Vite app. Variables prefixed with `VITE_` are compiled into browser code and are public. A publishable key is expected to be public; it does not protect data by itself. This app does not sign players in with Supabase Auth, and the current table policies allow public game operations. Anyone who can reach a deployed app can use its configured backend within those policies.
-
-### Create a separate Supabase backend
-
-Use a separate project when you need an isolated test/preview backend or a new independent game deployment:
-
-1. Create a project in the Supabase Dashboard and wait until its database is ready.
-2. Get the new project's URL and publishable key from **Connect** or **Project Settings → API Keys**.
-3. From the repository root, install/use the Supabase CLI and apply the committed migration to this new, empty project:
-
-```sh
-supabase login
-supabase link --project-ref NEW_PROJECT_REF
-supabase migration list
-supabase db push
-```
-
-The initial migration creates the `rooms` and `players` tables, grants and row-level security policies, activity tracking, and the Realtime publication entries. It also defines `cleanup_old_rooms(retention interval)`; it does not schedule automatic cleanup.
-
-When a future migration creates another `public` table for the app, include explicit Data API `GRANT` statements in that same migration for the roles that need access (`anon`, `authenticated`, and/or `service_role`). Supabase no longer guarantees automatic grants for newly created tables. Keep row-level security and its policies separate from these table grants; both are needed for browser access. The initial migration already grants the app's existing tables.
-
-### Remove the legacy Traveller role whitelist
-
-`players.traveller_role` is text. It must not have a SQL `CHECK` constraint enumerating role IDs: the application owns the available role list, and adding a Traveller should not require a schema deployment. Existing Supabase projects may still have the old `players_traveller_role_check` constraint, which rejected newer roles and could leave a Traveller configured only in the GM's local state.
-
-Apply `supabase/migrations/20261003000000_remove_traveller_role_whitelist.sql` once to each existing project. Because the consolidated initial migration is for fresh projects only, do not blindly run `supabase db push` on the existing production project. If its migration history has not been reconciled, open the correct project in the Supabase Dashboard, go to **SQL Editor → New query**, and run:
-
-```sql
-ALTER TABLE public.players
-   DROP CONSTRAINT IF EXISTS players_traveller_role_check;
-```
-
-This removes only the role-ID whitelist and does not change player rows. Keep the migration file in version control. Future Traveller additions require application changes, but no further database migration for `traveller_role`.
-
-**Do not run `supabase db push` against the existing production project as part of a Pages deploy.** `supabase/migrations/20260929231441_initial_schema.sql` is a consolidated baseline marked for new projects only. Its history must be deliberately reconciled with an existing database before using it there. For an existing project, inspect `supabase migration list` and take a backup before any schema operation. Do not repair migration history or apply this baseline just to make the frontend deploy.
-
-Useful inspection/backup commands for a deliberately linked project:
-
-```sh
-supabase migration list
-supabase db diff --linked
-supabase db dump --linked --file supabase-backup.sql
-```
+Production SQL changes, when actually necessary, are supplied as minimal SQL for the owner to execute manually in both SQL Editors, with read-only verification. Apply necessary database changes before deploying dependent frontend code. Repository baseline consolidation and application-only checkpoint changes do not themselves require production SQL. Unrelated ACLs, infrastructure and historical migration records stay intact.
 
 ## Hosted deployment
 
@@ -424,7 +361,7 @@ Confirm that:
 - the configured Supabase URL and publishable key are from the same project; and
 - free-tier limits have not been exhausted by accumulated test rooms or excessive connections.
 
-For a fresh project, the committed initial migration adds both tables to the publication. For an existing project, verify its live schema and migration history rather than pushing the fresh-project baseline blindly.
+For a fresh project, the baseline adds both tables to the publication and excludes private checkpoints. For an existing project, inspect live publication membership through the database guide; do not replay the baseline or repair historical migration records.
 
 ### Official references
 
@@ -463,11 +400,7 @@ Track active priorities and playtest findings in [ROADMAP.md](ROADMAP.md).
 
 ## Cleanup and security
 
-The GM screen includes a manual cleanup action for old lobby and finished rooms. The underlying helper can also be called from the Supabase SQL editor:
-
-```sql
-select public.cleanup_old_rooms('24 hours');
-```
+The existing housekeeping helper uses activity age, with a default five-day retention; it is not scheduled by the baseline. Hosted application callers cannot delete rooms through its SECURITY INVOKER function when the required row policy is absent. The ROADMAP’s future room-lifecycle review remains unimplemented. Do not change cleanup behavior or production permissions as part of ordinary maintenance.
 
 Never commit or paste any of the following into the repository:
 
@@ -477,3 +410,29 @@ Never commit or paste any of the following into the repository:
 - GitHub personal access tokens;
 - account passwords; or
 - generated production backups containing private data.
+
+## Authority and current-game recovery
+
+The GM resolves mechanics and randomness once in the browser. `useGMGameState.planChanges` stages the checkpoint, related roster/phase/timer/action projections and linked logs; `useGMCheckpoint.execute`/`runGameCommand` persists the resolved command before publishing or acknowledging it. Postgres serializes transactions behind the room lock; LAN durably replaces its save before sending events. Read the confirmed checkpoint revision and command identity to reconcile an uncertain response before retrying the same payload. An older GM tab cannot silently overwrite newer progress.
+
+Phones read their own intended information and public phase/roster projections. GM checkpoint contents stay outside ordinary room/player Realtime subscriptions. Refresh, visible wake, reconnect and server restart recover current-version state. The countdown projects durable deadlines locally rather than broadcasting per-second state. A regular timer operation may update only the timer; commands that change private state and public projections commit them together.
+
+The shared display exposes public seating, deaths, phase/timer and announcements. Its full live log may include hidden roles/private events; the GM controls when to open it. The trusted physical table is the privacy boundary for ordinary use; deliberate client manipulation is outside scope. Infrastructure credentials remain secret, backend operations validate their room/actor/target inputs, and private dialogs remain opaque.
+
+## Traffic, capacity and diagnostics
+
+Preserve view/acknowledgement deduplication, targeted explicit sync and retry responses. Hidden/offline phones suspend polling; focus, visibility restoration, online events and channel joins request recovery. Timers use local countdown projection. Do not add high-frequency polling, per-second broadcasts, extra subscriptions or a room-wide heartbeat without a demonstrated need.
+
+Historical free-tier estimates predated durable timers and atomic GM recovery. Their quota totals and old per-second fan-out calculations are not current measurements. Recheck actual code paths and current provider limits when changing traffic; measure representative hosted dashboard usage rather than claiming a physical-load or billing result from fake timers. Static Cloudflare Pages hosting does not itself require Worker invocations. Independent games still share their project’s quotas; this remains a private trusted-table application.
+
+Useful diagnostics include browser Network/console inspection, current revision and retry checks in the existing test harnesses, and loopback-only hosted contract tests. Keep credentials, private roles and resolved secrets out of errors and shared diagnostics. The optional development-mode visibility feature in ROADMAP remains future work.
+
+## Optional repository maintenance audits
+
+Use these pinned tools proportionately for a broad cleanup, installed in a temporary directory with `--ignore-scripts`, without adding application dependencies: `knip@6.49.0`, `jscpd@5.4.3`, `dependency-cruiser@18.9.0`. Keep raw reports under ignored `.build` output. Reports are candidates for review, not deletion instructions.
+
+- Knip: use `config/knip.json` and `--tsConfig config/tsconfig.app.json`. On Windows allocation failure use its supported `KNIP_DISABLE_RAW_TRANSFER=1` parser path. Check CSS/dynamic imports, workflows, registries, launchers and generated Supabase types before removing reported exports or dependencies.
+- jscpd: scan `src scripts server config public supabase .github` with `--min-lines 10 --min-tokens 70 --reporters json --ignore "**/assets/**,**/.temp/**"`; compare using consistent versions. Similar mechanics can require distinct backend or character-specific evidence.
+- Dependency-cruiser: scan `src server scripts config public` with `--no-config --ts-config config/tsconfig.app.json --ts-pre-compilation-deps --exclude '^node_modules' --output-type json`. For a temporary external install set task-scoped `NODE_PATH` to this checkout’s `node_modules`; verify TSX and type-only edges are included. The actual lint/typecheck determine tooling import validity.
+
+Keep original and display artwork byte-identical unless the owner changes art. Follow [AGENTS.md](../AGENTS.md) for change-proportionate checks, task-specific skills and delivery authorization. The [gameplay overhaul summary](archive/gameplay-overhaul-summary.md) preserves important historical failure modes; current behavior is specified here and in the [lifecycle contract](gameplay-lifecycle.md).

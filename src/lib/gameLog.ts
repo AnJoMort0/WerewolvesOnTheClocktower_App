@@ -31,6 +31,8 @@ export type GameLogPlayerSnapshot = {
 
 export type GameLogEvent = {
   id: string;
+  actionId?: string;
+  attackOutcome?: "successful" | "prevented" | "saved";
   createdAt: number;
   phase: GameLogPhase;
   phaseNumber: number;
@@ -88,7 +90,6 @@ export function normalizeGameLogEvents(events: readonly GameLogEvent[] | null | 
       actor: normalizeLogPlayerSnapshot(event.actor),
       target: normalizeLogPlayerSnapshot(event.target),
       secondaryTarget: normalizeLogPlayerSnapshot(event.secondaryTarget),
-      source: event.source === "soldado" ? "soldier" : event.source,
       ...(event.effect !== undefined ? { effect } : {}),
     };
   });

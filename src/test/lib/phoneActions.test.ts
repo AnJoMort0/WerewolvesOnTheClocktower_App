@@ -22,11 +22,24 @@ const hunt = (): PhoneSession => ({
   participantIds: ["wolf", "hiddenWolf", "puppeteer"], votes: {}, sequences: {},
 });
 
+it.each([PHONE_MODE.GAMBLER_GUESS, PHONE_MODE.MONKEY_TAMER_REVEAL, PHONE_MODE.EVIL_WITCH_POISON])("rejects player close/reopen and submission against a closed %s session", mode => {
+  const sourceRole = mode === PHONE_MODE.GAMBLER_GUESS ? "t02" : mode === PHONE_MODE.MONKEY_TAMER_REVEAL ? "v26" : "e02";
+  const currentWorld: PhoneWorld = { ...world, nightNumber: 2, players: [...world.players, phonePlayer("source", sourceRole)] };
+  const session: PhoneSession = { ...hunt(), id: "scheduled", sourcePlayerId: "source", participantIds: ["source"], mode, visible: true };
+  for (const type of ["close", "reopen"] as const) {
+    const result = applyPhoneCommand(session, "source", { id: type, sessionId: session.id, sequence: 1, type }, currentWorld);
+    expect(result.session).toBe(session); expect(result.action).toBeUndefined();
+  }
+  const closed = { ...session, visible: false };
+  const result = applyPhoneCommand(closed, "source", { id: "stale-confirm", sessionId: closed.id, sequence: 2, type: "confirm", targetPlayerId: "villager" }, currentWorld);
+  expect(result.session).toBe(closed); expect(result.action).toBeUndefined();
+});
+
 describe("Harlot phone choice", () => {
   it("reports no change when Harlot and target share the same Solo objective", () => {
     const world: PhoneWorld = { packBlocked: false, players: [
-      phonePlayer("harlot", "t08", { objectiveRole: "s02", evil: true }),
-      phonePlayer("target", "v02", { objectiveRole: "s02", evil: true }),
+      phonePlayer("harlot", "t08", { objectiveRole: "s02", evil: true, effectiveObjective: { ref: { kind: "whiteWolf", playerId: "white" }, supporter: true } }),
+      phonePlayer("target", "v02", { objectiveRole: "s02", evil: true, effectiveObjective: { ref: { kind: "whiteWolf", playerId: "white" }, supporter: true } }),
     ] };
     const session: PhoneSession = { ...hunt(), mode: PHONE_MODE.HARLOT_CONVERT, sourcePlayerId: "harlot", participantIds: ["harlot"] };
     const confirmed = applyPhoneCommand(session, "harlot", { id: "confirm", sessionId: session.id, sequence: 1, type: "confirm", targetPlayerId: "target" }, world);
@@ -57,6 +70,14 @@ describe("Harlot phone choice", () => {
 });
 
 describe("GM-controlled phone rules", () => {
+  it("blocks first-night Gambler sessions, including a restored pending guess", () => {
+    const gamblerWorld = { packBlocked: false, nightNumber: 1, players: [phonePlayer("gambler", "t02"), phonePlayer("target", "v02")] };
+    const session: PhoneSession = { ...hunt(), mode: PHONE_MODE.GAMBLER_GUESS, sourcePlayerId: "gambler", participantIds: ["gambler"] };
+    expect(getPhoneParticipants(PHONE_MODE.GAMBLER_GUESS, "gambler", gamblerWorld)).toEqual([]);
+    expect(reconcilePhoneSession(session, gamblerWorld)).toBeNull();
+    expect(applyPhoneCommand(session, "gambler", { id: "first-night", sessionId: session.id, sequence: 1, type: "confirm", targetPlayerIds: ["target"] }, gamblerWorld).action).toBeUndefined();
+    expect(getPhoneParticipants(PHONE_MODE.GAMBLER_GUESS, "gambler", { ...gamblerWorld, nightNumber: 2 })).toEqual(["gambler"]);
+  });
   it("keeps every phone mode unique and descriptively named", () => {
     const modes = Object.values(PHONE_MODE);
     expect(new Set(modes)).toHaveLength(modes.length);
@@ -199,9 +220,9 @@ describe("GM-controlled phone rules", () => {
     expect(scripts.find((line) => line.requires?.includes("v15"))?.phoneMode).toBe(PHONE_MODE.PYROMANIAC_BURN);
   });
 
-  it.each(["pt", "fr", "en"] as const)("registers the Gambler control on both scripts in %s", (language) => {
+  it.each(["pt", "fr", "en"] as const)("calls Gambler only after the first night in %s", (language) => {
     const scripts = getScripts(language);
-    expect(scripts.firstNight.find((line) => line.requires?.includes("t02"))?.phoneMode).toBe(PHONE_MODE.GAMBLER_GUESS);
+    expect(scripts.firstNight.some((line) => line.requires?.includes("t02"))).toBe(false);
     expect(scripts.normalNight.find((line) => line.requires?.includes("t02"))?.phoneMode).toBe(PHONE_MODE.GAMBLER_GUESS);
   });
 
@@ -660,4 +681,13 @@ describe("GM-controlled phone rules", () => {
     expect(getCompletedPhoneActionParticipants(ignored.completedSession!)).toEqual([]);
     expect(getCompletedPhoneActionParticipants(applyPhoneCommand(session, "shaman", command, changed).completedSession!)).toEqual(["shaman"]);
   });
+});
+
+it.each([PHONE_MODE.WEREWOLF_HUNT, PHONE_MODE.HUNTER_ASSASSINATION, PHONE_MODE.SOLDIER_ASSASSINATION,
+  PHONE_MODE.WHITE_WEREWOLF_ASSASSINATION, PHONE_MODE.COLOSSUS_RETALIATION])("%s keeps independent pending victims selectable without exposing their red X", mode => {
+  const source = phonePlayer("source", mode === PHONE_MODE.WHITE_WEREWOLF_ASSASSINATION ? "s02" : mode === PHONE_MODE.COLOSSUS_RETALIATION ? "v27" : "v08");
+  const players = [source, phonePlayer("target", "e01", { redX: true, actedTonight: true })];
+  const session: PhoneSession = { id: "action", lineKey: "line", mode, sourcePlayerId: "source", participantIds: ["source"], votes: {}, sequences: {} };
+  const view = getPhoneView(session, "source", { packBlocked: false, players })!;
+  expect(view.players.find(p => p.id === "target")).toMatchObject({ selectable: true, redX: false });
 });

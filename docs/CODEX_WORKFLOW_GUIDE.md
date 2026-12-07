@@ -14,7 +14,7 @@ If the picker lacks GPT-6.1 Sol, use **GPT-6 Sol**; if it lacks GPT-6.1 Terra, u
 
 ## Why this saves the Plus allowance
 
-OpenAI says Codex and ChatGPT Work share the plan's allowance; usage is **not** one fixed message cost. Size of context/diffs, model, reasoning level, cloud vs local execution, follow-up work and speed mode all matter. Check **Settings → Usage** for current remaining allowance and reset times. In OpenAI's 27 October 2026 guidance, **illustrative** Plus local-message ranges per five-hour window are Astra **5–45**, GPT-6.1 Sol **15–160**, GPT-6 Sol **15–150**, and GPT-6 Luna **350–3,000**. Those are *not quotas or guarantees*, and a weekly limit may also apply. Faster/stronger is not automatically cheaper in effective total usage if it needs many retries; choose the lowest tier that reliably completes the job.
+OpenAI says Codex and ChatGPT Work share the plan's allowance; usage is **not** one fixed message cost. Size of context/diffs, model, reasoning level, cloud vs local execution, follow-up work and speed mode all matter. Check **Settings → Usage** for current remaining allowance and reset times. In OpenAI's 27 October 2026 guidance, **illustrative** Plus local-message ranges per five-hour window are Astra **5–45**, GPT-6.1 Sol **15–160**, GPT-6 Sol **15–150**, and GPT-6 Luna **350–3,000**. Those are _not quotas or guarantees_, and a weekly limit may also apply. Faster/stronger is not automatically cheaper in effective total usage if it needs many retries; choose the lowest tier that reliably completes the job.
 
 - **Low:** mechanical or tightly defined edits, isolated tests, simple investigation.
 - **Medium:** normal feature implementation, multiple-file coordination with clear requirements.
@@ -49,7 +49,7 @@ These are **estimated task complexities**, not statements that any feature is al
 
 ### Don't let “simple sounding” gameplay requests fool you
 
-Changing a sentence in the rulebook is cheap. Adding a *playable* role usually is not: it can require the role registry, assets, labels in **EN/PT/FR**, analog and app night scripts, phone action identifiers, GM/player state and tests. A role altering **all other roles** (Teacher, Slanderer, Mathematician) is an architecture task even if its description is one line.
+Changing a sentence in the rulebook is cheap. Adding a _playable_ role usually is not: it can require the role registry, assets, labels in **EN/PT/FR**, analog and app night scripts, phone action identifiers, GM/player state and tests. A role altering **all other roles** (Teacher, Slanderer, Mathematician) is an architecture task even if its description is one line.
 
 ## How to use Planning Mode efficiently
 
@@ -104,4 +104,4 @@ A good two-stage flow:
 
 ## Sources and maintenance
 
-The project-specific examples come from the supplied `docs/ROADMAP.md`, `docs/development.md`, `docs/offline-lan.md`, `docs/releasing-lan.md`, `docs/free-tier-audit.md`, `src/lib/i18n/en.ts`, `src/lib/rulebookContent.ts`, and repository inspection. The free-tier audit explicitly distinguishes its original findings from subsequent fixes, and its capacity estimates are not guarantees. This model advice may age quickly: recheck the Codex picker, **Settings → Usage**, and the OpenAI links above when models or allowances change. No production environment was inspected or modified to prepare this guide.
+The project-specific examples come from the supplied `docs/ROADMAP.md`, `docs/development.md`, `docs/offline-lan.md`, `docs/releasing-lan.md`, `src/lib/i18n/en.ts`, `src/lib/i18n/rulebookContent.ts`, and repository inspection. Development documentation and the compact archive distinguish current behavior from dated capacity evidence; estimates are not guarantees. This model advice may age quickly: recheck the Codex picker, **Settings → Usage**, and the OpenAI links above when models or allowances change. No production environment was inspected or modified to prepare this guide.

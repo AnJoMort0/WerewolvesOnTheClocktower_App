@@ -4,7 +4,7 @@ import { canColossusRetaliate, isColossusTarget, placeColossusLines, resolveColo
 import { applyPhoneCommand, getPhoneParticipants, getPhoneView, reconcilePhoneSession, type PhonePlayer, type PhoneSession, type PhoneWorld } from "@/lib/phoneActions";
 import { EXTRA_DEATH_ROLES, MIME_COPY_ROLES, NO_UNCONDITIONAL_SCRIPT_ROLES, ROLES } from "@/lib/roles";
 import { getScripts } from "@/lib/i18n";
-import { RULEBOOK_NIGHT_SCRIPT } from "@/lib/rulebookContent";
+import { RULEBOOK_NIGHT_SCRIPT } from "@/lib/i18n/rulebookContent";
 import { ROLE_DISPLAY_ORDER } from "@/lib/rolePresentation";
 import { getLittleGirlAnswerKind, LITTLE_GIRL_POISONED_ANSWERS } from "@/lib/gameRules";
 import { resolveKillerCard } from "@/lib/killerCard";
@@ -34,9 +34,9 @@ describe("Colossus retaliation", () => {
   });
 
   it("only exposes living, completed-script participants without Host", () => {
-    expect(world.players.filter(isColossusTarget).map((p) => p.id)).toEqual(["acted"]);
-    expect(getPhoneView(session, "colossus", world)!.players.filter((p) => p.selectable).map((p) => p.id)).toEqual(["acted"]);
-    for (const targetPlayerId of ["waiting", "host", "victim", "ghost", "colossus"]) {
+    expect(world.players.filter(isColossusTarget).map((p) => p.id)).toEqual(["acted", "victim"]);
+    expect(getPhoneView(session, "colossus", world)!.players.filter((p) => p.selectable).map((p) => p.id)).toEqual(["acted", "victim"]);
+    for (const targetPlayerId of ["waiting", "host", "ghost", "colossus"]) {
       expect(applyPhoneCommand(session, "colossus", { id: "choose", sessionId: session.id, sequence: 1, type: "confirm", targetPlayerId }, world).session?.pendingTargetPlayerId).toBeUndefined();
     }
   });
@@ -53,9 +53,10 @@ describe("Colossus retaliation", () => {
 
   it("poison always redirects to another eligible target, or kills nobody", () => {
     expect(resolveColossusTarget(world.players, "acted", false)).toBe("acted");
-    expect(resolveColossusTarget(world.players, "acted", true)).toBeNull();
+    expect(resolveColossusTarget(world.players, "acted", true)).toBe("victim");
+    expect(resolveColossusTarget(world.players.filter(p => p.id !== "victim"), "acted", true)).toBeNull();
     const players = [...world.players, player("alternative", { actedTonight: true })];
-    expect(resolveColossusTarget(players, "acted", true)).toBe("alternative");
+    expect(resolveColossusTarget(players, "acted", true, () => 0.9)).toBe("alternative");
     expect(resolveColossusTarget(players, "host", true)).toBeNull();
   });
 

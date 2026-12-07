@@ -1,3 +1,4 @@
+import ghostResurrectIcon from "@/assets/display/icons/ghost_resurrect.webp";
 import villagerIcon from "@/assets/display/icons/villager.webp";
 import adoptiveDadIcon from "@/assets/display/icons/adoptive_dad.webp";
 import dogAdoptiveDadIcon from "@/assets/display/icons/adoptive_dad_dog.webp";
@@ -45,6 +46,17 @@ import devilAdvocateUsedIcon from "@/assets/display/icons/devil_advocate_used.we
 import dogDevilAdvocateUsedIcon from "@/assets/display/icons/devil_advocate_used_dog.webp";
 import werewolfIcon from "@/assets/display/icons/werewolf.webp";
 import type { StatusEffect } from "@/lib/effects";
+import { EVIL_ROLES, WEREWOLF_ROLES, type RoleId } from "./roles";
+
+/** Printed alignment needs no extra icon; changed and flexible alignments do. */
+export function visibleEffectIcons(baseRole: RoleId | undefined, effects: ReadonlySet<StatusEffect>): StatusEffect[] {
+  return [...effects].filter(effect => {
+    if (effect === "werewolf_turned") return !baseRole || !WEREWOLF_ROLES.includes(baseRole);
+    if (effect === "evil_being") return !baseRole || !EVIL_ROLES.includes(baseRole) && !effects.has("werewolf_turned");
+    if (effect === "villager_aligned") return !!baseRole && (EVIL_ROLES.includes(baseRole) || ["f01", "f02", "a02", "s01", "s02", "as01b"].includes(baseRole));
+    return true;
+  });
+}
 
 /** Separate from the solid affiliation border, so both remain visible. */
 export const POISON_STATUS_CLASS = "outline outline-2 outline-dashed outline-lime-400 outline-offset-2";
@@ -94,6 +106,7 @@ export const STATUS_EFFECT_ICONS: Record<StatusEffect, string> = {
   enemy_dog: dogEnemyIcon,
   dug_up_dog: dogDugUpIcon,
   dug_up_mime: mimeDugUpIcon,
+  will_resurrect: ghostResurrectIcon,
   owner: ownerIcon,
   webbed_dog: dogWebbedIcon,
   caught_dog: dogCaughtIcon,

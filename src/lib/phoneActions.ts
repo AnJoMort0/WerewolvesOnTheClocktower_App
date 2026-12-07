@@ -1,4 +1,4 @@
-import { EVIL_ROLES, ROLES, WEREWOLF_ROLES, type RoleId } from "@/lib/roles";
+import { EVIL_ROLES, ROLES, WEREWOLF_ROLES, isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
 import type { ScriptLine } from "@/lib/nightScript";
 import { isColossusTarget } from "@/lib/colossus";
 import { PHONE_MODE, type PhoneMode } from "@/lib/phoneActionModes";
@@ -6,6 +6,7 @@ import { clothingNumbers, wrongClothingNumbers, type ClothingEffect } from "@/li
 import { ROLE_DRAG_ACTIONS } from "@/lib/roleActions";
 import { getLivingSeatGroup } from "@/lib/gameRules";
 import { hasSameAlignment } from "@/lib/harlot";
+import { isInformationConditions, type InformationConditions } from "./information";
 
 const ROLE_ACTION_PHONE_MODES = {
   [PHONE_MODE.HARLOT_CONVERT]: { roleId: "t08", dragAction: "role-t08", canIgnore: true },
@@ -66,8 +67,8 @@ export type GypsyReveal = {
   playerIds: string[];
   poisoned: boolean;
 };
-export type InvestigatorReveal = { targetPlayerId: string; playerIds: string[]; count: number };
-export type WasherwomanReveal = { targetPlayerId: string; numbers: number[] };
+export type InvestigatorReveal = { targetPlayerId: string; playerIds: string[]; count: number; confused?: boolean };
+export type WasherwomanReveal = { targetPlayerId: string; numbers: number[]; confused?: boolean };
 type PriestReveal = { targetPlayerId: string; roleId: RoleId };
 type GamblerReveal = { playerIds: string[]; roleId: RoleId; correct: boolean };
 export function shouldExhaustMonkeyPower(reveal: MonkeyReveal, nightNumber: number): boolean {
@@ -76,12 +77,14 @@ export function shouldExhaustMonkeyPower(reveal: MonkeyReveal, nightNumber: numb
 export type PhonePlayer = {
   id: string;
   name: string;
+  travellerAlignment?: "evil" | "villager" | null;
   seat_position: number | null;
   dead: boolean;
   redX: boolean;
   huntVictim?: boolean;
   abilityRole?: RoleId;
   objectiveRole?: RoleId;
+  effectiveObjective?: import("./objectives").EffectiveObjective;
   werewolfTurned: boolean;
   villagerAligned?: boolean;
   evil: boolean;
@@ -108,6 +111,16 @@ export type PhonePlayer = {
 };
 export type PhoneWorld = { players: PhonePlayer[]; packBlocked: boolean; packHuntTargets?: string[]; nightNumber?: number };
 export type PhoneSession = {
+  actingRole?: RoleId;
+  conditions?: InformationConditions;
+  informationInputs?: string;
+  cycleId?: string;
+  actionIds?: string[];
+  logIds?: string[];
+  allocationId?: string | null;
+  powerId?: string;
+  resultRevision?: number;
+  requiredDeathIds?: string[];
   id: string;
   lineKey: string;
   excludedHuntTargets?: string[];
@@ -145,6 +158,11 @@ export type PhoneCommand = {
   targetPlayerIds?: string[];
   targetRoleId?: RoleId;
 };
+
+export function hasPhoneInformation(session: PhoneSession): boolean {
+  return !!(session.monkeyReveal || session.foxReveal || session.gypsyReveal || session.investigatorReveal
+    || session.washerwomanReveal || session.priestReveal || session.gamblerReveal);
+}
 export type PhoneAction = {
   action: "kill" | PhoneMode;
   targetPlayerId: string;
@@ -157,6 +175,11 @@ export type PhoneAction = {
   washerwomanReveal?: WasherwomanReveal;
   gamblerReveal?: GamblerReveal;
 };
+
+/** One scheduled session resolves once. Payload size must not grow its identity. */
+export function phoneCompletionKey(session: PhoneSession): string {
+  return `${session.id}:${session.mode}`;
+}
 export type PhoneView = Pick<PhoneSession, "id" | "mode" | "votes" | "participantIds"> & {
   alignmentChanged?: boolean;
   sourcePlayerId?: string | null;
@@ -185,6 +208,47 @@ export type PhoneView = Pick<PhoneSession, "id" | "mode" | "votes" | "participan
     marker: "werewolf" | "evil" | null;
   }>;
 };
+
+/** Application checkpoint boundary; storage servers never enumerate these modes. */
+export function isSavedPhoneSessions(value: unknown): value is Record<string, PhoneSession> {
+  const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+  const id = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 300;
+  const ids = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 200 && v.every(id);
+  const integer = (v: unknown) => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
+  return object(value) && Object.keys(value).length <= 200 && Object.values(value).every(s => {
+    if (!object(s) || !id(s.id) || !id(s.lineKey) || !Object.values(PHONE_MODE).some(m => m === s.mode)
+      || !(s.sourcePlayerId === null || id(s.sourcePlayerId)) || !ids(s.participantIds)
+      || !object(s.votes) || !Object.values(s.votes).every(id) || !object(s.sequences) || !Object.values(s.sequences).every(integer)
+      || ["visible", "completed", "ignored", "whiteWolfSolo", "alignmentChanged"].some(k => s[k] !== undefined && typeof s[k] !== "boolean")
+      || ["pendingTargetPlayerIds", "excludedHuntTargets", "requiredDeathIds", "actionIds", "logIds"].some(k => s[k] !== undefined && !ids(s[k]))
+      || s.actingRole !== undefined && !isRoleId(s.actingRole)
+      || s.cycleId !== undefined && !id(s.cycleId)
+      || s.powerId !== undefined && !id(s.powerId)
+      || s.allocationId !== undefined && s.allocationId !== null && !id(s.allocationId)
+      || s.informationInputs !== undefined && (typeof s.informationInputs !== "string" || s.informationInputs.length > 100000)
+      || s.conditions !== undefined && (!isInformationConditions(s.conditions) || s.conditions.receiverId !== s.sourcePlayerId)
+      || s.pendingTargetPlayerId !== undefined && !id(s.pendingTargetPlayerId)
+      || s.progressOrder !== undefined && s.progressOrder !== null && !integer(s.progressOrder)
+      || ["minTargetCount", "targetCount", "resultRevision"].some(k => s[k] !== undefined && !integer(s[k]))
+      || s.error !== undefined && s.error !== "noSafeCard"
+      || s.approvalResult !== undefined && s.approvalResult !== "accepted" && s.approvalResult !== "denied") return false;
+    for (const key of ["monkeyReveal", "foxReveal", "gypsyReveal", "investigatorReveal", "washerwomanReveal", "priestReveal", "gamblerReveal"]) {
+      const r = s[key];
+      if (r === undefined) continue;
+      if (!object(r) || (key !== "gamblerReveal" && !id(r.targetPlayerId))
+        || typeof s.informationInputs !== "string" || !isInformationConditions(s.conditions)) return false;
+      if (["foxReveal", "gypsyReveal", "investigatorReveal", "gamblerReveal"].includes(key) && !ids(r.playerIds)) return false;
+      if (["monkeyReveal", "priestReveal", "gamblerReveal"].includes(key) && !isRoleId(r.roleId)) return false;
+      if (key === "monkeyReveal" && typeof r.evil !== "boolean"
+        || key === "foxReveal" && (!["evil", "clear", "confused"].includes(String(r.result)) || typeof r.foxRanAway !== "boolean")
+        || key === "gypsyReveal" && typeof r.poisoned !== "boolean"
+        || key === "investigatorReveal" && (!integer(r.count) || Number(r.count) > 3 || r.confused !== undefined && typeof r.confused !== "boolean")
+        || key === "washerwomanReveal" && (!Array.isArray(r.numbers) || r.numbers.some(n => !integer(n) || Number(n) < 1 || Number(n) > 4) || r.confused !== undefined && typeof r.confused !== "boolean")
+        || key === "gamblerReveal" && typeof r.correct !== "boolean") return false;
+    }
+    return true;
+  });
+}
 
 export function getScriptPhoneMode(line: ScriptLine): PhoneMode | null {
   return line.phoneMode ?? null;
@@ -221,12 +285,35 @@ export function getPhoneMinimumTargetCount(mode: PhoneMode): number {
 
 export function isWhiteWolfSolo(sourcePlayerId: string | null, world: PhoneWorld): boolean {
   return !!sourcePlayerId && !world.players.some((player) => player.id !== sourcePlayerId
-    && !player.dead && !player.redX && looksLikeWerewolf(player));
+    && !player.dead && looksLikeWerewolf(player));
 }
 
 function countsAsEvilBeing(player: PhonePlayer) {
   const objectiveRole = player.objectiveRole ?? player.abilityRole;
   return !player.villagerAligned && (player.evil || player.werewolfTurned || (!!objectiveRole && EVIL_ROLES.includes(objectiveRole)));
+}
+
+export function resolveMonkeyReveal(sourcePlayerId: string, targetPlayerId: string, world: PhoneWorld): MonkeyReveal | null {
+    const source = world.players.find(p => p.id === sourcePlayerId);
+    const target = world.players.find(p => p.id === targetPlayerId);
+    if (!source || !target) return null;
+    const targetRole = target.displayRole ?? target.abilityRole!;
+    let shownPlayer = target;
+    let roleId: RoleId = target.illusion ? "a06" : targetRole;
+    if (source.actingPoisoned && !target.illusion) {
+      // Owner decision: any current character, alive or dead; exclude truth.
+      const candidates = world.players.filter(p => !!(p.displayRole ?? p.abilityRole)
+        && (p.displayRole ?? p.abilityRole) !== targetRole);
+      if (candidates.length === 0) return null;
+      const alternative = candidates[Math.floor(Math.random() * candidates.length)];
+      roleId = (alternative.displayRole ?? alternative.abilityRole)!;
+      shownPlayer = alternative;
+    }
+    return {
+      targetPlayerId: target.id,
+      roleId,
+      evil: EVIL_ROLES.includes(roleId) || (roleId === "a02" && countsAsEvilBeing(shownPlayer)),
+    };
 }
 
 export function resolveFoxReveal(sourcePlayerId: string, targetPlayerId: string, world: PhoneWorld): FoxReveal | null {
@@ -263,20 +350,23 @@ export function resolveInvestigatorReveal(sourcePlayerId: string, targetPlayerId
   const playerIds = getLivingSeatGroup(world.players, targetPlayerId, player => player.dead);
   if (!source || playerIds.length !== 3) return null;
   const actual = playerIds.filter((id) => world.players.some((player) => player.id === id && player.actedTonight)).length;
+  const confused = playerIds.some(id => world.players.some(p => p.id === id && p.illusion));
   const alternatives = [0, 1, 2, 3].filter((count) => count !== actual);
   const count = source.actingPoisoned ? alternatives[Math.floor(Math.random() * alternatives.length)] : actual;
-  return { targetPlayerId, playerIds, count };
+  return { targetPlayerId, playerIds, count: confused ? 0 : count, ...(confused ? { confused: true } : {}) };
 }
 
 export function resolveWasherwomanReveal(sourcePlayerId: string, targetPlayerId: string, world: PhoneWorld): WasherwomanReveal | null {
   const source = world.players.find((player) => player.id === sourcePlayerId);
   const target = world.players.find((player) => player.id === targetPlayerId);
   if (!source || !target || target.dead) return null;
+  if (target.illusion) return { targetPlayerId, numbers: [], confused: true };
   const actual = clothingNumbers(target.clothing ?? []);
   return { targetPlayerId, numbers: source.actingPoisoned ? wrongClothingNumbers(actual) : actual };
 }
 
 export function getPhoneParticipants(mode: PhoneMode, sourcePlayerId: string | null, world: PhoneWorld): string[] {
+  if (mode === PHONE_MODE.GAMBLER_GUESS && world.nightNumber === 1) return [];
   if (sourcePlayerId) {
     const player = world.players.find((p) => p.id === sourcePlayerId);
     if (!player || player.powerless) return [];
@@ -316,18 +406,19 @@ export function isPhoneTarget(session: PhoneSession, player: PhonePlayer): boole
   if (session.completed || session.excludedHuntTargets?.includes(player.id)) return false;
   if (isRoleActionPhoneMode(session.mode)) {
     if (session.approvalResult) return false;
+    if ([PHONE_MODE.WOLF_DOG_CHOOSE_OWNER, PHONE_MODE.ACTOR_CHOOSE_IDOL, PHONE_MODE.ACTOR_CHANGE_IDOL].some(mode => mode === session.mode)
+      && (!isCopyableRole(player.displayRole ?? player.abilityRole) || !isCopyableRole(player.abilityRole))) return false;
     if (session.mode === PHONE_MODE.HARLOT_CONVERT) return !player.dead && !player.redX && player.id !== session.sourcePlayerId;
     if (session.mode === PHONE_MODE.WEREWOLF_SEER_SAVE || session.mode === PHONE_MODE.VAMPIRE_WEREWOLF_TURN) return !!player.huntVictim && player.redX && !player.dead;
     if (session.mode === PHONE_MODE.GRAVE_ROBBER_SWAP || session.mode === PHONE_MODE.DEVOUT_SERVANT_SAVE) {
       return player.redX && player.id !== session.sourcePlayerId;
     }
     if (session.mode === PHONE_MODE.WHITE_WEREWOLF_ASSASSINATION) {
-      return player.id !== session.sourcePlayerId && !player.dead && !player.redX
+      return player.id !== session.sourcePlayerId && !player.dead
         && (!!session.whiteWolfSolo || looksLikeWerewolf(player));
     }
     if (session.mode === PHONE_MODE.EVIL_CUPID_REPLACE
       && (player.enemy || !!session.sourcePlayerId && player.enemySourceIds?.includes(session.sourcePlayerId))) return false;
-    if ((session.mode === PHONE_MODE.HUNTER_ASSASSINATION || session.mode === PHONE_MODE.SOLDIER_ASSASSINATION) && player.redX) return false;
     if (session.mode === PHONE_MODE.PYROMANIAC_BURN) {
       const sourceIds = player.acquittedSourceIds ?? [];
       return !!player.acquitted && !player.dead
@@ -337,16 +428,16 @@ export function isPhoneTarget(session: PhoneSession, player: PhonePlayer): boole
     if (PHONE_MODES_THAT_CANNOT_TARGET_SELF.has(session.mode) && player.id === session.sourcePlayerId) return false;
     return true;
   }
-  // The Monkey can inspect any card, including their own or a Ghost's.
-  if (session.mode === PHONE_MODE.MONKEY_TAMER_REVEAL) return !session.monkeyReveal && !!(player.displayRole ?? player.abilityRole);
+  // Ordinary target selection considers living players; false-card pools have
+  // their own explicit dead-or-alive domain.
+  if (session.mode === PHONE_MODE.MONKEY_TAMER_REVEAL) return !player.dead && !session.monkeyReveal && !!(player.displayRole ?? player.abilityRole);
   if (session.mode === PHONE_MODE.FOX_TAMER_CHECK) return !session.foxReveal && !player.dead;
   if (session.mode === PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK) return !session.investigatorReveal && !player.dead;
   if (session.mode === PHONE_MODE.WASHERWOMAN_CHECK) return !session.washerwomanReveal && !player.dead;
   if (session.mode === PHONE_MODE.GYPSY_POISON_CHECK) return !session.gypsyReveal && !player.dead;
-  // A Gambler may include Ghosts in the group; death does not reveal a card.
-  if (session.mode === PHONE_MODE.GAMBLER_GUESS) return !session.gamblerReveal && !!(player.displayRole ?? player.abilityRole);
+  if (session.mode === PHONE_MODE.GAMBLER_GUESS) return !player.dead && !session.gamblerReveal && !!(player.displayRole ?? player.abilityRole);
   if (session.mode === PHONE_MODE.COLOSSUS_RETALIATION) return isColossusTarget(player);
-  // Any other player may confess to the Priest, including a Ghost.
+  // Priest explicitly accepts living players and Ghosts in the rulebook.
   if (session.mode === PHONE_MODE.PRIEST_CONFESSION) return player.id !== session.sourcePlayerId;
   if (session.mode === PHONE_MODE.WEREWOLF_ALLIES || player.dead) return false;
   if (session.mode === PHONE_MODE.SHAMAN_SAVE) return player.redX;
@@ -358,6 +449,7 @@ export function isPhoneTarget(session: PhoneSession, player: PhonePlayer): boole
 
 export function reconcilePhoneSession(session: PhoneSession | null, world: PhoneWorld): PhoneSession | null {
   if (!session) return null;
+  if (session.mode === PHONE_MODE.GAMBLER_GUESS && world.nightNumber === 1) return null;
   // Keep a resolved card available even after its source loses powers or dies.
   if (session.mode === PHONE_MODE.MONKEY_TAMER_REVEAL && session.monkeyReveal) {
     return world.players.some((p) => p.id === session.sourcePlayerId && p.abilityRole === "v26") ? session : null;
@@ -420,13 +512,10 @@ export function applyPhoneCommand(session: PhoneSession | null, actorId: string,
   session = reconcilePhoneSession(session, world);
   if (!session || command.sessionId !== session.id || !session.participantIds.includes(actorId)
     || !Number.isFinite(command.sequence) || command.sequence <= (session.sequences[actorId] ?? 0)) return { session };
+  // Scheduled action visibility belongs to the GM's script authorization.
+  // Player commands cannot authorize or close a scheduled action.
+  if (command.type === "close" || command.type === "reopen" || session.visible === false) return { session };
   const next = { ...session, sequences: { ...session.sequences, [actorId]: command.sequence } };
-  if ((session.mode === PHONE_MODE.MONKEY_TAMER_REVEAL || session.mode === PHONE_MODE.FOX_TAMER_CHECK
-      || session.mode === PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK
-      || session.mode === PHONE_MODE.GYPSY_POISON_CHECK || session.mode === PHONE_MODE.GAMBLER_GUESS)
-    && (command.type === "close" || command.type === "reopen")) {
-    return { session: { ...next, visible: command.type === "reopen" } };
-  }
   if (session.completed) return { session: next };
   if (command.type === "ignore" && (session.mode === PHONE_MODE.SHAMAN_SAVE
     || session.mode === PHONE_MODE.GAMBLER_GUESS && !session.pendingTargetPlayerIds?.length
@@ -443,7 +532,7 @@ export function applyPhoneCommand(session: PhoneSession | null, actorId: string,
       return { session: { ...next, pendingTargetPlayerId: playerIds[0], pendingTargetPlayerIds: playerIds } };
     }
     if (command.type === "guess" && session.pendingTargetPlayerIds?.length && command.targetRoleId
-      && ROLES[command.targetRoleId] && ROLES[command.targetRoleId].category !== "t") {
+      && ROLES[command.targetRoleId]) {
       const correct = session.pendingTargetPlayerIds.some((id) => {
         const player = world.players.find((candidate) => candidate.id === id);
         // An Illusion replaces the hidden character's identity for information
@@ -500,8 +589,7 @@ export function applyPhoneCommand(session: PhoneSession | null, actorId: string,
       ...next,
       ...(session.mode === PHONE_MODE.HARLOT_CONVERT ? { alignmentChanged:
         actor && target ? !hasSameAlignment(
-          { id: actor.id, objectiveRole: actor.objectiveRole ?? "v01", evil: !!actor.evil },
-          { id: target.id, objectiveRole: target.objectiveRole ?? "v01", evil: !!target.evil },
+          actor, target,
         ) : false } : {}),
       pendingTargetPlayerId: targetIds[0],
       pendingTargetPlayerIds: targetIds,
@@ -523,24 +611,8 @@ export function applyPhoneCommand(session: PhoneSession | null, actorId: string,
     return { session: { ...next, pendingTargetPlayerId: target.id } };
   }
   if (session.mode === PHONE_MODE.MONKEY_TAMER_REVEAL && command.type === "confirm") {
-    const source = world.players.find((p) => p.id === actorId)!;
-    const targetRole = target.displayRole ?? target.abilityRole!;
-    let roleId: RoleId = target.illusion ? "a06" : targetRole;
-    if (source.actingPoisoned) {
-      // False information must be another in-game, non-evil card. Never fall
-      // back to the pointed player's card or invent an out-of-game character.
-      const candidates = world.players.filter((p) => p.id !== target.id && !p.evil
-        && !!(p.displayRole ?? p.abilityRole) && (p.displayRole ?? p.abilityRole) !== targetRole
-        && !EVIL_ROLES.includes((p.displayRole ?? p.abilityRole)!));
-      if (candidates.length === 0) return { session: { ...next, error: "noSafeCard" } };
-      const alternative = candidates[Math.floor(Math.random() * candidates.length)];
-      roleId = (alternative.displayRole ?? alternative.abilityRole)!;
-    }
-    const monkeyReveal = {
-      targetPlayerId: target.id,
-      roleId,
-      evil: EVIL_ROLES.includes(roleId) || (roleId === "a02" && countsAsEvilBeing(target)),
-    };
+    const monkeyReveal = resolveMonkeyReveal(actorId, target.id, world);
+    if (!monkeyReveal) return { session: { ...next, error: "noSafeCard" } };
     const revealed = { ...next, visible: true, error: undefined, monkeyReveal };
     return { session: revealed, completedSession: revealed,
       action: { action: PHONE_MODE.MONKEY_TAMER_REVEAL, targetPlayerId: target.id, sourcePlayerId: actorId, monkeyReveal } };
@@ -665,4 +737,66 @@ export function getPhoneView(session: PhoneSession | null, viewerId: string, wor
         ? "evil" : null,
     })),
   };
+}
+
+/** Reconcile only changed answer inputs. The caller commits this with the correction. */
+export function reconcilePhoneInformation(session: PhoneSession, world: PhoneWorld): PhoneSession | null {
+  const inputs = phoneInformationInputs(session, world);
+  if (inputs === null || session.informationInputs === inputs) return session;
+  if (session.informationInputs === undefined) throw new Error("The resolved phone information is missing its inputs.");
+  const source = session.sourcePlayerId;
+  if (!source) return null;
+  let updated: PhoneSession | null = null;
+  if (session.monkeyReveal) {
+    const monkeyReveal = resolveMonkeyReveal(source, session.monkeyReveal.targetPlayerId, world);
+    if (monkeyReveal) updated = { ...session, monkeyReveal };
+  } else if (session.foxReveal) {
+    const foxReveal = resolveFoxReveal(source, session.foxReveal.targetPlayerId, world);
+    if (foxReveal) updated = { ...session, foxReveal };
+  } else if (session.investigatorReveal) {
+    const investigatorReveal = resolveInvestigatorReveal(source, session.investigatorReveal.targetPlayerId, world);
+    if (investigatorReveal) updated = { ...session, investigatorReveal };
+  } else if (session.washerwomanReveal) {
+    const washerwomanReveal = resolveWasherwomanReveal(source, session.washerwomanReveal.targetPlayerId,
+      { ...world, players: world.players.map(p => p.id === session.washerwomanReveal!.targetPlayerId ? { ...p, dead: false } : p) });
+    if (washerwomanReveal) updated = { ...session, washerwomanReveal };
+  } else if (session.gypsyReveal) {
+    const result = resolveGypsyReveal(session.gypsyReveal.targetPlayerId, world);
+    if (result) updated = { ...session, gypsyReveal: result.reveal };
+  } else if (session.priestReveal) {
+    const target = world.players.find(p => p.id === session.priestReveal!.targetPlayerId);
+    const roleId = target?.illusion ? "a06" : target?.displayRole ?? target?.abilityRole;
+    if (roleId) updated = { ...session, priestReveal: { ...session.priestReveal, roleId } };
+  } else if (session.gamblerReveal) {
+    const reveal = session.gamblerReveal;
+    const correct = reveal.playerIds.some(id => {
+      const target = world.players.find(p => p.id === id);
+      return (target?.illusion ? "a06" : target?.displayRole ?? target?.abilityRole) === reveal.roleId;
+    });
+    updated = { ...session, gamblerReveal: { ...reveal, correct } };
+  }
+  return updated ? { ...updated, informationInputs: inputs, resultRevision: (session.resultRevision ?? 1) + 1 } : null;
+}
+
+/** Small result-specific descriptions, excluding completion/use and visibility. */
+export function phoneInformationInputs(session: PhoneSession, world: PhoneWorld): string | null {
+  const source = world.players.find(p => p.id === session.sourcePlayerId);
+  const targetId = session.monkeyReveal?.targetPlayerId ?? session.foxReveal?.targetPlayerId
+    ?? session.investigatorReveal?.targetPlayerId ?? session.washerwomanReveal?.targetPlayerId
+    ?? session.gypsyReveal?.targetPlayerId ?? session.priestReveal?.targetPlayerId;
+  const target = world.players.find(p => p.id === targetId);
+  const identity = (p: PhonePlayer) => [p.id, p.illusion ? "a06" : p.displayRole ?? p.abilityRole];
+  if (session.monkeyReveal && target) return JSON.stringify([identity(target), target.illusion ? null : [source?.actingPoisoned, (target.displayRole ?? target.abilityRole) === "a02" ? countsAsEvilBeing(target) : null]]);
+  if (session.priestReveal && target) return JSON.stringify(identity(target));
+  if (session.gamblerReveal) return JSON.stringify(session.gamblerReveal.playerIds.map(id => world.players.find(p => p.id === id)).map(p => p ? identity(p) : null));
+  if (session.washerwomanReveal && target) return JSON.stringify(target.illusion ? "illusion" : [target.clothing, source?.actingPoisoned]);
+  if (session.foxReveal || session.investigatorReveal || session.gypsyReveal) {
+    const ids = getLivingSeatGroup(world.players, targetId!, p => p.dead);
+    if (!session.gypsyReveal && ids.some(id => world.players.find(p => p.id === id)?.illusion)) return JSON.stringify([ids, "confused"]);
+    return JSON.stringify([session.gypsyReveal ? null : source?.actingPoisoned, ids.map(id => {
+      const p = world.players.find(p => p.id === id)!;
+      return session.gypsyReveal ? [id, p.poisoned] : [id, p.illusion, session.foxReveal ? countsAsEvilBeing(p) : p.actedTonight];
+    })]);
+  }
+  return null;
 }

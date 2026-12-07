@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { GameModal } from "./GameModal";
 import { RevealCardGallery, type RevealCard } from "./RevealCardGallery";
 
-export type { RevealCard } from "./RevealCardGallery";
 
 interface RevealModalProps {
   open: boolean;

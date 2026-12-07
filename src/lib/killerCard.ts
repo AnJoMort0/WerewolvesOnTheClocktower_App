@@ -18,7 +18,7 @@ export function resolveKillerCard(
   }
   if (illusionPlayerId) {
     const illusionRole = roleAssignments[illusionPlayerId];
-    const sourceRole = source === "soldier" || source === "soldado" ? "v09"
+    const sourceRole = source === "soldier" ? "v09"
       : source === "s01-suicide" ? "s01"
       : source === "t02-suicide" ? "t02"
       : source;
@@ -27,7 +27,7 @@ export function resolveKillerCard(
       return { image: role.image, label: getRoleLabel("a06", lang), roleId: "a06" };
     }
   }
-  if (source === "soldier" || source === "soldado") {
+  if (source === "soldier") {
     const role = ROLES["v09"];
     return { image: role.image, label: t("littleGirlSoldier", lang), roleId: "v09" };
   }

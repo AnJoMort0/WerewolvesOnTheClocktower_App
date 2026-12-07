@@ -71,7 +71,7 @@ try {
 } finally {
   await closeBrowser(cdp, browser);
   await stopLocalHostedApp(vite);
-  const projectId = /project_id\s*=\s*"([a-z0-9_-]+)"/.exec(readFileSync(resolve(root, "supabase/config.toml"), "utf8"))?.[1];
+  const projectId = /project_id\s*=\s*"([a-z0-9_-]+)"/.exec(readFileSync(resolve(process.env.LOCAL_SUPABASE_WORKDIR || root, "supabase/config.toml"), "utf8"))?.[1];
   for (const id of roomIds) {
     if (projectId && /^[0-9a-f-]{36}$/.test(id)) {
       execFileSync("docker", ["exec", `supabase_db_${projectId}`, "psql", "-U", "postgres", "-d", "postgres",

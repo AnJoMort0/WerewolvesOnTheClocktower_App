@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { applyPlayerAlignment, getAlignmentOptions, projectAlignmentEffects, SOLO_OBJECTIVES } from "@/lib/alignment";
+import { applyPlayerAlignment, getAlignmentOptions, SOLO_OBJECTIVES } from "@/lib/alignment";
 import { createGMGameState, decodeGMCheckpoint, encodeGMCheckpoint } from "@/lib/gmGameState";
 import { projectGMCharacters } from "@/lib/gmRosterProjection";
 import { parsePlayerCharacterMetadata } from "@/lib/playerCharacter";
 import { createDogWolfState } from "@/lib/dogWolf";
 import { getCharacterAffiliation } from "@/lib/characterAccent";
-import { resolveHarlotChange } from "@/lib/harlot";
+import { applyHarlotObjective } from "@/lib/objectiveActions";
 
 describe("shared alignment changes", () => {
   it("offers only Solo objectives in play, and no controls without a Harlot", () => {
@@ -25,7 +25,6 @@ describe("shared alignment changes", () => {
     expect(good.playerEffects.target).toEqual(new Set(["werewolf_turned", "host", "villager_aligned"]));
     const solo = applyPlayerAlignment(good, "target", "s01");
     expect(solo.playerEffects.target).toEqual(new Set(["werewolf_turned", "host"]));
-    expect(projectAlignmentEffects(solo.playerEffects.target, "s01")).toEqual(new Set(["host"]));
     const reset = applyPlayerAlignment(solo, "target", null);
     expect(reset.alignmentOverrides).toEqual({});
     expect(reset.playerEffects.target).toEqual(new Set(["werewolf_turned", "host"]));
@@ -34,7 +33,7 @@ describe("shared alignment changes", () => {
 
   it.each(["v01", "e02", ...SOLO_OBJECTIVES] as const)("recovers %s and delivers the same objective to phones without changing roles", objective => {
     const initial = createGMGameState();
-    initial.roleAssignments = { target: "v02", dog: "a02", harlot: "t08", wolf: "m01" };
+    initial.roleAssignments = { target: "v02", dog: "a02", harlot: "t08", wolf: "m01", white: "s02", secret: "as01b" };
     initial.dogWolfStates.dog = createDogWolfState("target");
     const changed = applyPlayerAlignment(initial, "target", objective);
     const recovered = decodeGMCheckpoint(JSON.parse(JSON.stringify(encodeGMCheckpoint(changed))))!;
@@ -45,19 +44,20 @@ describe("shared alignment changes", () => {
       expect(parsePlayerCharacterMetadata(characters[id]).objectiveRole).toBe(objective);
     }
     expect(characters.target.split("|")[0]).toBe("v02");
-    expect(parsePlayerCharacterMetadata(characters.target).knownWerewolfPlayerIds).toEqual(objective === "e02" ? ["wolf"] : []);
+    expect(parsePlayerCharacterMetadata(characters.target).knownWerewolfPlayerIds).toEqual(objective === "e02" ? ["wolf", "white"] : []);
     if (SOLO_OBJECTIVES.some(role => role === objective)) {
       expect(getCharacterAffiliation("v02", objective, recovered.playerEffects.target, 1, objective)).toBe("independent");
     }
   });
 
   it("applies the healthy and poisoned Harlot outcomes through the same correction path", () => {
-    const source = { id: "source", objectiveRole: "s02" as const, evil: true };
-    const target = { id: "target", objectiveRole: "s01" as const, evil: false };
+    const initial = createGMGameState();
+    initial.roleAssignments = { source: "t08", target: "s01", white: "s02" };
+    const source = applyPlayerAlignment(initial, "source", "s02", "white");
     for (const poisoned of [true, false]) {
-      const result = resolveHarlotChange(source, target, poisoned);
-      const changed = applyPlayerAlignment(createGMGameState(), result.playerId, result.objective);
-      expect(changed.alignmentOverrides).toEqual({ [poisoned ? "source" : "target"]: poisoned ? "s01" : "s02" });
+      const changed = applyHarlotObjective(source, "source", "target", poisoned);
+      expect(changed.alignmentOverrides[poisoned ? "source" : "target"]).toBe(poisoned ? "s01" : "s02");
+      if (!poisoned) expect(changed.objectiveSupportTargets.target).toBe("white");
     }
   });
 

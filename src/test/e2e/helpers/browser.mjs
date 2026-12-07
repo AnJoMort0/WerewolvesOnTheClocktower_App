@@ -161,8 +161,33 @@ class CDP {
   async click(session, text) {
     const expression = `[...document.querySelectorAll('button')].find(button => !button.disabled
       && !button.closest('[aria-busy="true"]') && button.textContent.trim() === ${JSON.stringify(text)})`;
-    await this.wait(session, `!!(${expression})`);
-    await this.evaluate(session, `${expression}.click()`);
+    await this.wait(session, `(() => {
+      const button = ${expression};
+      if (!button) return false;
+      const collapsed = button.closest('[hidden]');
+      if (collapsed) { collapsed.previousElementSibling.click(); return false; }
+      button.click();
+      return true;
+    })()`);
+  }
+  async revealContextAction(session, id) {
+    await this.wait(session, `(() => {
+      const button = [...document.querySelectorAll('[data-context-action]')].find(b => b.dataset.contextAction === ${JSON.stringify(id)});
+      if (document.querySelector('[aria-busy="true"]')) return false;
+      if (!button) {
+        const category = [...document.querySelectorAll('[data-context-ids]')].find(b => JSON.parse(b.dataset.contextIds).includes(${JSON.stringify(id)}));
+        if (category && category.getAttribute('aria-expanded') !== 'true') category.click();
+        return false;
+      }
+      if (button.disabled) return false;
+      const collapsed = button.closest('[hidden]');
+      if (collapsed) { collapsed.previousElementSibling.click(); return false; }
+      return true;
+    })()`);
+  }
+  async contextAction(session, id) {
+    await this.revealContextAction(session, id);
+    await this.evaluate(session, `[...document.querySelectorAll('[data-context-action]')].find(b=>b.dataset.contextAction===${JSON.stringify(id)}).click()`);
   }
   async page(url, sharedWith) {
     const browserContextId = sharedWith

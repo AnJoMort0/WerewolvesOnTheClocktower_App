@@ -8,7 +8,7 @@ import { coerceLanguage, getTranslation, t, type Language } from "@/lib/i18n";
 import { useSkinPack } from "@/lib/skinPackContext";
 import type { RulebookSkinPreviewValue } from "@/lib/skinPacks";
 import { handleRulebookSkinPreviewChange } from "@/lib/rulebookSkinPreview";
-import type { RulebookCharacterId } from "@/lib/rulebookContent";
+import type { RulebookCharacterId } from "@/lib/i18n/rulebookContent";
 import { RulebookLoreNotes } from "@/components/game/RulebookLoreNotes";
 
 function getInitialLanguage(searchLanguage: string | null): Language {

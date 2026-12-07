@@ -60,9 +60,5 @@ describe("private player character metadata", () => {
     });
   });
 
-  it("normalizes legacy Portuguese objective effect metadata", () => {
-    expect(parsePlayerCharacterMetadata("a02|objectives=namorado")).toMatchObject({
-      objectiveEffects: ["lover"],
-    });
-  });
+
 });

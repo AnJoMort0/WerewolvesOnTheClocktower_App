@@ -41,8 +41,20 @@ it("rejects stale revisions without retrying with a newly resolved effect", asyn
   expect(rpc).toHaveBeenCalledOnce();
 });
 
+it("rejects incompatible or malformed gameplay before sending a write to opaque storage", async () => {
+  for (const checkpoint of [
+    { version: 6, state: {} },
+    { version: 5, state: {} },
+    { ...encodeGMCheckpoint(game) as object, state: { ...JSON.parse(JSON.stringify(encodeGMCheckpoint(game))).state,
+      roleAssignments: { actor: "future_role" } } },
+  ]) expect(await commitGMCheckpoint("room", { ...command, checkpoint })).toEqual({ kind: "failed" });
+  expect(rpc).not.toHaveBeenCalled();
+});
+
 it("restores effects, charges and script progress and rejects obsolete or malformed checkpoints", () => {
   expect(decodeGMCheckpoint(JSON.parse(JSON.stringify(encodeGMCheckpoint(game))))).toEqual(game);
   expect(decodeGMCheckpoint({ version: 1, roleAssignments: {} })).toBeNull();
-  expect(decodeGMCheckpoint({ version: 2, state: { ...game, roleAssignments: { p: "not-a-role" } } })).toBeNull();
+  expect(decodeGMCheckpoint({ version: 2, state: game })).toBeNull();
+  expect(decodeGMCheckpoint({ version: 4, state: game })).toBeNull();
+  expect(decodeGMCheckpoint({ version: 5, state: { ...game, roleAssignments: { p: "not-a-role" } } })).toBeNull();
 });

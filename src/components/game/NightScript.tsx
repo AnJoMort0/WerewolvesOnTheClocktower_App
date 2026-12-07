@@ -1,3 +1,5 @@
+import type { CollectorCopy } from "@/lib/collector";
+import type { SourceEffects } from "@/lib/sourceEffects";
 import { useEffect, useMemo, useCallback, useRef, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { Eye, Moon, Sun } from "lucide-react";
@@ -15,7 +17,7 @@ import { useLanguage, getScripts, getDynamic, getEffectLabel, getRoleLabel, getT
 import { EVIL_ROLES, WEREWOLF_ROLES, type RoleId } from "@/lib/roles";
 import { resolveRoleImage } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
-import { countAdjacentEvilPairs, getCircularDistances, getGuaranteedWrongCount, getLivingSeatGroup } from "@/lib/gameRules";
+import { resolveObservation } from "@/lib/information";
 import poisonedIcon from "@/assets/display/icons/poisoned.webp";
 import cursedIcon from "@/assets/display/icons/cursed.webp";
 import { toast } from "sonner";
@@ -70,7 +72,6 @@ interface NightScriptProps {
   playerEffects?: Record<string, Set<string>>;
   prophecyGhostPlayerIds?: Set<string>;
   powerlessPlayerIds?: Set<string>;
-  houseMaidDynamicText?: string;
   onLittleGirlReveal?: (sourcePlayerId?: string | null) => void;
   onLamplighterReveal?: (sourcePlayerId?: string | null) => void;
   onWerewolfSeerReveal?: (sourcePlayerId?: string | null) => void;
@@ -122,10 +123,8 @@ interface NightScriptProps {
   independentPowerStates?: Record<string, ActorPowerState>;
   onIndependentPowerStateChange?: (playerId: string, state: ActorPowerState) => void;
   drunkardMechanicPlayerIds?: Set<string>;
-  boneCollectorPlayerId?: string | null;
-  boneCollectorCopiedRole?: RoleId | null;
-  boneCollectorAbilityRole?: RoleId | null;
-  boneCollectorHasWebbedPlayer?: boolean;
+  collectorCopies?: Record<string, CollectorCopy>;
+  sourceEffects?: SourceEffects;
 }
 
 type ScriptRenderItem = {
@@ -272,6 +271,7 @@ function ScriptLineDisplay({
   replaceAllRoleTokens,
   actorCopiedRole,
   sourcePlayerId,
+  sourcePlayerName,
   disableDrag,
   actorJoins,
   drunkardLine,
@@ -334,6 +334,7 @@ function ScriptLineDisplay({
   replaceAllRoleTokens?: boolean;
   actorCopiedRole?: RoleId | null;
   sourcePlayerId?: string | null;
+  sourcePlayerName?: string;
   disableDrag?: boolean;
   actorJoins?: boolean;
   drunkardLine?: boolean;
@@ -380,7 +381,7 @@ function ScriptLineDisplay({
   const isLittleGirlLine = line.requires?.length === 1 && line.requires[0] === ("v01" as RoleId);
   const isLamplighterLine = line.requires?.length === 1 && line.requires[0] === ("v21" as RoleId);
   const isWerewolfSeerLine = line.requires?.length === 1 && line.requires[0] === ("m02" as RoleId);
-  const isMimeRevealLine = line.requires?.length === 1 && line.requires[0] === ("a03" as RoleId);
+  const isMimeRevealLine = mimeLine || line.requires?.length === 1 && line.requires[0] === ("a03" as RoleId);
   const isMonkeyLine = line.requires?.length === 1 && line.requires[0] === "v26";
   const isGamblerLine = line.requires?.length === 1 && line.requires[0] === "t02";
   const isParanoidLine = line.requires?.length === 1 && line.requires[0] === ("v10" as RoleId);
@@ -445,7 +446,7 @@ function ScriptLineDisplay({
       onDragStart={handleNativeDragStart}
       onClickCapture={(event) => {
         const button = (event.target as HTMLElement).closest("button");
-        if (button && !button.hasAttribute("data-line-checkbox") && !button.hasAttribute("data-phone-control")) onLineCompletedChange(true);
+        if (button && !button.hasAttribute("data-line-checkbox") && !button.hasAttribute("data-phone-control") && !button.hasAttribute("data-information-control") && !button.hasAttribute("data-game-command")) onLineCompletedChange(true);
       }}
     >
       <motion.div
@@ -474,7 +475,7 @@ function ScriptLineDisplay({
               <button
                 type="button"
                 onClick={(event) => { event.stopPropagation(); onFortuneTellerReveal(sourcePlayerId); }}
-                className={revealButtonClass}
+                data-information-control className={revealButtonClass}
                 aria-label={t("revealFortuneTellerTitle", lang)}
                 title={t("revealFortuneTellerTitle", lang)}
               >
@@ -482,26 +483,26 @@ function ScriptLineDisplay({
               </button>
             )}
             {isLittleGirlLine && onLittleGirlReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onLittleGirlReveal(sourcePlayerId); }} className={revealButtonClass} aria-label={t("revealLittleGirlTitle", lang)} title={t("revealLittleGirlTitle", lang)}><Eye className="h-4 w-4" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onLittleGirlReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealLittleGirlTitle", lang)} title={t("revealLittleGirlTitle", lang)}><Eye className="h-4 w-4" /></button>
             )}
             {isLamplighterLine && onLamplighterReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onLamplighterReveal(sourcePlayerId); }} className={revealButtonClass} aria-label={t("revealLamplighterTitle", lang)} title={t("revealLamplighterTitle", lang)}><Eye className="h-4 w-4" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onLamplighterReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealLamplighterTitle", lang)} title={t("revealLamplighterTitle", lang)}><Eye className="h-4 w-4" /></button>
             )}
             {isWerewolfSeerLine && onWerewolfSeerReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onWerewolfSeerReveal(sourcePlayerId); }} className={revealButtonClass} aria-label={t("revealVampireWolfTitle", lang)} title={t("revealVampireWolfTitle", lang)}><Eye className="h-4 w-4" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onWerewolfSeerReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealVampireWolfTitle", lang)} title={t("revealVampireWolfTitle", lang)}><Eye className="h-4 w-4" /></button>
             )}
             {isMimeRevealLine && onMimeReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onMimeReveal(sourcePlayerId); }} className={revealButtonClass} aria-label={getRoleLabel("a03", lang)} title={getRoleLabel("a03", lang)}><Eye className="h-4 w-4" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onMimeReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={getRoleLabel("a03", lang)} title={getRoleLabel("a03", lang)}><Eye className="h-4 w-4" /></button>
             )}
             {isSpiderCaughtLine && !dynamicText && onSpiderReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onSpiderReveal(sourcePlayerId); }} className={revealButtonClass} aria-label={t("spiderEyeReveal", lang)} title={t("spiderEyeReveal", lang)}><Eye className="h-4 w-4" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onSpiderReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("spiderEyeReveal", lang)} title={t("spiderEyeReveal", lang)}><Eye className="h-4 w-4" /></button>
             )}
             {isSpyLine && onSpyReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onSpyReveal(sourcePlayerId); }} className={revealButtonClass} aria-label={t("spyEyeReveal", lang)} title={t("spyEyeReveal", lang)}><Eye className="h-4 w-4" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onSpyReveal(sourcePlayerId); }} data-information-control data-information-role="f02" data-information-source={sourcePlayerId ?? "original"} className={revealButtonClass} aria-label={t("spyEyeReveal", lang)} title={t("spyEyeReveal", lang)}><Eye className="h-4 w-4" /></button>
             )}
             {isMonkeyLine && onMonkeyReveal && (
               <button type="button" onClick={(event) => { event.stopPropagation(); onMonkeyReveal(sourcePlayerId); }}
-                className={revealButtonClass} aria-label={getRoleLabel("v26", lang)} title={getRoleLabel("v26", lang)}>
+                data-information-control className={revealButtonClass} aria-label={getRoleLabel("v26", lang)} title={getRoleLabel("v26", lang)}>
                 <Eye className="h-4 w-4" />
               </button>
             )}
@@ -567,7 +568,7 @@ function ScriptLineDisplay({
           <div className="flex items-center gap-2 mt-2">
             <Checkbox
               checked={isMonkeyLine ? monkeyDisabled : foxDisabled}
-              aria-label={t("powerExhausted", lang)}
+              title={t("powerExhausted", lang)} aria-label={t("powerExhausted", lang)}
               onCheckedChange={() => {
                 onPowerUseChange(!(isMonkeyLine ? monkeyDisabled : foxDisabled));
                 if (isMonkeyLine) onMonkeyDisabledToggle?.();
@@ -575,7 +576,6 @@ function ScriptLineDisplay({
               }}
               className="h-5 w-5 rounded-none border-2 border-blue-400 data-[state=checked]:bg-blue-500 data-[state=checked]:border-blue-500"
             />
-            <span className="text-xs text-muted-foreground">{t("powerExhausted", lang)}</span>
           </div>
         )}
 
@@ -583,57 +583,55 @@ function ScriptLineDisplay({
         {isParanoidLine && !mimeLine && onParanoidChargeToggle != null && (
           <div className="flex items-center gap-2 mt-2">
             {[0, 1].map((idx) => (
-              <Checkbox key={idx} checked={(paranoidCharges ?? 0) > idx} onCheckedChange={() => { onPowerUseChange((paranoidCharges ?? 0) <= idx, idx); onParanoidChargeToggle(idx); }} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
+              <Checkbox key={idx} aria-label={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""} · ${idx + 1}`} checked={(paranoidCharges ?? 0) > idx} onCheckedChange={() => { onPowerUseChange((paranoidCharges ?? 0) <= idx, idx); onParanoidChargeToggle(idx); }} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
             ))}
           </div>
         )}
         {isAngelLine && !mimeLine && onAngelChargeToggle != null && (
           <div className="flex items-center gap-2 mt-2">
             {[0, 1].map((idx) => (
-              <Checkbox key={idx} checked={(angelCharges ?? 0) > idx} onCheckedChange={() => { onPowerUseChange((angelCharges ?? 0) <= idx, idx); onAngelChargeToggle(idx); }} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
+              <Checkbox key={idx} aria-label={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""} · ${idx + 1}`} checked={(angelCharges ?? 0) > idx} onCheckedChange={() => { onPowerUseChange((angelCharges ?? 0) <= idx, idx); onAngelChargeToggle(idx); }} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
             ))}
           </div>
         )}
         {isBigBadWolfLine && onBigBadWolfChargeToggle != null && (
           <div className="flex items-center gap-2 mt-2">
             {[0, 1].map((idx) => (
-              <Checkbox key={idx} checked={(bigBadWolfCharges ?? 0) > idx} onCheckedChange={() => { onPowerUseChange((bigBadWolfCharges ?? 0) <= idx, idx); onBigBadWolfChargeToggle(idx); }} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
+              <label key={idx} className="power-usage-target"><Checkbox data-game-command checked={(bigBadWolfCharges ?? 0) > idx} aria-label={`${getEffectLabel("immunity_full", lang)} · ${sourcePlayerName ?? getRoleLabel("m01", lang)} · ${idx + 1}`} onCheckedChange={() => onBigBadWolfChargeToggle(idx)} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" /></label>
             ))}
           </div>
         )}
         {isCupidLine && showCupidCheckboxes && onCupidChargeToggle != null && (
           <div className="flex items-center gap-2 mt-2">
             {[0, 1].map((idx) => (
-              <Checkbox key={idx} checked={(cupidCharges ?? 0) > idx} onCheckedChange={() => { onPowerUseChange((cupidCharges ?? 0) <= idx, idx); onCupidChargeToggle(idx); }} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
+              <label key={idx} className="power-usage-target"><Checkbox data-game-command aria-label={`${getEffectLabel("immunity_cupid", lang)} · ${sourcePlayerName ?? getRoleLabel("s01", lang)} · ${idx + 1}`} checked={(cupidCharges ?? 0) > idx} onCheckedChange={() => onCupidChargeToggle(idx)} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" /></label>
             ))}
           </div>
         )}
         {isVampireWolfLine && onVampireWolfToggle != null && (
           <div className="flex items-center gap-2 mt-2">
-            <Checkbox checked={!!vampireWolfUsed} aria-label={t("powerUsed", lang)} onCheckedChange={() => onVampireWolfToggle(sourcePlayerId)} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
-            <span className="text-xs text-muted-foreground">{t("powerUsed", lang)}</span>
+            <Checkbox checked={!!vampireWolfUsed} title={t("powerUsed", lang)} aria-label={t("powerUsed", lang)} onCheckedChange={() => onVampireWolfToggle(sourcePlayerId)} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
           </div>
         )}
         {isJudgeLine && onJudgeChargeToggle != null && (
           <div className="flex items-center gap-2 mt-2">
             {[0, 1].map((idx) => (
-              <Checkbox key={idx} checked={(judgeCharges ?? 0) > idx} onCheckedChange={() => { onPowerUseChange((judgeCharges ?? 0) <= idx, idx); onJudgeChargeToggle(idx); }} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
+              <Checkbox key={idx} aria-label={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""} · ${idx + 1}`} checked={(judgeCharges ?? 0) > idx} onCheckedChange={() => { onPowerUseChange((judgeCharges ?? 0) <= idx, idx); onJudgeChargeToggle(idx); }} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
             ))}
           </div>
         )}
         {isAccuserLine && onAccuserChargeToggle != null && (
           <div className="flex items-center gap-2 mt-2">
             {[0, 1].map((idx) => (
-              <Checkbox key={idx} checked={(accuserCharges ?? 0) > idx} onCheckedChange={() => { onPowerUseChange((accuserCharges ?? 0) <= idx, idx); onAccuserChargeToggle(idx); }} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
+              <Checkbox key={idx} aria-label={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""} · ${idx + 1}`} checked={(accuserCharges ?? 0) > idx} onCheckedChange={() => { onPowerUseChange((accuserCharges ?? 0) <= idx, idx); onAccuserChargeToggle(idx); }} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
             ))}
           </div>
         )}
         {isMotherLine && onMotherCurseChangeToggle != null && (
           <div className="mt-2 flex items-center gap-2">
             <Checkbox checked={motherCurseChangeUsed} onCheckedChange={() => { onPowerUseChange(!motherCurseChangeUsed); onMotherCurseChangeToggle(); }}
-              aria-label={t("powerUsed", lang)}
+              title={t("powerUsed", lang)} aria-label={t("powerUsed", lang)}
               className="h-5 w-5 border-fuchsia-400 data-[state=checked]:border-fuchsia-500 data-[state=checked]:bg-fuchsia-500" />
-            <span className="text-xs text-muted-foreground">{t("powerUsed", lang)}</span>
           </div>
         )}
         </>}
@@ -670,7 +668,6 @@ export const NightScript = ({
   playerEffects: _playerEffects = {},
   prophecyGhostPlayerIds = new Set(),
   powerlessPlayerIds = new Set(),
-  houseMaidDynamicText,
   onLittleGirlReveal,
   onLamplighterReveal,
   onWerewolfSeerReveal,
@@ -719,10 +716,8 @@ export const NightScript = ({
   independentPowerStates = {},
   onIndependentPowerStateChange,
   drunkardMechanicPlayerIds: suppliedDrunkardMechanicPlayerIds,
-  boneCollectorPlayerId = null,
-  boneCollectorCopiedRole = null,
-  boneCollectorAbilityRole = null,
-  boneCollectorHasWebbedPlayer = false,
+  collectorCopies = {},
+  sourceEffects,
 }: NightScriptProps) => {
   const lang = useLanguage();
   const dyn = useMemo(() => getDynamic(lang), [lang]);
@@ -779,93 +774,14 @@ export const NightScript = ({
 
   const shouldShowFortuneTellerLine = lastNightDeadPlayerIds.length > 0;
 
-  const alivePlayers = useMemo(() => {
-    return players.filter((p) => !_permanentlyDeadPlayerIds.has(p.id));
-  }, [players, _permanentlyDeadPlayerIds]);
-
-  // Dynamic bear text
-  const bearDynamicText = useMemo(() => {
-    const bearPlayerId = Object.entries(roleAssignments).find(([playerId, role]) => role === "v02" && !effectivelyDead.has(playerId))?.[0];
-    if (!bearPlayerId) return undefined;
-    const group = getLivingSeatGroup(players, bearPlayerId, player => _permanentlyDeadPlayerIds.has(player.id));
-    if (group.length === 0) return undefined;
-    const neighbors = group.filter(id => id !== bearPlayerId);
-    const hasIllusionNeighbor = neighbors.some(id => illusionPlayerIds.has(id));
-    const hasEvilNeighbor = neighbors.some(countsAsEvilBeing);
-    const isBearPoisoned = isPlayerActingPoisoned(bearPlayerId);
-    if (isBearPoisoned) return hasEvilNeighbor ? dyn.bearSilent : dyn.bearGrowl;
-    if (hasIllusionNeighbor) return dyn.bearConfused;
-    return hasEvilNeighbor ? dyn.bearGrowl : dyn.bearSilent;
-  }, [roleAssignments, effectivelyDead, players, _permanentlyDeadPlayerIds, illusionPlayerIds, countsAsEvilBeing, dyn, isPlayerActingPoisoned]);
-
-  // Dynamic crow text
-  const crowDynamicText = useMemo(() => {
-    const crowPlayerId = Object.entries(roleAssignments).find(([playerId, role]) => role === "v03" && !effectivelyDead.has(playerId))?.[0];
-    if (!crowPlayerId) return undefined;
-
-    const isCrowPoisoned = isPlayerActingPoisoned(crowPlayerId);
-    const aliveEvilCount = alivePlayers.filter((p) => countsAsEvilBeing(p.id)).length;
-    const illusionActive = [...illusionPlayerIds].some((playerId) => !_permanentlyDeadPlayerIds.has(playerId));
-
-    if (isCrowPoisoned) {
-      const fakeCount = getGuaranteedWrongCount(aliveEvilCount);
-      return dyn.crowReveal.replace("{n}", String(fakeCount));
-    }
-
-    if (illusionActive) {
-      return dyn.crowConfused;
-    }
-
-    return dyn.crowReveal.replace("{n}", String(aliveEvilCount));
-  }, [roleAssignments, effectivelyDead, alivePlayers, illusionPlayerIds, _permanentlyDeadPlayerIds, countsAsEvilBeing, dyn, isPlayerActingPoisoned]);
-
-  // Dynamic bunny tamer text
-  const bunnyDynamicText = useMemo(() => {
-    const bunnyPlayerId = Object.entries(roleAssignments).find(([playerId, role]) => role === "v05" && !effectivelyDead.has(playerId))?.[0];
-    if (!bunnyPlayerId) return undefined;
-    const relevantIds = getLivingSeatGroup(players, bunnyPlayerId, player => _permanentlyDeadPlayerIds.has(player.id));
-    if (relevantIds.length === 0) return undefined;
-    const wasTargeted = relevantIds.some((id) => _playerEffects[id]?.has("alert"));
-    const isBunnyPoisoned = isPlayerActingPoisoned(bunnyPlayerId);
-
-    if (isBunnyPoisoned) return wasTargeted ? `~~${dyn.bunnyNothing}~~` : dyn.bunnyHeard;
-
-    const hasIllusionTarget = relevantIds.some((id) => illusionPlayerIds.has(id));
-    if (hasIllusionTarget) return dyn.bunnyConfused;
-
-    if (wasTargeted) return dyn.bunnyHeard;
-
-    return `~~${dyn.bunnyNothing}~~`;
-  }, [roleAssignments, effectivelyDead, players, _permanentlyDeadPlayerIds, illusionPlayerIds, _playerEffects, dyn, isPlayerActingPoisoned]);
-
-  const spiderConfusedText = useMemo(() => {
-    const webbedPid = Object.entries(_playerEffects).find(([, e]) => e.has("webbed"))?.[0];
-    if (webbedPid && illusionPlayerIds.has(webbedPid)) return t("spiderConfused", lang);
-    return undefined;
-  }, [_playerEffects, illusionPlayerIds, lang]);
-
-  const getLivingNeighbors = (playerId: string) => {
-    const sorted = players
-      .filter((player) => player.seat_position !== null)
-      .sort((a, b) => a.seat_position! - b.seat_position!);
-    const playerIndex = sorted.findIndex((player) => player.id === playerId);
-    if (playerIndex === -1) return [];
-    const findNeighbor = (direction: 1 | -1) => {
-      for (let distance = 1; distance < sorted.length; distance += 1) {
-        const index = (playerIndex + direction * distance + sorted.length) % sorted.length;
-        if (!_permanentlyDeadPlayerIds.has(sorted[index].id)) return sorted[index];
-      }
-      return null;
-    };
-    return [findNeighbor(-1), findNeighbor(1)].filter(Boolean) as typeof players;
-  };
-
   const getBoyDynamicText = (line: ScriptLine, sourcePlayerId: string): string | undefined => {
     // `accused_next` is the target selected at the most recent Tribunal and is
     // the information the Boy receives tonight. `accused` is only the lasting
     // history marker that prevents the Boy from selecting that player again.
     const accusedEffect = dogWolfStates[sourcePlayerId] ? "accused_next_dog" : "accused_next";
-    const accusedPlayers = players.filter((player) => _playerEffects[player.id]?.has(accusedEffect));
+    const accusedPlayers = players.filter((player) => sourceEffects
+      ? sourceEffects.applications.some(a => a.source.playerId === sourcePlayerId && a.targetId === player.id && a.effect === accusedEffect && !a.ended && !a.reverted)
+      : _playerEffects[player.id]?.has(accusedEffect));
     if (accusedPlayers.length === 0) return undefined;
     const sourcePoisoned = isPlayerActingPoisoned(sourcePlayerId);
     const ui = getTranslation(lang).ui;
@@ -881,144 +797,31 @@ export const NightScript = ({
     return `${line.text.replace(/\.$/, "")} (${answers.join(", ")})`;
   };
 
-  const getDogDynamicText = (line: ScriptLine, dogPlayerId: string): string | undefined => {
-    const role = line.requires?.length === 1 ? line.requires[0] : null;
-    if (role === "v22") return getBoyDynamicText(line, dogPlayerId);
-    if (role === "a04") {
-      const state = dogWolfStates[dogPlayerId];
-      if (state && !state.actorModeActive && !state.actorIdolPlayerId) {
-        return t("dogActorChooseIdolNotice", lang);
-      }
-    }
-    if (role === "v02") {
-      const neighbors = getLivingNeighbors(dogPlayerId);
-      const hasEvilNeighbor = neighbors.some((neighbor) => countsAsEvilBeing(neighbor.id));
-      const hasIllusionNeighbor = neighbors.some((neighbor) => illusionPlayerIds.has(neighbor.id));
-      if (isPlayerActingPoisoned(dogPlayerId)) return hasEvilNeighbor ? dyn.bearSilent : dyn.bearGrowl;
-      if (hasIllusionNeighbor) return dyn.bearConfused;
-      return hasEvilNeighbor ? dyn.bearGrowl : dyn.bearSilent;
-    }
-    if (role === "v03") {
-      const aliveEvilCount = alivePlayers.filter((player) => countsAsEvilBeing(player.id)).length;
-      if (isPlayerActingPoisoned(dogPlayerId)) {
-        return dyn.crowReveal.replace("{n}", String(getGuaranteedWrongCount(aliveEvilCount)));
-      }
-      const illusionActive = [...illusionPlayerIds].some((playerId) => !_permanentlyDeadPlayerIds.has(playerId));
-      return illusionActive ? dyn.crowConfused : dyn.crowReveal.replace("{n}", String(aliveEvilCount));
-    }
-    if (role === "v05") {
-      const neighbors = getLivingNeighbors(dogPlayerId);
-      const relevantIds = [dogPlayerId, ...neighbors.map((neighbor) => neighbor.id)];
-      const wasTargeted = relevantIds.some((playerId) => _playerEffects[playerId]?.has("alert"));
-      if (isPlayerActingPoisoned(dogPlayerId)) return wasTargeted ? `~~${dyn.bunnyNothing}~~` : dyn.bunnyHeard;
-      if (relevantIds.some((playerId) => illusionPlayerIds.has(playerId))) return dyn.bunnyConfused;
-      return wasTargeted ? dyn.bunnyHeard : `~~${dyn.bunnyNothing}~~`;
-    }
-    if (role === "v20") {
-      const sorted = players
-        .filter((player) => player.seat_position !== null && !_permanentlyDeadPlayerIds.has(player.id))
-        .sort((a, b) => a.seat_position! - b.seat_position!);
-      const dogIndex = sorted.findIndex((player) => player.id === dogPlayerId);
-      let distances: number[] = [];
-      if (isPlayerActingPoisoned(dogPlayerId)) {
-        const resultCount = Math.max(1, poisonedPlayerIds.size);
-        distances = Array.from({ length: resultCount }, () => (
-          Math.floor(Math.random() * Math.max(1, Math.floor(sorted.length / 2))) + 1
-        )).sort((left, right) => left - right);
-      } else if (dogIndex !== -1) {
-        distances = getCircularDistances(
-          dogPlayerId,
-          sorted.map((player) => player.id),
-          poisonedPlayerIds,
-        );
-      }
-      if (distances.length === 0) return undefined;
-      const baseLine = getTranslation(lang).ui.nightScript.dogHousemaidDistance;
-      return `${baseLine}: ${distances.join(", ")}`;
-    }
-    return undefined;
-  };
-
-  const getCopiedDynamicText = (line: ScriptLine, sourcePlayerId: string): string | undefined => {
+  const getObservationText = (line: ScriptLine, sourcePlayerId: string): string | undefined => {
     const role = line.requires?.length === 1 ? line.requires[0] : null;
     if (role === "v22") return getBoyDynamicText(line, sourcePlayerId);
-    if (role === "v02") {
-      const neighbors = getLivingNeighbors(sourcePlayerId);
-      const hasEvilNeighbor = neighbors.some((neighbor) => countsAsEvilBeing(neighbor.id));
-      const hasIllusionNeighbor = neighbors.some((neighbor) => illusionPlayerIds.has(neighbor.id));
-      if (isPlayerActingPoisoned(sourcePlayerId)) return hasEvilNeighbor ? dyn.bearSilent : dyn.bearGrowl;
-      if (hasIllusionNeighbor) return dyn.bearConfused;
-      return hasEvilNeighbor ? dyn.bearGrowl : dyn.bearSilent;
-    }
-    if (role === "v03") {
-      const aliveEvilCount = alivePlayers.filter((player) => countsAsEvilBeing(player.id)).length;
-      if (isPlayerActingPoisoned(sourcePlayerId)) {
-        return dyn.crowReveal.replace("{n}", String(getGuaranteedWrongCount(aliveEvilCount)));
-      }
-      const illusionActive = [...illusionPlayerIds].some((playerId) => !_permanentlyDeadPlayerIds.has(playerId));
-      return illusionActive ? dyn.crowConfused : dyn.crowReveal.replace("{n}", String(aliveEvilCount));
-    }
-    if (role === "v05") {
-      const neighbors = getLivingNeighbors(sourcePlayerId);
-      const relevantIds = [sourcePlayerId, ...neighbors.map((neighbor) => neighbor.id)];
-      const wasTargeted = relevantIds.some((playerId) => _playerEffects[playerId]?.has("alert"));
-      if (isPlayerActingPoisoned(sourcePlayerId)) return wasTargeted ? `~~${dyn.bunnyNothing}~~` : dyn.bunnyHeard;
-      if (relevantIds.some((playerId) => illusionPlayerIds.has(playerId))) return dyn.bunnyConfused;
-      return wasTargeted ? dyn.bunnyHeard : `~~${dyn.bunnyNothing}~~`;
-    }
-    if (role === "v20") {
-      const sorted = players
-        .filter((player) => player.seat_position !== null && !_permanentlyDeadPlayerIds.has(player.id))
-        .sort((a, b) => a.seat_position! - b.seat_position!);
-      const sourceIndex = sorted.findIndex((player) => player.id === sourcePlayerId);
-      let distances: number[] = [];
-      if (isPlayerActingPoisoned(sourcePlayerId)) {
-        const resultCount = Math.max(1, poisonedPlayerIds.size);
-        distances = Array.from({ length: resultCount }, () => (
-          Math.floor(Math.random() * Math.max(1, Math.floor(sorted.length / 2))) + 1
-        )).sort((left, right) => left - right);
-      } else if (sourceIndex !== -1) {
-        distances = getCircularDistances(
-          sourcePlayerId,
-          sorted.map((player) => player.id),
-          poisonedPlayerIds,
-        );
-      }
-      if (distances.length === 0) return undefined;
-      return `${line.text.replace(/\.$/, "")}: ${distances.join(", ")}`;
-    }
-    return undefined;
+    if (!role) return undefined;
+    const answer = resolveObservation(role, sourcePlayerId, isPlayerActingPoisoned(sourcePlayerId), players.map(p => ({
+      ...p, dead: _permanentlyDeadPlayerIds.has(p.id), evil: countsAsEvilBeing(p.id),
+      illusion: illusionPlayerIds.has(p.id), poisoned: poisonedPlayerIds.has(p.id), alert: !!_playerEffects[p.id]?.has("alert"),
+    })));
+    if (!answer) return undefined;
+    if (answer.kind === "confused") return role === "v02" ? dyn.bearConfused : role === "v03" ? dyn.crowConfused : role === "v05" ? dyn.bunnyConfused : getTranslation(lang).ui.information.confused;
+    if (answer.kind === "signal") return role === "v02" ? answer.value ? dyn.bearGrowl : dyn.bearSilent : answer.value ? dyn.bunnyHeard : `~~${dyn.bunnyNothing}~~`;
+    return `${line.text.replace(/\.$/, "")}: ${answer.kind === "count" ? answer.value : answer.values.join(", ") || getTranslation(lang).ui.information.nonePoisoned}`;
   };
 
-  const getSwanDynamicText = (line: ScriptLine, sourcePlayerId: string): string => {
-    const livingInSeatOrder = players
-      .filter((player) => player.seat_position !== null && !_permanentlyDeadPlayerIds.has(player.id))
-      .sort((left, right) => left.seat_position! - right.seat_position!)
-      .map((player) => player.id);
-    const evilPlayerIds = new Set(livingInSeatOrder.filter(countsAsEvilBeing));
-    const actual = countAdjacentEvilPairs(livingInSeatOrder, evilPlayerIds);
-    const shown = isPlayerActingPoisoned(sourcePlayerId) ? getGuaranteedWrongCount(actual) : actual;
-    return `${line.text.replace(/\.$/, "")}: ${shown}`;
-  };
-
-  const getDynamicText = (line: ScriptLine, sourcePlayerId?: string | null, dogWolfLine = false, mimeLine = false): string | undefined => {
-    if (line.requires?.length === 1 && line.requires[0] === "v28") {
-      const swanPlayerId = sourcePlayerId ?? (actorCopiedRole === "v28" ? actorPlayerId : null);
-      return swanPlayerId ? getSwanDynamicText(line, swanPlayerId) : undefined;
+  const getDynamicText = (line: ScriptLine, sourcePlayerId?: string | null, dogWolfLine = false, _mimeLine = false): string | undefined => {
+    const role = line.requires?.length === 1 ? line.requires[0] : null;
+    const receiver = sourcePlayerId ?? (role ? Object.entries(abilityRoleAssignments).find(([id, r]) => r === role && !effectivelyDead.has(id))?.[0] : null);
+    if (receiver) {
+      if (dogWolfLine && role === "a04") {
+        const state = dogWolfStates[receiver];
+        if (state && !state.actorModeActive && !state.actorIdolPlayerId) return t("dogActorChooseIdolNotice", lang);
+      }
+      const text = getObservationText(line, receiver);
+      if (text) return text;
     }
-    if (dogWolfLine && sourcePlayerId) {
-      const dogText = getDogDynamicText(line, sourcePlayerId);
-      if (dogText) return dogText;
-    }
-    if (mimeLine && sourcePlayerId) {
-      const copiedText = getCopiedDynamicText(line, sourcePlayerId);
-      if (copiedText) return copiedText;
-    }
-    if (line.requires?.length === 1 && line.requires[0] === "v02") return bearDynamicText;
-    if (line.requires?.length === 1 && line.requires[0] === "v03") return crowDynamicText;
-    if (line.requires?.length === 1 && line.requires[0] === "v05") return bunnyDynamicText;
-    if (line.requires?.length === 1 && line.requires[0] === "v20") return houseMaidDynamicText;
-    if (line.requires?.length === 1 && line.requires[0] === "v22" && sourcePlayerId) return getBoyDynamicText(line, sourcePlayerId);
     if (line.requires?.length === 1 && line.requires[0] === "s02" && line.conditionKey === "whitewolfNight" && conditionKeys.whitewolfSolo) {
       return dyn.whiteWolfSoloKill;
     }
@@ -1028,7 +831,7 @@ export const NightScript = ({
     if (line.requires?.length === 1 && line.requires[0] === "v25" && poisonedRoles.has("v25")) {
       return `~~${dyn.priestAsleep}~~`;
     }
-    if (line.requires?.length === 1 && line.requires[0] === "v23" && line.conditionKey === "spiderHasCaught") return spiderConfusedText;
+    if (line.requires?.length === 1 && line.requires[0] === "v23" && line.conditionKey === "spiderHasCaught") return sourcePlayerId && sourceEffects?.applications.some(a => a.source.playerId === sourcePlayerId && (a.effect === "webbed" || a.effect === "webbed_dog") && !a.ended && !a.reverted && illusionPlayerIds.has(a.targetId)) ? t("spiderConfused", lang) : undefined;
     return undefined;
   };
 
@@ -1121,7 +924,8 @@ export const NightScript = ({
       source: "first" | "second" | "normal",
       sourceLines: ScriptLine[],
       predicate: (line: ScriptLine) => boolean,
-    ) => sourceLines.flatMap((line, index) => {
+    ) => sourceLines.flatMap((line, arrayIndex) => {
+      const index = arrayIndex;
       const items: ScriptRenderItem[] = [];
       const progressOrder = source === "normal" ? index : null;
       const isDogWolfChoiceLine = line.requires?.length === 1 && line.requires[0] === "a02";
@@ -1339,15 +1143,15 @@ export const NightScript = ({
     };
 
     const addBoneCollectorCopyLines = (items: ScriptRenderItem[]) => {
-      if (!boneCollectorPlayerId || !boneCollectorCopiedRole
-        || _permanentlyDeadPlayerIds.has(boneCollectorPlayerId)
-        || _playerEffects[boneCollectorPlayerId]?.has("cursed")) return;
-      const copiedAbilityRole = boneCollectorAbilityRole ?? boneCollectorCopiedRole;
+      for (const [boneCollectorPlayerId, copy] of Object.entries(collectorCopies)) {
+      if (_permanentlyDeadPlayerIds.has(boneCollectorPlayerId) || _playerEffects[boneCollectorPlayerId]?.has("cursed")) continue;
+      const copiedAbilityRole = abilityRoleAssignments[boneCollectorPlayerId] ?? copy.role;
+      const boneCollectorHasWebbedPlayer = !!sourceEffects?.applications.some(a => a.source.playerId === boneCollectorPlayerId && ["webbed", "webbed_dog"].includes(a.effect) && !a.ended && !a.reverted);
       const addLine = (line: (typeof localizedScripts.normalNight)[number] | undefined, key: string) => {
         if (!line || !filterLine(line, boneCollectorPlayerId, copiedAbilityRole)) return;
         items.push({
           line,
-          key: `${nightNumber}:normal:bone-collector:${key}`,
+          key: `${nightNumber}:normal:bone-collector:${boneCollectorPlayerId}:${key}`,
           progressOrder: localizedScripts.normalNight.indexOf(line),
           sourcePlayerId: boneCollectorPlayerId,
           boneCollectorLine: true,
@@ -1361,9 +1165,9 @@ export const NightScript = ({
         if ((spiderCaughtBySource[boneCollectorPlayerId]?.length ?? 0) > 0) {
           addLine(localizedScripts.normalNight.find((line) => line.requires?.includes("v23") && line.conditionKey === "spiderHasCaught"), "spider-caught");
         }
-        return;
+        continue;
       }
-      if (copiedAbilityRole === "v27") return;
+      if (copiedAbilityRole === "v27") continue;
       localizedScripts.normalNight.forEach((candidate, index) => {
         if (
           candidate.requires?.includes(copiedAbilityRole)
@@ -1371,6 +1175,7 @@ export const NightScript = ({
           && candidate.conditionKey !== "spiderWebbedDied"
         ) addLine(candidate, `${copiedAbilityRole}:${index}`);
       });
+      }
     };
 
     if (nightNumber === 1) {
@@ -1424,7 +1229,7 @@ export const NightScript = ({
         return item;
       }) };
     });
-  }, [boneCollectorAbilityRole, boneCollectorCopiedRole, boneCollectorHasWebbedPlayer, boneCollectorPlayerId, colossusNightSeed, nightNumber, filterLine, roleAssignments, effectivelyDead, _permanentlyDeadPlayerIds, prophecyGhostPlayerIds, localizedScripts, lang, sectionLabels, actorCopiedRole, actorPlayerId, actorCopyNoticeNight, actorPowerState.shamanCharges, actorPowerState.foxDisabled, baseRoleAssignments, conditionKeys, shouldShowFortuneTellerLine, shouldShowMimeCopiedLine, deathTriggeredSourcePlayerIds, drunkardMechanicPlayerIds, drunkardReplacementRole, poisonedPlayerIds, mimeMechanicalRole, mimePlayerId, dogWolfPlayerIds, dogWolfStates, abilityRoleAssignments, independentPowerStates, isPlayerActingPoisoned, spiderCaughtBySource, _playerEffects]);
+  }, [collectorCopies, sourceEffects, colossusNightSeed, nightNumber, filterLine, roleAssignments, effectivelyDead, _permanentlyDeadPlayerIds, prophecyGhostPlayerIds, localizedScripts, lang, sectionLabels, actorCopiedRole, actorPlayerId, actorCopyNoticeNight, actorPowerState.shamanCharges, actorPowerState.foxDisabled, baseRoleAssignments, conditionKeys, shouldShowFortuneTellerLine, shouldShowMimeCopiedLine, deathTriggeredSourcePlayerIds, drunkardMechanicPlayerIds, drunkardReplacementRole, poisonedPlayerIds, mimeMechanicalRole, mimePlayerId, dogWolfPlayerIds, dogWolfStates, abilityRoleAssignments, independentPowerStates, isPlayerActingPoisoned, spiderCaughtBySource, _playerEffects]);
 
   const getItemParticipants = useCallback((item: ScriptRenderItem): string[] => {
     const sourcePlayerId = item.sourcePlayerId ?? (item.actorLine || item.actorNotice ? actorPlayerId : item.mimeLine ? mimePlayerId : null);
@@ -1617,6 +1422,7 @@ export const NightScript = ({
                 replaceAllRoleTokens={item.replaceAllRoleTokens}
                 actorCopiedRole={actorCopiedRole}
                 sourcePlayerId={sourcePlayerId}
+                sourcePlayerName={players.find(player => player.id === sourcePlayerId)?.name}
                 disableDrag={item.actorNotice || motherActionUnavailable || (configuredPhoneMode === PHONE_MODE.WEREWOLF_HUNT && getItemParticipants(item).length === 0) || (!!item.dogWolfLine && !!sourcePlayerId && (
                   abilityRoleAssignments[sourcePlayerId] === "s01"
                   || (abilityRoleAssignments[sourcePlayerId] === "a04" && (

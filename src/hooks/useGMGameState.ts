@@ -1,6 +1,8 @@
+import { compactSourceEffects } from "@/lib/sourceEffects";
 import { useMemo, useRef, useState, type SetStateAction } from "react";
 import { createGMGameState, type GMGameState } from "@/lib/gmGameState";
 import type { CheckpointPlayerPatch } from "@/lib/gmCheckpointClient";
+import { reconcileOriginalPowerInstances, startGameplayCycle } from "@/lib/gameplayActions";
 
 type GameSetters = { [K in keyof GMGameState]: (action: SetStateAction<GMGameState[K]>) => void };
 type Draft = { state: GMGameState; players: Map<string, CheckpointPlayerPatch>; effects: Array<() => void> };
@@ -25,8 +27,32 @@ export function useGMGameState() {
       const next = typeof action === "function" ? (action as (value: GMGameState[K]) => GMGameState[K])(previous) : action;
       if (Object.is(previous, next)) return;
       // A field updater may update another field. Preserve those accumulated changes.
-      if (active) active.state = { ...active.state, [key]: next };
-      else replaceState({ ...latest.current, [key]: next });
+      const before = active?.state ?? latest.current;
+      const updated = { ...before, [key]: next };
+      if (key === "nightNumber") {
+        updated.selectionActions = [];
+        updated.informationResults = [];
+        updated.phoneSessions = {};
+        updated.gameplay = startGameplayCycle(updated.gameplay, updated.nightNumber);
+        updated.relationships = { ...updated.relationships, actions: updated.relationships.actions.filter(a => a.cycleId === updated.gameplay.cycle.id), corrections: [],
+          concealedLovers: updated.relationships.concealedLovers.filter(c => !updated.objectiveActions.some(a => a.targetId === c.playerId && !a.reverted && !c.objectiveActionIds.includes(a.id)))
+            .map(c => ({ ...c, objectiveActionIds: [] })) };
+        updated.objectiveActions = updated.objectiveActions.filter(a => a.cycleId === updated.gameplay.cycle.id);
+        updated.returnActions = updated.returnActions.filter(a => !a.reverted && (a.kind === "conversion" || !a.completed || a.dueNight >= updated.nightNumber));
+        updated.sourceEffects = compactSourceEffects(updated);
+        const retainedContributionIds = new Set(updated.sourceEffects.applications.map(a => a.id));
+        const cleanings = updated.clothingCleanings.map(c => ({ ...c, contributionIds: c.contributionIds.filter(id => retainedContributionIds.has(id)) })).filter(c => c.contributionIds.length);
+        updated.clothingCleanings = [...new Set(cleanings.map(c => c.playerId))].map(playerId => ({ playerId,
+          contributionIds: [...new Set(cleanings.filter(c => c.playerId === playerId).flatMap(c => c.contributionIds))] }));
+        updated.sourceEffects = { ...updated.sourceEffects, applications: updated.sourceEffects.applications.map(a => ({ ...a, relationshipActionIds: [] })) };
+      }
+      if (key === "roleAssignments" || key === "permanentlyDead") {
+        if (key === "roleAssignments") updated.collectorCopies = Object.fromEntries(Object.entries(updated.collectorCopies)
+          .filter(([id]) => updated.roleAssignments[id] === "t05"));
+        updated.gameplay = reconcileOriginalPowerInstances(before, updated);
+      }
+      if (active) active.state = updated;
+      else replaceState(updated);
     };
     return {
       setters: Object.fromEntries(Object.keys(latest.current).map(key => [

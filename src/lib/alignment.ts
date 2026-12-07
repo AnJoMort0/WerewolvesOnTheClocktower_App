@@ -1,4 +1,3 @@
-import type { StatusEffect } from "./effects";
 import type { GMGameState } from "./gmGameState";
 import type { RoleId } from "./roles";
 
@@ -15,8 +14,17 @@ export function getAlignmentOptions(rolesInPlay: Iterable<RoleId>): AlignmentObj
 }
 
 /** Keep alignment changes in the existing checkpoint fields, independently of powers. */
-export function applyPlayerAlignment(game: GMGameState, playerId: string, objective: AlignmentObjective | null): GMGameState {
+export function applyPlayerAlignment(game: GMGameState, playerId: string, objective: AlignmentObjective | null, supportedPlayerId?: string): GMGameState {
+  if (!game.roleAssignments[playerId]) return game;
   const alignmentOverrides = { ...game.alignmentOverrides };
+  const objectiveSupportTargets = { ...game.objectiveSupportTargets };
+  delete objectiveSupportTargets[playerId];
+  if (objective === "s02" || objective === "as01b") {
+    const sources = Object.entries(game.roleAssignments).filter(([, role]) => role === objective).map(([id]) => id);
+    const sourceId = supportedPlayerId ?? (sources.length === 1 ? sources[0] : undefined);
+    if (!sourceId || !game.roleAssignments[sourceId]) return game;
+    objectiveSupportTargets[playerId] = sourceId;
+  }
   if (objective) alignmentOverrides[playerId] = objective;
   else delete alignmentOverrides[playerId];
   const effects = new Set(game.playerEffects[playerId]);
@@ -24,22 +32,5 @@ export function applyPlayerAlignment(game: GMGameState, playerId: string, object
   effects.delete("villager_aligned");
   if (objective === "e02") effects.add("evil_being");
   if (objective === "v01") effects.add("villager_aligned");
-  return { ...game, alignmentOverrides, playerEffects: { ...game.playerEffects, [playerId]: effects } };
-}
-
-/** A retained Werewolf power is not a faction objective after an explicit Solo change. */
-export function projectAlignmentEffects(effects: Iterable<StatusEffect>, override: RoleId | undefined): Set<StatusEffect> {
-  const projected = new Set(effects);
-  if (isSoloObjective(override)) {
-    projected.delete("evil_being");
-    projected.delete("villager_aligned");
-    projected.delete("werewolf_turned");
-  } else if (override === "v01") {
-    projected.delete("evil_being");
-    projected.add("villager_aligned");
-  } else if (override === "e02") {
-    projected.delete("villager_aligned");
-    projected.add("evil_being");
-  }
-  return projected;
+  return { ...game, alignmentOverrides, objectiveSupportTargets, playerEffects: { ...game.playerEffects, [playerId]: effects } };
 }

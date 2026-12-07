@@ -5,6 +5,7 @@ import { NightScript } from "@/components/game/NightScript";
 import { getRoleLabel, getTranslation, LanguageContext } from "@/lib/i18n";
 import { EMPTY_ACTOR_POWER_STATE } from "@/lib/actor";
 import { createDogWolfState } from "@/lib/dogWolf";
+import { getScriptOrderIndex } from "@/lib/nightScript";
 
 const baseProps = {
   activeRoles: new Set(["e02" as const]),
@@ -64,13 +65,45 @@ describe("Swan Tamer night information", () => {
       dogWolfPlayerIds: ["dog"], dogWolfStates: { dog: createDogWolfState("swan") },
       players: ["swan", "actor", "mime", "dog", "wolfA", "wolfB"].map((id, seat_position) => ({ id, name: id, seat_position })),
       poisonedPlayerIds: new Set(["mime"]) };
-    const { container } = render(<LanguageContext.Provider value="en"><NightScript {...props} /></LanguageContext.Provider>);
+    const { container, rerender } = render(<LanguageContext.Provider value="en"><NightScript {...props} /></LanguageContext.Provider>);
     expect(container.textContent?.match(/Village: 1/g)).toHaveLength(3);
     expect(container.textContent?.match(/Village: 0/g)).toHaveLength(1);
+
+    rerender(<LanguageContext.Provider value="en"><NightScript {...props} illusionPlayerIds={new Set(["swan"])} /></LanguageContext.Provider>);
+    expect(container.textContent?.match(/Village: 1/g)).toHaveLength(3);
+    expect(container.textContent?.match(/Village: 0/g)).toHaveLength(1);
+
+    rerender(<LanguageContext.Provider value="en"><NightScript {...props} illusionPlayerIds={new Set(["wolfA"])} /></LanguageContext.Provider>);
+    expect(container.textContent?.match(/Confused/g)).toHaveLength(4);
+    expect(container.textContent).not.toMatch(/Village: [01]/);
+
+    rerender(<LanguageContext.Provider value="en"><NightScript {...props} illusionPlayerIds={new Set(["wolfA"])} permanentlyDead={new Set(["wolfA"])} /></LanguageContext.Provider>);
+    expect(container.textContent).not.toContain("Confused");
+    expect(container.textContent?.match(/Village: 0/g)).toHaveLength(3);
+    expect(container.textContent?.match(/Village: 1/g)).toHaveLength(1);
   });
 });
 
 describe("NightScript phone controls", () => {
+  it("uses the current script position for a copied Collector line", () => {
+    const onScriptLinesChange = vi.fn();
+    const index = getScriptOrderIndex("e03");
+    render(<NightScript {...baseProps} nightNumber={3} activeRoles={new Set(["t05"])}
+      roleAssignments={{ collector: "e03" }} baseRoleAssignments={{ collector: "t05" }} abilityRoleAssignments={{ collector: "e03" }}
+      players={[{ id: "collector", name: "Collector", seat_position: 0 }]}
+      collectorCopies={{ collector: { id: "copy", role: "e03", playerId: "shaman", expiresAfterNight: 3, powerState: { ...EMPTY_ACTOR_POWER_STATE } } }}
+      conditionKeys={{ hasRedXPlayers: true }} onScriptLinesChange={onScriptLinesChange} />);
+    expect(onScriptLinesChange).toHaveBeenLastCalledWith(expect.arrayContaining([
+      expect.objectContaining({ key: `3:normal:bone-collector:collector:e03:${index}`, progressOrder: index }),
+    ]));
+  });
+  it("does not wake or offer a Gambler action on the first night", () => {
+    const { container } = render(<LanguageContext.Provider value="en"><NightScript {...baseProps} nightNumber={1}
+      activeRoles={new Set(["t02"])} roleAssignments={{ gambler: "t02" }}
+      players={[{ id: "gambler", name: "Gambler", seat_position: 0 }]} /></LanguageContext.Provider>);
+    expect(container.querySelector(phoneModeSelector(PHONE_MODE.GAMBLER_GUESS))).not.toBeInTheDocument();
+    expect(container.textContent).not.toContain("Gambler wakes");
+  });
   it("opens the Gambler guess and crosses out a poisoned Gambler without offering the action", () => {
     const onPhoneToggle = vi.fn();
     const props = { ...baseProps,
@@ -284,7 +317,7 @@ describe("NightScript phone controls", () => {
     expect(onPowerUseChange).toHaveBeenCalledWith("e03", "shaman", false, 0);
   });
 
-  it("does not count a Big Bad Werewolf's read tick or an undone use as a new action", () => {
+  it("routes disguise checkboxes only through their source-owned protection operation", () => {
     const onLineCompletedChange = vi.fn(), onPowerUseChange = vi.fn();
     const props = { ...baseProps, nightNumber: 3, activeRoles: new Set(["m01" as const]),
       roleAssignments: { wolf: "m01" as const }, players: [{ id: "wolf", name: "Wolf", seat_position: 0 }],
@@ -297,14 +330,17 @@ describe("NightScript phone controls", () => {
 
     onLineCompletedChange.mockClear();
     fireEvent.click(line.querySelector('button[role="checkbox"]:not([data-line-checkbox])')!);
-    expect(onPowerUseChange).toHaveBeenCalledWith("m01", "wolf", true, 0);
+    expect(onPowerUseChange).not.toHaveBeenCalled();
+    expect(props.onBigBadWolfChargeToggle).toHaveBeenLastCalledWith(0);
+    expect(onLineCompletedChange).not.toHaveBeenCalled();
 
     onPowerUseChange.mockClear();
     rerender(<LanguageContext.Provider value="en"><NightScript {...props} bigBadWolfCharges={1} /></LanguageContext.Provider>);
     const usedLine = [...container.querySelectorAll('[data-line-checkbox]')].map((box) => box.closest('[draggable]')!)
       .find((item) => item.textContent?.includes("disguise"))!;
     fireEvent.click(usedLine.querySelector('button[role="checkbox"]:not([data-line-checkbox])')!);
-    expect(onPowerUseChange).toHaveBeenCalledWith("m01", "wolf", false, 0);
+    expect(onPowerUseChange).not.toHaveBeenCalled();
+    expect(props.onBigBadWolfChargeToggle).toHaveBeenCalledTimes(2);
   });
 
   it("marks Investigator selection as an action but Swan information as passive", () => {
@@ -786,7 +822,7 @@ describe("NightScript conditional behavior", () => {
     expect(container.textContent).toContain("O Urso não rosna.");
   });
 
-  it("confuses the Raven for any living Illusion and the Bunnies when their tamer is the Illusion", () => {
+  it("confuses the Raven only for living Evil illusions and the Bunnies when their tamer is the Illusion", () => {
     const common = {
       ...baseProps,
       players: [
@@ -802,6 +838,9 @@ describe("NightScript conditional behavior", () => {
           roleAssignments={{ tamer: "v03", villager: "v01", other: "v01" }} />
       </LanguageContext.Provider>,
     );
+    expect(container.textContent).not.toContain("The Raven is confused.");
+    rerender(<LanguageContext.Provider value="en"><NightScript {...common} activeRoles={new Set(["v03", "e01"])}
+      roleAssignments={{ tamer: "v03", villager: "e01", other: "v01" }} poisonedPlayerIds={new Set(["tamer"])} /></LanguageContext.Provider>);
     expect(container.textContent).toContain("The Raven is confused.");
 
     rerender(
@@ -984,6 +1023,9 @@ describe("NightScript Actor copy", () => {
     expect(container.textContent).not.toContain("Domador da Raposa");
     const foxCheckbox = Array.from(container.querySelectorAll('button[role="checkbox"]'))
       .find((checkbox) => !checkbox.hasAttribute("data-line-checkbox"));
+    expect(foxCheckbox).toHaveAccessibleName(getTranslation("pt").ui.powerExhausted);
+    expect(foxCheckbox).toHaveAttribute("title", getTranslation("pt").ui.powerExhausted);
+    expect(container.textContent).not.toContain(getTranslation("pt").ui.powerExhausted);
     fireEvent.click(foxCheckbox!);
     expect(onActorPowerStateChange).toHaveBeenCalledWith(expect.objectContaining({ foxDisabled: true }));
   });
@@ -1190,6 +1232,23 @@ describe("NightScript Actor copy", () => {
 });
 
 describe("NightScript Bone Collector copy", () => {
+  it("renders separate copied lines for repeated Collectors without sharing source identity", () => {
+    const { container } = render(<LanguageContext.Provider value="en"><NightScript {...baseProps}
+      nightNumber={3} roleAssignments={{ c1: "t05", c2: "t05" }} baseRoleAssignments={{ c1: "t05", c2: "t05" }}
+      abilityRoleAssignments={{ c1: "e03", c2: "e03" }} conditionKeys={{ hasRedXPlayers: true }}
+      players={[{ id: "c1", name: "First Collector", seat_position: 0 }, { id: "c2", name: "Second Collector", seat_position: 1 }]}
+      collectorCopies={{ c1: { id: "first", role: "e03", playerId: "dead1", expiresAfterNight: 3, powerState: { ...EMPTY_ACTOR_POWER_STATE } },
+        c2: { id: "second", role: "e03", playerId: "dead2", expiresAfterNight: 3, powerState: { ...EMPTY_ACTOR_POWER_STATE, shamanCharges: 1 } } }}
+      independentPowerStates={{ c1: { ...EMPTY_ACTOR_POWER_STATE }, c2: { ...EMPTY_ACTOR_POWER_STATE, shamanCharges: 1 } }}
+      onPhoneToggle={vi.fn()} /></LanguageContext.Provider>);
+    expect(container.querySelectorAll(phoneModeSelector(PHONE_MODE.SHAMAN_SAVE))).toHaveLength(2);
+    const seen: string[] = [];
+    for (const line of container.querySelectorAll('[draggable="true"]')) fireEvent.dragStart(line, { dataTransfer: {
+      setData: (key: string, value: string) => { if (key === "sourcePlayerId") seen.push(value); }, effectAllowed: "",
+    } });
+    expect(seen).toContain("c1"); expect(seen).toContain("c2");
+  });
+
   it("shows a copied Shaman's conditional save line with independent charges", () => {
     const onIndependentPowerStateChange = vi.fn();
     const { container } = render(
@@ -1202,9 +1261,7 @@ describe("NightScript Bone Collector copy", () => {
           abilityRoleAssignments={{ collector: "e03" }}
           conditionKeys={{ hasRedXPlayers: true }}
           players={[{ id: "collector", name: "Collector", seat_position: 0 }]}
-          boneCollectorPlayerId="collector"
-          boneCollectorCopiedRole="e03"
-          boneCollectorAbilityRole="e03"
+          collectorCopies={{ collector: { id: "copy", role: "e03", playerId: "dead", expiresAfterNight: 3, powerState: { ...EMPTY_ACTOR_POWER_STATE } } }}
           independentPowerStates={{ collector: { ...EMPTY_ACTOR_POWER_STATE } }}
           onIndependentPowerStateChange={onIndependentPowerStateChange}
           onPhoneToggle={vi.fn()}
@@ -1237,9 +1294,7 @@ describe("NightScript Bone Collector copy", () => {
           permanentlyDead={new Set(["dead"])}
           lastNightDeadPlayerIds={["dead"]}
           players={[{ id: "collector", name: "Collector", seat_position: 0 }, { id: "dead", name: "Dead", seat_position: 1 }]}
-          boneCollectorPlayerId="collector"
-          boneCollectorCopiedRole="e04"
-          boneCollectorAbilityRole="e04"
+          collectorCopies={{ collector: { id: "copy", role: "e04", playerId: "dead", expiresAfterNight: 3, powerState: { ...EMPTY_ACTOR_POWER_STATE } } }}
           onFortuneTellerReveal={onFortuneTellerReveal}
         />
       </LanguageContext.Provider>,

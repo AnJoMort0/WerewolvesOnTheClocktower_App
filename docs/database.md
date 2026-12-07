@@ -1,0 +1,69 @@
+# Database setup and maintenance
+
+## Authoritative schema and production workflow
+
+`supabase/migrations/20261205171508_baseline.sql` defines a fresh database. Apply it only to an empty Supabase project or disposable local database. It contains the final tables, constraints, indexes, activity triggers, functions, RLS policies, grants and Realtime membership, with no intermediate gameplay schemas or upgrade sequence. Supabase supplies the `anon`/`authenticated`/`service_role` roles and `supabase_realtime` publication.
+
+The owner maintains two hosted databases and applies explicitly supplied changes manually through each Supabase SQL Editor. No production migrations run automatically, and the owner does not deploy production through Supabase CLI. Historical migration records are not a representation of the current schema: December gameplay SQL was applied manually. Leave both migration histories unchanged. No history repair or reconciliation is required for application merge, release or deployment. Never replay this fresh-install baseline on an existing database.
+
+For a future real database change, provide the smallest reviewed SQL Editor transaction and read-only verification for both projects, preserving unrelated data and permissions. Verify it on disposable local databases first. Database-before-frontend ordering applies only when that actual change is a frontend prerequisite. Ordinary character fields and application checkpoint versions require no SQL change.
+
+## Storage and application contracts
+
+The application owns gameplay validation. Storage accepts only a safe, bounded `{ version, state }` envelope: a positive integral JavaScript-safe version, an object state, at most 750,000 bytes, depth at most 64, finite representable numbers, and no prototype-pollution keys. Storage does not enumerate roles, effects, uses, actions or frontend save versions. The frontend strictly accepts its current checkpoint version; current-version recovery is separate from historical-save compatibility.
+
+Checkpoint v12 is accepted by the unchanged storage predicate and commit/read RPCs. This consolidation requires **no production SQL change**. The ten application-relevant function definitions reproduce all ten fingerprints supplied by the owner, allowing only CRLF/LF differences inside function bodies. This is strong evidence of the supplied function contract, not a complete production schema certification: no production connection, query or modification was performed, and the supplied inventory is not a full schema dump.
+
+The checkpoint RPC holds the same room lock as timer and player-action changes. It commits private checkpoint state with associated roster, phase, timer, approval and queue-use changes, preserving revision checks, command deduplication, failed-write rollback and unlisted concurrent requests. Realtime publishes `rooms` and `players`; it excludes `gm_checkpoints`. Existing cleanup behavior is retained; the future room lifecycle overhaul is not implemented here.
+
+## Permissions
+
+RLS is enabled on all three application tables. Table grants and RLS policies are separate requirements. The trusted physical-table application uses anonymous browser calls and `SECURITY INVOKER` RPCs; it has no service-role browser client.
+
+The owner-supplied production ACL profile is identical in both projects:
+
+| Tables | postgres | anon / authenticated | service_role |
+| --- | --- | --- | --- |
+| rooms, players | arwdDxtm | arwdDxtm | Dxtm |
+| gm_checkpoints | arwdDxtm | arwDxtm | arwDxtm |
+
+These are PostgreSQL ACL abbreviations, not RLS permissions. Missing service-role SELECT/INSERT/UPDATE/DELETE on rooms/players and DELETE on checkpoints are valid. Do not broaden production permissions to satisfy a test assumption. Fresh-install explicit grants preserve the preceding migration chain; optional maintenance grants on a new project do not create a requirement to add them in production. The local production-profile fixture verifies the browser contracts without changing its table ACLs.
+
+## Housekeeping definitions
+
+Both supplied definition pairs were available in the historical SQL inspection output. Their exact `md5(pg_get_functiondef(...))` values match the owner's supplied hashes:
+
+| Function | First definition | Second definition | Assessment |
+| --- | --- | --- | --- |
+| cleanup_old_rooms | c8d848346e90ff307fefb087cb1d3e07 | 12599cc51a509e9462a50927f9c00e7e | CRLF versus LF only. |
+| touch_room_activity | 741a964fdcae779cac6488773a73a216 | 978c0b1e1e07ee36b36b13a6cdde3157 | Line endings and two blank lines only. |
+
+There is no behavioral difference. Cleanup defaults to five days of inactivity regardless of room status; deleting rooms cascades to players/checkpoints. This baseline schedules no cleanup job. Activity updates a room's timestamp on room updates and player mutations, and sets completion time when the room becomes finished. Existing unrelated schedules and permissions are not altered. Anonymous room deletion remains constrained by the existing policy model; this initiative does not redesign Stop/Reset/Clear Old Rooms.
+
+## Disposable local verification
+
+Use the pinned Node runtime and a local Docker Supabase stack. The test runner connects only through `docker exec` to `supabase_db_<project_id>` from the selected local configuration; it accepts no hosted URL. It creates uniquely named disposable databases and removes only those databases when done. It does not reset the developer's database.
+
+```sh
+node scripts/test-database-baseline.mjs
+```
+
+Set `LOCAL_SUPABASE_WORKDIR` to the directory containing the intended disposable stack's `supabase/config.toml` when necessary. The runner applies the baseline to a fresh database, runs timer, player-action, checkpoint and housekeeping/cascade contracts, and repeats them with the supplied production ACL profile. All SQL fixtures roll back. To compare a future consolidated baseline with a retained local reference chain, pass that reference migration directory as the sole positional argument; it must contain SQL files in migration order.
+
+`supabase/tests/catalog.sql` is a read-only catalog inspection query. The comparison covers columns/types/nullability/defaults, all constraints and their validation state, foreign keys/cascades, indexes, function definitions and execution grants, triggers, RLS policies, table privileges, replica identity and publication membership. Only CRLF/LF function text is normalized. A structural or permission discrepancy fails the comparison.
+
+During this consolidation, the complete original ten-migration chain and the fresh baseline were independently applied to disposable PostgreSQL 17.11 databases. Catalog comparison and all four SQL suites passed for both. The production ACL fixture also passed all four suites and retained identical table ACLs. The ten production function fingerprints matched after restoring CRLF in the SQL function bodies. Original source chains and raw investigation output are temporary ignored evidence, not a second maintained installation path.
+
+For an optional read-only check in a SQL Editor, the owner may run:
+
+```sql
+BEGIN READ ONLY;
+SELECT public.is_gameplay_checkpoint('{"version":12,"state":{"safe":true}}'::jsonb) AS accepts_v12;
+SELECT p.oid::regprocedure AS signature, md5(pg_get_functiondef(p.oid)) AS definition_hash
+FROM pg_proc AS p
+WHERE p.pronamespace = 'public'::regnamespace
+ORDER BY signature::text;
+COMMIT;
+```
+
+The verification does not alter migration history or game data. Different raw hashes alone require source comparison before inferring a behavioral change.

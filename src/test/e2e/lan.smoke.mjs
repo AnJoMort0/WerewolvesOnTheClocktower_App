@@ -15,6 +15,7 @@ if (!existsSync(resolve(root, ".build/app/index.html"))) throw new Error("Run np
 const temporary = mkdtempSync(resolve(tmpdir(), "wotct-lan-browser-"));
 let lan, browser, cdp, base;
 const errors = [], externalRequests = [];
+const approvalCommands = [];
 let blockedRosterWrites = 0;
 let rosterWrites = 0;
 let blockedApprovalWrites = 0;
@@ -47,6 +48,7 @@ try {
       const command = body.args?.p_command;
       if (body.name !== "commit_gm_checkpoint") return false;
       if (command?.decision?.requestId === "browser-approval") {
+        approvalCommands.push(command);
         if (!blockedApprovalWrites) return false;
         blockedApprovalWrites -= 1;
       } else {
@@ -144,14 +146,20 @@ try {
   await cdp.wait(gm, "[...document.querySelectorAll('[role=option]')].some(option => option.textContent.includes(\"t07. Gangster\"))");
   await cdp.evaluate(gm, `[...document.querySelectorAll('[role=option]')].find(option => option.textContent.includes("t07. Gangster")).click()`);
   await cdp.wait(gm, `document.body.innerText.includes("t07. Gangster")`);
+  const chosenAlignment = unassignedTraveller.traveller_alignment === "evil" ? "villager" : "evil";
+  const chosenLabel = chosenAlignment === "evil" ? "Evil Being" : "Villager";
+  await cdp.wait(gm, `(() => {const section=[...document.querySelectorAll('h3')].find(h=>h.textContent==='Late Traveller')?.closest('section'); const b=[...section?.querySelectorAll('button')??[]].find(b=>b.textContent.trim()===${JSON.stringify(chosenLabel)}); if(!b||b.disabled)return false;b.click();return true;})()`);
+  await cdp.wait(gm, `(() => {const section=[...document.querySelectorAll('h3')].find(h=>h.textContent==='Late Traveller')?.closest('section'); return [...section?.querySelectorAll('button')??[]].some(b=>b.textContent.trim()===${JSON.stringify(chosenLabel)}&&b.getAttribute('aria-pressed')==='true');})()`);
+  await cdp.call("Page.reload", {}, gm);
+  await cdp.wait(gm, `(() => {const section=[...document.querySelectorAll('h3')].find(h=>h.textContent==='Late Traveller')?.closest('section'); return [...section?.querySelectorAll('button')??[]].some(b=>b.textContent.trim()===${JSON.stringify(chosenLabel)}&&b.getAttribute('aria-pressed')==='true');})()`);
   await cdp.click(gm, "Confirm");
-  await cdp.wait(travellerPhone, "document.body.innerText.includes('You are a Villager') || document.body.innerText.includes('You are an Evil Being')");
+  await cdp.wait(travellerPhone, `document.body.innerText.includes(${JSON.stringify(chosenAlignment === "evil" ? "You are an Evil Being" : "You are a Villager")})`);
   await cdp.click(travellerPhone, "I understand");
   await cdp.wait(gm, "document.body.innerText.includes('Drag this Traveller between two players to seat them.')");
   await cdp.evaluate(gm, `(() => {
     const source = [...document.querySelectorAll('[draggable=true]')]
       .find(element => element.title?.startsWith('Late Traveller'));
-    const target = document.querySelector('[aria-label="Insert after seat 1"]');
+    const target = document.querySelector('[aria-label="Insert after seat 3"]');
     if (!source || !target) throw new Error('Traveller placement controls are missing');
     const dataTransfer = new DataTransfer();
     source.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer }));
@@ -172,22 +180,18 @@ try {
     await delay(100);
   } while (Date.now() < travellerDeadline);
   assert.equal(traveller?.traveller_state, "placed");
-  assert.equal(traveller?.seat_position, 1);
+  assert.equal(traveller?.seat_position, 3);
   assert.equal(traveller?.traveller_role, "t07");
+  assert.equal(traveller?.traveller_alignment, chosenAlignment);
   const travellerRoleNames = { t07: "Gangster" };
   await cdp.click(phones[1], "Hide Role");
   await cdp.wait(phones[1], `!!document.querySelector(${JSON.stringify(`button[aria-label="${travellerRoleNames[traveller.traveller_role]}"]`)})`);
-  console.log("Late Traveller request, approval, secret alignment reveal, public role and circle placement worked through the real LAN transport.");
+  console.log("Late Traveller request, GM starting-alignment override and refresh, private matching reveal, public role and circle placement worked through the real LAN transport.");
 
   await cdp.wait(gm, "!!document.querySelector('button[aria-label=\"Monkey Tamer\"]')");
   await cdp.evaluate(gm, "document.querySelector('button[aria-label=\"Monkey Tamer\"]').click()");
   await cdp.wait(phones[0], "!!document.querySelector('[data-testid=phone-action-map] button[aria-label=Wolf]')");
-  await cdp.wait(gm, "!!document.querySelector('button[aria-label=Minimize]')");
-  await cdp.evaluate(gm, "document.querySelector('button[aria-label=Minimize]').click()");
-  await cdp.wait(gm, "[...document.querySelectorAll('button')].some(button => button.textContent.includes('Reopen'))");
-  assert.ok(await cdp.evaluate(phones[0], "!!document.querySelector('[data-testid=phone-action-map] button[aria-label=Wolf]')"), "Minimizing the GM modal closed the player action");
-  await cdp.click(gm, "Reopen");
-  await cdp.wait(gm, "!!document.querySelector('button[aria-label=Minimize]')");
+  assert.equal(await cdp.evaluate(gm, "!!document.querySelector('button[aria-label=Minimize]')"), false, "Scheduled actions offered a floating reopen workflow");
   await cdp.evaluate(phones[0], "document.querySelector('[data-testid=phone-action-map] button[aria-label=Wolf]').click()");
   await cdp.wait(phones[0], "[...document.querySelectorAll('button')].some(button => button.textContent.trim() === 'Confirm' && !button.disabled)");
   await cdp.click(phones[0], "Confirm");
@@ -203,11 +207,13 @@ try {
       && left === 0 && top === 0 && right >= innerWidth && bottom >= innerHeight
       && document.elementFromPoint(1, 1) === overlay;
   })()`), "The shared GM reveal must cover the room with an opaque, interactive backdrop");
-  await cdp.click(phones[0], "Close");
+  assert.equal(await cdp.evaluate(phones[0], "[...document.querySelectorAll('button')].some(b=>['Close','Reopen'].includes(b.textContent.trim()))"), false);
+  await cdp.click(gm, "Close");
   await cdp.wait(gm, "!document.querySelector('[data-testid=monkey-revealed-card]')");
-  await cdp.click(phones[0], "Reopen");
+  await cdp.wait(phones[0], "!document.querySelector('[data-testid=monkey-revealed-card]')");
+  await cdp.evaluate(gm, "document.querySelector('button[aria-label=\"Monkey Tamer\"]').click()");
   await cdp.wait(gm, "!!document.querySelector('[data-testid=monkey-revealed-card]')");
-  console.log("Monkey choice, confirmation, private reveal and shared close/reopen worked through the real LAN transport.");
+  console.log("Monkey choice, private confirmation and GM-script-only close/reopen worked through the real LAN transport.");
 
   await delay(2500);
   const snapshots = await fetch(`${base}/api/lan/snapshots`).then(response => response.json());
@@ -223,10 +229,12 @@ try {
   await new Promise(done => lan.server.listen(port, "127.0.0.1", done));
   await query({ table: "players", operation: "insert", values: { room_id: roomId, name: "Recovered connection", character: "v25", seat_position: 8 } });
   await cdp.wait(gm, "document.body.innerText.includes('Recovered connection')");
-  await cdp.wait(phones[0], "[...document.querySelectorAll('button')].some(button => button.textContent.trim() === 'Close' && !button.disabled)");
+  await cdp.wait(phones[0], "!!document.querySelector('[data-testid=monkey-revealed-card]')");
+  assert.equal(await cdp.evaluate(phones[0], "[...document.querySelectorAll('button')].some(b=>['Close','Reopen'].includes(b.textContent.trim()))"), false);
   console.log("Server restart recovered room data and the GM's missed roster update.");
 
-  await cdp.click(phones[0], "Close");
+  await cdp.click(gm, "Close");
+  await cdp.wait(phones[0], "!document.querySelector('[data-testid=monkey-revealed-card]')");
   await cdp.click(gm, "End Night 1");
   await cdp.wait(phones[0], "document.body.innerText.includes('Day')");
   await cdp.wait(gm, "!!document.querySelector('button .lucide-play') && !document.querySelector('button .lucide-play').closest('button').disabled");
@@ -324,7 +332,7 @@ try {
     if (!row) throw new Error('Monkey GM row is missing');
     row.click();
   })()`);
-  await cdp.click(gm, "Execute");
+  await cdp.contextAction(gm, "execute");
   const monkeyId = roster.find(player => player.name === "Monkey").id;
   const redX = `(${readCheckpoint}).then(saved => saved?.checkpoint?.state?.playerStatuses?.[${JSON.stringify(monkeyId)}] === 'dead-this-night')`;
   await cdp.wait(gm, redX);
@@ -356,6 +364,7 @@ try {
   await cdp.wait(gm, "document.querySelectorAll('[data-phone-mode=werewolf-hunt]').length === 2");
   console.log("Voting threshold, Tribunal execution, permanent death and refreshed Night 2 state worked offline.");
   await cdp.click(gm, "End Night 2");
+  await cdp.wait(gm, "document.body.innerText.toLowerCase().includes('day 2')");
   await cdp.wait(phones[1], "document.body.innerText.includes('Day 2')");
   const assassinId = roster[6].id;
   const targetId = roster[4].id;
@@ -376,7 +385,80 @@ try {
   const approved = `(${readCheckpoint}).then(saved => saved?.playerActionState?.powerUses?.v10?.[${JSON.stringify(assassinId)}] === 1
     && saved.checkpoint.state.playerStatuses[${JSON.stringify(targetId)}] === 'dead-this-night')`;
   await cdp.wait(gm, approved);
+  const actionReceipt = (await cdp.evaluate(gm, readCheckpoint)).checkpoint.state.gameplay.actions.find(action => action.requestId === "browser-approval");
+  assert.equal(actionReceipt.power.playerId, assassinId);
+  assert.equal(actionReceipt.power.provenance, "original");
+  const recordedAttack = (await cdp.evaluate(gm, readCheckpoint)).checkpoint.state.gameplay.attacks.events.find(event => event.id === actionReceipt.id);
+  assert.equal(recordedAttack.source.powerId, actionReceipt.power.id, 'Attack and receipt disagree about the original power identity');
+  assert.deepEqual(actionReceipt.selectedTargetIds, [targetId]);
+  assert.deepEqual(actionReceipt.resolvedTargetIds, [targetId]);
+  assert.equal(actionReceipt.use.after, 1);
+  assert.ok(actionReceipt.logIds.length > 0);
+  const attackCommands = approvalCommands.filter(command => command.checkpoint.state.gameplay.actions.some(action => action.id === actionReceipt.id));
+  assert.equal(attackCommands.length, 3);
+  assert.deepEqual(attackCommands[1], attackCommands[0]);
+  assert.deepEqual(attackCommands[2], attackCommands[0]);
+  const durableLogs = (await cdp.evaluate(gm, readCheckpoint)).checkpoint.state.gameLogEvents.filter(event => event.actionId === actionReceipt.id);
+  assert.deepEqual(durableLogs.map(event => event.id), actionReceipt.logIds);
+  assert.equal(durableLogs.filter(event => event.action === "kill").length, 1);
+  const allAttackLogs = (await cdp.evaluate(gm, readCheckpoint)).checkpoint.state.gameLogEvents.filter(event =>
+    event.action === "kill" && event.actor?.id === assassinId && event.target?.id === targetId);
+  assert.equal(allAttackLogs.length, 1, "The old state-diff observer duplicated the migrated attack log");
+  await cdp.call("Page.reload", {}, gm);
+  await cdp.wait(gm, "document.body.innerText.toLowerCase().includes('day 2')");
+  const recoveredAction = (await cdp.evaluate(gm, readCheckpoint)).checkpoint.state.gameplay.actions.find(action => action.id === actionReceipt.id);
+  assert.deepEqual(recoveredAction, actionReceipt);
   console.log("Interrupted approval preserved the request and charge. Retrying saved the charge and effect together.");
+  console.log("The Paranoid action, power, target, result and linked log identities survived retry and GM refresh.");
+  const openTargetStatus = async () => {
+    await cdp.evaluate(gm, `(() => {
+      const row = [...document.querySelectorAll('div.bg-card.border.rounded-lg.p-2')]
+        .find(element => element.textContent?.includes(${JSON.stringify(roster[4].name)}));
+      if (!row) throw new Error('Attack target row missing');
+      row.click();
+    })()`);
+  };
+  await openTargetStatus();
+  await cdp.contextAction(gm, "manual-kill::manual");
+  await cdp.wait(gm, `(${readCheckpoint}).then(saved => saved.checkpoint.state.gameplay.attacks.events.some(event =>
+    event.kind === 'attack' && event.targetId === ${JSON.stringify(targetId)} && event.source.label === 'manual'))`);
+  await openTargetStatus();
+  await cdp.contextAction(gm, "manual-permanent::manual");
+  await cdp.wait(gm, `(${readCheckpoint}).then(saved => saved.checkpoint.state.permanentlyDead.includes(${JSON.stringify(targetId)}))`);
+  assert.equal((await query({ table: "players", filters: [["id", targetId]], cardinality: "single" })).is_alive, false);
+  await cdp.call("Page.reload", {}, gm);
+  await cdp.wait(gm, "document.body.innerText.toLowerCase().includes('day 2')");
+  await openTargetStatus();
+  await cdp.contextAction(gm, `revert:${actionReceipt.id}`);
+  await cdp.wait(gm, `(${readCheckpoint}).then(saved => saved.checkpoint.state.paranoidCharges === 0
+    && saved.checkpoint.state.gameplay.attacks.events.find(event => event.id === ${JSON.stringify(actionReceipt.id)})?.reverted)`);
+  const corrected = (await cdp.evaluate(gm, readCheckpoint)).checkpoint.state;
+  assert.equal(corrected.playerStatuses[targetId], 'dead', 'Reverting Paranoid erased the independent finalized manual attack');
+  assert.equal(corrected.gameLogEvents.some(event => event.actionId === actionReceipt.id), false);
+  await cdp.call('Page.reload', {}, gm);
+  await cdp.wait(gm, "document.body.innerText.toLowerCase().includes('day 2')");
+  assert.equal((await cdp.evaluate(gm, readCheckpoint)).checkpoint.state.paranoidCharges, 0);
+  console.log('Finalized source-specific correction refunded only Paranoid, removed its logs and retained the independent permanent death after refresh.');
+  const manualAttack = (await cdp.evaluate(gm, readCheckpoint)).checkpoint.state.gameplay.attacks.events.find(event =>
+    event.kind === 'attack' && event.targetId === targetId && event.source.label === 'manual');
+  await openTargetStatus();
+  await cdp.contextAction(gm, `revert:${manualAttack.id}`);
+  await cdp.wait(gm, `(${readCheckpoint}).then(saved => saved.checkpoint.state.gameplay.attacks.events.find(a=>a.id===${JSON.stringify(manualAttack.id)})?.reverted)`);
+  assert.equal((await cdp.evaluate(gm, readCheckpoint)).checkpoint.state.permanentlyDead.includes(targetId), true,
+    "Reverting Manual Kill erased the separate Perma-Kill cause");
+  const permanentAttack = (await cdp.evaluate(gm, readCheckpoint)).checkpoint.state.gameplay.attacks.events.find(event =>
+    event.kind === 'attack' && event.attackKind === 'permanent' && event.targetId === targetId && !event.reverted);
+  await openTargetStatus();
+  await cdp.contextAction(gm, `revert:${permanentAttack.id}`);
+  await cdp.wait(gm, `(${readCheckpoint}).then(saved => saved.checkpoint.state.playerStatuses[${JSON.stringify(targetId)}] === 'alive'
+    && !saved.checkpoint.state.permanentlyDead.includes(${JSON.stringify(targetId)}))`);
+  assert.equal((await query({ table: "players", filters: [["id", targetId]], cardinality: "single" })).is_alive, true);
+  await cdp.call('Page.reload', {}, gm);
+  await cdp.wait(gm, "document.body.innerText.toLowerCase().includes('day 2')");
+  const finalCorrection = (await cdp.evaluate(gm, readCheckpoint)).checkpoint.state;
+  assert.equal(finalCorrection.gameLogEvents.some(event => event.actionId === manualAttack.id), false);
+  assert.equal(finalCorrection.gameLogEvents.some(event => event.action === 'resurrect' && event.target?.id === targetId), false);
+  console.log('Correcting the remaining death restored the roster atomically, removed erroneous logs without a resurrection row and survived refresh.');
   await cdp.evaluate(gm, "document.querySelector('button[aria-label=\"End Game Manually\"]').click()");
   await cdp.click(gm, "Village Victory");
   await cdp.click(gm, "Yes, end it");

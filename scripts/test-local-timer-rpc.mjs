@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const config = readFileSync(resolve(root, "supabase/config.toml"), "utf8");
+const config = readFileSync(resolve(process.env.LOCAL_SUPABASE_WORKDIR || root, "supabase/config.toml"), "utf8");
 const projectId = config.match(/^project_id\s*=\s*"([a-zA-Z0-9_-]+)"/m)?.[1];
 if (!projectId) throw new Error("No valid local Supabase project_id in supabase/config.toml");
 

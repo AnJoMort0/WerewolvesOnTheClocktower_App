@@ -4,9 +4,8 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { RevealModal } from "@/components/game/RevealModal";
 import { resolveKillerCard } from "@/lib/killerCard";
-import { FortuneTellerRevealModal } from "@/components/game/FortuneTellerRevealModal";
+import { presentInformationCard } from "@/lib/informationPresentation";
 import { RulebookModal } from "@/components/game/RulebookModal";
-import { LanguageContext } from "@/lib/i18n";
 import { ROLES, type RoleId } from "@/lib/roles";
 
 describe("shared reveal dialogs", () => {
@@ -57,19 +56,13 @@ describe("shared reveal dialogs", () => {
     expect(onRoleClick).toHaveBeenCalledExactlyOnceWith("e03");
   });
 
-  it("keeps Fortune Teller poison and illusion information in the shared gallery", () => {
+  it("renders committed mixed Fortune Teller results without manual replacement", () => {
     const onRoleClick = vi.fn();
-    const props = { open: true, onClose: vi.fn(), deadPlayerIds: ["wolf", "seer"], illusionPlayerId: "wolf",
-      roleAssignments: { wolf: "e01" as const, seer: "e04" as const },
-      players: [{ id: "wolf", name: "Wolf player" }, { id: "seer", name: "Seer player" }], onRoleClick };
-    const { rerender } = render(<LanguageContext.Provider value="en"><FortuneTellerRevealModal {...props}
-      isFortuneTellerPoisoned precomputedFakeMap={{ wolf: "v04", seer: "v26" }} /></LanguageContext.Provider>);
-    expect(screen.getByRole("img", { name: "Fox Tamer" })).toBeVisible();
+    render(<RevealModal open language="en" title="Fortune Teller" onClose={vi.fn()} onRoleClick={onRoleClick}
+      cards={[presentInformationCard({ roleId: "a06", name: "Wolf player" }, "en"), presentInformationCard({ roleId: "v26", name: "Seer player" }, "en")]} />);
+    expect(screen.getByRole("img", { name: "Illusionist" })).toBeVisible();
+    expect(screen.getByText("Wolf player")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Monkey Tamer" }));
     expect(onRoleClick).toHaveBeenCalledExactlyOnceWith("v26");
-    rerender(<LanguageContext.Provider value="en"><FortuneTellerRevealModal {...props} /></LanguageContext.Provider>);
-    expect(screen.getByRole("img", { name: "Illusionist" })).toBeVisible();
-    expect(screen.getByRole("img", { name: "Fortune Teller" })).toBeVisible();
-    expect(screen.getByText("Wolf player")).toBeVisible();
   });
 });

@@ -26,6 +26,16 @@ export function hasOtherLivingWerewolf(players: WhiteWolfPlayerState[], whiteWol
   return players.some((player) => player.id !== whiteWolfId && isLivingWerewolf(player));
 }
 
+export function hasPoisonedPackMember(abilities: Record<string, RoleId>, dead: ReadonlySet<string>, dogs: readonly string[],
+  poisoned: (id: string) => boolean, effects: Record<string, ReadonlySet<StatusEffect>>): boolean {
+  return Object.entries(abilities).some(([id, role]) => !dead.has(id) && !dogs.includes(id) && poisoned(id)
+    && (isWerewolfRole(role) || effects[id]?.has("werewolf_turned")));
+}
+
+export function hasPoisonedSecretLover(abilities: Record<string, RoleId>, poisoned: ReadonlySet<string>): boolean {
+  return Object.entries(abilities).some(([id, role]) => role === "as01b" && poisoned.has(id));
+}
+
 export function canWhiteWolfTarget(
   players: WhiteWolfPlayerState[],
   whiteWolfId: string,
@@ -64,7 +74,7 @@ export const LITTLE_GIRL_POISONED_ANSWERS: Array<{ kind: LittleGirlAnswerKind; r
 ];
 
 export function getLittleGirlAnswerKind(source: string | undefined): LittleGirlAnswerKind | null {
-  if (source === "soldier" || source === "soldado") return "soldier";
+  if (source === "soldier") return "soldier";
   if (source === "s01-suicide" || source === "t02-suicide") return "suicide";
   if (source === "v08") return "hunter";
   if (source === "v27") return "colossus";
@@ -80,26 +90,6 @@ export function getLittleGirlAnswerKind(source: string | undefined): LittleGirlA
 
 export function getGuaranteedWrongCount(actual: number): number {
   return actual === 0 ? 1 : actual - 1;
-}
-
-/** Use distinct incorrect roles while possible, then allow repeats. */
-export function getFortuneTellerFalseRoles(
-  deadPlayerIds: readonly string[],
-  roleAssignments: Readonly<Record<string, RoleId>>,
-  random = Math.random,
-): Record<string, RoleId> {
-  const actualRoles = new Set(deadPlayerIds.map((id) => roleAssignments[id]));
-  const candidates = [...new Set(Object.values(roleAssignments))]
-    .filter((role) => role !== "e04" && !actualRoles.has(role));
-  if (candidates.length === 0) return {};
-  const unused = [...candidates];
-  return Object.fromEntries(deadPlayerIds.map((id) => {
-    const pool = unused.length > 0 ? unused : candidates;
-    const index = Math.floor(random() * pool.length);
-    const role = pool[index];
-    if (unused.length > 0) unused.splice(index, 1);
-    return [id, role];
-  }));
 }
 
 /** The selected player and their nearest eligible seats in each direction. */

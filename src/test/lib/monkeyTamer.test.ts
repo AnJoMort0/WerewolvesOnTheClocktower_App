@@ -2,7 +2,7 @@ import { PHONE_MODE } from "@/lib/phoneActionModes";
 import { describe, expect, it } from "vitest";
 import { EVIL_ROLES, EXTRA_DEATH_ROLES } from "@/lib/roles";
 import { getScripts } from "@/lib/i18n";
-import { RULEBOOK_NIGHT_SCRIPT } from "@/lib/rulebookContent";
+import { RULEBOOK_NIGHT_SCRIPT } from "@/lib/i18n/rulebookContent";
 import { ROLE_DISPLAY_ORDER } from "@/lib/rolePresentation";
 import { applyPhoneCommand, getPhoneView, reconcilePhoneSession, shouldExhaustMonkeyPower, type PhonePlayer, type PhoneSession, type PhoneWorld } from "@/lib/phoneActions";
 
@@ -53,33 +53,32 @@ describe("Monkey Tamer", () => {
     expect(view.players.every((p) => !("displayRole" in p))).toBe(true);
   });
 
-  it("poison always returns another in-game non-evil card, including for good targets", () => {
+  it("poison returns another current character, including Evil identities and Ghosts", () => {
     const poisoned = { ...world, players: world.players.map((p) => p.id === "monkey" ? { ...p, actingPoisoned: true } : p) };
     for (const target of world.players) {
       for (let draw = 0; draw < 20; draw++) {
         const result = reveal(target.id, poisoned).action!.monkeyReveal!;
-        expect(EVIL_ROLES).not.toContain(result.roleId);
         expect(result.roleId).not.toBe(target.displayRole);
         expect(world.players.some((p) => p.id !== target.id && p.displayRole === result.roleId)).toBe(true);
-        expect(result.evil).toBe(false);
+        expect(result.evil).toBe(EVIL_ROLES.includes(result.roleId));
       }
     }
   });
 
-  it("never invents a false card when no valid poisoned alternative exists", () => {
-    const result = reveal("monkey", { packBlocked: false, players: [player("monkey", "v26", { actingPoisoned: true }), player("wolf", "e01")] });
-    expect(result.session?.error).toBe("noSafeCard");
-    expect(result.action).toBeUndefined();
-    expect(result.completedSession).toBeUndefined();
+  it("uses a dead Evil card for poisoned self-inspection without inventing an absent role", () => {
+    const result = reveal("monkey", { packBlocked: false, players: [player("monkey", "v26", { actingPoisoned: true }), player("wolf", "e01", { dead: true })] });
+    expect(result.session?.error).toBeUndefined();
+    expect(result.action?.monkeyReveal).toMatchObject({ roleId: "e01", evil: true });
+    expect(result.completedSession).toBeDefined();
   });
 
-  it("retains the result after power loss without death so it can be reopened", () => {
+  it("retains the result after power loss for GM reopening and rejects player visibility commands", () => {
     const result = reveal("wolf");
     const disabled = { ...world, players: world.players.map((p) => p.id === "monkey" ? { ...p, monkeyDisabled: true, powerless: true } : p) };
     expect(reconcilePhoneSession(result.session, disabled)?.monkeyReveal?.roleId).toBe("e01");
     expect(reconcilePhoneSession(session(), disabled)).toBeNull();
     const closed = applyPhoneCommand(result.session, "monkey", { id: "close", sessionId: "monkey-session", sequence: 2, type: "close" }, disabled);
-    expect(closed.session?.visible).toBe(false);
+    expect(closed.session).toBe(result.session);
     const reopened = applyPhoneCommand(closed.session, "monkey", { id: "reopen", sessionId: "monkey-session", sequence: 3, type: "reopen" }, disabled);
     expect(reopened.session?.visible).toBe(true);
     expect(reopened.session?.monkeyReveal).toEqual(result.session?.monkeyReveal);
@@ -87,8 +86,8 @@ describe("Monkey Tamer", () => {
     expect(reopened.action).toBeUndefined();
   });
 
-  it("can inspect Ghost cards and resolves an illusion to the Illusionist card", () => {
-    expect(reveal("seer", { ...world, players: world.players.map((p) => p.id === "seer" ? { ...p, dead: true } : p) }).action?.monkeyReveal?.roleId).toBe("e04");
+  it("only selects living targets and resolves an illusion to the Illusionist card", () => {
+    expect(reveal("seer", { ...world, players: world.players.map((p) => p.id === "seer" ? { ...p, dead: true } : p) }).action).toBeUndefined();
     expect(reveal("seer", { ...world, players: world.players.map((p) => p.id === "seer" ? { ...p, illusion: true } : p) }).action?.monkeyReveal).toMatchObject({ roleId: "a06", evil: true });
   });
 

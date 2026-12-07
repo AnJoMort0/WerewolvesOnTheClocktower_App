@@ -102,7 +102,7 @@ try {
   assert.ok(created?.code);
   console.log("Created a temporary room using the hosted client and local Supabase.");
 
-  const rosterSubscriptionIsReady = () => roomFrames.some(({ sessionId, payload }) => sessionId === gm
+  const rosterSubscriptionIsReady = (target = gm) => roomFrames.some(({ sessionId, payload }) => sessionId === target
     && payload.includes(`realtime:room-${roomId}-players`)
     && payload.includes("Subscribed to PostgreSQL"));
   const rosterDeadline = Date.now() + 15_000;
@@ -145,6 +145,9 @@ try {
   await cdp.click(gm, "Confirm & Assign Roles");
   await cdp.click(gm, "Send Roles to Players");
   await cdp.wait(phones[0], "document.body.innerText.includes('YOUR ROLE')");
+  // The roster push can reach a phone before the GM finishes the delivery command.
+  // Wait for its acknowledgement before attempting a different lifecycle command.
+  await cdp.wait(gm, "document.body.innerText.includes('Roles sent to all players!')");
   await cdp.click(gm, "End Night 1");
   let saved = await waitRoom(value => value.phase_state?.phase === "day" && value.timer_state?.status === "paused");
   await cdp.wait(phones[0], "document.body.innerText.includes('Day 1')");
@@ -265,7 +268,7 @@ try {
     if (!row) throw new Error('Fixture player is missing from the GM roster');
     row.click();
   })()`);
-  await cdp.click(gm, "Execute");
+  await cdp.contextAction(gm, "execute");
   const readCheckpoint = () => rest("rpc/read_gm_checkpoint", { method: "POST", body: JSON.stringify({ p_room_id: roomId }) });
   for (let i = 0; i < 40; i++) {
     if ((await readCheckpoint()).checkpoint?.state?.playerStatuses?.[executed.id] === "dead-this-night") break;
@@ -286,6 +289,7 @@ try {
   await cdp.wait(phones[0], "document.body.innerText.includes('Night 2')");
   await cdp.wait(gm, "document.body.innerText.includes('Night 2')");
   const recoveredGM = await cdp.page(base);
+  await cdp.call("Network.enable", {}, recoveredGM);
   await cdp.evaluate(recoveredGM, "localStorage.setItem('preferred_language', 'en')");
   await cdp.call("Page.reload", {}, recoveredGM);
   await cdp.wait(recoveredGM, `!!document.querySelector('input[aria-label="Room Code" i]')`);
@@ -299,6 +303,60 @@ try {
   await cdp.wait(recoveredGM, "document.body.innerText.includes('Night 2')");
   assert.equal((await readCheckpoint()).checkpoint.state.permanentlyDead.includes(executed.id), true);
   console.log("A failed phase RPC retried the same turn and a fresh GM browser recovered Night 2.");
+  await cdp.call("Page.navigate", { url: "about:blank" }, gm);
+  let infoState = (await readCheckpoint()).checkpoint.state;
+  const infoSource = Object.keys(infoState.roleAssignments).find(id => infoState.roleAssignments[id] === "e04");
+  assert.ok(infoSource, "The required Fortune Teller is missing");
+  if (infoState.permanentlyDead.includes(infoSource)) {
+    const name = roster.find(p => p.id === infoSource).name;
+    await cdp.evaluate(recoveredGM, `(() => { const row=[...document.querySelectorAll('div.bg-card.border.rounded-lg.p-2')].find(r=>r.querySelector('span.font-body.text-sm.flex-1')?.textContent===${JSON.stringify(name)}); row?.click(); })()`);
+    await cdp.contextAction(recoveredGM, "manual-resurrect::manual");
+    for (let attempt = 0; attempt < 100; attempt++) {
+      infoState = (await readCheckpoint()).checkpoint.state;
+      if (!infoState.permanentlyDead.includes(infoSource)) break;
+      await delay(100);
+    }
+    assert.equal(infoState.permanentlyDead.includes(infoSource), false);
+  }
+  const infoOther = roster.find(p => p.id !== infoSource);
+  const infoOtherPhone = await cdp.page(`${base}/play/${infoOther.id}`);
+  await cdp.wait(recoveredGM, "(() => {const b=document.querySelector('button[data-information-control][aria-label=\"Fortune Teller Vision\"]');if(!b||document.querySelector('[aria-busy=true]'))return false;b.click();return true;})()");
+  await cdp.wait(recoveredGM, "!!document.querySelector('[role=dialog]')");
+  let infoReceipt;
+  for (let attempt = 0; attempt < 100; attempt++) {
+    infoState = (await readCheckpoint()).checkpoint.state;
+    infoReceipt = infoState.informationResults.find(r => r.receiverId === infoSource && r.role === "e04");
+    if (infoReceipt) break;
+    await delay(100);
+  }
+  assert.ok(infoReceipt);
+  // This phone was absent for the initial push and must recover the checkpoint result.
+  const infoPhone = await cdp.page(`${base}/play/${infoSource}`);
+  await cdp.wait(infoPhone, "!!document.querySelector('[role=dialog]')");
+  assert.equal(await cdp.evaluate(infoOtherPhone, "!!document.querySelector('[role=dialog]')"), false);
+  await cdp.call("Page.reload", {}, infoPhone); await cdp.wait(infoPhone, "!!document.querySelector('[role=dialog]')");
+  assert.deepEqual((await readCheckpoint()).checkpoint.state.informationResults.find(r => r.id === infoReceipt.id).cards, infoReceipt.cards);
+  await cdp.evaluate(recoveredGM, "document.querySelector('[role=dialog] button[aria-label=Close]').click()");
+  await cdp.wait(recoveredGM, "!document.querySelector('[role=dialog]')");
+  console.log("Hosted private information recovered a missed initial push and phone refresh, preserving the saved answer and excluding another phone.");
+  // This fixture exercises a live roster event on the recovered GM, so establish
+  // that browser's subscription just as we do for the initial GM above.
+  const recoveredRosterDeadline = Date.now() + 15_000;
+  while (!rosterSubscriptionIsReady(recoveredGM) && Date.now() < recoveredRosterDeadline) await delay(100);
+  assert.ok(rosterSubscriptionIsReady(recoveredGM), "The recovered GM roster was never subscribed to PostgreSQL");
+  const late = (await rest("players", { method: "POST", body: JSON.stringify({ room_id: roomId, name: "Hosted alignment", is_traveller: true,
+    traveller_state: "assigning", traveller_role: "t04", traveller_alignment: "evil" }) }))[0];
+  const startingVillager = "(() => {const section=[...document.querySelectorAll('h3')].find(h=>h.textContent==='Hosted alignment')?.closest('section');const b=[...section?.querySelectorAll('button')??[]].find(b=>b.textContent.trim()==='Villager');if(!b||b.disabled||document.querySelector('[aria-busy=true]'))return false;b.click();return true;})()";
+  await cdp.wait(recoveredGM, startingVillager);
+  await cdp.wait(recoveredGM, "(() => {const section=[...document.querySelectorAll('h3')].find(h=>h.textContent==='Hosted alignment')?.closest('section');return [...section?.querySelectorAll('button')??[]].some(b=>b.textContent.trim()==='Villager'&&b.getAttribute('aria-pressed')==='true');})()");
+  assert.equal((await rest(`players?id=eq.${late.id}`))[0].traveller_alignment, "villager");
+  await cdp.call("Page.reload", {}, recoveredGM);
+  await cdp.wait(recoveredGM, "(() => {const section=[...document.querySelectorAll('h3')].find(h=>h.textContent==='Hosted alignment')?.closest('section');return [...section?.querySelectorAll('button')??[]].some(b=>b.textContent.trim()==='Villager'&&b.getAttribute('aria-pressed')==='true');})()");
+  await cdp.click(recoveredGM, "Confirm");
+  const latePhone = await cdp.page(`${base}/play/${late.id}`);
+  await cdp.wait(latePhone, "document.body.innerText.includes('You are a Villager')");
+  assert.equal(await cdp.evaluate(latePhone, "document.body.innerText.includes('You are an Evil Being')"), false);
+  console.log("The GM's starting Traveller alignment override survived hosted refresh and produced the matching private reveal.");
   assert.deepEqual(externalRequests, [], "The hosted browser attempted an external request");
   assert.deepEqual(errors, [], `Browser exceptions: ${errors.join("\n")}`);
   console.log("PASS: local hosted Supabase browser timer flow; no production requests.");
@@ -307,7 +365,7 @@ try {
   await stopLocalHostedApp(vite);
   if (roomId) {
     // Local container only. A UUID supplied by this test is safe to interpolate.
-    const projectId = /project_id\s*=\s*"([a-z0-9_-]+)"/.exec(readFileSync(resolve(root, "supabase/config.toml"), "utf8"))?.[1];
+  const projectId = /project_id\s*=\s*"([a-z0-9_-]+)"/.exec(readFileSync(resolve(process.env.LOCAL_SUPABASE_WORKDIR || root, "supabase/config.toml"), "utf8"))?.[1];
     if (projectId && /^[0-9a-f-]{36}$/.test(roomId)) {
       execFileSync("docker", ["exec", `supabase_db_${projectId}`, "psql", "-U", "postgres", "-d", "postgres",
         "-q", "-c", `DELETE FROM public.rooms WHERE id = '${roomId}'::uuid`], { cwd: root, stdio: "ignore" });

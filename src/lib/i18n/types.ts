@@ -3,9 +3,9 @@ import type { StatusEffect } from "@/lib/effects";
 import type { LocalizedNightScripts, ScriptLine } from "@/lib/nightScript";
 
 export const SUPPORTED_LANGUAGES = [
-  { code: "pt", label: "Português", flag: "🇵🇹" },
-  { code: "fr", label: "Français", flag: "🇫🇷" },
-  { code: "en", label: "English", flag: "🇬🇧" },
+  { code: "pt", label: "Português" },
+  { code: "fr", label: "Français" },
+  { code: "en", label: "English" },
 ] as const;
 
 export type Language = typeof SUPPORTED_LANGUAGES[number]["code"];
@@ -91,6 +91,7 @@ export interface ToastStrings {
 }
 
 export interface ValidationWarningStrings {
+  spyNeedsAbsentRole: string;
   essentialMissing: string;     // "{label} em falta!"
   fewWerewolves: string;        // "Poucos Lobisomens ({n}/{expected})"
   duplicateRole: string;
@@ -274,6 +275,7 @@ interface TravellerUiStrings {
   requestDescription: string;
   setupTitle: string;
   alignmentVillager: string;
+  chooseAlignment: string;
   alignmentEvil: string;
   revealVillagerTitle: string;
   revealEvilTitle: string;
@@ -291,6 +293,8 @@ interface TravellerUiStrings {
 
 /** Short reusable labels for buttons and binary results. */
 export interface CommonActionStrings {
+  expand: string;
+  collapse: string;
   open: string;
   close: string;
   reopen: string;
@@ -310,6 +314,7 @@ export interface CommonActionStrings {
 
 /** Static translatable UI strings. */
 export interface UIStrings {
+  information: { confused: string; nonePoisoned: string };
   actions: CommonActionStrings;
   monkeyReveal: { noCard: string };
   foxReveal: {
@@ -399,6 +404,8 @@ export interface UIStrings {
   gmPlayerActionTitle: string;
   gmV10AssassinationRequest: string;
   gmV18ResurrectionRequest: string;
+  gmT09ResurrectionRequest: string;
+  gmT09ResurrectionComplete: string;
   gmV23WebRequest: string;
   gmT05CopyRequest: string;
   gmV10AssassinationComplete: string;
@@ -486,6 +493,27 @@ export interface UIStrings {
   turnSolo: string;
   removeAlignmentChange: string;
   actionKill: string;
+  deathCorrectionNeeded: string;
+  relationshipCorrectionNeeded: string;
+  attackSave: string;
+  attackOutcomes: Record<"prevented" | "successful" | "saved" | "reverted", string>;
+  manualOverride: string;
+  contextActions: string;
+  contextManual: string;
+  contextPermaKill: string;
+  contextProtection: string;
+  contextRelationship: string;
+  contextEffects: string;
+  contextPowerBlockers: string;
+  contextClothing: string;
+  contextVotes: string;
+  contextSpider: string;
+  contextCopy: string;
+  contextObjective: string;
+  contextTribunal: string;
+  revertAction: string;
+  executionRedHoodContext: string;
+  finalizedCorrectionPending: string;
   actionExecute: string;
   actionIllusion: string;
   actionPermaDeath: string;
@@ -503,6 +531,7 @@ export interface UIStrings {
   powerExhausted: string;   // "Poder esgotado" / "Pouvoir épuisé"
   powerUsed: string;
   keepsPowers: string;      // "Mantém os poderes"
+  angelReturnQueued: string;
   diedOfTetanus: string;    // "morreu de Tétano." (used in tribunal lines)
   diedSimple: string;       // "morreu."
   has2VotesAgainst: string; // "tem 2 votos contra."
@@ -510,6 +539,8 @@ export interface UIStrings {
   noVote: string;           // "não tem voto."
   bureaucratPoisoned: string;
   currentObjective: string;
+  objectiveSupportWhiteWolf: string;
+  objectiveSupportSecretLover: string;
   objectiveLovers: string;
   objectiveEvilBeing: string;
   objectiveWerewolf: string;
@@ -530,6 +561,7 @@ export interface UIStrings {
 }
 
 export interface ScriptDynamicStrings {
+  secretLoverBetrayed: string;
   bearGrowl: string;
   bearSilent: string;
   bearConfused: string;
