@@ -1,0 +1,58 @@
+# Phase 8C — Further physical playtest corrections
+
+Owner-requested scope, 6–7 December 2026. The owner confirms that Phase 8B was physically retested successfully. This follow-up preserves the Phase 8 mechanics, atomic command boundary and original artwork. It does not begin the Visual and User Experience Overhaul. Production SQL, deployment, release, commit, push and merge are not authorized.
+
+## Investigation and confirmed causes
+
+The owner clarified that Gambler's error appeared when confirming a character guess, with Spy probably present. Ordinary single-target correct/incorrect guesses passed on unchanged prepared LAN and unchanged hosted source, including simulated failed/lost replies. A legal **four-player group** independently reproduced the room-update error on **both unchanged modes** at baseline `92db8c8`: the completion identity was **241 characters**, while `isGameplayState` permits at most **200** per completed-phone-action identity. `commitGMCheckpoint` rejected the plan locally before an HTTP checkpoint write. `useGMCheckpoint` retained that failed intent, so its phone retries failed again and an actual unrelated valid Kill was blocked in each mode. This is a confirmed client-side cause consistent with a healthy database. Hosted baseline used read-only original source loading against disposable loopback Supabase; LAN used the unchanged prepared artifact. No gameplay state was injected.
+
+The shared writer had constructed identity from session ID, action name and **all target IDs**. The correction separates identity from payload: sessions use the existing fixed-size random ID helper, and their completion key uses session/mode only. Full targets/results remain in the saved payload. The owner confirms that all previous saves have been deleted: no old completion-key reader, shared-Spy-record compatibility path or tests for those deleted saves are retained in this correction. Corrections still create fresh sessions, and no retry randomness or atomic protection is bypassed. This fixes the shared completion boundary rather than adding a Gambler-only retry.
+
+The Supabase client and Realtime package installed are both **2.98.0**. Installed `RealtimeChannel.send()` warns when `_canPush()` is false; `httpSend(event, payload)` already exists. The unconditional send-only cases were GMRoom's player-sync helper, Actor reset notification, game-over notification and player-action resolution notice. The shared phone and action-mirror hooks also called `send()` before subscription readiness or during disconnection. The successful unchanged hosted single-target game emitted **22** fallback warnings. The four-player failure was rejected locally without a checkpoint request. These are separate confirmed paths; the warning is not evidence of the invalid identity's cause.
+
+Passive Spy history is applied from `NightScript`'s visible-role notification. `sealSourceEffects` previously logged every new application, including those passive Spied-on records. It now emits that row only when an application belongs to a newly resolved private Spy result. History/status and copied-source correction remain intact. Cached reveal components also rendered player/GM reopen buttons for hidden sessions, and scheduled GM modals could expose a floating minimize/reopen flow. These bypassed the requested script workflow.
+
+## Implementation and recovery boundary
+
+All gameplay remains **runGameCommand → planChanges → useGMCheckpoint.execute**, with checkpoint v11 as the recovery source. Joined phone traffic uses WebSocket delivery and re-publishes on subscription recovery. Send-only notifications explicitly use HTTP; mirror lifecycle notices can explicitly use HTTP while their subscription reconnects. LAN uses its existing broadcast endpoint and EventSource stream; no new endpoint, polling or subscription is added. Notification failure does not override durable command success.
+
+GM opening/closure saves the existing session/visibility fields atomically before publishing. The script closes an active session or reopens its cached result; player close/reopen commands are rejected. Scheduled modals have no floating reopen path. Independent daytime powers retain their own activation/approval workflow. Failed openings retain their attempted session identity. Saved unfinished authorization does not prematurely sample information conditions; completion, reveal and approval transitions attach their actual effect/log receipts, including Gypsy's pre-transfer answer and Secret Lover's source-specific relationship correction. A reveal without a `completed` flag failed the focused receipt regression before that shared correction and passed afterward. The relationship browser now explicitly corrects its denied Secret Lover attempt before asking the GM to authorize a new attempt; merely closing/reopening no longer grants another attempt.
+
+`contextGroup` defines semantic presentation families, with original/acquired equivalents together and unrelated statuses direct. It preserves existing action names/artwork, operation/source identities, ordering, Apply/Revert slots and the existing floating button-group navigation/positioning implementation. EN/PT/FR group labels are supplied. The lifecycle contract records the lasting convention.
+
+No database migration or dependency upgrade is needed: this uses existing checkpoint fields and transport APIs, with no storage protocol/schema/permission change. Historical Phase 8 Slice 3's atomic-action-sync migration remains the prerequisite for that frontend behavior. No SQL is pushed to a live project.
+
+ROADMAP adds the future diagnostic visibility requirement **only**. No diagnostic UI, fabricated state, new effect system, extra mechanical calculation or visual-overhaul feature is implemented.
+
+## Verification evidence
+
+Verification uses the existing pinned Node **26.13.1** runtime and repository script entry points. Earlier Phase 8/8B handoffs are historical evidence. Draft browser failures included startup/navigation/roster readiness, unsupported setup assumptions, unsettled Traveller drag coordinates, a missing temporary-directory prefix, incorrect original-Spy/icon-close selectors and a superseded player-Close expectation after LAN restart. A transient read-only hosted room lookup exposed the existing Retry screen before gameplay; the continuous harness can use that control once, without retrying a mutation. Failed runs are excluded from acceptance; no gameplay rule or timeout was changed for the harness.
+
+| Check | Current result |
+| --- | --- |
+| Full Vitest | 84 files / **948 tests passed**. |
+| TypeScript app and Node / ESLint | Passed; no lint warnings. |
+| Hosted / prepared LAN builds | Passed. Hosted artifact uses disposable loopback Supabase; LAN is prepared separately without cloud configuration. |
+| Asset inventory / whitespace | All 242 display images found; `git diff --check` passed. |
+| Independent hosted transaction contracts | Checkpoint, player-action and timer contracts passed with explicit exit 0; fixtures rolled back. |
+| Focused built-hosted / prepared-LAN browser | Passed independently on both final artifacts; zero Realtime fallback warnings, browser exceptions or external requests. |
+| Continuous ordinary-control game | Passed independently on final hosted source and prepared LAN: nineteen players, three nights, actual setup/joins/assignment, four-target Gambler, unrelated commands, corrections, retry/refresh, copy recovery and private/shared victory outcomes. No gameplay fixture injection or external requests. |
+| Affected browser regressions | LAN restart/recovery, contextual controls, information, relationships, objectives, return actions, source effects, hosted timer/phase and touch drag all passed against their applicable final mode/artifact. |
+
+The permanent focused browser is `src/test/e2e/phase8c-sessions.smoke.mjs`: ordinary setup, actual joins/seating/assignment and a late Traveller, actual GM/player controls, checkpoint reads, intercepted failed/lost requests, and per-opening write-count assertions. The existing continuous game and recovery/geometry browsers remain required independently on hosted and prepared LAN as applicable.
+
+The focused regression checks a four-seat correct guess, an incorrect self-guess, active GM/phone refresh, closed-session refresh, three cached reopen/close cycles with at most two checkpoint writes per cycle, unrelated Witch commands and independent daytime Paranoid approval. Failed and lost-response submissions preserve the complete command payload. Original and Dog Spy uses produce independent logs; cached reopening/refresh adds none, and correcting the original preserves the copied result and row. Both transport runs require zero implicit REST fallback warnings and no external requests.
+
+The final focused runs observed 65 checkpoint requests and 7 broadcast HTTP requests on hosted, versus 62 and 157 on LAN across the whole scenario, including deliberately failed/retried requests. LAN phone broadcasts already use its HTTP/EventSource transport, so broadcast totals are not comparable to hosted WebSocket delivery. An idle authorized opening caused no repeated checkpoint requests, and each cached reopen/close cycle stayed within its two-write bound. Existing synchronization cadence is unchanged.
+
+Changed application files are the shared phone session hook and rules, GM/player callers and reveal shells, information/source-effect finalization, semantic contextual controls and EN/PT/FR labels, and the Realtime helper plus LAN adapter. Permanent coverage lives in the focused Phase 8C browser, the extended continuous game and LAN recovery browser, and the corresponding component/hook/rule/transport tests. ROADMAP, the lifecycle contract, audit and implementation plan link this handoff. No original or display artwork, database schema, dependency or storage protocol changes.
+
+ROADMAP marks the six Phase 8C implementation entries complete. Its existing Perma-Kill requirement is clarified to preserve distinct named operations inside the owner-requested shared killing group. The future diagnostic option stays unchecked; no physical/balance requirement or owner note was removed or marked complete by automated evidence.
+
+## Outstanding acceptance
+
+The oversized group identity reproduces the reported update blocking; it does not prove every instance of a physically unresponsive UI has the same cause. No timeout increase, indiscriminate retry, error suppression or atomic-protection bypass is used. Physical multi-device tests have **not been performed** by this implementation session.
+
+Repeat character confirmation with Spy present, correct and incorrect Gambler guesses, GM/phone refresh during active authorization, GM close/script reopening, copied Spy logging/correction, meaningful source groups, sleep/reconnect and interrupted writes. Verify hosted and prepared fully offline LAN with desktop/touch GM, several actual phones and Shared Display. Hardware touch/trackpads, Safari/Firefox, owner balance tests and broader character/audience audits remain separate. Existing owner notes and physical/balance checkboxes are preserved.
+
+Rulebook build/browser checks were not rerun because rulebook content and its entry point are unchanged. Headless touch checks exercise browser input; they do not complete hardware acceptance. The disposable `wotct_phase7` Supabase stack was stopped with its backup retained after hosted verification; the pre-existing local development stack was left running. No production SQL, migration push, deployment, release, commit, push or merge was performed.

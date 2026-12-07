@@ -498,7 +498,7 @@ function ScriptLineDisplay({
               <button type="button" onClick={(event) => { event.stopPropagation(); onSpiderReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("spiderEyeReveal", lang)} title={t("spiderEyeReveal", lang)}><Eye className="h-4 w-4" /></button>
             )}
             {isSpyLine && onSpyReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onSpyReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("spyEyeReveal", lang)} title={t("spyEyeReveal", lang)}><Eye className="h-4 w-4" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onSpyReveal(sourcePlayerId); }} data-information-control data-information-role="f02" data-information-source={sourcePlayerId ?? "original"} className={revealButtonClass} aria-label={t("spyEyeReveal", lang)} title={t("spyEyeReveal", lang)}><Eye className="h-4 w-4" /></button>
             )}
             {isMonkeyLine && onMonkeyReveal && (
               <button type="button" onClick={(event) => { event.stopPropagation(); onMonkeyReveal(sourcePlayerId); }}

@@ -1,5 +1,5 @@
 import type { GMGameState } from "./gmGameState";
-import type { PhoneSession } from "./phoneActions";
+import { hasPhoneInformation, type PhoneSession } from "./phoneActions";
 import { revertAttackEvent } from "./attackState";
 import { revertSourceEffect, effectSource } from "./sourceEffects";
 import { revertRelationship } from "./relationships";
@@ -21,10 +21,14 @@ export function sealPhoneActions(before: GMGameState, after: GMGameState): GMGam
   const prior = new Set(actions(before).map(a => a.id));
   const actionIds = actions(after).filter(a => !prior.has(a.id)).map(a => a.id);
   const logIds = after.gameLogEvents.filter(l => !before.gameLogEvents.some(old => old.id === l.id)).map(l => l.id);
-  return { ...after, phoneSessions: Object.fromEntries(Object.entries(after.phoneSessions).map(([key, s]) => [key,
-    !Object.values(before.phoneSessions).some(old => old.id === s.id) ? { ...s, cycleId: after.gameplay.cycle.id, actionIds, logIds,
+  return { ...after, phoneSessions: Object.fromEntries(Object.entries(after.phoneSessions).map(([key, s]) => {
+    const old = Object.values(before.phoneSessions).find(previous => previous.id === s.id);
+    const resolvedNow = !old || !old.completed && s.completed
+      || !hasPhoneInformation(old) && hasPhoneInformation(s) || !old.approvalResult && s.approvalResult;
+    return [key, resolvedNow ? { ...s, cycleId: after.gameplay.cycle.id, actionIds, logIds,
       ...(s.sourcePlayerId && powerRoles(before)[s.sourcePlayerId] ? { powerId: effectSource(before, s.sourcePlayerId, powerRoles(before)[s.sourcePlayerId]).powerId } : {}),
-      allocationId: s.sourcePlayerId ? after.powerAllocationIds[s.sourcePlayerId] ?? null : null } : s])) };
+      allocationId: s.sourcePlayerId ? after.powerAllocationIds[s.sourcePlayerId] ?? null : null } : s];
+  })) };
 }
 
 /** A source correction also withdraws its completed result and script eligibility. */

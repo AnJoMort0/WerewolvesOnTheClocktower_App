@@ -231,7 +231,7 @@ The rulebook has its own HTML and React entry in `src/rulebook`. It uses the sha
 1. Commit and push the application and `.github/workflows/rulebook-pages.yml` to the repository's `main` branch.
 2. On GitHub, open **Settings → Pages**. Under **Build and deployment**, set **Source** to **GitHub Actions**. Do not select the `docs` folder as a branch publishing source; this rulebook requires its own build.
 3. Open **Actions → Publish rulebook → Run workflow**, select `main`, and run it. Later pushes to `main` rebuild and publish automatically. If the default branch has another name, update the workflow's `branches` setting.
-4. When the deployment succeeds, open the URL shown by the workflow's **github-pages** environment. For this repository it is **https://anjomort0.github.io/WerewolvesOnTheClocktower_App/**. The player README already links to this address with `?lang=en`.
+4. When the deployment succeeds, open the URL shown by the workflow's **github-pages** environment. For this repository it is **<https://anjomort0.github.io/WerewolvesOnTheClocktower_App/>**. The player README already links to this address with `?lang=en`.
 
 Use `?lang=pt` or `?lang=fr` for the other languages. Character links use ordinary page anchors, for example `?lang=en#v27`; they survive refreshes without SPA route redirects. Only the `.build/rulebook` artifact is published. No Supabase secrets, Node server, custom domain, or other website configuration is required. The workflow uses the Pages base path reported by GitHub, so assets work at the repository subpath. GitHub Pages must be available for the repository under the owner's plan and visibility settings.
 

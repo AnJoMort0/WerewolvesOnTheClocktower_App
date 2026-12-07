@@ -504,6 +504,10 @@ export interface UIStrings {
   contextProtection: string;
   contextRelationship: string;
   contextEffects: string;
+  contextPowerBlockers: string;
+  contextClothing: string;
+  contextVotes: string;
+  contextSpider: string;
   contextCopy: string;
   contextObjective: string;
   contextTribunal: string;

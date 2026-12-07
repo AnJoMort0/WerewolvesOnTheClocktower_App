@@ -305,17 +305,23 @@ export function sealSourceEffects(before: GMGameState, state: GMGameState, snaps
   const applications = state.sourceEffects.applications.map(a => {
     if (!added.includes(a)) return a;
     const id = a.source.playerId;
-    const costs: EffectCost[] = !id || added.find(p => p.source.playerId === id) !== a ? [] : (["spiderDayChangeUsed", "motherCurseChangeUsed", "bigBadWolfCharges", "cupidCharges"] as const).flatMap(field => {
+    const costs: EffectCost[] = a.effect === "spied_on" || !id || added.find(p => p.source.playerId === id) !== a ? [] : (["spiderDayChangeUsed", "motherCurseChangeUsed", "bigBadWolfCharges", "cupidCharges"] as const).flatMap(field => {
       const prior = powerState(before, id)[field], next = powerState(state, id)[field];
       return prior !== next ? [{ field, before: prior, after: next }] : [];
     });
-    return { ...a, actionId, costs, requiredDeathIds: a.effect === "spied_on" ? a.requiredDeathIds : supportingDeaths };
+    return { ...a, actionId: a.effect === "spied_on" ? a.actionId : actionId, costs, requiredDeathIds: a.effect === "spied_on" ? a.requiredDeathIds : supportingDeaths };
   });
   const logs = state.gameLogEvents.map(l => !l.actionId && !before.gameLogEvents.some(old => old.id === l.id) ? { ...l, actionId } : l);
-  for (const a of added) logs.push({ id: createRandomId(), actionId, createdAt: Date.now(), phase: state.gameCyclePhase === "day" ? state.dayPhase : "night",
+  for (const a of added) {
+    // Script visibility records Spy history passively. Only a fresh private power
+    // result represents a use; restoration/reconciliation must not add log rows.
+    if (a.effect === "spied_on" && !state.informationResults.some(r => r.role === "f02" && r.receiverId === a.source.playerId
+      && r.actionIds?.includes(a.id) && !before.informationResults.some(old => old.id === r.id))) continue;
+    logs.push({ id: createRandomId(), actionId: a.effect === "spied_on" ? a.actionId : actionId, createdAt: Date.now(), phase: state.gameCyclePhase === "day" ? state.dayPhase : "night",
     phaseNumber: state.nightNumber, action: a.effect === "poison" ? "poison" : a.effect === "illusion" ? "illusion" : "effect_add",
     ...(a.effect !== "poison" && a.effect !== "illusion" ? { effect: a.effect } : {}), actorRole: isRoleId(a.source.mechanicalRole) ? a.source.mechanicalRole : null,
     source: a.source.label, actor: a.source.playerId ? snapshot(a.source.playerId) : null, target: snapshot(a.targetId) });
+  }
   return { ...state, sourceEffects: { ...state.sourceEffects, applications }, gameLogEvents: logs.slice(-MAX_GAME_LOG_EVENTS) };
 }
 

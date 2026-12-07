@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { createGMGameState, decodeGMCheckpoint, encodeGMCheckpoint, type GMGameState } from "@/lib/gmGameState";
 import { findInformation, resolveObservation, type ObservationPlayer, type EyeRole } from "@/lib/information";
-import { resolveEyeInformation, type InformationContext } from "@/lib/informationResolution";
+import { resolveEyeInformation, revertEyeInformation, type InformationContext } from "@/lib/informationResolution";
 import { presentInformationCard } from "@/lib/informationPresentation";
 import { applyAttack, makeAttackObservations, revertAttackEvent, saveAttacks, projectAttackState } from "@/lib/attackState";
-import { applySourceEffect, effectSource, projectSourceEffects, revertSourceEffect, sourceHasHistory, transferPoison } from "@/lib/sourceEffects";
+import { applySourceEffect, effectSource, projectSourceEffects, revertSourceEffect, sealSourceEffects, sourceHasHistory, transferPoison } from "@/lib/sourceEffects";
 import { toggleLover, revertRelationship } from "@/lib/relationships";
 import { cleanClothes } from "@/lib/observations";
 import { EMPTY_ACTOR_POWER_STATE } from "@/lib/actor";
@@ -26,6 +26,40 @@ const restored = (s: GMGameState) => { const decoded = decodeGMCheckpoint(encode
 const observer = (id: string, seat_position: number, patch: Partial<ObservationPlayer> = {}): ObservationPlayer => ({ id, seat_position, dead: false, evil: false, poisoned: false, illusion: false, alert: false, ...patch });
 
 describe("shared information resolution", () => {
+  it("keeps simultaneous original/copied Spy results independently correctable when sealed in one command", () => {
+    const before = game(); before.roleAssignments.source = "f02"; before.actorCopiedRole = "f02";
+    let s = resolveEyeInformation(before, "source", "f02", context(before));
+    s = resolveEyeInformation(s, "copy", "f02", context(s));
+    s = sealSourceEffects(before, s, () => null);
+    const original = findInformation(s, "source", "f02")!, copy = findInformation(s, "copy", "f02")!;
+    s = revertEyeInformation(s, original.id);
+    expect(findInformation(s, "copy", "f02")?.id).toBe(copy.id);
+    expect(sourceHasHistory(s, "copy", copy.targetIds[0], ["spied_on"])).toBe(true);
+    expect(s.gameLogEvents.filter(l => l.effect === "spied_on")).toHaveLength(1);
+  });
+  it("logs Spied-on only for fresh power use, retaining passive history, independent copied uses and source correction", () => {
+    let s = game(); s.roleAssignments.source = "f02"; s.actorCopiedRole = "f02";
+    const before = s;
+    s = sealSourceEffects(before, applySourceEffect(s, { source: effectSource(s, "source", "f02"), targetId: "first", effect: "spied_on" }), () => null);
+    expect(sourceHasHistory(s, "source", "first", ["spied_on"])).toBe(true);
+    expect(s.gameLogEvents).toHaveLength(0);
+    const passive = s.sourceEffects.applications[0].id;
+    const originalBefore = s;
+    s = sealSourceEffects(s, resolveEyeInformation(s, "source", "f02", context(s)), () => null);
+    const original = findInformation(s, "source", "f02")!;
+    expect(s.gameLogEvents.filter(l => l.effect === "spied_on")).toHaveLength(1);
+    expect(s.sourceEffects.applications.length).toBe(originalBefore.sourceEffects.applications.length + 1);
+    const logged = s.gameLogEvents;
+    s = sealSourceEffects(s, resolveEyeInformation(restored(s), "source", "f02", context(s)), () => null);
+    expect(s.gameLogEvents).toEqual(logged);
+    s = sealSourceEffects(s, resolveEyeInformation(s, "copy", "f02", context(s)), () => null);
+    const copy = findInformation(s, "copy", "f02")!;
+    expect(s.gameLogEvents.filter(l => l.effect === "spied_on")).toHaveLength(2);
+    s = revertEyeInformation(restored(s), original.id);
+    expect(s.gameLogEvents.filter(l => l.effect === "spied_on")).toHaveLength(1);
+    expect(findInformation(s, "copy", "f02")?.id).toBe(copy.id);
+    expect(s.sourceEffects.applications.find(a => a.id === passive)?.reverted).toBe(false);
+  });
   it("resolves mixed poisoned Fortune Teller cards per item, independently for an Actor, and preserves the committed result", () => {
     let s = game(); const ctx = { ...context(s, true), illusions: new Set(["first"]) };
     s = resolveEyeInformation(s, "source", "e04", ctx);

@@ -21,8 +21,8 @@ describe("Fox Tamer reveal modal", () => {
   });
 
   it("highlights the living trio, confirms separately, and shows a persistent result", () => {
-    const onConfirm = vi.fn(), onClose = vi.fn(), onReopen = vi.fn();
-    const props = { language: "en" as const, onConfirm, onClose, onReopen };
+    const onConfirm = vi.fn(), onClose = vi.fn();
+    const props = { language: "en" as const, onConfirm, onClose };
     const { rerender } = render(<FoxRevealModal {...props} session={view} />);
     const confirm = screen.getByRole("button", { name: getTranslation("en").ui.actions.confirm });
     expect(confirm).toBeDisabled();
@@ -44,8 +44,8 @@ describe("Fox Tamer reveal modal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledOnce();
     rerender(<FoxRevealModal {...props} session={{ ...resolved, visible: false }} />);
-    fireEvent.click(screen.getByRole("button", { name: "Reopen" }));
-    expect(onReopen).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: "Reopen" })).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("states that an Illusion confused the Fox", () => {

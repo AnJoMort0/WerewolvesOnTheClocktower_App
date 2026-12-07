@@ -18,6 +18,7 @@ import { changeObjective, applyHarlotObjective, revertObjectiveAction, sealObjec
 import { getAlignmentOptions, type AlignmentObjective } from "@/lib/alignment";
 import { chooseArchangelGhost } from "@/lib/archangel";
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
+import { broadcastNotification } from "@/lib/realtimeBroadcast";
 import { useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import type { TablesUpdate } from "@/integrations/supabase/types";
@@ -101,7 +102,7 @@ import { brotherRescueTargets, currentDeath, identifyDeaths, finalizeDeaths, ret
 import { useGMPhoneActions } from "@/hooks/usePhoneActions";
 import { useGameRuntime } from "@/hooks/useGameRuntime";
 import { formatGameRuntime } from "@/lib/gameRuntime";
-import { getCompletedPhoneActionParticipants, getPhoneView, getRoleActionPhoneConfig, isRoleActionPhoneMode, shouldExhaustMonkeyPower, type PhoneAction, type PhoneSession, type PhoneWorld } from "@/lib/phoneActions";
+import { getCompletedPhoneActionParticipants, getPhoneView, getRoleActionPhoneConfig, isRoleActionPhoneMode, phoneCompletionKey, shouldExhaustMonkeyPower, type PhoneAction, type PhoneSession, type PhoneWorld } from "@/lib/phoneActions";
 import { playerActionUses, planPlayerActionSync } from "@/lib/gmPlayerActionSync";
 import { reconcileCurrentInformation } from "@/lib/informationWorld";
 import { sealPhoneActions, reconcileActionSessions, revertPhoneAction } from "@/lib/phoneActionCorrection";
@@ -544,11 +545,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   // Spy (f02) reveal modal
   const broadcastPlayerSync = useCallback((playerIds?: string[]) => {
     if (!roomId) return;
-    supabase.channel(`player-sync-${roomId}`).send({
-      type: "broadcast",
-      event: "sync",
-      payload: { playerIds },
-    });
+    void broadcastNotification(`player-sync-${roomId}`, "sync", { playerIds });
   }, [roomId]);
 
   const projectPlayers = useCallback((next: GMGameState, changes: Partial<CheckpointCommand>) => {
@@ -1099,7 +1096,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           setPlayers((playersState) => playersState.map((player) => player.id === actorPlayerId ? { ...player, character: "a04" } : player));
           void supabase.from("players").update({ character: "a04" }).eq("id", actorPlayerId).then(() => {
             if (!roomId) return;
-            supabase.channel(`player-sync-${roomId}`).send({ type: "broadcast", event: "sync", payload: { playerIds: [actorPlayerId] } });
+            void broadcastNotification(`player-sync-${roomId}`, "sync", { playerIds: [actorPlayerId] });
           });
         }
         return newEffects;
@@ -1968,11 +1965,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       setManualWinKind(null);
       setAutomaticWinKind(null);
       setTieWinnerGroups(new Set());
-      await supabase.channel(`game-over-${roomId}`).send({
-        type: "broadcast",
-        event: "game-over",
-        payload: gameOverState,
-      });
+      await broadcastNotification(`game-over-${roomId}`, "game-over", gameOverState);
     } finally {
       gameOverWriteInFlight.current = false;
     }
@@ -3337,7 +3330,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     meta: { fromScriptLine?: boolean; scriptConditionKey?: string | null; preserveSpiderFreeWebChange?: boolean; fromPhone?: boolean; requestId?: string } = {},
   ) => {
     if (action === "role-v26") {
-      if (sourcePlayerId) monkeyDragRef.current(sourcePlayerId, targetPlayerId);
+      if (sourcePlayerId && meta.fromScriptLine) monkeyDragRef.current(sourcePlayerId, targetPlayerId);
       return;
     }
     // Any action aimed at a webbed player tags its source for the Spider Tamer.
@@ -4133,7 +4126,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         label: `${traveller ? getTranslation(lang).ui.travellers.actionExile : t("actionExecute", lang)} – ${t("contextManual", lang)}`,
         onSelect: () => traveller ? handleExile(targetId) : handleExecute(targetId) });
     }
-    if (getState().collectorCopies[targetId]) entries.push({ id: "stop-copy", category: t("contextCopy", lang), label: t("stopCopying", lang),
+    if (getState().collectorCopies[targetId]) entries.push({ id: "stop-copy", control: { id: "stop-copy", category: "copy" }, category: t("contextCopy", lang), label: t("stopCopying", lang),
       artwork: contextActionPresentation({ id: "stop-copy", category: "copy" }, lang).artwork,
       onSelect: () => { void runGameCommand(() => {
         const state = getState(), collectorCopies = { ...state.collectorCopies }, dogWolfStates = { ...state.dogWolfStates };
@@ -4143,6 +4136,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     for (const a of currentApplications(getState())) if (a.cycleId !== getState().gameplay.cycle.id && activeEffectTarget(getState(), a) === targetId) {
       const label = a.effect === "poison" ? t("actionPoison", lang) : a.effect === "illusion" ? t("actionIllusion", lang) : getEffectLabel(a.effect, lang);
       entries.push({ id: `end-effect:${a.id}`, category: t("contextEffects", lang),
+        control: { id: `end-effect:${a.id}`, category: "effect", effect: a.effect, sourceId: a.source.playerId ?? undefined, role: a.source.mechanicalRole as RoleId },
         artwork: contextActionPresentation({ id: `end-effect:${a.id}`, category: "effect", effect: a.effect }, lang).artwork,
         label: `${t("removePrefix", lang)}${label} · ${players.find(p => p.id === a.source.playerId)?.name ?? ""} · ${getRoleLabel(a.source.mechanicalRole as RoleId, lang)}`,
         onSelect: () => { void runGameCommand(() => replaceState(endSourceEffect(getState(), a.id)), {}, `end-effect:${a.id}`); } });
@@ -4160,10 +4154,12 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       const otherTarget = control?.targetId && control.targetId !== targetId && control.selectedTargetId !== targetId ? control.targetId : null;
       if (otherTarget) label += ` · ${players.find(p => p.id === otherTarget)?.name ?? getTranslation(lang).ui.gameLog.unknownPlayer}`;
       entries.push({ id: `revert:${correction.id}`, slotId: control ? correctionSlotId(getState(), control, targetId) : `revert:${correction.id}`, control,
+        group: getState().informationResults.some(r => r.id === correction.id && r.role === "v23") ? "spider"
+          : Object.values(getState().phoneSessions).some(s => s.id === correction.id && s.mode === PHONE_MODE.PRIEST_CONFESSION) ? "clothing" : undefined,
         category: control ? category(control.category) : t("contextEffects", lang), label: `${t("revertAction", lang)} ${label}`,
         correctionId: correction.id, disabled: correction.disabled, onSelect: correction.onRevert });
     }
-    for (const entry of entries) if (entry.control && !entry.correctionId) entry.label = contextControlLabel(entry.control, {
+    for (const entry of entries) if (entry.control && !entry.correctionId && entry.id !== "stop-copy" && !entry.id.startsWith("end-effect:")) entry.label = contextControlLabel(entry.control, {
       action: actionName(entry.control), manual: t("contextManual", lang), override: t("manualOverride", lang),
       roleName: role => getRoleLabel(role, lang), sourceName: id => players.find(p => p.id === id)?.name, duplicateRoles, soldier: t("littleGirlSoldier", lang) });
     for (const entry of entries) if (entry.control?.effect && entries.some(other => other.control?.id === entry.control?.id
@@ -4271,8 +4267,13 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     canAcceptCommand: () => !checkpointExecuting.current,
     savedSessions: gmGameState.phoneSessions, informationResults: gmGameState.informationResults,
     world: phoneWorld, onAction: applyPhoneAction, onComplete: completePhoneLine,
+    commitSession: async session => !!await runGameCommand(() => {
+      if (session?.mode === PHONE_MODE.WEREWOLF_ALLIES) completePhoneLine(session);
+      gmSet.phoneSessions(previous => ({ ...Object.fromEntries(Object.entries(previous).map(([key, saved]) => [key, { ...saved, visible: false }])),
+        ...(session ? { [`${session.mode}:${session.sourcePlayerId ?? "pack"}`]: { ...session, visible: true } } : {}) }));
+    }, {}, `phone-visibility:${session?.id ?? "close"}`),
     commitAction: async (action, session) => {
-      const id = `${session.id}:${action?.action ?? session.mode}:${(action?.targetPlayerIds ?? [action?.targetPlayerId ?? session.pendingTargetPlayerId ?? "complete"]).join(":")}`;
+      const id = phoneCompletionKey(session);
       const key = `${session.mode}:${session.sourcePlayerId ?? "pack"}`;
       if (getState().gameplay.completedPhoneActionIds.includes(id)) return getState().phoneSessions[key] ?? session;
       const saved = await runGameCommand(() => {
@@ -4292,7 +4293,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     && !powerlessPlayerIds.has(mode.actorPlayerId)
   ));
   monkeyDragRef.current = (sourcePlayerId, targetPlayerId) => {
-    if (phone.toggle(PHONE_MODE.MONKEY_TAMER_REVEAL, `${nightNumber}:drag:monkey:${sourcePlayerId}`, sourcePlayerId)) phone.confirmMonkey(targetPlayerId);
+    void Promise.resolve(phone.toggle(PHONE_MODE.MONKEY_TAMER_REVEAL, `${nightNumber}:drag:monkey:${sourcePlayerId}`, sourcePlayerId))
+      .then(opened => { if (opened) phone.confirmMonkey(targetPlayerId); });
   };
 
   const handleListDrop = (e: React.DragEvent, targetPlayerId: string) => {
@@ -4379,10 +4381,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         ? `day-request:${request.id}:${accepted}` : undefined);
       if (!committed) return null;
       resolvedPlayerActionRequestIdsRef.current.add(request.id);
-      void supabase.channel(`player-actions-${roomId}`).send({
-        type: "broadcast",
-        event: "player-action-resolved",
-        payload: {
+      void broadcastNotification(`player-actions-${roomId}`, "player-action-resolved", {
           requestId: request.id,
           kind: request.kind,
           actorPlayerId: request.actorPlayerId,
@@ -4390,7 +4389,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           role: actionRole,
           uses: decision.uses ?? currentUses,
           revision: normalizePlayerActionState(committed.playerActionState).revision,
-        },
       });
       return { accepted: decision.accepted };
     } finally {
@@ -4403,6 +4401,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     if (!isPlaying) return {};
     if (gameCyclePhase === "night" && playerEffects[playerId]?.has("cursed")) return {};
     const role = abilityRoleAssignments[playerId];
+    if (role === "v26") return {}; // Scheduled reveal opens from its script line.
     if (role === "v27" && !colossusReadyPlayerIds.has(playerId)) return {};
     if (role === "t03" && (usedTravellerPowerIds.has(playerId) || playerStatuses[playerId] === "dead-this-night")) return {};
     const dogState = dogWolfStates[playerId];
@@ -4953,7 +4952,9 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     && phone.session.mode !== PHONE_MODE.GAMBLER_GUESS
     ? getPhoneView(phone.session, phone.session.participantIds[0], phoneWorld) : null;
   const playerActionModal: GMPlayerActionModalMode | null = completedPlayerActionMirror ?? actionMirrors.mode;
-  const activeGmActionId = phone.session?.id ?? playerActionModal?.id ?? null;
+  // Scheduled actions are restored through their script line. Independent day
+  // pickers retain their separate minimize/reopen workflow.
+  const activeGmActionId = phone.session ? null : playerActionModal?.id ?? null;
 
   return (
     <LanguageContext.Provider value={lang}>
@@ -5043,7 +5044,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           language={lang}
           onConfirmPlayers={(playerIds) => phone.sendGM("confirm", playerIds[0], playerIds)}
           onConfirmRole={(roleId) => phone.sendGM("guess", undefined, undefined, roleId)}
-          onClose={() => phone.sendGM("close")} onReopen={() => phone.sendGM("reopen")} />
+          onClose={phone.close} />
       )}
       {phoneView && phone.session && !hideScreenMode && !displayedPlayerActionRequest && (
         <GMPhoneActionModal session={phone.session} view={phoneView} language={lang}

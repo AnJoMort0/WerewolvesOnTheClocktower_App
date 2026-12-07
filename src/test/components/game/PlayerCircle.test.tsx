@@ -79,7 +79,7 @@ describe("PlayerCircle drag and power controls", () => {
     expect(getByText("Bear")).toHaveClass("text-foreground");
     expect(getByText("Wolf")).toHaveClass("text-foreground");
   });
-  it("drags Monkey and ready Colossus copies with their own source IDs", () => {
+  it("keeps scheduled Monkey reveal in the script and drags ready Colossus copies with their own source IDs", () => {
     const { container, rerender } = render(<PlayerCircle isGM isPlaying totalSlots={4} onDropPlayer={vi.fn()}
       players={["colossus", "actor", "monkey", "waiting"].map((id, seat_position) => ({ id, name: id, seat_position, character: "v27", is_alive: true }))}
       roleAssignments={{ colossus: "v27", actor: "v27", monkey: "v26", waiting: "v27" }}
@@ -88,12 +88,12 @@ describe("PlayerCircle drag and power controls", () => {
       playerStatuses={{ colossus: "dead-this-night", actor: "dead-this-night" }}
       colossusReadyPlayerIds={new Set(["colossus", "actor"])} />);
     const sources = Array.from(container.querySelectorAll('[draggable="true"]'));
-    expect(sources).toHaveLength(3);
+    expect(sources).toHaveLength(2);
     sources.forEach((node, index) => {
       const dataTransfer = { setData: vi.fn(), effectAllowed: "" };
       fireEvent.dragStart(node, { dataTransfer });
-      expect(dataTransfer.setData).toHaveBeenCalledWith("sourcePlayerId", ["colossus", "actor", "monkey"][index]);
-      expect(dataTransfer.setData).toHaveBeenCalledWith("action", index === 2 ? "role-v26" : "role-v27");
+      expect(dataTransfer.setData).toHaveBeenCalledWith("sourcePlayerId", ["colossus", "actor"][index]);
+      expect(dataTransfer.setData).toHaveBeenCalledWith("action", "role-v27");
     });
     rerender(<PlayerCircle isGM isPlaying totalSlots={1} onDropPlayer={vi.fn()}
       players={[{ id: "colossus", name: "Colossus", seat_position: 0, character: "v27", is_alive: false }]}

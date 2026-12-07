@@ -22,6 +22,19 @@ const hunt = (): PhoneSession => ({
   participantIds: ["wolf", "hiddenWolf", "puppeteer"], votes: {}, sequences: {},
 });
 
+it.each([PHONE_MODE.GAMBLER_GUESS, PHONE_MODE.MONKEY_TAMER_REVEAL, PHONE_MODE.EVIL_WITCH_POISON])("rejects player close/reopen and submission against a closed %s session", mode => {
+  const sourceRole = mode === PHONE_MODE.GAMBLER_GUESS ? "t02" : mode === PHONE_MODE.MONKEY_TAMER_REVEAL ? "v26" : "e02";
+  const currentWorld: PhoneWorld = { ...world, nightNumber: 2, players: [...world.players, phonePlayer("source", sourceRole)] };
+  const session: PhoneSession = { ...hunt(), id: "scheduled", sourcePlayerId: "source", participantIds: ["source"], mode, visible: true };
+  for (const type of ["close", "reopen"] as const) {
+    const result = applyPhoneCommand(session, "source", { id: type, sessionId: session.id, sequence: 1, type }, currentWorld);
+    expect(result.session).toBe(session); expect(result.action).toBeUndefined();
+  }
+  const closed = { ...session, visible: false };
+  const result = applyPhoneCommand(closed, "source", { id: "stale-confirm", sessionId: closed.id, sequence: 2, type: "confirm", targetPlayerId: "villager" }, currentWorld);
+  expect(result.session).toBe(closed); expect(result.action).toBeUndefined();
+});
+
 describe("Harlot phone choice", () => {
   it("reports no change when Harlot and target share the same Solo objective", () => {
     const world: PhoneWorld = { packBlocked: false, players: [

@@ -26,7 +26,7 @@ const ROLE_SECTIONS: Array<{ team: "villagers" | "evilBeing" | "flexible" | "sol
 ];
 
 export function GamblerGuessModal({ session, language, pending = false, connected = true, embedded = false,
-  onConfirmPlayers, onConfirmRole, onIgnore, onClose, onReopen }: {
+  onConfirmPlayers, onConfirmRole, onIgnore, onClose }: {
   session: PhoneView;
   language: Language;
   pending?: boolean;
@@ -36,7 +36,6 @@ export function GamblerGuessModal({ session, language, pending = false, connecte
   onConfirmRole: (roleId: RoleId) => void;
   onIgnore?: () => void;
   onClose?: () => void;
-  onReopen?: () => void;
 }) {
   const ui = getTranslation(language).ui;
   const text = ui.phoneActions;
@@ -105,11 +104,7 @@ export function GamblerGuessModal({ session, language, pending = false, connecte
     setLongerPath(false);
   };
 
-  if (session.visible === false) return onReopen ? (
-    <Button variant="secondary" disabled={pending || !connected} onClick={onReopen}>
-      <Dices className="mr-2 h-4 w-4" />{actions.open}
-    </Button>
-  ) : null;
+  if (session.visible === false) return null;
 
   const playerCircle = <div className="space-y-2">
     <div data-testid="gambler-player-circle" className="relative mx-auto aspect-square w-full max-w-[300px]">

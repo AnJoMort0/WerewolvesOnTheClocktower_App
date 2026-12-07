@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createGMGameState, decodeGMCheckpoint, encodeGMCheckpoint } from "@/lib/gmGameState";
-import { contextControlLabel, contextSlotId, correctionControl, correctionSlotId, placeContextSlots, type ContextControl } from "@/lib/contextualControls";
+import { contextGroup, contextControlLabel, contextSlotId, correctionControl, correctionSlotId, placeContextSlots, type ContextControl } from "@/lib/contextualControls";
 import { contextualIntents } from "@/lib/contextualActions";
 import { applySourceEffect, effectSource } from "@/lib/sourceEffects";
 import { applyAttack } from "@/lib/attackState";
@@ -25,6 +25,19 @@ function world(state: ReturnType<typeof game>): PhoneWorld {
 }
 
 describe("contextual apply/correction slots", () => {
+  it("groups the full effect families semantically, including Dog/Mime aliases, without catch-all groups", () => {
+    const families = {
+      poison: ["poison"], protection: ["immunity_full", "immunity_cupid", "immunity_onetime", "immunity_werewolf", "immunity_execution", "devil_advocate_execution", "devil_advocate_used", "devil_advocate_used_dog"],
+      relationship: ["lover", "enemy", "enemy_dog", "owner", "idol", "idol_dog", "adoptive_dad", "adoptive_dad_dog"],
+      blockers: ["host", "cursed", "burned"], clothing: ["clothes_bloodied", "clothes_stained", "clothes_charred", "clothes_damaged"],
+      votes: ["vote_against", "vote_double", "vote_revoked"], spider: ["webbed", "webbed_dog", "caught", "caught_dog"],
+    } as const;
+    for (const [family, effects] of Object.entries(families)) for (const effect of effects) {
+      expect(contextGroup({ id: effect, category: "effect", effect }), effect).toBe(family);
+    }
+    for (const effect of ["spied_on", "prophecy", "soldier", "alert"] as const) expect(contextGroup({ id: effect, category: "effect", effect })).toBeNull();
+    for (const category of ["kill", "permanent", "tribunal"] as const) expect(contextGroup({ id: category, category })).toBe("kill");
+  });
   it("keeps an earlier allocation and another target from hiding the current apply slot", () => {
     let state = game("e02"); state.powerAllocationIds.source = "first-life";
     state = applySourceEffect(state, { source: effectSource(state, "source", "e02"), targetId: "target", effect: "poison" });

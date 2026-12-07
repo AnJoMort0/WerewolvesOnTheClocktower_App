@@ -5,7 +5,7 @@ import { observedActors } from "./observations";
 import { resolveObjectives, objectiveRole } from "./objectives";
 import { EVIL_ROLES } from "./roles";
 import { WASHERWOMAN_CLOTHES } from "./washerwoman";
-import { reconcilePhoneInformation, phoneInformationInputs } from "./phoneActions";
+import { hasPhoneInformation, reconcilePhoneInformation, phoneInformationInputs } from "./phoneActions";
 import { resolveEyeInformation, eyeInputs, revertEyeInformation } from "./informationResolution";
 import { writePowerState } from "./powerUsage";
 import { revertPhoneAction } from "./phoneActionCorrection";
@@ -51,8 +51,9 @@ export function reconcileCurrentInformation(before: GMGameState, after: GMGameSt
   }
   if (after.gameCyclePhase !== "night") return next;
   for (const [key, session] of Object.entries(next.phoneSessions)) {
+    if (!hasPhoneInformation(session)) continue;
     let world = phoneResultWorld(before, next, session, base);
-    const old = Object.values(before.phoneSessions).find(s => s.id === session.id);
+    const old = Object.values(before.phoneSessions).find(s => s.id === session.id && hasPhoneInformation(s));
     const priorWorld = old ? phoneResultWorld(before, before, old, base) : world;
     const captured = session.sourcePlayerId ? session.conditions ?? captureInformationConditions(old ? before : next, session.sourcePlayerId,
       !!priorWorld.players.find(p => p.id === session.sourcePlayerId)?.actingPoisoned, new Set(priorWorld.players.filter(p => p.illusion).map(p => p.id))) : undefined;
@@ -99,7 +100,7 @@ function applyInformationConditions(world: PhoneWorld, conditions: InformationCo
 function phoneResultWorld(before: GMGameState, state: GMGameState, session: PhoneSession, base: PhoneWorld): PhoneWorld {
   let input = state;
   if (session.gypsyReveal) for (const transfer of state.sourceEffects.transfers) {
-    if (session.actionIds?.includes(transfer.id) || !Object.values(before.phoneSessions).some(s => s.id === session.id)
+    if (session.actionIds?.includes(transfer.id) || !Object.values(before.phoneSessions).some(s => s.id === session.id && s.gypsyReveal)
       && !before.sourceEffects.transfers.some(t => t.id === transfer.id) && transfer.source.playerId === session.sourcePlayerId) input = revertSourceEffect(input, transfer.id);
   }
   return informationWorld(input, base);

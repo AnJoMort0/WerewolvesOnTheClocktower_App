@@ -72,13 +72,13 @@ describe("Monkey Tamer", () => {
     expect(result.completedSession).toBeDefined();
   });
 
-  it("retains the result after power loss without death so it can be reopened", () => {
+  it("retains the result after power loss for GM reopening and rejects player visibility commands", () => {
     const result = reveal("wolf");
     const disabled = { ...world, players: world.players.map((p) => p.id === "monkey" ? { ...p, monkeyDisabled: true, powerless: true } : p) };
     expect(reconcilePhoneSession(result.session, disabled)?.monkeyReveal?.roleId).toBe("e01");
     expect(reconcilePhoneSession(session(), disabled)).toBeNull();
     const closed = applyPhoneCommand(result.session, "monkey", { id: "close", sessionId: "monkey-session", sequence: 2, type: "close" }, disabled);
-    expect(closed.session?.visible).toBe(false);
+    expect(closed.session).toBe(result.session);
     const reopened = applyPhoneCommand(closed.session, "monkey", { id: "reopen", sessionId: "monkey-session", sequence: 3, type: "reopen" }, disabled);
     expect(reopened.session?.visible).toBe(true);
     expect(reopened.session?.monkeyReveal).toEqual(result.session?.monkeyReveal);

@@ -127,7 +127,11 @@ try {
   const dogArrow = state.sourceEffects.applications.find(a => a.source.playerId === id("Dog") && a.targetId === id("Lover B") && a.effect === "immunity_cupid" && !a.reverted);
   await status("Lover B"); await cdp.contextAction(gm, `revert:${dogArrow.id}`);
   await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.dogWolfStates[${JSON.stringify(id("Dog"))}]?.powerState.cupidCharges===0)`);
+  const deniedCheck = Object.values((await saved()).phoneSessions).find(s => s.mode === 'secret-lover-check');
+  await status("Secret"); await cdp.contextAction(gm, `revert:${deniedCheck.id}`);
+  await cdp.wait(gm, `(${read}).then(r=>!Object.values(r.checkpoint.state.phoneSessions).some(s=>s.id===${JSON.stringify(deniedCheck.id)}))`);
   await secretCheck("YES"); await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.playerEffects[${JSON.stringify(id("Secret"))}]?.includes('lover'))`);
+  assert.notEqual(Object.values((await saved()).phoneSessions).find(s => s.mode === 'secret-lover-check').id, deniedCheck.id);
   state = await saved(); const replacement = state.relationships.actions.find(a => a.source?.mechanicalRole === "as01b");
   assert.equal(Object.values(state.playerEffects).filter(e => e.includes("lover")).length, 2);
   await cdp.call("Page.reload", {}, formerLoverPhone);

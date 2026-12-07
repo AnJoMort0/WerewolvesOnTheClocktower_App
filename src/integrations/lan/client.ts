@@ -122,6 +122,8 @@ export function createLanClient(): GameTransport {
   }
 
   class LanChannel {
+    get state() { return channels.has(this) && ready ? "joined" : "closed"; }
+    readonly socket = { isConnected: () => ready };
     private subscriptions: Subscription[] = [];
     private broadcastCount = 0;
     status?: (status: string) => void;
@@ -146,6 +148,11 @@ export function createLanClient(): GameTransport {
     async send(message: { type: string; event: string; payload: unknown }) {
       const { error } = await post("broadcast", { topic: this.topic, ...message });
       return error ? "error" : "ok";
+    }
+    async httpSend(event: string, payload: unknown) {
+      const result = await this.send({ type: "broadcast", event, payload });
+      if (result !== "ok") throw new Error("LAN broadcast failed.");
+      return { success: true as const };
     }
     deliver(message: WireEvent) {
       for (const { type, filter, callback } of this.subscriptions) {

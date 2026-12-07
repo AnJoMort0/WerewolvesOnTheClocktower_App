@@ -80,6 +80,24 @@ function describeCorrection(state: GMGameState, id: string): ContextControl | nu
 
 export const CONTEXT_CATEGORY_ORDER = ["kill", "permanent", "poison", "protection", "relationship", "effect", "copy", "resurrect", "tribunal", "objective"] as const;
 
+/** Visible groups describe mechanics, never the internal effect implementation. */
+export function contextGroup(control: ContextControl): "kill" | "poison" | "protection" | "relationship" | "blockers" | "clothing" | "votes" | "spider" | "copy" | "resurrect" | "objective" | null {
+  const effect = control.effect?.replace(/_(dog|mime)$/, "");
+  if (["kill", "permanent", "tribunal"].includes(control.category) || effect === "tetanus") return "kill";
+  if (effect === "poison" || control.category === "poison") return "poison";
+  if (effect?.startsWith("immunity_") || effect?.startsWith("devil_advocate_") || control.category === "protection") return "protection";
+  // The existing Host effect carries the Asleep artwork and wake blocker.
+  if (["cursed", "burned", "host"].includes(effect ?? "")) return "blockers";
+  if (effect === "will_resurrect") return "resurrect";
+  if (effect?.startsWith("clothes_") || control.role === "v25") return "clothing";
+  if (effect?.startsWith("vote_")) return "votes";
+  if (["webbed", "caught"].includes(effect ?? "") || control.role === "v23") return "spider";
+  if (["lover", "enemy", "owner", "idol", "adoptive_dad"].includes(effect ?? "")) return "relationship";
+  if (control.category === "objective" || control.id.startsWith("alignment:") || ["evil_being", "villager_aligned"].includes(effect ?? "")) return "objective";
+  if (control.category === "relationship" || control.category === "copy" || control.category === "resurrect") return control.category;
+  return null;
+}
+
 /** Replace an apply slot, retaining every independently identified receipt. */
 export function placeContextSlots<T extends { id: string; slotId?: string; control?: ContextControl; correctionId?: string }>(entries: T[]): T[] {
   const occupied = new Set(entries.flatMap(a => a.correctionId && a.slotId ? [a.slotId] : []));

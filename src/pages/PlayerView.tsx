@@ -1127,8 +1127,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
               {phone.session?.mode === PHONE_MODE.MONKEY_TAMER_REVEAL && roomStatus === "playing" ? (
                 <MonkeyRevealModal key={phone.session.id} session={phone.session} language={language} embedded
                   pending={phone.pending} connected={phone.connected}
-                  onConfirm={(id) => phone.send("confirm", id)} onClose={() => phone.send("close")}
-                  onReopen={() => phone.send("reopen")} onRoleClick={(roleId) => openRulebook(roleId)} />
+                  onConfirm={(id) => phone.send("confirm", id)} onRoleClick={(roleId) => openRulebook(roleId)} />
               ) : phone.session?.mode === PHONE_MODE.FOX_TAMER_CHECK && roomStatus === "playing" ? (
                 <FoxRevealModal key={phone.session.id} session={phone.session} language={language} embedded
                   pending={phone.pending} connected={phone.connected}
@@ -1150,7 +1149,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
                   pending={phone.pending} connected={phone.connected}
                   onConfirmPlayers={(playerIds) => phone.send("confirm", playerIds[0], playerIds)}
                   onConfirmRole={(roleId) => phone.send("guess", undefined, undefined, roleId)}
-                  onIgnore={() => phone.send("ignore")} onReopen={() => phone.send("reopen")} />
+                  onIgnore={() => phone.send("ignore")} />
               ) : phone.session && roomStatus === "playing" && playerId ? (
                 <PhoneActionScreen key={phone.session.id} session={phone.session} playerId={playerId}
                   language={language} pending={phone.pending} connected={phone.connected} onSend={phone.send}

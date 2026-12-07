@@ -191,12 +191,7 @@ try {
   await cdp.wait(gm, "!!document.querySelector('button[aria-label=\"Monkey Tamer\"]')");
   await cdp.evaluate(gm, "document.querySelector('button[aria-label=\"Monkey Tamer\"]').click()");
   await cdp.wait(phones[0], "!!document.querySelector('[data-testid=phone-action-map] button[aria-label=Wolf]')");
-  await cdp.wait(gm, "!!document.querySelector('button[aria-label=Minimize]')");
-  await cdp.evaluate(gm, "document.querySelector('button[aria-label=Minimize]').click()");
-  await cdp.wait(gm, "[...document.querySelectorAll('button')].some(button => button.textContent.includes('Reopen'))");
-  assert.ok(await cdp.evaluate(phones[0], "!!document.querySelector('[data-testid=phone-action-map] button[aria-label=Wolf]')"), "Minimizing the GM modal closed the player action");
-  await cdp.click(gm, "Reopen");
-  await cdp.wait(gm, "!!document.querySelector('button[aria-label=Minimize]')");
+  assert.equal(await cdp.evaluate(gm, "!!document.querySelector('button[aria-label=Minimize]')"), false, "Scheduled actions offered a floating reopen workflow");
   await cdp.evaluate(phones[0], "document.querySelector('[data-testid=phone-action-map] button[aria-label=Wolf]').click()");
   await cdp.wait(phones[0], "[...document.querySelectorAll('button')].some(button => button.textContent.trim() === 'Confirm' && !button.disabled)");
   await cdp.click(phones[0], "Confirm");
@@ -212,11 +207,13 @@ try {
       && left === 0 && top === 0 && right >= innerWidth && bottom >= innerHeight
       && document.elementFromPoint(1, 1) === overlay;
   })()`), "The shared GM reveal must cover the room with an opaque, interactive backdrop");
-  await cdp.click(phones[0], "Close");
+  assert.equal(await cdp.evaluate(phones[0], "[...document.querySelectorAll('button')].some(b=>['Close','Reopen'].includes(b.textContent.trim()))"), false);
+  await cdp.click(gm, "Close");
   await cdp.wait(gm, "!document.querySelector('[data-testid=monkey-revealed-card]')");
-  await cdp.click(phones[0], "Reopen");
+  await cdp.wait(phones[0], "!document.querySelector('[data-testid=monkey-revealed-card]')");
+  await cdp.evaluate(gm, "document.querySelector('button[aria-label=\"Monkey Tamer\"]').click()");
   await cdp.wait(gm, "!!document.querySelector('[data-testid=monkey-revealed-card]')");
-  console.log("Monkey choice, confirmation, private reveal and shared close/reopen worked through the real LAN transport.");
+  console.log("Monkey choice, private confirmation and GM-script-only close/reopen worked through the real LAN transport.");
 
   await delay(2500);
   const snapshots = await fetch(`${base}/api/lan/snapshots`).then(response => response.json());
@@ -232,10 +229,12 @@ try {
   await new Promise(done => lan.server.listen(port, "127.0.0.1", done));
   await query({ table: "players", operation: "insert", values: { room_id: roomId, name: "Recovered connection", character: "v25", seat_position: 8 } });
   await cdp.wait(gm, "document.body.innerText.includes('Recovered connection')");
-  await cdp.wait(phones[0], "[...document.querySelectorAll('button')].some(button => button.textContent.trim() === 'Close' && !button.disabled)");
+  await cdp.wait(phones[0], "!!document.querySelector('[data-testid=monkey-revealed-card]')");
+  assert.equal(await cdp.evaluate(phones[0], "[...document.querySelectorAll('button')].some(b=>['Close','Reopen'].includes(b.textContent.trim()))"), false);
   console.log("Server restart recovered room data and the GM's missed roster update.");
 
-  await cdp.click(phones[0], "Close");
+  await cdp.click(gm, "Close");
+  await cdp.wait(phones[0], "!document.querySelector('[data-testid=monkey-revealed-card]')");
   await cdp.click(gm, "End Night 1");
   await cdp.wait(phones[0], "document.body.innerText.includes('Day')");
   await cdp.wait(gm, "!!document.querySelector('button .lucide-play') && !document.querySelector('button .lucide-play').closest('button').disabled");

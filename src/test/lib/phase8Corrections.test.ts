@@ -6,7 +6,7 @@ import { informationWorld, reconcileCurrentInformation } from "@/lib/information
 import { applySourceEffect, effectSource, revertSourceEffect, transferPoison } from "@/lib/sourceEffects";
 import { applyAttack, revertAttackEvent, saveAttacks, makeAttackObservations } from "@/lib/attackState";
 import { sealPhoneActions, reconcileActionSessions, revertPhoneAction } from "@/lib/phoneActionCorrection";
-import { applyPhoneCommand, resolveGypsyReveal, resolveMonkeyReveal, resolveFoxReveal, resolveWasherwomanReveal, type PhoneSession, type PhoneWorld } from "@/lib/phoneActions";
+import { applyPhoneCommand, phoneCompletionKey, resolveGypsyReveal, resolveMonkeyReveal, resolveFoxReveal, resolveWasherwomanReveal, type PhoneSession, type PhoneWorld } from "@/lib/phoneActions";
 import { PHONE_MODE } from "@/lib/phoneActionModes";
 import { createDogWolfState } from "@/lib/dogWolf";
 import { EMPTY_ACTOR_POWER_STATE } from "@/lib/actor";
@@ -16,6 +16,7 @@ import { cleanClothes } from "@/lib/observations";
 import { projectSourceEffects } from "@/lib/sourceEffects";
 import { expireSourceEffects } from "@/lib/sourceEffects";
 import { revertAcquiredPowerActions } from "@/lib/selectionActions";
+import { replaceLover, toggleLover } from "@/lib/relationships";
 
 function game() {
   const s = createGMGameState();
@@ -42,6 +43,51 @@ const session = (s: GMGameState, mode: PhoneSession["mode"]): PhoneSession => ({
   cycleId: s.gameplay.cycle.id, participantIds: ["source"], votes: {}, sequences: {}, visible: true });
 
 describe("Phase 8 current-action corrections", () => {
+  it("keeps completion identities within checkpoint bounds for legal large Gambler groups and separates corrected attempts", () => {
+    const s = game(); s.roleAssignments.source = "t02";
+    const pending = { ...session(s, PHONE_MODE.GAMBLER_GUESS), id: "0123456789abcdef0123456789abcdef" };
+    const targets = Array.from({ length: 50 }, (_, i) => `12345678-1234-1234-1234-${String(i).padStart(12, "0")}`);
+    const oversized = `${pending.id}:${pending.mode}:${targets.join(":")}`;
+    const compact = phoneCompletionKey(pending);
+    expect(oversized.length).toBeGreaterThan(200);
+    s.gameplay.completedPhoneActionIds = [oversized];
+    expect(decodeGMCheckpoint(encodeGMCheckpoint(s))).toBeNull();
+    s.gameplay.completedPhoneActionIds = [compact];
+    expect(decodeGMCheckpoint(encodeGMCheckpoint(s))).not.toBeNull();
+    expect(phoneCompletionKey({ ...pending, pendingTargetPlayerIds: targets })).toBe(compact);
+    expect(phoneCompletionKey({ ...pending, pendingTargetPlayerIds: targets.slice(0, 4) })).toBe(compact);
+    expect(phoneCompletionKey({ ...pending, id: "fresh-corrected-session" })).not.toBe(compact);
+  });
+  it("samples information at confirmation and links completed effects when the GM authorization was already saved", () => {
+    let s = game(); s.roleAssignments.source = "v12";
+    s.phoneSessions.gypsy = session(s, PHONE_MODE.GYPSY_POISON_CHECK);
+    s = reconcile(s, s);
+    expect(s.phoneSessions.gypsy.conditions).toBeUndefined();
+    const before = poison(s, "first");
+    const answer = resolveGypsyReveal("first", world(before))!.reveal;
+    const after = transferPoison(before, effectSource(before, "source", "v12"), "first", "source");
+    after.phoneSessions = { gypsy: { ...before.phoneSessions.gypsy, gypsyReveal: answer } };
+    const sealed = sealPhoneActions(before, reconcile(before, after));
+    expect(sealed.phoneSessions.gypsy.gypsyReveal?.poisoned).toBe(true);
+    expect(sealed.phoneSessions.gypsy.conditions?.poisoned).toBe(false);
+    expect(sealed.phoneSessions.gypsy.actionIds).toContain(sealed.sourceEffects.transfers[0].id);
+    const corrected = revertPhoneAction(recovered(sealed), sealed.phoneSessions.gypsy.id);
+    expect(corrected.phoneSessions.gypsy).toBeUndefined();
+    expect(Object.values(corrected.poisonTargetsBySource)).toContain("first");
+    expect(Object.values(corrected.poisonTargetsBySource)).not.toContain("source");
+  });
+  it("links a resolved Secret Lover attempt to its saved authorization so correction restores only that relationship", () => {
+    let before = game(); before.roleAssignments.source = "as01b";
+    before = toggleLover(toggleLover(before, "first"), "second");
+    before.phoneSessions.secret = session(before, PHONE_MODE.SECRET_LOVER_CHECK);
+    const after = replaceLover(before, "source", "first", false);
+    after.phoneSessions = { secret: { ...before.phoneSessions.secret, pendingTargetPlayerId: "first", approvalResult: "accepted" } };
+    const sealed = sealPhoneActions(before, after);
+    expect(sealed.phoneSessions.secret.actionIds).toContain(after.relationships.actions[after.relationships.actions.length - 1].id);
+    const corrected = revertPhoneAction(recovered(sealed), sealed.phoneSessions.secret.id);
+    expect(corrected.phoneSessions.secret).toBeUndefined();
+    expect(Object.keys(corrected.playerEffects).filter(id => corrected.playerEffects[id].has("lover")).sort()).toEqual(["first", "second"]);
+  });
   it.each(["original", "Actor", "Dog", "Mime", "Collector", "Drunkard"])("corrects erroneous poison for %s without another action or allocation", variant => {
     let s = game();
     if (variant === "Actor") { s.roleAssignments.source = "a04"; s.roleAssignments.copy = "v03"; }

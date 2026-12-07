@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ChevronRight, Copy, Heart, Shield, Sparkles, Undo2, Vote } from "lucide-react";
 import { contextActionPresentation } from "@/lib/actionPresentation";
-import { placeContextSlots, type ContextControl } from "@/lib/contextualControls";
+import { contextGroup, placeContextSlots, type ContextControl } from "@/lib/contextualControls";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { useT, useLanguage, getRoleLabel } from "@/lib/i18n";
@@ -9,6 +9,7 @@ import type { AlignmentObjective } from "@/lib/alignment";
 import type { RoleId } from "@/lib/roles";
 
 export type ContextAction = { id: string; slotId?: string; control?: ContextControl; category: string; label: string;
+  group?: ReturnType<typeof contextGroup>;
   onSelect: () => void; artwork?: string; pressed?: boolean; correctionId?: string; disabled?: boolean };
 interface PlayerStatusPopoverProps {
   children: React.ReactNode;
@@ -157,7 +158,15 @@ export function PlayerStatusPopover({ children, embeddedTrigger = false, actions
     return { ...action, label: `${t("revertAction")} ${objectiveLabel(objective.role, playerName)}${siblings.length > 1 ? ` · #${siblings.indexOf(action) + 1}` : ""}` };
   });
   const groups = new Map<string, ContextAction[]>();
-  for (const action of placeContextSlots([...correctedActions, ...alignmentActions])) groups.set(action.category, [...(groups.get(action.category) ?? []), action]);
+  const groupLabels = { kill: t("actionKill"), poison: t("actionPoison"), protection: t("contextProtection"), relationship: t("contextRelationship"),
+    blockers: t("contextPowerBlockers"), clothing: t("contextClothing"), votes: t("contextVotes"), spider: t("contextSpider"),
+    copy: t("contextCopy"), resurrect: t("actionResurrect"), objective: t("contextObjective") };
+  for (const action of placeContextSlots([...correctedActions, ...alignmentActions])) {
+    const semantic = action.group ?? (action.control ? contextGroup(action.control) : null);
+    // Equivalent ungrouped powers share a level; unrelated effects stay standalone.
+    const key = semantic ?? (action.control ? `power:${action.control.effect?.replace(/_(dog|mime)$/, "") ?? action.control.role ?? action.control.id}` : `standalone:${action.id}`);
+    groups.set(key, [...(groups.get(key) ?? []), action]);
+  }
   return <Popover open={open} onOpenChange={next => { if (!next) setExpandedCategory(null); onOpenChange?.(next); }}>
     {embeddedTrigger ? children : <PopoverTrigger ref={trigger} asChild>{children}</PopoverTrigger>}
     <PopoverContent data-context-root className="w-64 max-w-[calc(100vw-1rem)] p-1 flex flex-col max-h-[min(70dvh,32rem)] overflow-y-auto"
@@ -167,8 +176,9 @@ export function PlayerStatusPopover({ children, embeddedTrigger = false, actions
         if (button) { event.preventDefault(); button.focus(); }
       }}
       onOpenAutoFocus={event => { event.preventDefault(); (event.currentTarget as HTMLElement).focus({ preventScroll: true }); }}>
-      {[...groups].map(([label, entries]) => <ActionCategory key={label} label={label} actions={entries}
-        expanded={expandedCategory === label} onExpandedChange={next => setExpandedCategory(previous => next ? label : previous === label ? null : previous)} />)}
+      {[...groups].map(([key, entries]) => <ActionCategory key={key} label={key in groupLabels ? groupLabels[key as keyof typeof groupLabels]
+        : entries[0].control ? contextActionPresentation(entries[0].control, lang).name : entries[0].category} actions={entries}
+        expanded={expandedCategory === key} onExpandedChange={next => setExpandedCategory(previous => next ? key : previous === key ? null : previous)} />)}
     </PopoverContent>
   </Popover>;
 }

@@ -368,7 +368,7 @@ export const PlayerCircle = ({
     const dogActorUnavailable = !!dogState && role === "a04"
       && (dogState.actorIdolUses >= 2 || !!dogState.independentRole);
     const dogCupidCannotChooseLovers = !!dogState && role === "s01";
-    if (ROLE_DRAG_ACTIONS[role] && !isPDead
+    if (ROLE_DRAG_ACTIONS[role] && role !== "v26" && !isPDead
       && (role !== "m07" || (gameCyclePhase === "night"
         && (!motherCurseActionSourcePlayerIds || motherCurseActionSourcePlayerIds.has(playerId))))
       && !(isActor && !dogState && !actorCopyActive && actorIdolUses >= 2)

@@ -53,6 +53,15 @@ try {
     await wait(page, `!window.phase8BeforeReload && (${ready})`);
   };
   const english = async page => { await cdp.evaluate(page, "localStorage.setItem('preferred_language','en')"); await reload(page, "!!document.querySelector('#root')?.children.length"); };
+  const joinReady = async page => {
+    const retry = "[...document.querySelectorAll('button')].find(b=>['Retry','Réessayer','Tentar novamente'].includes(b.textContent.trim()))";
+    await wait(page, `!!document.querySelector('input') || !!(${retry})`);
+    if (!await cdp.evaluate(page, "!!document.querySelector('input')")) {
+      await cdp.evaluate(page, `(${retry}).click()`);
+      console.log('Recovered one transient room lookup through the existing Retry control');
+    }
+    await wait(page, "!!document.querySelector('input')");
+  };
   console.log(`Phase 8 ${hosted ? "local hosted" : "prepared LAN"}: ordinary room setup`);
   const gm = await cdp.page(base); await english(gm); await cdp.click(gm, hosted ? "Create Room" : "Start LAN game");
   await wait(gm, "!!document.querySelector('#advanced-toggle')");
@@ -70,6 +79,7 @@ try {
     const key=publicKey;
     read=`fetch(${JSON.stringify(environment.api+'/rest/v1/rpc/read_gm_checkpoint')},{method:'POST',headers:${JSON.stringify({'Content-Type':'application/json',apikey:key,Authorization:`Bearer ${key}`})},body:JSON.stringify({p_room_id:${JSON.stringify(roomId)}})}).then(r=>r.json())`;
   }
+  await wait(gm, "!!document.querySelector('#advanced-toggle')");
   if (await cdp.evaluate(gm, "document.querySelector('#advanced-toggle').getAttribute('aria-checked')==='false'")) await cdp.evaluate(gm, "document.querySelector('#advanced-toggle').click()");
   await wait(gm,`(${read}).then(r=>r?.checkpoint?.state.advancedEnabled===true)`);
   const code = hosted ? (await environment.rest(`rooms?id=eq.${roomId}`))[0].code : await cdp.evaluate(gm, `fetch('/api/lan/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({table:'rooms',filters:[['id',${JSON.stringify(roomId)}]],cardinality:'single'})}).then(r=>r.json()).then(r=>r.data.code)`);
@@ -77,7 +87,7 @@ try {
   for (const name of Object.keys(roles)) {
     console.log(`Phase 8: joining ${name}`);
     const phone = await cdp.page(`${base}/join/${code}`); await english(phone);
-    await wait(phone, "!!document.querySelector('input')");
+    await joinReady(phone);
     await cdp.evaluate(phone, `(()=>{const i=document.querySelector('input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,${JSON.stringify(name)});i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
     await cdp.click(phone, "Enter"); await wait(phone, "location.pathname.startsWith('/play/')"); phones[name] = phone;
     await wait(gm, `!![...document.querySelectorAll('[draggable=true]')].find(e=>e.querySelector('span.font-body.text-lg')?.textContent===${JSON.stringify(name)})`);
@@ -222,6 +232,7 @@ try {
   // A real late Traveller supplies both shared-modal and Gambler selection coverage.
   console.log('Phase 8: ordinary Traveller/Gambler join and shared scrolling shells');
   const gamblerPhone = await cdp.page(`${base}/join/${code}`); await english(gamblerPhone);
+  await joinReady(gamblerPhone);
   await wait(gamblerPhone, "document.body.innerText.includes('Join as a Traveller?')");
   await cdp.evaluate(gamblerPhone, `(()=>{const i=document.querySelector('input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'Gambler');i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
   await cdp.click(gamblerPhone, 'Ask to join as a Traveller');
@@ -257,12 +268,16 @@ try {
   await wait(gm, "!document.querySelector('[draggable=true][title^=Gambler]') && !!document.querySelector('[data-phone-mode=gambler-guess]')");
   await cdp.evaluate(gm, "document.querySelector('[data-phone-mode=gambler-guess]').click()");
   await wait(gamblerPhone, "!!document.querySelector('[data-testid=gambler-player-circle] button[aria-label=Other]:not(:disabled)')");
+  // Phase 8C: a legal four-player path previously exceeded the checkpoint's
+  // completion-identity limit and locked every later command before HTTP.
+  await cdp.evaluate(gamblerPhone, "document.querySelector('[data-testid=gambler-player-circle] button[aria-label=Actor]').click()");
   await cdp.evaluate(gamblerPhone, "document.querySelector('[data-testid=gambler-player-circle] button[aria-label=Gambler]').click()"); await cdp.click(gamblerPhone, 'Confirm');
   await wait(gamblerPhone, "!!document.querySelector('[data-testid=gambler-role-grid] button[aria-label=Gambler]')");
   await cdp.evaluate(gamblerPhone, "document.querySelector('[data-testid=gambler-role-grid] button[aria-label=Gambler]').click()"); await cdp.click(gamblerPhone, 'Confirm');
   await wait(gamblerPhone, "document.querySelector('[role=status] strong')?.textContent==='YES'");
   const safeBet = Object.values((await state()).phoneSessions).find(s=>s.gamblerReveal?.roleId==='t02');
-  assert.equal(safeBet.gamblerReveal.correct, true); assert.deepEqual(safeBet.gamblerReveal.playerIds,[safeBet.sourcePlayerId]);
+  assert.equal(safeBet.gamblerReveal.correct, true); assert.deepEqual(safeBet.gamblerReveal.playerIds,[ids.Actor, ids.Paranoid, ids.Knight, safeBet.sourcePlayerId]);
+  assert.ok((await state()).gameplay.completedPhoneActionIds.every(id=>id.length<=200));
   assert.equal((await state()).playerStatuses[safeBet.sourcePlayerId]??'alive','alive');
   await cdp.click(gm, 'Close'); await delay(600); await action('Gambler',`revert:${safeBet.id}`);
   await cdp.evaluate(gm, "document.querySelector('[data-phone-mode=gambler-guess]').click()");

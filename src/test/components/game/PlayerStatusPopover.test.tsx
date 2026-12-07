@@ -5,6 +5,19 @@ import { PlayerStatusPopover } from "@/components/game/PlayerStatusPopover";
 import { LanguageContext, t, getRoleLabel } from "@/lib/i18n";
 
 describe("PlayerStatusPopover", () => {
+  it("keeps Spied-on standalone beside related blockers, with original and acquired actions at one level", () => {
+    const action = (id: string, effect: "spied_on" | "host" | "cursed", label: string, sourceId: string) => ({ id, label, category: "Effects",
+      control: { id, category: "effect" as const, effect, sourceId }, onSelect: vi.fn() });
+    const { getByRole, queryByRole } = render(<LanguageContext.Provider value="en"><PlayerStatusPopover open actions={[
+      action("spy", "spied_on", "Spied-on – Spy", "spy"), action("sleep", "host", "Host – Sleepwalker", "original"),
+      action("copy", "host", "Host – Sleepwalker · Dog", "dog"), action("curse", "cursed", "Curse – Mother", "mother"),
+    ]}><button>Player</button></PlayerStatusPopover></LanguageContext.Provider>);
+    expect(getByRole("button", { name: "Spied-on – Spy" })).not.toHaveAttribute("aria-expanded");
+    expect(queryByRole("button", { name: "Effects" })).toBeNull();
+    fireEvent.click(getByRole("button", { name: "Power blockers" }));
+    for (const name of ["Host – Sleepwalker", "Host – Sleepwalker · Dog", "Curse – Mother"]) expect(getByRole("button", { name })).toBeVisible();
+    expect(queryByRole("button", { name: "Host" })).toBeNull();
+  });
   it("replaces a manual objective in its existing submenu and restores its apply control after correction", () => {
     const apply = vi.fn(), revert = vi.fn();
     const renderMenu = (corrected: boolean) => <LanguageContext.Provider value="en"><PlayerStatusPopover open onSetAlignment={apply}
@@ -25,8 +38,8 @@ describe("PlayerStatusPopover", () => {
     const apply = vi.fn();
     const { getByRole, queryByRole } = render(<LanguageContext.Provider value="en"><PlayerStatusPopover open actions={[
       { id: "permanent", category: "Perma-Kill", label: "Perma-Kill · Manual", onSelect: apply },
-      { id: "witch", category: "Poison", label: "Poison · Witch · Alice", onSelect: apply },
-      { id: "vintner", category: "Poison", label: "Poison · Vintner · Bob", onSelect: apply },
+      { id: "witch", control: { id: "witch", category: "poison" }, category: "Poison", label: "Poison · Witch · Alice", onSelect: apply },
+      { id: "vintner", control: { id: "vintner", category: "poison" }, category: "Poison", label: "Poison · Vintner · Bob", onSelect: apply },
     ]}><button type="button">Player</button></PlayerStatusPopover></LanguageContext.Provider>);
     expect(getByRole("button", { name: "Perma-Kill · Manual" })).not.toHaveAttribute("aria-expanded");
     const category = getByRole("button", { name: "Poison" });
@@ -116,8 +129,8 @@ describe("PlayerStatusPopover", () => {
 
 it("retains source-specific corrections for prevented actions and distinguishes deliberate Override", async () => {
   const onRevert = vi.fn(), onManualOverride = vi.fn();
-  const { getByRole } = render(<LanguageContext.Provider value="en"><PlayerStatusPopover open actions={[{ id: "override", category: "Kill", label: "Manual Override (ignore protection)", onSelect: onManualOverride },
-      { id: "revert:attack", category: "Kill", label: "Revert Hunter ? prevented", correctionId: "attack", disabled: false, onSelect: onRevert }]}>
+  const { getByRole } = render(<LanguageContext.Provider value="en"><PlayerStatusPopover open actions={[{ id: "override", control: { id: "override", category: "kill" }, category: "Kill", label: "Manual Override (ignore protection)", onSelect: onManualOverride },
+      { id: "revert:attack", control: { id: "attack", category: "kill" }, category: "Kill", label: "Revert Hunter ? prevented", correctionId: "attack", disabled: false, onSelect: onRevert }]}>
     <button type="button">Player</button></PlayerStatusPopover></LanguageContext.Provider>);
   fireEvent.click(getByRole("button", { name: "Kill" }));
   fireEvent.click(await waitFor(() => getByRole("button", { name: "Revert Hunter ? prevented" })));

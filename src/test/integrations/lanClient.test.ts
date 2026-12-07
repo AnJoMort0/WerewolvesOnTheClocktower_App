@@ -22,6 +22,13 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("LAN browser transport", () => {
+  it("delivers an explicit HTTP notice on the existing LAN broadcast protocol without opening a stream", async () => {
+    const client = createLanClient();
+    expect(await client.channel("player-sync-room").httpSend("sync", { playerIds: ["alice"] })).toEqual({ success: true });
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/lan/broadcast");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ topic: "player-sync-room", type: "broadcast", event: "sync", payload: { playerIds: ["alice"] } });
+    expect(Stream.instances).toHaveLength(0);
+  });
   it("routes timer RPCs through the local server without a new channel", async () => {
     const client = createLanClient();
     await client.rpc("get_server_time");

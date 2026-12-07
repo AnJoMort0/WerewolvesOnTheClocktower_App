@@ -157,6 +157,11 @@ export type PhoneCommand = {
   targetPlayerIds?: string[];
   targetRoleId?: RoleId;
 };
+
+export function hasPhoneInformation(session: PhoneSession): boolean {
+  return !!(session.monkeyReveal || session.foxReveal || session.gypsyReveal || session.investigatorReveal
+    || session.washerwomanReveal || session.priestReveal || session.gamblerReveal);
+}
 export type PhoneAction = {
   action: "kill" | PhoneMode;
   targetPlayerId: string;
@@ -169,6 +174,11 @@ export type PhoneAction = {
   washerwomanReveal?: WasherwomanReveal;
   gamblerReveal?: GamblerReveal;
 };
+
+/** One scheduled session resolves once. Payload size must not grow its identity. */
+export function phoneCompletionKey(session: PhoneSession): string {
+  return `${session.id}:${session.mode}`;
+}
 export type PhoneView = Pick<PhoneSession, "id" | "mode" | "votes" | "participantIds"> & {
   alignmentChanged?: boolean;
   sourcePlayerId?: string | null;
@@ -499,13 +509,10 @@ export function applyPhoneCommand(session: PhoneSession | null, actorId: string,
   session = reconcilePhoneSession(session, world);
   if (!session || command.sessionId !== session.id || !session.participantIds.includes(actorId)
     || !Number.isFinite(command.sequence) || command.sequence <= (session.sequences[actorId] ?? 0)) return { session };
+  // Scheduled action visibility belongs to the GM's script authorization.
+  // Player commands cannot authorize or close a scheduled action.
+  if (command.type === "close" || command.type === "reopen" || session.visible === false) return { session };
   const next = { ...session, sequences: { ...session.sequences, [actorId]: command.sequence } };
-  if ((session.mode === PHONE_MODE.MONKEY_TAMER_REVEAL || session.mode === PHONE_MODE.FOX_TAMER_CHECK
-      || session.mode === PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK
-      || session.mode === PHONE_MODE.GYPSY_POISON_CHECK || session.mode === PHONE_MODE.GAMBLER_GUESS)
-    && (command.type === "close" || command.type === "reopen")) {
-    return { session: { ...next, visible: command.type === "reopen" } };
-  }
   if (session.completed) return { session: next };
   if (command.type === "ignore" && (session.mode === PHONE_MODE.SHAMAN_SAVE
     || session.mode === PHONE_MODE.GAMBLER_GUESS && !session.pendingTargetPlayerIds?.length

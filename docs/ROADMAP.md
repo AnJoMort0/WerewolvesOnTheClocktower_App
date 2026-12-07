@@ -69,6 +69,20 @@ Owner-requested focused follow-up, 6 December 2026. Preserve the completed Phase
 
 Progress, 6 December 2026: all eight focused implementation entries are verified. The full suite passed 930 tests; TypeScript, lint, hosted/prepared-LAN builds and all 242 assets passed. The extended nineteen-player continuous game passed independently in prepared LAN and disposable local hosted mode, with copied-Cupid geometry/touch targets, contextual controls, LAN recovery, hosted contracts/timer/phase and touch browsers also passing. See the linked handoff for demonstrated cases, draft failures and remaining limits. No new migration or gameplay ruling; all physical/balance items and owner notes remain unchanged. No existing requirement or checkbox was removed or reopened.
 
+## Phase 8C — Further Physical Playtest Corrections
+
+Owner-requested focused follow-up, 6–7 December 2026. The owner confirms successful physical retesting of Phase 8B; the new reports below have separate acceptance. Preserve all existing playtest notes. The visual overhaul remains unstarted. [Investigation and handoff](gameplay-phase-8c.md).
+
+* [x] Gambler room lockup: establish the reported hosted failure's cause; independently verify repeated legitimate Traveller/Gambler opening/use/closing/reopening, unrelated commands, failed/uncertain writes and recovery on hosted and prepared LAN.
+  * Confirmed cause: a legal four-player group produced a 241-character completion identity against the 200-character checkpoint limit independently on unchanged hosted source and prepared LAN. Local rejection retained the failed intent and blocked other commands without reaching the database. Shared bounded session identity fixes that reproduced failure; final ordinary-control regressions pass independently in both modes, including failed/lost replies and unrelated commands. No errors suppressed or atomic commands bypassed; physical confirmation of the owner's reported sequence remains separate.
+* [x] Realtime delivery: inspect the installed API, replace unjoined send-only fallback with explicit HTTP, retain joined WebSocket delivery and reconnect recovery, and independently verify both modes without the warning.
+* [x] Semantic contextual groups: killings, poison, protection, relationships, power blockers, clothing, votes and Spider; original/copied equivalents together, unrelated effects standalone, stable Apply/Revert and source identities; preserve floating geometry and mouse/keyboard/touch behavior.
+* [x] Spied-on logging: fresh legitimate Spy power use only; retain passive history and status without projection/refresh/reconciliation rows, independent copies and source correction.
+* [x] Scheduled modal authority: GM script opening/closing, no standalone/floating or player reopen controls; restore active authorized sessions without a new use, preserve correction/deduplication and independent daytime abilities.
+* [x] Automated closure: full tests, typecheck, lint, hosted/prepared-LAN builds, affected ordinary-control/geometry/recovery browsers and independent transaction contracts; record actual results and outstanding physical acceptance.
+
+Progress, 7 December 2026: all six focused implementation entries are verified. The full suite passed 948 tests in 84 files; app/Node typecheck, lint, hosted/prepared-LAN builds, 242 assets and independent checkpoint/player-action/timer contracts passed. Focused built-hosted/LAN regressions and the nineteen-player continuous game passed independently in both modes; affected recovery, contextual, information, relationship, objective, return, source-effect, hosted timer/phase and touch browsers also passed. The focused regressions emitted zero Realtime fallback warnings and bounded cached reopen/close to two checkpoint writes. The owner confirms all previous saves were deleted; no compatibility paths/tests for those saves are retained. The future diagnostic requirement below is unimplemented and unchecked. Physical/balance acceptance remains separate; existing owner notes remain. No SQL migration, dependency upgrade, production SQL, deployment, release, commit, push or merge was performed.
+
 ## Gameplay Fixes
 
 Progress, 4 December 2026 ? hosted upgrade checks now require table DML for application caller roles only. Optional service-role maintenance privileges remain unchanged. Added a disposable production-ACL fixture; production and physical acceptance remain untouched.
@@ -351,12 +365,13 @@ Progress, 4 December 2026 — hosted database handoff: the [manual upgrade revie
   * Kill - Manual should respect applicable immunity.
   * When relevant immunities are present, provide Kill - Manual Override to deliberately bypass immunity.
 
-* [x] Introduce a separate Perma-Kill status category.
+* [x] Preserve distinct Perma-Kill controls within the shared killing group.
   * Perma-Kill - Manual.
   * Perma-Kill Override when applicable immunity needs to be bypassed.
   * Keep permanent death controls separate from ordinary red-X Kill actions.
   * Do not require a submenu when only one action is available.
   * Preserve the distinction between killing, executing, exiling and permanently killing a character.
+  * Phase 8C's owner-approved semantic grouping supersedes the earlier separate-category requirement. These remain separate named operations within one killing submenu; no extra nested Perma-Kill category is required.
 
 * [x] Introduce source-specific Poison actions.
   * Evil Witch.
@@ -847,6 +862,13 @@ Progress, 1 December 2026: [Phase 0 baseline and 69-role scenario inventory](gam
 
 ### Development Mode
 
+* [ ] When development mode is enabled, offer optional diagnostic visibility for otherwise conditionally hidden GM effects/status indicators and contextual presentation.
+  * Future work only: implement proportionately only if existing observations/effects are retained and presentation is systematically filtered; reuse those data and selectors.
+  * Do not add a parallel effect system, fabricate state, activate unavailable powers or calculate extra gameplay effects for diagnostics.
+  * Visibility must not change mechanical eligibility, objectives, consumption, player information or Shared Display information.
+  * An unavailable contextual action exposed for inspection must remain unable to authorize an invalid operation.
+  * If the architecture cannot support this proportionately, leave it unimplemented and document why. Phase 8C adds this requirement only; it does not implement the diagnostic option or begin the visual overhaul.
+
 * [ ] Introduce a discreet development mode for development and gameplay testing utilities.
   * Provide an activation mechanism that works on both keyboard-equipped and touchscreen-only devices.
   * Consider a hidden interaction involving repeated presses on an existing application icon, such as the Villager icon.
@@ -868,7 +890,7 @@ Progress, 1 December 2026: [Phase 0 baseline and 69-role scenario inventory](gam
   * Reflect the selected player's current gameplay state and information using the existing mechanisms.
   * Preserve normal player connection identity, reconnection and recovery through an existing URL or rejoining with the previous name.
   * Opening or closing a development preview must not displace a real player, create a duplicate player, change seating or invalidate their recovery link.
-  * Clarify whether the preview should permit submitting real player actions or remain observational, and verify the behaviour with both connected and disconnected players.
+  * The preview should permit submitting real player actions, and verify the behaviour with both connected and disconnected players.
   * Keep this utility behind development mode without introducing a separate authentication system.
 
 ### GM Controls
