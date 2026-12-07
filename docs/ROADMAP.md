@@ -10,9 +10,9 @@ Codex maintains implementation progress during development: tick an implementati
 * [ ] Find out what "Clear previous rooms" button does.
 * [ ] Check if the disappearing timer fix worked
 
-## Decisions
+## Decisions and Balance Changes
 
-* [ ]
+* [ ] Physically balance-test whether Lovers (and the future Cannibal) can achieve their objective sufficiently often when an unfulfilled Lovers objective does not block Village victory. The intended rule is unchanged.
 
 ## Critical Fixes
 
@@ -26,136 +26,9 @@ Codex maintains implementation progress during development: tick an implementati
 
 * [ ]
 
-The gameplay overhaul, including Phases 8, 8B and 8C, is physically accepted by the owner. Completed implementation and its accepted physical tasks have been removed by explicit owner authorization. Remaining audits, balancing questions, unrelated human tests and future features below are not completed by that acceptance. Lasting policies live in [AGENTS.md](../AGENTS.md) and the [gameplay lifecycle](gameplay-lifecycle.md).
-
-## Gameplay Fixes
-
-### Death, Attacks and Immunities
-
-* [ ] Verify that every death-triggered power respects the distinction between red-X and permanent death.
-  * Characters marked with red-X remain able to act and interact during the night according to their rules.
-  * Night victims become officially dead at dawn.
-  * Character powers must distinguish between tonight's victims and permanently dead characters where appropriate.
-  * Little Red Riding Hood's protection depends on whether the Hunter is permanently dead, rather than whether the Hunter currently has red-X.
-  * Do not change this intentional gameplay behaviour.
-
-### Poison
-
-* [ ] Verify poison interactions involving the Evil Witch, Vintner, Gypsy, Drunkard, Sisters, Harlot, Cupid and all applicable copied powers.
-  * Check normal and poisoned power behaviour.
-  * Check simultaneous poison sources.
-  * Check poison removal, transfer and expiry.
-  * Check that previously applied permanent effects are not unintentionally reverted when poison expires.
-
-## Character Interactions
-
-### Copied Powers
-
-* [ ] Perform a complete gameplay audit of all characters capable of copying, inheriting, acquiring or replacing another character's powers.
-  * Actor.
-  * Mime.
-  * Dog-Wolf.
-  * Bone Collector.
-  * Grave Robber.
-  * Drunkard, where applicable to the inherited or perceived power.
-  * Any other applicable characters.
-  * Verify independent power charges where appropriate, valid targets, poisoned behaviour, persistent effects, objectives, power expiry, resurrection and GM corrections.
-
-* [ ] Verify that independent copied powers do not accidentally share charges, targets, disabled states or information results with the original character, except where explicitly required by the character's rules.
-
-* [ ] Verify that losing a copied power removes or retains its previously applied effects according to the rules of that power.
-  * Do not automatically remove all effects simply because the copying character loses access to the power.
-  * Distinguish temporary effects, persistent effects, relationships and permanent objective changes.
-  * Verify Actor, Mime, Dog-Wolf and Bone Collector interactions.
-
-## Additions
-
-### Contextual GM Status Controls
-
-* [ ] Audit the existing status menu for every character to ensure that all applicable power outcomes can be manually applied or corrected by the GM.
-  * Assassinations.
-  * Poisoning.
-  * Immunities.
-  * Relationships.
-  * Objective changes.
-  * Adoption and ownership.
-  * Curses and delayed deaths.
-  * Copied powers.
-  * Voting effects.
-  * Information results.
-  * Other persistent or temporary effects.
-  * Reuse existing controls where they already provide the required functionality.
-  * Avoid adding unnecessary controls for characters whose existing interface is sufficient.
-  * Contextual controls should complement the existing night script, character actions and power usage controls rather than introduce separate, inconsistent gameplay mechanisms.
-
-## Gameplay Verification
-
-### Victory Conditions
-
-* [ ] Audit every automatic victory condition against the current rulebook and intended character interactions.
-  * Phase 8 Slice 4 verifies shared objective existence/fulfillment/priority, unfulfilled Solo objectives versus Village, identified supporters, copies/conversion/correction/recovery and ordinary-control LAN/hosted conclusions. The broad all-character interaction audit and physical/owner cases remain partial; this entry stays unchecked. See the focused handoff above.
-  * Distinguish character powers from victory objectives.
-  * Account for Harlot objective changes.
-  * Account for Werewolf conversions.
-  * Account for copied powers and their applicable objectives.
-  * Preserve the sole Lover couple; copied Cupid powers inherit it with independent protective arrow charges.
-  * Account for characters supporting another character's Solo objective.
-  * Account for Travellers according to their rules.
-  * Use permanent death rather than red-X when determining whether a character is officially dead.
-  * Ensure that poison never directly changes victory eligibility.
-
-* [ ] Verify simultaneous final deaths and situations where no characters remain alive against the intended game-ending rules.
-
-### Complete Character Gameplay Audit
-
-* [ ] Audit every playable character against their current rulebook entry and intended gameplay behaviour.
-  * Normal power.
-  * Poisoned power.
-  * Valid targets.
-  * Timing and night-script placement.
-  * Power usage and charges.
-  * Red-X and permanent death interactions.
-  * Resurrection.
-  * Immunities.
-  * Persistent and temporary effects.
-  * Copied and acquired powers.
-  * Objective and alignment changes.
-  * Information received and displayed.
-  * Interactions with the Illusionist where applicable.
-  * Interactions with other relevant characters.
-  * Available GM controls.
-  * Current-cycle action reversions.
-  * Game log entries.
-  * Hosted and offline LAN behaviour.
-  * Durable GM recovery.
-
-* [ ] Identify concrete gameplay bugs and missing interactions discovered during the character audit.
-  * Distinguish confirmed bugs from unverified scenarios.
-  * Distinguish missing GM controls from intentionally unsupported actions.
-  * Distinguish actual rule contradictions from intentionally vague or incomplete player-facing explanations.
-  * Do not change intentional character mechanics simply because an alternative implementation appears more conventional.
-  * Do not assume that an interaction is unintended merely because the rulebook does not explicitly describe it.
-  * Request owner clarification when the intended interaction is ambiguous.
-  * Add reproducible regression tests for confirmed gameplay defects.
-  * Document newly discovered gameplay issues and unresolved decisions without automatically expanding the implementation scope.
-
-* [ ] Verify that legitimate gameplay information is displayed only to its intended audience by default.
-  * GM interface.
-  * Individual player phones.
-  * Shared display.
-  * Character-specific information reveals.
-  * Preserve the established trusted-group fair-play philosophy.
-  * Do not introduce unnecessary anti-cheating or authentication infrastructure.
-
-## Decisions and Balance Changes
-
-* [ ] Physically balance-test whether Lovers can achieve their objective sufficiently often when an unfulfilled Lovers objective does not block Village victory. The intended rule is unchanged.
-
-* [ ] Confirm the exact intended behaviour when every character dies simultaneously, including any applicable Solo objectives.
-
 ## Visual and User Experience Overhaul
 
-* [ ] Complete a comprehensive visual and usability overhaul of the application after the gameplay improvements and corrections have been implemented.
+* [ ] Complete a comprehensive visual and usability overhaul of the application.
   * Preserve the application's existing dark fantasy aesthetic, identity, original artwork and character skins.
   * Establish a consistent visual language throughout the application without unnecessarily redesigning elements that already work well.
   * Prioritise the different purposes of each interface:
@@ -164,7 +37,7 @@ The gameplay overhaul, including Phases 8, 8B and 8C, is physically accepted by 
     * **Player action modals:** Functional, stable interfaces for performing actions.
     * **Player hidden screen:** An immersive mobile public display, suitable for showing to other players without revealing private information.
     * **Shared Display:** Atmosphere, collective gameplay experience and presentation of public information.
-    * **Rulebook:** Comfortable reading, navigation and discovery.
+    * **Rulebook:** Comfortable reading, navigation and discovery. Fully compatible with the current GitHub pages setup.
   * Perform the visual audit using actual browser rendering and interaction, rather than relying exclusively on source code inspection.
   * Identify additional visual and usability issues beyond those explicitly listed below.
   * Separate functional changes from purely visual improvements where appropriate.
@@ -216,7 +89,7 @@ The gameplay overhaul, including Phases 8, 8B and 8C, is physically accepted by 
   * Skins
   * Rulebook
 * [ ] Add a smaller **Create Beginner Room** button.
-  * Consider using the existing baby icon.
+  * Consider using the lucide's baby icon.
   * Open the normal room creation flow with Beginner Mode already enabled.
   * Do not create a separate room creation implementation.
 * [ ] Present **Generate Character Setup** as a separate, more discreet but clearly identifiable button.
@@ -244,13 +117,42 @@ The gameplay overhaul, including Phases 8, 8B and 8C, is physically accepted by 
 
 ### GM Waiting Room
 
-* [ ] Improve the presentation and placement of the Beginner Mode and Advanced Mode controls.
-  * Rename Advanced Mode to **Advanced Characters**, including appropriate translations.
+* [ ] Replace the Beginner Mode and Advanced Mode controls with an interactive three-position game mode selector.
+  * Provide three mutually exclusive settings, arranged vertically in the following order:
+    * Beginner Mode
+    * Normal
+    * Advanced Characters
+  * Rename Advanced Mode to **Advanced Characters**, including appropriate translations and a translation for the new Normal label.
   * Advanced Characters unlocks the advanced character group; it is not a disclosure for additional configuration options.
-  * Beginner Mode and Advanced Characters are mutually exclusive.
-  * Present them as game configuration controls, with visual styles and descriptions appropriate to their respective purposes.
-  * Relocate them away from the area between adding a player and the player list.
-  * Ensure that their selected and unselected states are clear.
+  * Normal represents the standard game configuration, with neither Beginner Mode nor Advanced Characters enabled.
+  * Use the supplied reference image as inspiration for the layout:
+    * A vertical track containing three circular selection positions.
+    * Labels positioned alongside their respective selection positions.
+    * A single movable ball representing the currently selected setting.
+    * A movable, rounded selection highlight encompassing both the selected position and its label.
+    * Clearly distinguish between selected and unselected positions.
+  * Support both clicking/tapping a setting and dragging the ball vertically between settings.
+    * The ball and selection highlight should follow the user's drag movement naturally.
+    * On release, they should snap to the nearest valid setting.
+    * Clicking or tapping another setting should animate the ball travelling to that position rather than simply changing which circle is filled.
+    * Avoid repeatedly applying configuration changes while dragging; commit the selection when the interaction is completed.
+  * Give the selector a playful, tactile and noticeably bouncy animation using squash-and-stretch principles.
+    * The ball should behave like a soft, elastic object rather than a rigid selection indicator.
+    * As the ball accelerates towards another position, it should stretch vertically and become narrower horizontally.
+    * Preserve the apparent volume of the ball as it deforms.
+    * As it reaches its destination, it should squash vertically and expand horizontally, as though absorbing the impact of landing.
+    * Allow the ball to overshoot, rebound and wobble slightly before settling back into its original circular shape.
+    * Longer or faster movements may produce more pronounced stretching.
+    * Dragging and releasing the ball should feel similarly elastic, with a satisfying spring-like snap into position.
+    * The surrounding selection highlight should move in coordination with the ball, complementing its elastic movement without distracting from it.
+    * Animations should be interruptible and respond naturally to rapid changes in selection.
+    * Aim for a distinctly playful, jelly-like animation rather than a conventional rigid sliding transition, while keeping the interaction responsive.
+  * Present the selector as a game configuration control rather than a collection of independent toggles.
+  * Relocate it away from the area between adding a player and the player list, choosing a location that fits naturally within the existing layout.
+  * Ensure the control is responsive, keyboard-accessible and works with both mouse and touch input.
+  * Respect reduced-motion preferences by providing a simplified transition without exaggerated deformation or bouncing.
+  * Preserve the existing game configuration behaviour and persistence mechanisms.
+
 * [ ] Improve the visual distinction between occupied seats, empty seats and temporary insertion points.
   * Empty seats should be clearly visible and recognisable as legitimate seats.
   * Temporary insertion points should only appear between adjacent occupied seats.
@@ -261,6 +163,7 @@ The gameplay overhaul, including Phases 8, 8B and 8C, is physically accepted by 
   * Introduce a short, smooth animation showing seats and players shifting into their new positions.
   * Make it apparent that the requested movement has successfully occurred.
   * Preserve responsive and precise drag-and-drop behaviour on desktop and touchscreen devices.
+  * This same feedback animation should be used during gameplay when a traveller is added to the player circle.
   * Avoid animations that delay further interactions or make seating changes feel sluggish.
 
 ### Individual Beginner Players and Character Assignment
@@ -276,17 +179,17 @@ The gameplay overhaul, including Phases 8, 8B and 8C, is physically accepted by 
 
   ```text
   [
-    "e.1", "e.2", "e.3", "e.4",
-    "f.1", "f.2",
-    "l.1", "l.2", "l.3", "l.4", "l.5", "l.6",
-    "m.1", "m.2", "m.4", "m.5", "m.6", "m.8",
-    "s.2",
-    "v.1", "v.2", "v.3", "v.5", "v.7", "v.8",
+    "e.01", "e.02", "e.03", "e.04",
+    "f.01", "f.02",
+    "l.01", "l.02", "l.03", "l.04", "l.05", "l.06",
+    "m.01", "m.02", "m.04", "m.05", "m.06", "m.08",
+    "s.02",
+    "v.01", "v.02", "v.03", "v.05", "v.07", "v.08",
     "v.08b", "v.10", "v.11", "v.13", "v.14",
     "v.17", "v.18", "v.19", "v.20", "v.21",
     "v.22", "v.23", "v.24", "v.26", "v.27",
     "v.28", "v.29",
-    "t.1", "t.3", "t.4", "t.6", "t.7", "t.8", "t.9"
+    "t.01", "t.03", "t.04", "t.06", "t.07", "t.08", "t.09"
   ]
   ```
 
