@@ -397,6 +397,7 @@ export interface UIStrings {
   yourRole: string;
   keepSecret: string;
   showRole: string;
+  holdToShowRole: string;
   hideRole: string;
   assassinate: string;
   resurrectPlayer: string;

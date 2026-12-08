@@ -6,6 +6,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { motion, AnimatePresence } from "framer-motion";
 import { Clock, Crosshair, Eye, EyeOff, X, Moon, Sun, Scale, BookOpen, RotateCcw, ScrollText, Waypoints, Bone } from "lucide-react";
+import { HoldToRevealButton } from "@/components/game/HoldToRevealButton";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { EVIL_ROLES, isRoleId, ROLES, WEREWOLF_ROLES, type RoleId } from "@/lib/roles";
@@ -106,7 +107,8 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
   const [roomPlayers, setRoomPlayers] = useState<RoomPlayer[]>([]);
   const [characterKey, setCharacterKey] = useState(0);
   const [dismissedInformation, setDismissedInformation] = useState<string | null>(null);
-  const activeInformation = phone.information.find(r => r.visible && `${r.id}:${r.revision}` !== dismissedInformation);
+  const privateSession = !hidden && phone.connected ? phone.session : null;
+  const activeInformation = phone.connected ? phone.information.find(r => r.visible && `${r.id}:${r.revision}` !== dismissedInformation) : undefined;
   const [phaseInfo, setPhaseInfo] = useState<RoomPhaseInfo | null>(null);
   const phaseInfoRef = useRef<RoomPhaseInfo | null>(null);
   const [timerState, setTimerState] = useState<TimerState | null>(null);
@@ -135,8 +137,8 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
   const [rulebookOpen, setRulebookOpen] = useState(false);
   const [rulebookRoleId, setRulebookRoleId] = useState<RoleId | null>(null);
   useEffect(() => {
-    if (phone.session?.id) setRulebookOpen(false);
-  }, [phone.session?.id]);
+    if (privateSession?.id) setRulebookOpen(false);
+  }, [privateSession?.id]);
   const playerRef = useRef<typeof player>(null);
   const gameOverEventRef = useRef<string | null>(null);
   const resolvedPlayerActionRequestIdsRef = useRef<Set<string>>(new Set());
@@ -1007,6 +1009,11 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
     setRulebookRoleId(roleId);
     setRulebookOpen(true);
   };
+  const hidePrivateInterface = () => {
+    setRulebookOpen(false);
+    setGameLogOpen(false);
+    setHidden(true);
+  };
   const acknowledgeTravellerAlignment = async () => {
     if (!playerId) return;
     setPlayer((current) => current ? { ...current, traveller_state: "ready" } : current);
@@ -1019,7 +1026,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
   return (
     <LanguageContext.Provider value={language}>
     <div className="flex min-h-screen items-center justify-center p-4">
-      {player.is_traveller && player.traveller_state === "revealing" && travellerRoleId && player.traveller_alignment && (
+      {!hidden && player.is_traveller && player.traveller_state === "revealing" && travellerRoleId && player.traveller_alignment && (
         <TravellerAlignmentModal
           open
           language={language}
@@ -1041,7 +1048,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
       >
         <div className="space-y-2 relative">
           <div className="absolute right-0 top-0 flex h-9 items-center gap-1">
-            {gameOver && gameLogSnapshot && (
+            {!hidden && gameOver && gameLogSnapshot && (
               <button
                 type="button"
                 onClick={() => setGameLogOpen(true)}
@@ -1066,7 +1073,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
               <BookOpen className="h-4 w-4" />
             </button>
           </div>
-          <h1 className={`font-display text-3xl font-bold ${gameOver && gameLogSnapshot ? "px-28" : "px-14"}`}>
+          <h1 className={`font-display text-3xl font-bold ${!hidden && gameOver && gameLogSnapshot ? "px-28" : "px-14"}`}>
             {player.name}
           </h1>
           <p className="text-muted-foreground/60 text-xs font-body">
@@ -1124,35 +1131,99 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
                 )}
               </div>
             )}
-            <AnimatePresence mode="wait">
-              {phone.session?.mode === PHONE_MODE.MONKEY_TAMER_REVEAL && roomStatus === "playing" ? (
-                <MonkeyRevealModal key={phone.session.id} session={phone.session} language={language} embedded
+            {/* Remount on privacy changes so private exit animations cannot linger. */}
+            <AnimatePresence key={hidden ? "public" : "private"} mode="wait">
+              {hidden ? (
+                <motion.div
+                  key="circle-view"
+                  initial={{ opacity: 0, rotateY: -90 }}
+                  animate={{ opacity: 1, rotateY: 0 }}
+                  exit={{ opacity: 0, rotateY: 90 }}
+                  transition={{ duration: 0.5 }}
+                  className="space-y-4"
+                >
+                  <div className="relative mx-auto" style={{ width: 280, height: 280 }}>
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      {isDead ? (
+                        <img src={ghostImg} alt="" className="w-16 h-16 opacity-30" />
+                      ) : (
+                        <div className="w-10 h-10 rounded-full border border-border/30" />
+                      )}
+                    </div>
+                    {seatedPlayers.map((p, i) => {
+                      const angle = (2 * Math.PI * i) / totalSlots - Math.PI / 2;
+                      const r = 120;
+                      const cx = r * Math.cos(angle) + 140;
+                      const cy = r * Math.sin(angle) + 140;
+                      const isMe = p.id === playerId;
+                      const pDead = !p.is_alive;
+                      const publicTravellerRole = p.is_traveller && p.traveller_role && ROLES[p.traveller_role as RoleId]
+                        ? p.traveller_role as RoleId
+                        : null;
+                      return (
+                        <div
+                          key={p.id}
+                          className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center"
+                          style={{ left: cx, top: cy }}
+                        >
+                          <button
+                            type="button"
+                            onClick={publicTravellerRole ? () => openRulebook(publicTravellerRole) : undefined}
+                            disabled={!publicTravellerRole}
+                            aria-label={publicTravellerRole ? getRoleLabel(publicTravellerRole, language) : undefined}
+                            className={`relative w-9 h-9 overflow-hidden rounded-full border-2 flex items-center justify-center ${isMe ? "border-primary bg-primary/20" : "border-border/50 bg-card"} ${pDead ? "opacity-40 grayscale" : ""} ${publicTravellerRole ? "cursor-pointer" : "cursor-default"}`}
+                          >
+                            {publicTravellerRole ? (
+                              <img
+                                src={ROLES[publicTravellerRole].image}
+                                alt={getRoleLabel(publicTravellerRole, language)}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <span className="font-display text-xs font-bold">
+                                {p.name.charAt(0).toUpperCase()}
+                              </span>
+                            )}
+                            {pDead && (
+                              <X className="absolute w-6 h-6 text-muted-foreground" strokeWidth={3} />
+                            )}
+                          </button>
+                          <span className={`text-[10px] font-body truncate max-w-[60px] mt-0.5 ${pDead ? "text-muted-foreground/50" : ""}`}>
+                            {p.name}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              ) : privateSession?.mode === PHONE_MODE.MONKEY_TAMER_REVEAL && roomStatus === "playing" ? (
+                <MonkeyRevealModal key={privateSession.id} session={privateSession} language={language} embedded
                   pending={phone.pending} connected={phone.connected}
                   onConfirm={(id) => phone.send("confirm", id)} onRoleClick={(roleId) => openRulebook(roleId)} />
-              ) : phone.session?.mode === PHONE_MODE.FOX_TAMER_CHECK && roomStatus === "playing" ? (
-                <FoxRevealModal key={phone.session.id} session={phone.session} language={language} embedded
+              ) : privateSession?.mode === PHONE_MODE.FOX_TAMER_CHECK && roomStatus === "playing" ? (
+                <FoxRevealModal key={privateSession.id} session={privateSession} language={language} embedded
                   pending={phone.pending} connected={phone.connected}
                   onConfirm={(id) => phone.send("confirm", id)} />
-              ) : phone.session?.mode === PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK && roomStatus === "playing" ? (
-                <InvestigatorRevealModal key={phone.session.id} session={phone.session} language={language} embedded
+              ) : privateSession?.mode === PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK && roomStatus === "playing" ? (
+                <InvestigatorRevealModal key={privateSession.id} session={privateSession} language={language} embedded
                   pending={phone.pending} connected={phone.connected}
                   onConfirm={(id) => phone.send("confirm", id)} />
-              ) : phone.session?.mode === PHONE_MODE.WASHERWOMAN_CHECK && roomStatus === "playing" ? (
-                <WasherwomanRevealModal key={phone.session.id} session={phone.session} language={language} embedded
+              ) : privateSession?.mode === PHONE_MODE.WASHERWOMAN_CHECK && roomStatus === "playing" ? (
+                <WasherwomanRevealModal key={privateSession.id} session={privateSession} language={language} embedded
                   pending={phone.pending} connected={phone.connected}
                   onConfirm={(id) => phone.send("confirm", id)} />
-              ) : phone.session?.mode === PHONE_MODE.GYPSY_POISON_CHECK && roomStatus === "playing" ? (
-                <GypsyRevealModal key={phone.session.id} session={phone.session} language={language} embedded
+              ) : privateSession?.mode === PHONE_MODE.GYPSY_POISON_CHECK && roomStatus === "playing" ? (
+                <GypsyRevealModal key={privateSession.id} session={privateSession} language={language} embedded
                   pending={phone.pending} connected={phone.connected}
                   onConfirm={(id) => phone.send("confirm", id)} />
-              ) : phone.session?.mode === PHONE_MODE.GAMBLER_GUESS && roomStatus === "playing" ? (
-                <GamblerGuessModal key={phone.session.id} session={phone.session} language={language} embedded
+              ) : privateSession?.mode === PHONE_MODE.GAMBLER_GUESS && roomStatus === "playing" ? (
+                <GamblerGuessModal key={privateSession.id} session={privateSession} language={language} embedded
                   pending={phone.pending} connected={phone.connected}
                   onConfirmPlayers={(playerIds) => phone.send("confirm", playerIds[0], playerIds)}
                   onConfirmRole={(roleId) => phone.send("guess", undefined, undefined, roleId)}
                   onIgnore={() => phone.send("ignore")} />
-              ) : phone.session && roomStatus === "playing" && playerId ? (
-                <PhoneActionScreen key={phone.session.id} session={phone.session} playerId={playerId}
+              ) : privateSession && roomStatus === "playing" && playerId ? (
+                <PhoneActionScreen key={privateSession.id} session={privateSession} playerId={playerId}
                   language={language} pending={phone.pending} connected={phone.connected} onSend={phone.send}
                   onRoleClick={(roleId) => openRulebook(roleId)} />
               ) : actionMode ? (
@@ -1237,69 +1308,6 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
                       <ActionIcon className="mr-2 h-4 w-4" />
                       {getTranslation(language).ui.actions.confirm}
                     </Button>
-                  </div>
-                </motion.div>
-              ) : hidden ? (
-                <motion.div
-                  key="circle-view"
-                  initial={{ opacity: 0, rotateY: -90 }}
-                  animate={{ opacity: 1, rotateY: 0 }}
-                  exit={{ opacity: 0, rotateY: 90 }}
-                  transition={{ duration: 0.5 }}
-                  className="space-y-4"
-                >
-                  <div className="relative mx-auto" style={{ width: 280, height: 280 }}>
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      {isDead ? (
-                        <img src={ghostImg} alt="" className="w-16 h-16 opacity-30" />
-                      ) : (
-                        <div className="w-10 h-10 rounded-full border border-border/30" />
-                      )}
-                    </div>
-                    {seatedPlayers.map((p, i) => {
-                      const angle = (2 * Math.PI * i) / totalSlots - Math.PI / 2;
-                      const r = 120;
-                      const cx = r * Math.cos(angle) + 140;
-                      const cy = r * Math.sin(angle) + 140;
-                      const isMe = p.id === playerId;
-                      const pDead = !p.is_alive;
-                      const publicTravellerRole = p.is_traveller && p.traveller_role && ROLES[p.traveller_role as RoleId]
-                        ? p.traveller_role as RoleId
-                        : null;
-                      return (
-                        <div
-                          key={p.id}
-                          className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center"
-                          style={{ left: cx, top: cy }}
-                        >
-                          <button
-                            type="button"
-                            onClick={publicTravellerRole ? () => openRulebook(publicTravellerRole) : undefined}
-                            disabled={!publicTravellerRole}
-                            aria-label={publicTravellerRole ? getRoleLabel(publicTravellerRole, language) : undefined}
-                            className={`relative w-9 h-9 overflow-hidden rounded-full border-2 flex items-center justify-center ${isMe ? "border-primary bg-primary/20" : "border-border/50 bg-card"} ${pDead ? "opacity-40 grayscale" : ""} ${publicTravellerRole ? "cursor-pointer" : "cursor-default"}`}
-                          >
-                            {publicTravellerRole ? (
-                              <img
-                                src={ROLES[publicTravellerRole].image}
-                                alt={getRoleLabel(publicTravellerRole, language)}
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              <span className="font-display text-xs font-bold">
-                                {p.name.charAt(0).toUpperCase()}
-                              </span>
-                            )}
-                            {pDead && (
-                              <X className="absolute w-6 h-6 text-muted-foreground" strokeWidth={3} />
-                            )}
-                          </button>
-                          <span className={`text-[10px] font-body truncate max-w-[60px] mt-0.5 ${pDead ? "text-muted-foreground/50" : ""}`}>
-                            {p.name}
-                          </span>
-                        </div>
-                      );
-                    })}
                   </div>
                 </motion.div>
               ) : (
@@ -1535,34 +1543,27 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
               )}
             </AnimatePresence>
 
-            {!actionMode && !phone.session && (
-              <Button
-                variant="secondary"
-                onClick={() => setHidden(!hidden)}
-                className="w-full font-display tracking-wider"
-              >
-                {hidden ? (
-                  <>
-                    <Eye className="h-4 w-4 mr-2" />
-                    {t("showRole", language)}
-                  </>
-                ) : (
-                  <>
-                    <EyeOff className="h-4 w-4 mr-2" />
-                    {t("hideRole", language)}
-                  </>
-                )}
+            {hidden ? (
+              <HoldToRevealButton label={t("holdToShowRole", language)} onReveal={() => { phone.refresh(); setHidden(false); }} />
+            ) : (
+              <Button type="button" variant="secondary"
+                onPointerDown={hidePrivateInterface}
+                // Ignore the trailing pointer click of the hold that just revealed this button.
+                onClick={event => { if (event.detail === 0) hidePrivateInterface(); }}
+                className="w-full font-display tracking-wider">
+                <EyeOff aria-hidden="true" className="h-4 w-4 mr-2" />
+                {t("hideRole", language)}
               </Button>
             )}
           </div>
         )}
       </motion.div>
 
-      <RevealModal language={language} open={!!activeInformation}
+      {!hidden && <RevealModal language={language} open={!!activeInformation}
         onClose={() => activeInformation && setDismissedInformation(`${activeInformation.id}:${activeInformation.revision}`)}
         title={activeInformation ? getRoleLabel(activeInformation.role, language) : ""}
         cards={activeInformation?.cards.map(card => presentInformationCard(card, language)) ?? []}
-        dismissible={activeInformation?.role === "a03"} onRoleClick={(roleId) => openRulebook(roleId)} />
+        dismissible={activeInformation?.role === "a03"} onRoleClick={(roleId) => openRulebook(roleId)} />}
 
       <RulebookModal
         open={rulebookOpen}
@@ -1571,13 +1572,13 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
         roleId={rulebookRoleId}
         beginnerMode={phaseInfo?.beginnerMode ?? false}
       />
-      <GameOverModal
+      {!hidden && <GameOverModal
         open={!!gameOver && !gameOverDismissed}
         kind={gameOver?.kind ?? null}
         outcome={gameOver?.outcome ?? "defeat"}
         onDismiss={() => setGameOverDismissed(true)}
-      />
-      {gameLogSnapshot && (
+      />}
+      {!hidden && gameLogSnapshot && (
         <GameLogModal
           open={gameLogOpen}
           onOpenChange={setGameLogOpen}

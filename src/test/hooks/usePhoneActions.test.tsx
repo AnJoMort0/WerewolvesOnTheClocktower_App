@@ -62,6 +62,28 @@ const world: PhoneWorld = { packBlocked: false, players: [
 beforeEach(() => { vi.useFakeTimers(); window.localStorage.clear(); bus.dropStates(false); bus.sent.length = 0; });
 afterEach(() => { cleanup(); bus.receivers.clear(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
+it("reconciles a deliberate reveal through sync without consuming a hidden action or reopening a missed closure", () => {
+  const onAction = vi.fn();
+  const gm = renderHook(() => useGMPhoneActions({ roomId: "room", contextKey: "night:2", enabled: true, world, onAction }));
+  const phone = renderHook(() => usePlayerPhoneActions("room", "witch"));
+  act(() => gm.result.current.toggle(PHONE_MODE.EVIL_WITCH_POISON, "witch-line", "witch"));
+  const identity = phone.result.current.session?.id;
+  expect(identity).toBeTruthy();
+  bus.dropStates(true);
+  act(() => phone.result.current.refresh());
+  expect(phone.result.current.connected).toBe(false);
+  expect(phone.result.current.session?.id).toBe(identity);
+  expect(onAction).not.toHaveBeenCalled();
+  act(() => gm.result.current.close());
+  expect(phone.result.current.session?.id).toBe(identity);
+  bus.dropStates(false);
+  act(() => window.dispatchEvent(new Event("focus")));
+  expect(phone.result.current.connected).toBe(true);
+  expect(phone.result.current.session).toBeNull();
+  expect(bus.sent.filter(m => m.topic === "phone-room-witch" && m.event === "request").every(m => m.payload.type === "sync")).toBe(true);
+  expect(onAction).not.toHaveBeenCalled();
+});
+
 it("recovers committed eye information over the existing private topic after missed delivery, phone refresh and GM storage loss", () => {
   const receipt: InformationResult = { id: "answer", receiverId: "victim", powerId: "private-power", cycleId: "cycle", role: "e04", actingRole: "e04", revision: 1,
     visible: true, inputs: "[]", cards: [{ roleId: "a06", name: "Secret target" }], targetIds: ["secret-target-id"], requiredDeathIds: [],

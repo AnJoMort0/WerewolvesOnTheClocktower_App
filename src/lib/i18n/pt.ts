@@ -142,6 +142,7 @@ export const pt: Translation = {
     yourRole: "O teu papel",
     keepSecret: "Mantém isto em segredo. A noite é escura.",
     showRole: "Mostrar Papel",
+    holdToShowRole: "Manter premido para mostrar papel",
     hideRole: "Esconder Papel",
     assassinate: "Assassinar",
     resurrectPlayer: "Ressuscitar",

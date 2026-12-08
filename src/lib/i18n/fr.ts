@@ -142,6 +142,7 @@ export const fr: Translation = {
     yourRole: "Ton rôle",
     keepSecret: "Garde-le secret. La nuit est sombre.",
     showRole: "Montrer le Rôle",
+    holdToShowRole: "Maintenir pour montrer le rôle",
     hideRole: "Cacher le Rôle",
     assassinate: "Assassiner",
     resurrectPlayer: "Ressusciter",
