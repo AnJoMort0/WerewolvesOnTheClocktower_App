@@ -78,24 +78,29 @@ Codex maintains implementation progress during development: tick an implementati
 
 ### Home Screen
 
-Slice progress (2026-12-08, `visual/home-rulebook`, based on `c7640a2`): implemented the Create/Join hierarchy, labeled responsive Language/Skins/Rulebook controls, shared Beginner Room creation, separate character generator and confirmed GM recovery using the existing room-code format and recovery path. Verified with 36 focused tests across home, rulebook, room-code parsing and skin selection; real Chromium interactions at 320/390/768/844/1440px in EN/PT-PT/FR (portrait/landscape, mouse/touch), including Beginner Mode after creation/refresh, confirmed/cancelled recovery, normal room creation/join and generator navigation. Typechecks, lint, hosted/LAN/rulebook builds and the 251-image inventory check pass. Physical devices and hosted database integration suites were not run; storage/transaction contracts are unchanged. The hidden-screen privacy correction remains a separate functional slice.
+Slice progress (2026-12-08, `visual/home-rulebook`, based on `c7640a2`): owner review reopened the menu composition requirements. The correction groups the smaller Beginner Room action beneath Create, removes the Join card/heading in favour of a compact code/labelled Join/QR row, gives analog play a dedicated heading/button/explanation, and places Language/Skins/Rulebook below gameplay options. GM recovery retains valid-code gating and confirmation/cancellation. All 36 focused tests, typechecks, lint and app/rulebook builds pass. Corrected browser interactions pass at 320/390/768/844/1440px in all three languages, including creation/refresh, confirmed/cancelled recovery, native Join submission and generator navigation. Final hosted-menu geometry and screenshots pass at 320/390/720/1440px in EN/PT-PT/FR; phone and desktop renders were inspected. Screenshots are ready for owner visual review; merge and production deployment remain on hold. The four composition entries remain reopened until that review. The existing rulebook slice remains verified. Physical devices and hosted database integration suites were not run; storage/transaction contracts are unchanged. Hidden-screen privacy remains a separate functional slice.
 
-* [x] Reorganise the home screen around its two primary actions:
+* [ ] Reorganise the home screen around its two primary actions:
   * **Create a Room**
   * **Join a Room**
   * These should be the two dominant visual elements on the page.
   * Use an appropriate confirmation or entry icon for joining a room, such as a checkmark or an arrow entering a square.
-* [x] Group the secondary application options into a row or appropriately responsive arrangement of recognisable buttons containing icons and text:
+  * Present the room-code input, clearly labelled Join button and QR scanner as a compact horizontal interaction without an enclosing card or redundant heading.
+* [ ] Group the secondary application options into a row or appropriately responsive arrangement of recognisable buttons containing icons and text:
   * Language
   * Skins
   * Rulebook
-* [x] Add a smaller **Create Beginner Room** button.
+  * Place these below the digital and analog gameplay options.
+* [ ] Add a smaller **Create Beginner Room** button.
   * Consider using the lucide's baby icon.
   * Open the normal room creation flow with Beginner Mode already enabled.
   * Do not create a separate room creation implementation.
-* [x] Present **Generate Character Setup** as a separate, more discreet but clearly identifiable button.
+  * Keep it a smaller secondary action directly beneath Create Room rather than a prominent full-width button.
+* [ ] Present **Generate Characters** as a clearly identifiable button in a dedicated **Play without devices** section.
   * Retain its existing purpose of generating a balanced random character selection for games played without the application's gameplay assistance.
   * Keep the button label concise.
+  * Include a concise explanation, such as “Generate a balanced character setup for playing without the app”, in natural English, European Portuguese and French.
+  * Use a subtle section divider and the shared visual language; avoid enclosing cards or excessive borders.
 * [x] Improve the presentation and behaviour of **Rejoin as GM**.
   * Only display the option once a room code of the expected valid format has been entered.
   * Present it as a discreet secondary button, clearly subordinate to joining normally.
@@ -538,6 +543,24 @@ Slice progress (2026-12-08): ordinary entry scrolls to the document top with nav
   * Give the Shared Display a more theatrical, potentially full-screen victory presentation.
   * Preserve correct personal victory and defeat messaging on player devices.
   * If the artwork is not yet available, leave the visual redesign pending and continue with unrelated visual improvements.
+
+### Analog Mode Visual Overhaul
+
+* [ ] Visually overhaul the analog character generation mode once the main application visual language and relevant shared presentation mechanisms have been established.
+  * Treat analog mode as a legitimate alternative way of playing the game rather than an incidental character generation utility.
+  * Preserve its purpose of assisting games played without connected player devices or the application's digital gameplay management.
+  * Bring its visual presentation into alignment with the redesigned application and its existing dark fantasy aesthetic.
+  * Review the complete analog workflow, including game configuration, character selection, balanced roster generation, generated results and the analog night script.
+  * Reuse the visual improvements established for the corresponding digital GM interfaces wherever applicable.
+  * Share CSS, theme tokens, components, buttons, icons, selection controls, character presentation and script styling rather than maintaining unnecessarily divergent implementations.
+  * Reuse relevant character generation and configuration controls introduced during the overhaul, including preferred character selection and reroll functionality where applicable.
+  * Adapt shared components to the specific needs of analog gameplay without introducing irrelevant digital gameplay controls, connected player management or room lifecycle functionality.
+  * Preserve the distinction between analog script instructions and dynamically resolved digital gameplay instructions.
+  * Ensure that the analog interface remains practical when used by a Narrator on a phone, tablet or desktop.
+  * Preserve original character artwork, skins, translations and existing character generation rules.
+  * Perform the visual overhaul towards the end of the initiative, once most relevant shared components and visual conventions have been implemented.
+  * Verify the complete analog workflow through actual browser interaction in English, European Portuguese and French.
+  * Avoid introducing a separate visual system or duplicating functionality that already exists elsewhere in the application.
 
 ### Overall Visual and Usability Verification
 

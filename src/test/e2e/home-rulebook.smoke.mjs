@@ -1,8 +1,11 @@
 // Real Chromium interactions against a built app and disposable offline LAN storage.
+// Optional HOME_REVIEW_DIST captures a separately built hosted home (local-only config suffices).
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { resolve } from "node:path";
+import { extname, resolve, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { createLanServer } from "../../../server/lan/server.mjs";
 import { closeBrowser, openBrowser, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
@@ -10,13 +13,27 @@ import { closeBrowser, openBrowser, removeBrowserRunDirectory, requireBrowser } 
 const temporary = await mkdtemp(resolve(tmpdir(), "wotct-home-rulebook-"));
 const screenshots = resolve(".build/verification/home-rulebook");
 const errors = [], externalRequests = [];
-let base, lan, browser, cdp;
+let base, lan, browser, cdp, hosted;
 try {
+  const dist = process.env.HOME_REVIEW_DIST ? resolve(process.env.HOME_REVIEW_DIST) : null;
+  if (dist) hosted = createServer((request, response) => {
+    try {
+      const pathname = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
+      const file = resolve(dist, pathname === "/" ? "index.html" : pathname.slice(1));
+      if (!file.startsWith(dist + sep)) throw new Error("Invalid static path");
+      const body = readFileSync(file);
+      const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".woff": "font/woff", ".woff2": "font/woff2" };
+      response.writeHead(200, { "Content-Type": mime[extname(file)] ?? "application/octet-stream" });
+      response.end(body);
+    } catch { response.writeHead(404); response.end(); }
+  });
+  if (hosted) await new Promise(done => hosted.listen(0, "127.0.0.1", done));
+  const hostedBase = hosted ? `http://127.0.0.1:${hosted.address().port}` : null;
   lan = createLanServer({ distDir: resolve(".build/app"), dataDir: resolve(temporary, "data"), joinBaseUrl: () => base });
   await new Promise(done => lan.server.listen(0, "127.0.0.1", done));
   base = `http://127.0.0.1:${lan.server.address().port}`;
-  ({ browser, cdp } = await openBrowser(requireBrowser(), temporary, { base, errors, externalRequests }));
-  const page = await cdp.page(base);
+  ({ browser, cdp } = await openBrowser(requireBrowser(), temporary, { base, allowedOrigins: hostedBase ? [hostedBase] : [], errors, externalRequests }));
+  let page = await cdp.page(base);
   await cdp.evaluate(page, "localStorage.setItem('preferred_language','en');localStorage.setItem('preferred_skin_pack','default')");
   await cdp.call("Page.reload", {}, page);
   await cdp.wait(page, "!!document.querySelector('#home-room-code')");
@@ -36,8 +53,8 @@ try {
     }
     await delay(150);
   }
-  async function home() {
-    await cdp.call("Page.navigate", { url: base }, page);
+  async function home(url = base) {
+    await cdp.call("Page.navigate", { url }, page);
     await cdp.wait(page, "!!document.querySelector('#home-room-code')");
     await delay(900); // Let the home entrance transition settle before measuring/clicking.
   }
@@ -129,13 +146,36 @@ try {
   await cdp.call("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, page);
   await cdp.wait(page, `location.pathname==='/join/${code}' && !!document.querySelector('input')`);
   await home();
-  await click(byText("Generate Character Setup"));
+  await click(byText("Generate Characters"));
   await cdp.wait(page, "location.pathname==='/characters'");
+  // Review the real hosted home presentation too, without creating production rooms.
+  if (hostedBase) {
+    page = await cdp.page(hostedBase);
+    await cdp.evaluate(page, "localStorage.setItem('preferred_skin_pack','default')");
+    for (const [width, height] of [[390, 844], [1440, 1000], [720, 1000]]) {
+      await cdp.call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 500 }, page);
+      for (const [language, label] of [["en", "English"], ["pt", "Português"], ["fr", "Français"]]) {
+        await home(hostedBase);
+        await click("document.querySelector('nav [role=combobox]')");
+        await click(`[...document.querySelectorAll('[role=option]')].find(e=>e.textContent.trim()===${JSON.stringify(label)})`);
+        await cdp.wait(page, `localStorage.getItem('preferred_language')===${JSON.stringify(language)}`);
+        await geometry(`hosted home ${language} ${width}`);
+        await cdp.evaluate(page, "document.activeElement.blur();window.scrollTo(0,0)");
+        await cdp.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 }, page);
+        await delay(200);
+        const metrics = await cdp.call("Page.getLayoutMetrics", {}, page);
+        const shot = await cdp.call("Page.captureScreenshot", { captureBeyondViewport: true,
+          clip: { x: 0, y: 0, width, height: Math.max(height, metrics.cssContentSize.height), scale: 1 } }, page);
+        await writeFile(resolve(screenshots, `home-review-${language}-${width}.png`), Buffer.from(shot.data, "base64"));
+      }
+    }
+  }
   assert.deepEqual(errors, [], "Browser exceptions");
   assert.deepEqual(externalRequests, [], "External requests");
   console.log("PASS: home/rulebook 320–1440px, portrait/landscape, EN/PT/FR, mouse/touch, navigation, anchors/refresh, beginner room persistence, recovery confirmation/cancel, normal creation/join, generator. Screenshots: .build/verification/home-rulebook");
 } finally {
   await closeBrowser(cdp, browser);
   if (lan) await lan.close();
+  if (hosted) await new Promise(done => { hosted.close(done); hosted.closeAllConnections(); });
   await removeBrowserRunDirectory(temporary, "wotct-home-rulebook-");
 }

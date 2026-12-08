@@ -107,9 +107,11 @@ export const fr: Translation = {
     appTagline: "Le village s'endort cette nuit…",
     byline: "par AnJoMorto et L_PT_1463",
     home: {
-      joinRoom: "Rejoindre une Salle",
+      joinRoom: "Rejoindre",
       createBeginnerRoom: "Créer une Salle Débutant",
       skins: "Skins",
+      playWithoutDevices: "Jouer sans appareils",
+      analogDescription: "Génère une sélection équilibrée de personnages pour jouer sans l’application.",
       recoverDescription: "Cette option rouvre la partie en tant que Narrateur après un problème technique avec son appareil. Utilise-la uniquement si tu es le Narrateur. Confirmer ?",
       cancel: "Annuler",
     },

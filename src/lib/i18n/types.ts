@@ -365,6 +365,8 @@ export interface UIStrings {
     joinRoom: string;
     createBeginnerRoom: string;
     skins: string;
+    playWithoutDevices: string;
+    analogDescription: string;
     recoverDescription: string;
     cancel: string;
   };

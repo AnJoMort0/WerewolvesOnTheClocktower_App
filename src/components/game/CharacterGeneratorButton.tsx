@@ -10,15 +10,14 @@ export function CharacterGeneratorButton({ language }: { language: Language }) {
   return (
     <Button
       type="button"
-      variant="ghost"
-      size="sm"
+      variant="secondary"
       onClick={() => {
         window.localStorage.setItem("preferred_language", language);
         navigate(`/characters?lang=${language}`);
       }}
-      className="min-h-11 px-3 text-sm text-muted-foreground hover:text-foreground"
+      className="min-h-12 px-5 font-display text-base"
     >
-      <Wand2 className="mr-2 h-3.5 w-3.5" />
+      <Wand2 aria-hidden="true" className="h-4 w-4 text-gold" />
       {text.open}
     </Button>
   );

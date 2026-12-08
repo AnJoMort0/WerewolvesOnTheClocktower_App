@@ -148,64 +148,69 @@ const Index = () => {
               }}>{lanText[language].unlock}</Button>
             </div>
           )}
-          <Button
-            onClick={() => void createRoom()}
-            disabled={loading || (!!lan && !lanHost)}
-            className="w-full h-14 text-lg font-display tracking-wider bg-primary hover:bg-blood-glow glow-blood transition-all duration-300"
-          >
-            <Crown className="mr-2 h-5 w-5" />
-            {lan ? lanText[language].start : t("createRoom", language)}
-          </Button>
+          <div className="space-y-1">
+            <Button
+              onClick={() => void createRoom()}
+              disabled={loading || (!!lan && !lanHost)}
+              className="w-full h-14 text-lg font-display tracking-wider bg-primary hover:bg-blood-glow glow-blood transition-all duration-300"
+            >
+              <Crown className="mr-2 h-5 w-5" />
+              {lan ? lanText[language].start : t("createRoom", language)}
+            </Button>
 
-          <Button type="button" variant="outline" size="sm" onClick={() => void createRoom(true)}
-            disabled={loading || (!!lan && !lanHost)} className="min-h-10 w-full font-display">
-            <Baby aria-hidden="true" />{text.createBeginnerRoom}
-          </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => void createRoom(true)}
+              disabled={loading || (!!lan && !lanHost)} className="min-h-10 px-3 font-display text-muted-foreground hover:text-foreground">
+              <Baby aria-hidden="true" />{text.createBeginnerRoom}
+            </Button>
+          </div>
 
-          <form className="space-y-3 rounded-lg border border-gold/25 bg-card p-4 text-left" onSubmit={(event) => { event.preventDefault(); joinRoom(); }}>
-            <label htmlFor="home-room-code" className="flex items-center gap-2 font-display text-lg">
-              <LogIn aria-hidden="true" className="h-5 w-5" />{text.joinRoom}
-            </label>
-            <div className="flex min-w-0 gap-2">
-              <Input
-                id="home-room-code"
-                autoCapitalize="characters"
-                autoComplete="off"
-                spellCheck={false}
-                aria-label={t("roomCode", language)}
-                placeholder={t("roomCode", language)}
-                value={joinCode}
-                onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                maxLength={6}
-                className="min-w-0 h-12 text-center text-xl font-display tracking-[0.3em] bg-secondary border-border placeholder:text-muted-foreground/50 placeholder:tracking-normal placeholder:text-base"
-              />
-              <Button
-                type="submit"
-                disabled={!validCode}
-                variant="secondary"
-                className="h-12 shrink-0 px-4"
-                aria-label={getTranslation(language).ui.actions.enter}
-                title={getTranslation(language).ui.actions.enter}
-              >
-                <LogIn aria-hidden="true" className="h-5 w-5" />
-              </Button>
-              <Button
-                type="button"
-                onClick={() => setQrScannerOpen(true)}
-                variant="secondary"
-                className="h-12 shrink-0 px-3"
-                aria-label={t("scanQr", language)}
-                title={t("scanQr", language)}
-              >
-                <QrCode className="h-5 w-5" />
-              </Button>
-            </div>
+          <form className="flex min-w-0 items-center gap-2" onSubmit={(event) => { event.preventDefault(); joinRoom(); }}>
+            <Input
+              id="home-room-code"
+              autoCapitalize="characters"
+              autoComplete="off"
+              spellCheck={false}
+              aria-label={t("roomCode", language)}
+              placeholder={t("roomCode", language)}
+              value={joinCode}
+              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+              maxLength={6}
+              className="min-w-0 h-12 flex-1 text-center text-lg font-display tracking-[0.15em] bg-secondary border-border placeholder:text-muted-foreground placeholder:tracking-normal placeholder:text-sm"
+            />
+            <Button
+              type="submit"
+              disabled={!validCode}
+              variant="secondary"
+              className="h-12 min-w-24 shrink-0 border border-gold/40 px-3 font-display text-base disabled:opacity-75"
+            >
+              <LogIn aria-hidden="true" className="h-5 w-5" />
+              {text.joinRoom}
+            </Button>
+            <Button
+              type="button"
+              onClick={() => setQrScannerOpen(true)}
+              variant="ghost"
+              className="h-12 w-11 shrink-0 px-0 text-muted-foreground hover:text-foreground"
+              aria-label={t("scanQr", language)}
+              title={t("scanQr", language)}
+            >
+              <QrCode className="h-5 w-5" />
+            </Button>
           </form>
           {(!lan || lanHost) && validCode && <Button type="button" variant="ghost" size="sm" className="text-muted-foreground"
             disabled={loading} onClick={() => setRecoveryOpen(true)}>
             {getTranslation(language).ui.gmRoom.recoverGM}
           </Button>}
-          <nav className="flex flex-wrap justify-center gap-2 border-t border-border pt-5" aria-label={t("appTitle", language)}>
+          <section aria-labelledby="home-analog-heading" className="space-y-3 pt-1">
+            <div className="flex items-center gap-3">
+              <div className="h-px flex-1 bg-gold/20" />
+              <h2 id="home-analog-heading" className="font-display text-sm tracking-wide text-gold">{text.playWithoutDevices}</h2>
+              <div className="h-px flex-1 bg-gold/20" />
+            </div>
+            <CharacterGeneratorButton language={language} />
+            <p className="mx-auto max-w-xs text-sm leading-relaxed text-muted-foreground">{text.analogDescription}</p>
+          </section>
+          <nav className="flex flex-wrap justify-center gap-2 pt-2" aria-label={t("appTitle", language)}>
             <Select value={language} onValueChange={(value) => {
               setLanguage(value as Language);
               localStorage.setItem("preferred_language", value);
@@ -224,7 +229,6 @@ const Index = () => {
             }}><BookOpen aria-hidden="true" />{t("rulebook", language)}</Button>
           </nav>
           <div className="flex flex-col items-center gap-2">
-            <CharacterGeneratorButton language={language} />
             {!isInstalled && !lan && <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={async () => {
               if (await install() === "unavailable") toast.info(t("installAppUnavailable", language));
             }}><Download aria-hidden="true" />{t("installApp", language)}</Button>}

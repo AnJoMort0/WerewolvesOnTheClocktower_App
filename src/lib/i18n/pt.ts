@@ -107,9 +107,11 @@ export const pt: Translation = {
     appTagline: "A aldeia adormece esta noite…",
     byline: "por AnJoMorto e L_PT_1463",
     home: {
-      joinRoom: "Entrar na Sala",
+      joinRoom: "Entrar",
       createBeginnerRoom: "Criar Sala de Iniciantes",
       skins: "Skins",
+      playWithoutDevices: "Jogar sem dispositivos",
+      analogDescription: "Gera uma seleção equilibrada de personagens para jogar sem a aplicação.",
       recoverDescription: "Esta opção reabre o jogo como Narrador após um problema técnico com o dispositivo do Narrador. Usa-a apenas se fores o Narrador. Tens a certeza?",
       cancel: "Cancelar",
     },
