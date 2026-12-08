@@ -98,6 +98,34 @@ beforeEach(() => {
 afterEach(() => { cleanup(); backend.channels.clear(); vi.restoreAllMocks(); });
 
 describe("player recovery and room isolation", () => {
+  it("keeps private sessions, information and Traveller alignment off a restored hidden screen without acknowledging them", async () => {
+    window.localStorage.setItem("wotct_hidden_player", "1");
+    backend.state.traveller = true;
+    backend.state.travellerState = "revealing";
+    backend.state.travellerRole = "t01";
+    backend.state.travellerAlignment = "evil";
+    showPlayer();
+    await loaded();
+    const channel = Array.from(backend.channels).find(c => c.topic === "phone-room-player")!;
+    const receive = channel.listeners.find(l => l.filter.event === "state")!;
+    const session = { id: "current", mode: "evil-witch-poison", participantIds: ["player"], votes: {}, players: [] };
+    act(() => receive.handler({ payload: { revision: 1, session, information: [
+      { id: "private", role: "v01", revision: 1, visible: true, cards: [{ roleId: "e01", name: "Private result" }] },
+    ] } }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByText("Private result")).not.toBeInTheDocument();
+    expect(screen.queryByText("Evil Witch")).not.toBeInTheDocument();
+    const outcome = Array.from(backend.channels).find(c => c.topic === "game-over-room")!
+      .listeners.find(l => l.filter.event === "game-over")!;
+    act(() => outcome.handler({ payload: { kind: "lovers", perPlayer: { player: "victory" } } }));
+    expect(document.body.textContent).not.toContain("Lovers");
+    expect(screen.getByRole("button", { name: t("holdToShowRole", "en") })).toBeInTheDocument();
+    // Closing/correcting a session while hidden does not change the public control.
+    act(() => receive.handler({ payload: { revision: 2, session: null, information: [] } }));
+    expect(screen.getByRole("button", { name: t("holdToShowRole", "en") })).toBeInTheDocument();
+    expect(window.localStorage.getItem("wotct_hidden_player")).toBe("1");
+  });
+
   it.each(["t10", "t01", "f01", "f02"] as const)("presents encoded %s without losing the assigned objective", async role => {
     backend.state.traveller = role.startsWith("t");
     backend.state.travellerState = backend.state.traveller ? "placed" : null;

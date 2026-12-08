@@ -142,6 +142,7 @@ export const en: Translation = {
     yourRole: "Your role",
     keepSecret: "Keep this secret. The night is dark.",
     showRole: "Show Role",
+    holdToShowRole: "Hold to Show Role",
     hideRole: "Hide Role",
     assassinate: "Assassinate",
     resurrectPlayer: "Resurrect",

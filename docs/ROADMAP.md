@@ -396,14 +396,16 @@ Slice progress (2026-12-08): ordinary entry scrolls to the document top with nav
 
 ### Player Interface Presentation
 
+Slice progress (2026-12-08, `visual/hidden-screen-privacy`, based on `c4d0d9e`): the public hidden screen now takes precedence over private phone actions, information results, Traveller alignment and personal outcomes. Hiding leaves authoritative sessions untouched and removes private views immediately; a deliberate 1.8-second reveal hold requests existing targeted sync before showing current private session content. Interrupted mouse/touch/keyboard holds reset, progress fills the control, reduced motion avoids enlargement, and scrolling/pinch zoom remain available. All 138 focused player/action/session tests, TypeScript, lint, production/offline builds and the 251-image inventory check pass on the pinned runtime. Real Chromium checks pass against both the prepared offline app and an isolated current-baseline local Supabase stack: incoming actions/results while hidden, GM closure/resolution/correction, applicable/closed/expired sessions on reveal, refresh, temporary disconnection/reconnect, GM recovery, public phase/timer/seating and EN/PT-PT/FR layouts at 320/390/768/844/1440px. The offline check also verifies hidden-screen, public timer/roster and expired-session behavior after LAN server restart. Switching screens submitted zero gameplay commands. Physical multi-device and Safari/iOS checks were not performed. No database/protocol changes or production SQL. The broader player/hidden-screen and Shared Display visual redesigns, Village Chronicle and atmosphere work remain unchecked and deferred.
+
 * [ ] Distinguish the three existing player interface contexts according to their purposes.
   * **Character page:** Keep the character card, personal information and action controls clear and comparatively sober. Apply phase-dependent styling primarily to the surrounding page background while preserving the readability of the character information box.
   * **Action modals:** Prioritise functional interaction, clear instructions, target selection and confirmation. Keep modal styling stable and avoid unnecessary decorative effects or animations.
   * **Hidden screen:** Develop this into a mobile counterpart of the Shared Display, with the public seating circle, timer, Village Chronicle, phase atmosphere and appropriate ambient effects.
   * Allow vertical scrolling on player devices; do not force all public information into a single viewport at the expense of readability.
-  * Keep the hidden screen free of private character information, character-specific notifications and other private indicators so players can freely show it to one another.
+  * [x] Keep the hidden screen free of private character information, character-specific notifications and other private indicators so players can freely show it to one another.
   * Preserve the existing separation between public and private information and the ordinary screen-switching flow.
-* [ ] Reduce accidental character reveals when leaving the hidden screen.
+* [x] Reduce accidental character reveals when leaving the hidden screen.
   * Require a short press-and-hold of approximately 1.5–2 seconds on the reveal character control before switching to the private character page.
   * Provide continuous visual feedback during the hold, such as a progress ring or filling button and a slight enlargement of the control.
   * Cancel and reset progress if the hold is interrupted before completion; do not reveal private information prematurely.

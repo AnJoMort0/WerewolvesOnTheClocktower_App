@@ -398,6 +398,7 @@ export function usePlayerPhoneActions(roomId?: string, playerId?: string) {
   const lastResponse = useRef(0);
   const activeSession = useRef<PhoneView | null>(null);
   const nextSyncAt = useRef(0);
+  const requestSync = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     setSession(null);
@@ -423,6 +424,8 @@ export function usePlayerPhoneActions(roomId?: string, playerId?: string) {
       void broadcastOnSubscription(channel, "request", pendingCommand.current ?? { type: "sync" });
       nextSyncAt.current = now + (pendingCommand.current || activeSession.current ? 2500 : 30000 + stagger);
     };
+    // An explicit disclosure must first reconcile closures/corrections missed while hidden.
+    requestSync.current = () => { setConnected(false); sync(true); };
     channel.on("broadcast", { event: "state" }, ({ payload }) => {
       if (typeof payload?.revision !== "number" || payload.revision <= lastRevision.current) return;
       lastRevision.current = payload.revision;
@@ -457,6 +460,7 @@ export function usePlayerPhoneActions(roomId?: string, playerId?: string) {
       document.removeEventListener("visibilitychange", recover);
       void supabase.removeChannel(channel);
       channelRef.current = null;
+      requestSync.current = () => undefined;
     };
   }, [roomId, playerId]);
 
@@ -470,5 +474,6 @@ export function usePlayerPhoneActions(roomId?: string, playerId?: string) {
     void broadcastOnSubscription(channelRef.current, "request", command);
   }, [playerId, session]);
 
-  return { session, information, pending, connected, send };
+  const refresh = useCallback(() => requestSync.current(), []);
+  return { session, information, pending, connected, send, refresh };
 }
