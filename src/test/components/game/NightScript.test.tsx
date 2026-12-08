@@ -25,6 +25,17 @@ const baseProps = {
 
 const phoneModeSelector = (mode: string) => `[data-phone-mode="${mode}"]`;
 
+it.each(["x01", "v30"] as const)("leaves %s's use correction inside its owning command", role => {
+  const update = vi.fn(), complete = vi.fn();
+  const props = { ...baseProps, roleAssignments: { source: role }, activeRoles: new Set([role]),
+    players: [{ id: "source", name: "Source", seat_position: 0 }], independentPowerStates: { source: { ...EMPTY_POWER_STATE, santaCoalCharges: 1, shepherdCharges: 1 } },
+    onIndependentPowerStateChange: update, onLineCompletedChange: complete };
+  const { getAllByRole } = render(<LanguageContext.Provider value="en"><NightScript {...props} /></LanguageContext.Provider>);
+  fireEvent.click(getAllByRole("checkbox", { name: "Power used · Source · 1" })[0]);
+  expect(complete).not.toHaveBeenCalled();
+  expect(update).toHaveBeenCalledWith("source", expect.objectContaining(role === "x01" ? { santaCoalCharges: 0 } : { shepherdCharges: 0 }));
+});
+
 it("offers two independent Cub hunts and routes a copied Seer reveal to the Mime", () => {
   const reveal = vi.fn();
   const props = { ...baseProps, activeRoles: new Set(["e01" as const, "a03" as const, "m02" as const]),

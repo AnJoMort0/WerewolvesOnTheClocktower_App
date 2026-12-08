@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { execFileSync } from "node:child_process";
-import { createServer } from "vite";
+import { build, createServer, preview } from "vite";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
@@ -11,6 +11,7 @@ import { closeBrowser, openBrowser, removeBrowserRunDirectory, requireBrowser } 
 import { localHostedEnvironment } from "./helpers/localSupabase.mjs";
 
 const hosted = process.argv.includes("--hosted");
+const santaSync = process.argv.includes("--santa-sync");
 const temporary = mkdtempSync(resolve(tmpdir(), "wotct-characters-"));
 const errors = [], externalRequests = [], failedCommands = [];
 let browser, cdp, lan, vite, base, rest, roomId, failSanta = false;
@@ -35,9 +36,17 @@ try {
     process.env.VITE_SUPABASE_URL = environment.api;
     process.env.VITE_SUPABASE_PUBLISHABLE_KEY = status.ANON_KEY || status.PUBLISHABLE_KEY;
     process.env.VITE_PUBLIC_APP_URL = base;
-    vite = await createServer({ configFile: "config/vite.config.ts", cacheDir: resolve(temporary, "vite-cache"),
-      optimizeDeps: { entries: ["index.html"] }, server: { host: "127.0.0.1", port: 4191, strictPort: true, hmr: false } });
-    await vite.listen();
+    if (santaSync) {
+      const buildOptions = { outDir: resolve(temporary, "hosted"), emptyOutDir: true };
+      await build({ configFile: "config/vite.config.ts", build: buildOptions, logLevel: "warn" });
+      const hostedPreview = await preview({ configFile: "config/vite.config.ts", build: buildOptions,
+        preview: { host: "127.0.0.1", port: 4191, strictPort: true } });
+      vite = { close: () => new Promise(done => hostedPreview.httpServer.close(done)) };
+    } else {
+      vite = await createServer({ configFile: "config/vite.config.ts", cacheDir: resolve(temporary, "vite-cache"),
+        optimizeDeps: { entries: ["index.html"] }, server: { host: "127.0.0.1", port: 4191, strictPort: true, hmr: false } });
+      await vite.listen();
+    }
   } else {
     lan = createLanServer({ distDir: resolve(".build/app"), dataDir: resolve(temporary, "data"), joinBaseUrl: () => base });
     await new Promise(done => lan.server.listen(0, "127.0.0.1", done));
@@ -129,6 +138,74 @@ try {
     await cdp.click(gm, `End Night ${number}`); await cdp.click(gm, "Start Tribunal"); await cdp.click(gm, "Next Night");
     await wait(gm, `document.body.innerText.includes('End Night ${number + 1}')`);
   };
+  if (santaSync) {
+    const useSelector = name => `button[role="checkbox"][aria-label="Power used \u00b7 ${name} \u00b7 1"]`;
+    const checkUses = async (count, name = "Santa") => {
+      const selector = `button[role="checkbox"][aria-label^="Power used \u00b7 ${name} \u00b7 "]`;
+      await wait(gm, `(() => { const boxes=[...document.querySelectorAll(${JSON.stringify(selector)})]; return !document.querySelector('[aria-busy=true]') && boxes.length>0 && boxes.every(b=>b.getAttribute('aria-checked')===String(${count}>=Number(b.getAttribute('aria-label').split(' \u00b7 ').at(-1)))); })()`);
+      assert.equal((await read()).checkpoint.state[name === "Santa" ? "santaCoalCharges" : "shepherdCharges"], count);
+    };
+    const untickScript = async (name = "Santa", mode = "santa-deliver") => {
+      await wait(gm, `(() => { const b=document.querySelector('[data-phone-mode=${mode}]')?.parentElement.closest('[draggable]')?.querySelector(${JSON.stringify(useSelector(name))}); if(!b||document.querySelector('[aria-busy=true]'))return false;b.click();return true; })()`);
+      await checkUses(0, name);
+    };
+    const receipt = async () => {
+      const state = (await read()).checkpoint.state;
+      return Object.values(state.phoneSessions).find(s=>s.sourcePlayerId===id("Santa") && s.santaReveal
+        && s.actionIds?.some(id=>state.sourceEffects.applications.some(a=>a.id===id&&!a.reverted)));
+    };
+    const revertFromPopover = async target => {
+      await row(target);
+      const control = "[...document.querySelectorAll('[data-context-action]')].find(b=>b.textContent.includes('Santa Claus')&&b.textContent.includes('Revert'))";
+      await wait(gm,`!!(${control})`);
+      const operation = await cdp.evaluate(gm, `(${control}).dataset.contextAction`);
+      assert.ok(operation.startsWith("revert:"));
+      await cdp.contextAction(gm, operation);
+    };
+    const pending = label => `!!document.querySelector('img[title="${label} - Santa Claus"]')`;
+    await open("shepherd-compare"); await choose(phones.Shepherd, "Wolf"); await choose(phones.Shepherd, "Villager"); await cdp.click(phones.Shepherd, "Confirm");
+    await wait(phones.Shepherd, "!!document.querySelector('section [role=status]')"); await close(); await checkUses(1, "Shepherd");
+    await untickScript("Shepherd", "shepherd-compare");
+    await nextNight(1);
+    await row("Wolf"); await cdp.contextAction(gm, `drag:role-x01:${id("Santa")}`);
+    await wait(phones.Santa, "!!document.querySelector('section [role=status] img[alt=Coal]')");
+    await close(); await checkUses(1); await wait(gm, pending("will Coal"));
+    assert.ok(await cdp.evaluate(gm,"document.querySelector('img[title=\"will Coal - Santa Claus\"]')?.classList.contains('bg-muted/70')"));
+    await reload(gm,"document.body.innerText.includes('End Night 2')"); await checkUses(1);
+    await untickScript();
+    assert.equal((await read()).checkpoint.state.sourceEffects.applications.some(a=>a.source.mechanicalRole==="x01"&&!a.reverted), false);
+    console.log("PASS: Shepherd receipt correction and contextual Coal corrected through script uses");
+    await open("santa-deliver"); await choose(phones.Santa, "Wolf"); await cdp.click(phones.Santa, "Confirm");
+    await wait(phones.Santa, "!!document.querySelector('section [role=status] img[alt=Coal]')"); await close(); await checkUses(1);
+    await revertFromPopover("Wolf"); await checkUses(0);
+    await cdp.evaluate(gm, `(() => { const data=new DataTransfer(); data.setData('action','role-x01'); data.setData('sourcePlayerId',${JSON.stringify(id("Santa"))}); document.querySelector('button[data-status-trigger][aria-label^="GM actions"][aria-label$=" Villager"]').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:data})); })()`);
+    await wait(phones.Santa, "!!document.querySelector('section [role=status] img[alt=\"Full Immunity\"]')");
+    await close(); await checkUses(0); await wait(gm, pending("will Full Immunity"));
+    await revertFromPopover("Villager"); await checkUses(0);
+    console.log("PASS: phone Coal corrected through popover, drag Full Immunity remains free and source-labelled");
+    await row("Wolf"); await cdp.contextAction(gm, `drag:role-x01:${id("Santa")}`);
+    await wait(phones.Santa, "!!document.querySelector('section [role=status] img[alt=Coal]')"); await close(); await checkUses(1);
+    await cdp.click(gm,"End Night 2"); await wait(gm,pending("Coal"));
+    assert.equal(await cdp.evaluate(gm,pending("will Coal")),false);
+    await revertFromPopover("Wolf"); await checkUses(0);
+    assert.equal((await read()).checkpoint.state.playerEffects[id("Wolf")]?.includes("coal") ?? false,false);
+    console.log("PASS: active same-cycle Coal correction removes its effect and use");
+    await cdp.click(gm,"Start Tribunal"); await cdp.click(gm,"Next Night");
+    await wait(gm,"document.body.innerText.includes('End Night 3')");
+    await row("Wolf"); await cdp.contextAction(gm, `drag:role-x01:${id("Santa")}`);
+    await wait(phones.Santa,"!!document.querySelector('section [role=status] img[alt=Coal]')"); await close(); await checkUses(1);
+    const earlier = await receipt();
+    await nextNight(3);
+    await open("santa-deliver"); await choose(phones.Santa,"Wolf"); await cdp.click(phones.Santa,"Confirm");
+    await wait(phones.Santa,"!!document.querySelector('section [role=status] img[alt=Coal]')"); await close(); await checkUses(2);
+    await wait(gm,"!document.querySelector('[data-phone-mode=santa-deliver]')");
+    const secondUse = useSelector("Santa").replace('1"]','2"]');
+    await wait(gm,`(() => { const b=document.querySelector(${JSON.stringify(secondUse)}); if(!b||document.querySelector('[aria-busy=true]'))return false;b.click();return true;})()`);
+    await checkUses(1); await wait(gm,"!!document.querySelector('[data-phone-mode=santa-deliver]')");
+    const final = (await read()).checkpoint.state;
+    assert.ok(final.sourceEffects.applications.filter(a=>earlier.actionIds.includes(a.id)).every(a=>!a.reverted));
+    console.log("PASS: correcting the exhausted current use restores script eligibility and retains earlier-cycle history");
+  } else {
   assert.equal(await cdp.evaluate(gm, "!!document.querySelector('[data-phone-mode=santa-deliver]')"), false);
   await open("shepherd-compare"); await choose(phones.Shepherd, "Wolf"); await choose(phones.Shepherd, "Villager"); await cdp.click(phones.Shepherd, "Confirm");
   await wait(phones.Shepherd, "document.querySelector('section[aria-label=Shepherd] [role=status]')?.textContent.includes('NO')");
@@ -197,8 +274,11 @@ try {
   await reload(gm, `(${judgeLines})===1`);
   await row("Judge"); await cdp.contextAction(gm, "manual-resurrect::manual");
   await wait(gm, `(${judgeLines})===0`);
+  }
   assert.deepEqual(externalRequests, []); assert.deepEqual(errors, [], errors.join("\n"));
-  console.log(`PASS (${hosted ? "local hosted Supabase" : "prepared offline LAN"}): Shepherd phone choice/Ignore, Fraud ally secrecy/current-poison announcement/reversion, Santa failed-write retry/private Coal/Dawn/charges/source death/expiry, Medium participation/death/return and refresh.`);
+  console.log(santaSync
+    ? `PASS (${hosted ? "local hosted Supabase" : "prepared offline LAN"}): Santa/Shepherd cross-control correction, charges, pending/active status, exhausted script recovery and cycle boundaries.`
+    : `PASS (${hosted ? "local hosted Supabase" : "prepared offline LAN"}): Shepherd phone choice/Ignore, Fraud ally secrecy/current-poison announcement/reversion, Santa failed-write retry/private Coal/Dawn/charges/source death/expiry, Medium participation/death/return and refresh.`);
 } catch (error) {
   console.error("Browser diagnostics:", JSON.stringify({ errors, externalOrigins: externalRequests.map(value => { try { return new URL(value).origin; } catch { return "invalid"; } }) }));
   throw error;

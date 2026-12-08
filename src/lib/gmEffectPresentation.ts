@@ -7,6 +7,26 @@ import { observedActors } from "./observations";
 import { hasIntrinsicProtection } from "./immunity";
 import { pendingAngelTargetIds } from "./returnActions";
 import { hasGhostDoubleVote } from "./tribunal";
+import { getEffectLabel, getRoleLabel, type Language } from "./i18n";
+import { isRoleId } from "./roles";
+
+/** Gift and queued-return labels retain the actual acting sources. */
+export function gmEffectLabel(state: GMGameState, targetId: string, effect: StatusEffect, language: Language): string {
+  const pending = effect.startsWith("will_");
+  const label = getEffectLabel(effect, language);
+  if (!pending && effect !== "coal" && effect !== "immunity_full") return label;
+  const actual = effect === "will_coal" ? "coal" : effect === "will_immunity_full" ? "immunity_full" : effect;
+  const sources = effect === "will_resurrect"
+    ? state.returnActions.filter(a => a.kind === "angel" && !a.reverted && !a.completed && a.targetId === targetId).map(a => a.source)
+    : state.sourceEffects.applications.filter(a => a.targetId === targetId && a.effect === actual && !a.ended
+      && isSupportedEffect(state, a) && !!a.activatesAtDawn === pending).map(a => a.source);
+  if (!pending && !sources.some(source => source.mechanicalRole === "x01")) return label;
+  const names = [...new Set(sources.flatMap(source => {
+    const role = source.actingRole ?? source.mechanicalRole;
+    return isRoleId(role) ? [getRoleLabel(role, language)] : [];
+  }))];
+  return names.length ? `${label} - ${names.join(", ")}` : label;
+}
 
 /** GM-only view. Keep observer visibility and intrinsic shields out of saved mechanics. */
 export function gmDisplayEffects(state: GMGameState, abilities: Record<string, RoleId>,

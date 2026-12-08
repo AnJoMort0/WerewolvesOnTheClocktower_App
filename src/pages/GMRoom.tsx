@@ -9,7 +9,7 @@ import { convertPoisonedSisters, poisonedSisterIds } from "@/lib/sisterConversio
 import { sealSelection, revertSelection } from "@/lib/selectionActions";
 import { phoneInformationLogDetail, presentInformationCard } from "@/lib/informationPresentation";
 import { cleanClothes, observedActors, isObservationEffect } from "@/lib/observations";
-import { gmDisplayEffects } from "@/lib/gmEffectPresentation";
+import { gmEffectLabel, gmDisplayEffects } from "@/lib/gmEffectPresentation";
 import { gmLogSnapshot } from "@/lib/gmLogSnapshot";
 import { contextActionPresentation } from "@/lib/actionPresentation";
 import { spendProtectionUse, toggleProtectionUse } from "@/lib/protectionUsage";
@@ -111,7 +111,7 @@ import { formatGameRuntime } from "@/lib/gameRuntime";
 import { getCompletedPhoneActionParticipants, getPhoneView, getRoleActionPhoneConfig, isRoleActionPhoneMode, phoneCompletionKey, shouldExhaustMonkeyPower, type PhoneAction, type PhoneSession, type PhoneWorld } from "@/lib/phoneActions";
 import { playerActionUses, planPlayerActionSync } from "@/lib/gmPlayerActionSync";
 import { reconcileCurrentInformation } from "@/lib/informationWorld";
-import { sealPhoneActions, reconcileActionSessions, revertPhoneAction } from "@/lib/phoneActionCorrection";
+import { setLimitedInformationUses, sealPhoneActions, reconcileActionSessions, revertPhoneAction } from "@/lib/phoneActionCorrection";
 import { changedPowerUse, nightPowerUseKey } from "@/lib/scriptActionTracking";
 import { PHONE_MODE } from "@/lib/phoneActionModes";
 import { getPhoneActionTitle } from "@/lib/phoneActionPresentation";
@@ -1162,16 +1162,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     }
     const mechanical = powerRoles(getState())[playerId];
     if (mechanical === "x01" || mechanical === "v30") {
-      const field = mechanical === "x01" ? "santaCoalCharges" : "shepherdCharges";
-      const before = readPowerState(getState(), playerId)[field], desired = next[field];
-      if (desired < before) {
-        const session = Object.values(getState().phoneSessions).find(session => session.sourcePlayerId === playerId && session.cycleId === getState().gameplay.cycle.id
-          && (mechanical === "v30" && session.shepherdReveal || mechanical === "x01" && session.santaReveal?.effect === "coal"));
-        if (session) { replaceState(revertPhoneAction(getState(), session.id)); return; }
-        const app = [...getState().sourceEffects.applications].reverse().find(a => a.source.playerId === playerId && a.source.mechanicalRole === mechanical && a.effect === "coal" && !a.reverted && a.cycleId === getState().gameplay.cycle.id);
-        if (app) { replaceState(revertSourceEffect(getState(), app.id)); return; }
-      }
-      replaceState(writePowerState(getState(), playerId, { [field]: desired }));
+      replaceState(setLimitedInformationUses(getState(), playerId, mechanical, next[CHARGE_POWERS[mechanical].field]));
       return;
     }
     const storedDogFallbackState = getStoredDogWolfFallbackState(playerId);
@@ -4633,13 +4624,17 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   }
 
   function updateIndependentNightPower(playerId: string, state: PowerState) {
+    if (!planning()) {
+      attackCommandRef.current(() => updateIndependentNightPower(playerId, state), `power-use:${playerId}`);
+      return;
+    }
     const role = abilityRoleAssignments[playerId];
     if (dayPhase === "tribunal" && ["v13", "v14", "t01", "t06"].includes(role) && !tribunalEligibility(getState(), players).canUseParticipationPower(playerId)) return;
     if (role === "m03" && state.vampireWolfUsed !== independentPowerStates[playerId]?.vampireWolfUsed) {
       toggleVampireChoice(playerId);
       return;
     }
-    const change = changedPowerUse(independentPowerStates[playerId] ?? EMPTY_POWER_STATE, state);
+    const change = changedPowerUse(readPowerState(getState(), playerId), state);
     if (role && role !== "s01" && role !== "m01" && change) change.indexes.forEach(index => setNightRoleUse(role, playerId, change.used, index));
     handleIndependentPowerStateChange(playerId, state);
   }
@@ -5248,6 +5243,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
             <div className="w-full flex justify-center overflow-x-auto">
               {players.length > 0 ? (
                 <PlayerCircle
+                  getStatusEffectLabel={(id, effect) => gmEffectLabel(gmGameState, id, effect, lang)}
                   players={players}
                   totalSlots={seatedPlayersCount}
                   onDropPlayer={updateSeatPosition}
@@ -5657,7 +5653,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                           {visibleEffectIcons.length > 0 && (
                             <div className="flex gap-0.5 flex-shrink-0">
                               {visibleEffectIcons.map(eff => STATUS_EFFECT_ICONS[eff] ? (
-                                <img key={eff} src={STATUS_EFFECT_ICONS[eff]} alt={getEffectLabel(eff, lang)} className={`h-4 w-4 ${isPendingEffect(eff) ? PENDING_EFFECT_CLASS : ""}`} title={getEffectLabel(eff, lang)} />
+                                <img key={eff} src={STATUS_EFFECT_ICONS[eff]} alt={gmEffectLabel(gmGameState, player.id, eff, lang)} className={`h-4 w-4 ${isPendingEffect(eff) ? PENDING_EFFECT_CLASS : ""}`} title={gmEffectLabel(gmGameState, player.id, eff, lang)} />
                               ) : null)}
                             </div>
                           )}
@@ -5711,7 +5707,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                 accessibleName={`${tt("powerUsed")} · ${player.name}`} onToggle={index => toggleBureaucratUse(player.id, index)} checkboxClassName="h-4 w-4 rounded-none border-2 border-blue-400 data-[state=checked]:bg-blue-500 data-[state=checked]:border-blue-500" />
                             </div>
                           )}
-                          {(mechanicalRoleId === "x01" || mechanicalRoleId === "v30") && !isPermanentDead && !isMime && independentPowerState && <LimitedPowerUses
+                          {(mechanicalRoleId === "x01" || mechanicalRoleId === "v30") && !isPermanentDead && !isMime && independentPowerState && <LimitedPowerUses data-game-command
                             consumedUses={independentPowerState[CHARGE_POWERS[mechanicalRoleId].field]} maxUses={CHARGE_POWERS[mechanicalRoleId].max}
                 accessibleName={`${tt("powerUsed")} · ${player.name}`}
                 onToggle={index => { const field = CHARGE_POWERS[mechanicalRoleId].field; const next = { ...independentPowerState, [field]: independentPowerState[field] > index ? index : index + 1 }; updateIndependentNightPower(player.id, next); }} />}
@@ -5937,6 +5933,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
               {players.length > 0 ? (
                 <div className="w-full overflow-hidden flex justify-center">
                   <PlayerCircle
+                  getStatusEffectLabel={(id, effect) => gmEffectLabel(gmGameState, id, effect, lang)}
                     players={players}
                     totalSlots={players.length}
                     onDropPlayer={updateSeatPosition}

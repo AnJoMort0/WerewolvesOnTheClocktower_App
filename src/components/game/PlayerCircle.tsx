@@ -104,6 +104,7 @@ interface PlayerCircleProps {
   vampireRetentions?: Record<string, boolean>;
   onVampireVictimToggle?: (playerId: string) => void;
   playerEffects?: Record<string, Set<StatusEffect>>;
+  getStatusEffectLabel?: (playerId: string, effect: StatusEffect) => string;
   alignmentOptions?: readonly { objective: AlignmentObjective; playerId?: string; playerName?: string }[];
   alignmentSupportTargets?: Record<string, string>;
   alignmentOverrides?: Record<string, RoleId>;
@@ -187,6 +188,7 @@ export const PlayerCircle = ({
   vampireRetentions = {},
   onVampireVictimToggle,
   playerEffects: _playerEffects = {},
+  getStatusEffectLabel,
   alignmentOptions,
   alignmentSupportTargets,
   alignmentOverrides,
@@ -495,7 +497,7 @@ export const PlayerCircle = ({
               {effectsList.length > 0 && (
                 <div className="flex gap-0.5 mb-0.5 flex-wrap justify-center max-w-[80px]">
                   {effectsList.map(eff => STATUS_EFFECT_ICONS[eff] ? (
-                    <img key={eff} src={STATUS_EFFECT_ICONS[eff]} alt={getEffectLabel(eff, lang)} title={getEffectLabel(eff, lang)} className={`h-3.5 w-3.5 ${isPendingEffect(eff) ? PENDING_EFFECT_CLASS : ""}`} />
+                    <img key={eff} src={STATUS_EFFECT_ICONS[eff]} alt={getStatusEffectLabel?.(seated.id, eff) ?? getEffectLabel(eff, lang)} title={getStatusEffectLabel?.(seated.id, eff) ?? getEffectLabel(eff, lang)} className={`h-3.5 w-3.5 ${isPendingEffect(eff) ? PENDING_EFFECT_CLASS : ""}`} />
                   ) : null)}
                 </div>
               )}
@@ -622,7 +624,7 @@ export const PlayerCircle = ({
                     }} />
                 </div>
               )}
-              {isGM && !isPermanentlyDead && !isMime && (mechanicalRole === "x01" || mechanicalRole === "v30") && independentPowerState && <LimitedPowerUses
+              {isGM && !isPermanentlyDead && !isMime && (mechanicalRole === "x01" || mechanicalRole === "v30") && independentPowerState && <LimitedPowerUses data-game-command
                 consumedUses={independentPowerState[CHARGE_POWERS[mechanicalRole].field]} maxUses={CHARGE_POWERS[mechanicalRole].max}
                 accessibleName={`${t("powerUsed")} · ${seated.name}`}
                 onToggle={index => { const field = CHARGE_POWERS[mechanicalRole].field; const next = { ...independentPowerState, [field]: independentPowerState[field] > index ? index : index + 1 }; updateIndependentPowerState(next); }} />}

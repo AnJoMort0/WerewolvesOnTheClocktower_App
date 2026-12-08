@@ -124,6 +124,7 @@ export type PhoneSession = {
   cycleId?: string;
   actionIds?: string[];
   logIds?: string[];
+  lineKeys?: string[];
   allocationId?: string | null;
   powerId?: string;
   resultRevision?: number;
@@ -234,7 +235,7 @@ export function isSavedPhoneSessions(value: unknown): value is Record<string, Ph
       || !(s.sourcePlayerId === null || id(s.sourcePlayerId)) || !ids(s.participantIds)
       || !object(s.votes) || !Object.values(s.votes).every(id) || !object(s.sequences) || !Object.values(s.sequences).every(integer)
       || ["visible", "completed", "ignored", "whiteWolfSolo", "alignmentChanged"].some(k => s[k] !== undefined && typeof s[k] !== "boolean")
-      || ["allyPlayerIds", "pendingTargetPlayerIds", "excludedHuntTargets", "requiredDeathIds", "actionIds", "logIds"].some(k => s[k] !== undefined && !ids(s[k]))
+      || ["allyPlayerIds", "pendingTargetPlayerIds", "excludedHuntTargets", "requiredDeathIds", "actionIds", "logIds", "lineKeys"].some(k => s[k] !== undefined && !ids(s[k]))
       || s.actingRole !== undefined && !isRoleId(s.actingRole)
       || s.cycleId !== undefined && !id(s.cycleId)
       || s.powerId !== undefined && !id(s.powerId)

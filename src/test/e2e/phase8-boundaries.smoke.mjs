@@ -170,7 +170,7 @@ try {
   await cdp.click(phones.Angel,"Resurrect");
   await wait(phones.Angel,"!!document.querySelector('button[aria-label=Other]')");
   await cdp.evaluate(phones.Angel,"document.querySelector('button[aria-label=Other]').click()"); await cdp.click(phones.Angel,"Confirm"); await cdp.click(gm,"Accept");
-  await wait(gm, "!!document.querySelector('img[title=" + JSON.stringify("Will Resurrect") + "]')");
+  await wait(gm, "!!document.querySelector('img[title^=" + JSON.stringify("will Resurrect") + "]')");
   s=await state();assert.equal(s.permanentlyDead.includes(ids.Other),true);assert.equal(s.returnActions.filter(a=>a.kind==='angel'&&!a.reverted).length,1);
   await action('Paranoid', `drag:role-v18:${ids.Angel}`);
   s = await state();
@@ -183,7 +183,7 @@ try {
   assert.deepEqual(s.returnActions.find(a=>a.id===originalQueue.id), originalQueue);
   assert.equal(s.angelCharges, 1);
   await action('Paranoid', `drag:role-v18:${ids.Angel}`);
-  await reload(gm,"!!document.querySelector('img[title=" + JSON.stringify("Will Resurrect") + "]') && !document.querySelector('[aria-busy=true]')");
+  await reload(gm,"!!document.querySelector('img[title^=" + JSON.stringify("will Resurrect") + "]') && !document.querySelector('[aria-busy=true]')");
   assert.equal((await state()).returnActions.filter(a=>!a.reverted&&!a.completed).length, 2);
   await cdp.click(gm,"Next Night");await wait(gm,`(${read}).then(r=>r.checkpoint.state.nightNumber===2&&!r.checkpoint.state.permanentlyDead.includes('${ids.Other}'))`);
   s = await state();
@@ -222,7 +222,7 @@ try {
   // Dog chooses its owner at its approved second-night position.
   await action('Angel', `drag:role-a02:${ids.Dog}`);
   await wait(gm, `(${read}).then(r=>r.checkpoint.state.dogWolfStates['${ids.Dog}']?.ownerPlayerId==='${ids.Angel}')`);
-  assert.equal(await cdp.evaluate(gm,"!!document.querySelector('img[title=" + JSON.stringify("Will Resurrect") + "]')"),false);
+  assert.equal(await cdp.evaluate(gm,"!!document.querySelector('img[title^=" + JSON.stringify("will Resurrect") + "]')"),false);
   // Real script drags in the continuous game, followed by their own source corrections.
   for (const touch of [false, true]) {
     await dismiss(); await dragScriptToCircle(cdp, gm, 'Investigator', ids.Witch, touch);
@@ -503,7 +503,7 @@ try {
     await wait(page, "!window.phase8ReturnReload && !!document.querySelector('#root')?.children.length");
   }
   await wait(gm, "document.body.innerText.includes('Start Tribunal') && !document.querySelector('[aria-busy=true]')");
-  assert.ok((await icons('Investigator')).includes('Will Resurrect'));
+  assert.ok((await icons('Investigator')).some(label => label.startsWith('will Resurrect')));
   await cdp.click(gm, 'Start Tribunal'); await cdp.click(gm, 'Next Night');
   await wait(gm, `(${read}).then(r=>r.checkpoint.state.nightNumber===3&&!r.checkpoint.state.permanentlyDead.includes('${ids.Investigator}'))`);
   // The existing structural phase marker follows the phase command. Capture the

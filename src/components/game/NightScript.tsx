@@ -1354,7 +1354,7 @@ export const NightScript = ({
               return (
               <ScriptLineDisplay
                 key={item.key}
-                phoneControl={<>{!item.mimeLine && sourcePlayerId && phoneChargePower && <LimitedPowerUses
+                phoneControl={<>{!item.mimeLine && sourcePlayerId && phoneChargePower && <LimitedPowerUses data-game-command
                   consumedUses={powerState[phoneChargePower.field]} maxUses={phoneChargePower.max}
                 accessibleName={`${t("powerUsed", lang)} · ${players.find(p => p.id === sourcePlayerId)?.name ?? ""}`}
                 onToggle={index => { const field = phoneChargePower.field; const next = { ...powerState, [field]: powerState[field] > index ? index : index + 1 }; onIndependentPowerStateChange?.(sourcePlayerId, next); }} />}

@@ -16,6 +16,13 @@ import soloIcon from "@/assets/display/icons/solo.webp";
 /** Operation/category IDs address mechanics; visible identities use the established artwork and vocabulary. */
 export function contextActionPresentation(control: ContextControl, language: Language): { name: string; artwork?: string } {
   const translation = getTranslation(language), copy = translation.ui;
+  if (control.pending) {
+    const effect = control.effect === "coal" ? "will_coal" : control.effect === "immunity_full" ? "will_immunity_full"
+      : control.category === "resurrect" ? "will_resurrect" : null;
+    if (effect) return { name: getEffectLabel(effect, language), artwork: STATUS_EFFECT_ICONS[effect] };
+  }
+  if (control.presentation?.kind === "phone" && control.presentation.mode === PHONE_MODE.SANTA_DELIVER && control.effect
+    && control.effect !== "poison" && control.effect !== "illusion") return { name: getEffectLabel(control.effect, language), artwork: STATUS_EFFECT_ICONS[control.effect] };
   if (control.presentation) {
     const presentation = control.presentation;
     return { name: presentation.kind === "information" ? getRoleLabel(presentation.role, language)

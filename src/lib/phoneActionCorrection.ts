@@ -10,6 +10,7 @@ import { reconcileDeaths } from "./deathLifecycle";
 import { readPowerState, writePowerState, powerRoles } from "./powerUsage";
 import { clearScriptActors } from "./scriptActionTracking";
 import { revertClothesCleaning } from "./observations";
+import { CHARGE_POWERS } from "./powerState";
 
 function actions(state: GMGameState) {
   return [...state.gameplay.attacks.events.filter(a => a.kind !== "protection"), ...state.sourceEffects.applications,
@@ -25,7 +26,9 @@ export function sealPhoneActions(before: GMGameState, after: GMGameState): GMGam
     const old = Object.values(before.phoneSessions).find(previous => previous.id === s.id);
     const resolvedNow = !old || !old.completed && s.completed
       || !hasPhoneInformation(old) && hasPhoneInformation(s) || !old.approvalResult && s.approvalResult;
-    return [key, resolvedNow ? { ...s, actingRole: s.actingRole ?? (s.sourcePlayerId ? before.roleAssignments[s.sourcePlayerId] ?? after.roleAssignments[s.sourcePlayerId] : undefined), cycleId: after.gameplay.cycle.id, actionIds, logIds,
+    const lineKeys = Object.entries(after.completedScriptLineActors).filter(([line, ids]) => s.participantIds.some(id => ids.includes(id)
+      && !before.completedScriptLineActors[line]?.includes(id))).map(([line]) => line);
+    return [key, resolvedNow ? { ...s, lineKeys, actingRole: s.actingRole ?? (s.sourcePlayerId ? before.roleAssignments[s.sourcePlayerId] ?? after.roleAssignments[s.sourcePlayerId] : undefined), cycleId: after.gameplay.cycle.id, actionIds, logIds,
       ...(s.sourcePlayerId && powerRoles(before)[s.sourcePlayerId] ? { powerId: effectSource(before, s.sourcePlayerId, powerRoles(before)[s.sourcePlayerId]).powerId } : {}),
       allocationId: s.sourcePlayerId ? after.powerAllocationIds[s.sourcePlayerId] ?? null : null } : s];
   })) };
@@ -46,7 +49,7 @@ export function reconcileActionSessions(state: GMGameState): GMGameState {
 
 function withdrawPhoneSession(state: GMGameState, session: PhoneSession): GMGameState {
   const corrected = revertClothesCleaning(state, session.id);
-  return { ...clearScriptActors(corrected, [session.lineKey], session.participantIds), phoneSessions: Object.fromEntries(Object.entries(state.phoneSessions).filter(([, s]) => s.id !== session.id)),
+  return { ...clearScriptActors(corrected, [session.lineKey, ...session.lineKeys ?? []], session.participantIds), phoneSessions: Object.fromEntries(Object.entries(state.phoneSessions).filter(([, s]) => s.id !== session.id)),
     gameLogEvents: state.gameLogEvents.filter(l => !session.logIds?.includes(l.id)),
     // Keep command deduplication tombstones: a new attempt needs a new session ID.
   };
@@ -71,4 +74,25 @@ export function revertPhoneAction(state: GMGameState, id: string): GMGameState {
     if (session.foxReveal && role === "v04") next = writePowerState(next, session.sourcePlayerId, { foxDisabled: false });
   }
   return reconcileDeaths(withdrawPhoneSession(next, session));
+}
+
+/** Use trackers correct the owning receipt, never a second copy of its counter. */
+export function setLimitedInformationUses(state: GMGameState, sourceId: string, role: "x01" | "v30", desired: number): GMGameState {
+  const { field, max } = CHARGE_POWERS[role];
+  if (!Number.isInteger(desired) || desired < 0 || desired > max) return state;
+  const current = readPowerState(state, sourceId)[field];
+  if (current === desired) return state;
+  if (desired < current) {
+    const source = effectSource(state, sourceId, role), allocation = state.powerAllocationIds[sourceId] ?? null;
+    const app = [...state.sourceEffects.applications].reverse().find(a => a.cycleId === state.gameplay.cycle.id
+      && !a.reverted && a.effect === "coal" && a.source.playerId === sourceId && a.source.mechanicalRole === role
+      && a.source.powerId === source.powerId && a.allocationId === allocation);
+    const session = Object.values(state.phoneSessions).find(s => s.sourcePlayerId === sourceId
+      && s.cycleId === state.gameplay.cycle.id && s.powerId === source.powerId && (s.allocationId ?? null) === allocation
+      && (role === "v30" ? !!s.shepherdReveal : s.santaReveal?.effect === "coal" && app && s.actionIds?.includes(app.id)));
+    if (session) return revertPhoneAction(state, session.id);
+    if (app) return revertSourceEffect(state, app.id);
+  }
+  // Earlier-cycle uses remain manual tracking corrections; their effects/history stay intact.
+  return writePowerState(state, sourceId, { [field]: desired });
 }

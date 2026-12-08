@@ -11,6 +11,7 @@ export type ContextControl = Pick<ContextIntent, "id" | "sourceId" | "role" | "e
   category: ContextIntent["category"] | "tribunal" | "objective"; targetId?: string; selectedTargetId?: string;
   powerId?: string; allocationId?: string | null;
   actingRole?: RoleId;
+  pending?: boolean;
   presentation?: { kind: "information"; role: EyeRole } | { kind: "phone"; mode: PhoneMode } | { kind: "poison-transfer" };
   objective?: { role: AlignmentObjective | null; supportedPlayerId?: string };
 };
@@ -35,7 +36,9 @@ function describeCorrection(state: GMGameState, id: string): ContextControl | nu
     actingRole: information.actingRole, powerId: information.powerId, allocationId: information.allocationId,
     presentation: { kind: "information", role: information.role } };
   const session = Object.values(state.phoneSessions).find(s => s.id === id);
+  const gift = session?.santaReveal && state.sourceEffects.applications.find(a => session.actionIds?.includes(a.id) && a.source.mechanicalRole === "x01" && !a.reverted);
   if (session) return { id: `revert:${id}`, category: "effect", sourceId: session.sourcePlayerId ?? undefined,
+    ...(gift ? { effect: gift.effect, role: "x01" as const, pending: !!gift.activatesAtDawn } : {}),
     actingRole: session.actingRole, powerId: session.powerId, allocationId: session.allocationId,
     presentation: { kind: "phone", mode: session.mode } };
   const transfer = state.sourceEffects.transfers.find(t => t.id === id);
@@ -78,7 +81,7 @@ function describeCorrection(state: GMGameState, id: string): ContextControl | nu
   if (objective) return { id: `objective:${objective.after.role ?? "reset"}${objective.after.role ? `:${objective.after.supportedPlayerId ?? ""}` : ""}`,
     category: "objective", objective: objective.after };
   const returned = state.returnActions.find(a => a.id === id);
-  if (returned) return drag(returned.source.mechanicalRole, returned.source.playerId, returned.kind === "angel" ? "resurrect" : "effect", undefined, returned.kind === "angel" ? undefined : "werewolf_turned");
+  if (returned) return { ...drag(returned.source.mechanicalRole, returned.source.playerId, returned.kind === "angel" ? "resurrect" : "effect", undefined, returned.kind === "angel" ? undefined : "werewolf_turned"), pending: returned.kind === "angel" && !returned.completed };
   const effect = state.sourceEffects.applications.find(a => a.id === id);
   if (effect) {
     const role = effect.source.mechanicalRole;
@@ -90,8 +93,8 @@ function describeCorrection(state: GMGameState, id: string): ContextControl | nu
       : role === "m05" && effect.effect === "immunity_onetime" ? "enemy-protect" : null;
     if (operation) return { id: `${operation}:${effect.effect}:${effect.source.playerId}`, category, sourceId: effect.source.playerId ?? undefined,
       role: isRoleId(role) ? role : undefined, effect: effect.effect };
-    return drag(role, effect.source.playerId, category, effect.effect === "poison" && role === "e02" ? "poison"
-      : effect.effect === "illusion" ? "illusion" : undefined, effect.effect);
+    return { ...drag(role, effect.source.playerId, category, effect.effect === "poison" && role === "e02" ? "poison"
+      : effect.effect === "illusion" ? "illusion" : undefined, effect.effect), pending: !!effect.activatesAtDawn };
   }
   return null;
 }
@@ -132,7 +135,7 @@ export function contextControlLabel(control: ContextControl, options: {
   const role = control.actingRole ?? control.role;
   const character = key === "soldier" && options.soldier ? options.soldier
     : control.override ? options.override : role ? options.roleName(role) : options.manual;
-  return `${options.action} – ${character}${key && control.sourceId && options.duplicateRoles.has(key)
+  return `${options.action}${control.pending ? " - " : " – "}${character}${key && control.sourceId && options.duplicateRoles.has(key)
     ? ` · ${options.sourceName(control.sourceId) ?? character}` : ""}`;
 }
 
