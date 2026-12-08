@@ -454,7 +454,8 @@ function ScriptLineDisplay({
       <motion.div
         initial={{ opacity: 0, x: -10 }}
         animate={{ opacity: 1, x: 0 }}
-        className={`relative rounded-lg py-2 pl-3 ${hasActionControl ? "pr-[4.75rem]" : "pr-10"} text-sm font-body leading-relaxed ${
+        data-script-line
+        className={`grid grid-cols-1 gap-2 rounded-lg px-3 py-2 sm:grid-cols-[minmax(0,1fr)_auto] text-sm font-body leading-relaxed ${
           actingCursed
             ? "bg-fuchsia-950/35 border border-fuchsia-500/50 text-fuchsia-200"
             : isPoisonedLine
@@ -462,16 +463,17 @@ function ScriptLineDisplay({
             : "bg-card/50 border border-border/30"
         } ${dragAction ? "cursor-grab active:cursor-grabbing hover:border-primary/50" : ""}`}
       >
+        <div className="flex flex-wrap items-start justify-end gap-2 sm:col-start-2 sm:row-start-1">
         <Checkbox
           data-line-checkbox
           checked={lineCompleted}
           onCheckedChange={(checked) => onLineCompletedChange(checked === true)}
           aria-label={t("completeScriptLine", lang)}
           title={t("completeScriptLine", lang)}
-          className="absolute right-3 top-3 h-5 w-5 border-primary data-[state=checked]:bg-primary"
+          className="shrink-0 h-5 w-5 border-primary data-[state=checked]:bg-primary"
         />
         {hasActionControl && (
-          <div data-script-actions className="absolute right-10 top-2.5 flex items-center gap-1">
+          <div data-script-actions className="flex flex-wrap items-center justify-end gap-1">
             {phoneControl}
             {isFortuneTellerLine && lastNightDeadPlayerIds.length > 0 && onFortuneTellerReveal && (
               <button
@@ -510,6 +512,8 @@ function ScriptLineDisplay({
             )}
           </div>
         )}
+        </div>
+        <div className="min-w-0 break-words sm:col-start-1 sm:row-start-1">
         {drunkardLine && (
           <img
             src={resolveRoleImage("a01", { skinPackId }).src}
@@ -625,6 +629,7 @@ function ScriptLineDisplay({
           </div>
         )}
         </>}
+        </div>
 
       </motion.div>
     </div>

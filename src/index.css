@@ -680,3 +680,9 @@
   }
 
 }
+
+/* GM controls stay compact on phones; public/player controls retain their targets. */
+@media (max-width: 639px) {
+  .gm-layout .power-usage-target { min-width: 1.5rem; min-height: 1.75rem; }
+  .gm-roster-row [data-status-trigger] { min-width: 2rem; min-height: 2rem; width: 2rem; height: 2rem; }
+}

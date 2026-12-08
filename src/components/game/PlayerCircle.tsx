@@ -1,6 +1,7 @@
 import { CHARGE_POWERS } from "@/lib/powerState";
 import { LimitedPowerUses } from "./LimitedPowerUses";
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { circleLayout } from "@/lib/circleLayout";
 import { motion } from "framer-motion";
 import { Crosshair, X } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -222,10 +223,19 @@ export const PlayerCircle = ({
   const { skinPackId } = useSkinPack();
   const seatedPlayers = players.filter((p) => p.seat_position !== null);
 
-  const scale = compact ? 0.65 : 1;
-  const baseSize = Math.min(260, 80 + totalSlots * 12);
-  const radiusX = Math.min(520, baseSize * 2.0) * scale;
-  const radiusY = Math.min(280, baseSize * 0.95) * scale;
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [availableWidth, setAvailableWidth] = useState<number>();
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setAvailableWidth(entry.contentRect.width);
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
+  const layout = useMemo(() => circleLayout(totalSlots, compact, availableWidth), [totalSlots, compact, availableWidth]);
+  const { radiusX, radiusY } = layout;
 
   const handleDrop = (e: React.DragEvent, position: number) => {
     e.preventDefault();
@@ -262,8 +272,8 @@ export const PlayerCircle = ({
     if (!roleAssignments) onDropPlayer(playerId, null);
   };
 
-  const containerW = radiusX * 2 + 140;
-  const containerH = radiusY * 2 + 160;
+  const containerW = layout.width;
+  const containerH = layout.height;
 
   const getStatusClasses = (playerId: string) => {
     if (hideSensitiveInfo) return permanentlyDead.has(playerId) ? "grayscale opacity-50" : "";
@@ -415,7 +425,8 @@ export const PlayerCircle = ({
   };
 
   return (
-    <div className="relative" style={{ width: containerW, height: containerH }}>
+    <div ref={containerRef} className="w-full min-w-0">
+    <div data-player-circle className="relative mx-auto" style={{ width: containerW, height: containerH }}>
       <div className="absolute inset-0 flex items-center justify-center">
         <div className="w-16 h-16 rounded-full border border-border/50 flex items-center justify-center">
           <span className="text-muted-foreground/40 font-display text-xs tracking-wider">
@@ -425,7 +436,7 @@ export const PlayerCircle = ({
       </div>
 
       {Array.from({ length: totalSlots }).map((_, i) => {
-        const angle = (2 * Math.PI * i) / totalSlots - Math.PI / 2;
+        const angle = layout.angle(i);
         const x = radiusX * Math.cos(angle) + containerW / 2;
         const y = radiusY * Math.sin(angle) + containerH / 2;
 
@@ -816,7 +827,7 @@ export const PlayerCircle = ({
         .map((position, index, positions) => {
         const nextPosition = positions[(index + 1) % positions.length] + (index === positions.length - 1 ? totalSlots : 0);
         const midpoint = (position + (nextPosition - position) / 2) % totalSlots;
-        const angle = (2 * Math.PI * midpoint) / totalSlots - Math.PI / 2;
+        const angle = layout.angle(midpoint);
         const x = radiusX * Math.cos(angle) + containerW / 2;
         const y = radiusY * Math.sin(angle) + containerH / 2;
         return <div
@@ -829,6 +840,7 @@ export const PlayerCircle = ({
           onDragOver={handleDragOver}
         >+</div>;
       })}
+    </div>
     </div>
   );
 };

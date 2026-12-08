@@ -438,3 +438,11 @@ Use these pinned tools proportionately for a broad cleanup, installed in a tempo
 - Dependency-cruiser: scan `src server scripts config public` with `--no-config --ts-config config/tsconfig.app.json --ts-pre-compilation-deps --exclude '^node_modules' --output-type json`. For a temporary external install set task-scoped `NODE_PATH` to this checkout’s `node_modules`; verify TSX and type-only edges are included. The actual lint/typecheck determine tooling import validity.
 
 Keep original and display artwork byte-identical unless the owner changes art. Follow [AGENTS.md](../AGENTS.md) for change-proportionate checks, task-specific skills and delivery authorization. The [gameplay overhaul summary](archive/gameplay-overhaul-summary.md) preserves important historical failure modes; current behavior is specified here and in the [lifecycle contract](gameplay-lifecycle.md).
+
+### Responsive game presentation
+
+Use the existing theme tokens, Button variants and GameModal/GamePanel shells. Action labels may wrap; shared dialogs stay within the dynamic viewport and scroll vertically. Keep private reveal backdrops opaque and browser zoom enabled.
+
+PlayerCircle measures its container and uses a taller, evenly spaced oval on narrow screens; full-width desktop geometry and authoritative seat order are unchanged. GM roster rows wrap controls and preserve names. Script actions occupy their own grid cells rather than overlapping prose. Compact power targets are scoped to the GM layout.
+
+After `npm run lan:prepare`, `npm run test:responsive-browser` checks 320-1440px layouts, eight/24-player rooms, EN/PT/FR, control bounds, script separation and real single/double touch seating. This emulation complements physical device playtests.
