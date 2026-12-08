@@ -197,19 +197,10 @@ const Index = () => {
               <QrCode className="h-5 w-5" />
             </Button>
           </form>
-          {(!lan || lanHost) && validCode && <Button type="button" variant="ghost" size="sm" className="text-muted-foreground"
+          {(!lan || lanHost) && validCode && <Button type="button" variant="outline" size="sm" className="border-border/60 bg-transparent text-muted-foreground"
             disabled={loading} onClick={() => setRecoveryOpen(true)}>
             {getTranslation(language).ui.gmRoom.recoverGM}
           </Button>}
-          <section aria-labelledby="home-analog-heading" className="space-y-3 pt-1">
-            <div className="flex items-center gap-3">
-              <div className="h-px flex-1 bg-gold/20" />
-              <h2 id="home-analog-heading" className="font-display text-sm tracking-wide text-gold">{text.playWithoutDevices}</h2>
-              <div className="h-px flex-1 bg-gold/20" />
-            </div>
-            <CharacterGeneratorButton language={language} />
-            <p className="mx-auto max-w-xs text-sm leading-relaxed text-muted-foreground">{text.analogDescription}</p>
-          </section>
           <nav className="flex flex-wrap justify-center gap-2 pt-2" aria-label={t("appTitle", language)}>
             <Select value={language} onValueChange={(value) => {
               setLanguage(value as Language);
@@ -228,8 +219,17 @@ const Index = () => {
               navigate(`/rulebook?lang=${language}`);
             }}><BookOpen aria-hidden="true" />{t("rulebook", language)}</Button>
           </nav>
+          <section aria-labelledby="home-analog-heading" className="space-y-3 pt-1">
+            <div className="flex items-center gap-3">
+              <div className="h-px flex-1 bg-gold/20" />
+              <h2 id="home-analog-heading" className="font-display text-sm tracking-wide text-gold">{text.playWithoutDevices}</h2>
+              <div className="h-px flex-1 bg-gold/20" />
+            </div>
+            <CharacterGeneratorButton language={language} />
+            <p className="mx-auto max-w-xs text-sm leading-relaxed text-muted-foreground">{text.analogDescription}</p>
+          </section>
           <div className="flex flex-col items-center gap-2">
-            {!isInstalled && !lan && <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={async () => {
+            {!isInstalled && !lan && <Button type="button" variant="outline" size="sm" className="border-border/60 bg-transparent text-muted-foreground" onClick={async () => {
               if (await install() === "unavailable") toast.info(t("installAppUnavailable", language));
             }}><Download aria-hidden="true" />{t("installApp", language)}</Button>}
           </div>

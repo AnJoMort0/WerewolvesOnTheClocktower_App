@@ -78,25 +78,25 @@ Codex maintains implementation progress during development: tick an implementati
 
 ### Home Screen
 
-Slice progress (2026-12-08, `visual/home-rulebook`, based on `c7640a2`): owner review reopened the menu composition requirements. The correction groups the smaller Beginner Room action beneath Create, removes the Join card/heading in favour of a compact code/labelled Join/QR row, gives analog play a dedicated heading/button/explanation, and places Language/Skins/Rulebook below gameplay options. GM recovery retains valid-code gating and confirmation/cancellation. All 36 focused tests, typechecks, lint and app/rulebook builds pass. Corrected browser interactions pass at 320/390/768/844/1440px in all three languages, including creation/refresh, confirmed/cancelled recovery, native Join submission and generator navigation. Final hosted-menu geometry and screenshots pass at 320/390/720/1440px in EN/PT-PT/FR; phone and desktop renders were inspected. Screenshots are ready for owner visual review; merge and production deployment remain on hold. The four composition entries remain reopened until that review. The existing rulebook slice remains verified. Physical devices and hosted database integration suites were not run; storage/transaction contracts are unchanged. Hidden-screen privacy remains a separate functional slice.
+Slice progress (2026-12-08, `visual/home-rulebook`, based on `c7640a2`): owner review reopened the menu composition requirements. The correction groups the smaller Beginner Room action beneath Create, removes the Join card/heading in favour of a compact code/labelled Join/QR row, gives analog play a dedicated heading/button/explanation, and places Language/Skins/Rulebook between Join and analog play. GM recovery retains valid-code gating and confirmation/cancellation. All 36 focused tests, typechecks, lint and app/rulebook builds pass. Corrected browser interactions pass at 320/390/768/844/1440px in all three languages, including creation/refresh, confirmed/cancelled recovery, native Join submission and generator navigation. Final hosted-menu geometry and screenshots pass at 320/390/720/1440px in EN/PT-PT/FR; phone and desktop renders were inspected. Owner approved the composition with settings moved between Join and analog play and subtle outlined GM recovery/Install buttons, and authorized commit, push and merge. The existing rulebook slice remains verified. Physical devices and hosted database integration suites were not run; storage/transaction contracts are unchanged. Hidden-screen privacy remains a separate functional slice.
 
-* [ ] Reorganise the home screen around its two primary actions:
+* [x] Reorganise the home screen around its two primary actions:
   * **Create a Room**
   * **Join a Room**
   * These should be the two dominant visual elements on the page.
   * Use an appropriate confirmation or entry icon for joining a room, such as a checkmark or an arrow entering a square.
   * Present the room-code input, clearly labelled Join button and QR scanner as a compact horizontal interaction without an enclosing card or redundant heading.
-* [ ] Group the secondary application options into a row or appropriately responsive arrangement of recognisable buttons containing icons and text:
+* [x] Group the secondary application options into a row or appropriately responsive arrangement of recognisable buttons containing icons and text:
   * Language
   * Skins
   * Rulebook
-  * Place these below the digital and analog gameplay options.
-* [ ] Add a smaller **Create Beginner Room** button.
+  * Place these between Join and the analog gameplay section.
+* [x] Add a smaller **Create Beginner Room** button.
   * Consider using the lucide's baby icon.
   * Open the normal room creation flow with Beginner Mode already enabled.
   * Do not create a separate room creation implementation.
   * Keep it a smaller secondary action directly beneath Create Room rather than a prominent full-width button.
-* [ ] Present **Generate Characters** as a clearly identifiable button in a dedicated **Play without devices** section.
+* [x] Present **Generate Characters** as a clearly identifiable button in a dedicated **Play without devices** section.
   * Retain its existing purpose of generating a balanced random character selection for games played without the application's gameplay assistance.
   * Keep the button label concise.
   * Include a concise explanation, such as “Generate a balanced character setup for playing without the app”, in natural English, European Portuguese and French.
