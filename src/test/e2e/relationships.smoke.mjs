@@ -28,7 +28,7 @@ try {
   const gm = await cdp.page(base);
   await cdp.evaluate(gm, "localStorage.setItem('preferred_language','en')");
   await cdp.call("Page.reload", {}, gm); await cdp.click(gm, "Start LAN game");
-  await cdp.wait(gm, "location.pathname.startsWith('/gm/') && !!document.querySelector('#beginner-toggle')");
+  await cdp.wait(gm, "location.pathname.startsWith('/gm/') && !!document.querySelector('input[data-game-mode=beginner]')");
   const roomId = await cdp.evaluate(gm, "location.pathname.split('/').pop()"), read = readLanCheckpoint(roomId);
   await cdp.evaluate(gm, `fetch('/api/lan/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({table:'players',operation:'insert',values:
     ['Cupid','Actor','Dog','Collector','Lover A','Lover B','Secret','Traveller','Wolf','Robber'].map((name,seat_position)=>({room_id:${JSON.stringify(roomId)},name,seat_position}))})})`);

@@ -68,12 +68,12 @@ try {
   await cdp.call("Page.reload", {}, gm);
   await cdp.click(gm, "Start LAN game");
   await cdp.wait(gm, "location.pathname.startsWith('/gm/') && document.body.innerText.includes('players in the room')");
-  await cdp.wait(gm, "!!document.querySelector('#beginner-toggle')");
+  await cdp.wait(gm, "!!document.querySelector('input[data-game-mode=beginner]')");
   const roomId = await cdp.evaluate(gm, "location.pathname.split('/').pop()");
   const readCheckpoint = readLanCheckpoint(roomId);
-  await cdp.evaluate(gm, "document.querySelector('#beginner-toggle').click()");
+  await cdp.evaluate(gm, "document.querySelector('input[data-game-mode=beginner]').click()");
   const game = await query({ table: "rooms", filters: [["id", roomId]], cardinality: "single" });
-  await cdp.wait(gm, "document.querySelector('#beginner-toggle')?.getAttribute('aria-checked') === 'true'");
+  await cdp.wait(gm, "document.querySelector('input[data-game-mode=beginner]')?.checked === true");
   await cdp.wait(gm, `(${readCheckpoint}).then(saved => saved?.checkpoint?.state?.beginnerMode === true)`);
   console.log("Created LAN room through the home screen.");
 

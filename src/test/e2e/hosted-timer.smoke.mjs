@@ -299,6 +299,7 @@ try {
     field.dispatchEvent(new Event('input', { bubbles: true }));
   })()`);
   await cdp.click(recoveredGM, "Recover as GM");
+  await cdp.click(recoveredGM, "Confirm");
   await cdp.wait(recoveredGM, `location.pathname === ${JSON.stringify(`/gm/${roomId}`)}`);
   await cdp.wait(recoveredGM, "document.body.innerText.includes('Night 2')");
   assert.equal((await readCheckpoint()).checkpoint.state.permanentlyDead.includes(executed.id), true);

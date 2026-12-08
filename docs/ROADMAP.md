@@ -148,7 +148,7 @@ Slice progress (2026-12-08): ordinary entry scrolls to the document top with nav
 
 ### GM Waiting Room
 
-* [ ] Replace the Beginner Mode and Advanced Mode controls with an interactive three-position game mode selector.
+* [x] Replace the Beginner Mode and Advanced Mode controls with an interactive three-position game mode selector.
   * Provide three mutually exclusive settings, arranged vertically in the following order:
     * Beginner Mode
     * Normal
@@ -160,6 +160,8 @@ Slice progress (2026-12-08): ordinary entry scrolls to the document top with nav
     * A vertical track containing three circular selection positions.
     * Labels positioned alongside their respective selection positions.
     * A single movable ball representing the currently selected setting.
+    * Keep the ball a simple, solid circle in the existing primary red theme colour, without gradients, simulated lighting, bevels, shadows or glows; its jelly-like quality comes entirely from movement and deformation.
+    * Keep the visible selector self-explanatory without an instructional hint or tooltip beneath it; retain accessible control names and keyboard operation.
     * A movable, rounded selection highlight encompassing both the selected position and its label.
     * Clearly distinguish between selected and unselected positions.
   * Support both clicking/tapping a setting and dragging the ball vertically between settings.
@@ -183,6 +185,8 @@ Slice progress (2026-12-08): ordinary entry scrolls to the document top with nav
   * Ensure the control is responsive, keyboard-accessible and works with both mouse and touch input.
   * Respect reduced-motion preferences by providing a simplified transition without exaggerated deformation or bouncing.
   * Preserve the existing game configuration behaviour and persistence mechanisms.
+
+Slice progress (2026-12-08, `visual/waiting-room-mode-selector`, based on `6ffa4a2`): replaced the waiting-room toggles with a vertical Beginner Mode / Normal / Advanced Characters selector below the player roster. The ball uses solid primary-theme red, following the owner's visual correction, and the visible instructional hint has been removed; local Motion values provide volume-preserving stretch, arrival squash, overshoot, rebound and coordinated highlighting without new dependencies. Native radios support keyboard selection; a captured mouse/touch drag commits only on release, cancellation restores the selected setting, and reduced motion updates live. Existing role-assignment restrictions and checkpoint/phase persistence remain authoritative. A narrow response guard prevents an older lobby phase save from overwriting a newer mode choice. Focused configuration/checkpoint tests, strict typechecks, lint, production/LAN builds and the 251-image inventory pass. Rendered EN/PT-PT/FR checks at 320/390/768/844/1440px pass on prepared LAN and isolated local hosted storage, including write counts, rapid choices, delayed phase responses, refresh and GM recovery; LAN restart recovery also passes. Existing responsive/touch seating, local timer RPC and hosted timer/phase suites pass. Screenshots and GIFs are in `.build/verification/waiting-room-mode-selector` (hosted captures in `hosted/`). Owner approved the visual result with softer bounce, less overshoot and slower travel; those spring parameters were adjusted and the rendered selector verification repeated. The selector entry is complete; authorized delivery proceeds after verification. The permanent between-games convention is documented in AGENTS.md and development guidance. No production SQL, protocol changes or new gameplay mechanics. Physical devices and Safari/iOS were not tested. Seating orientation, empty seats, temporary insertion points and rearrangement animations remain the next slice; their checkboxes and other deferred features remain unchanged.
 
 * [ ] Preserve the existing quick seating interaction for unseated players in the GM waiting room.
 
@@ -602,7 +606,7 @@ Slice progress (2026-12-08, `visual/hidden-screen-privacy`, based on `c4d0d9e`):
   * Keep each completed implementation slice functional and independently tested.
   * Do not require the entire visual overhaul to be completed before usable improvements can be delivered.
   * Avoid leaving partially implemented shared presentation mechanisms that introduce inconsistent behaviour.
-  * Functional changes affecting room identity, persistence or active gameplay state require appropriate verification and safe deployment boundaries.
+  * Functional changes affecting room identity, persistence or active gameplay state require appropriate verification. Assume development, merges, releases and deployments happen between games unless the owner explicitly states otherwise; do not request routine no-active-game confirmation. Complete expressly requested visual review, then proceed with authorized delivery once verification passes. If the owner indicates a game is active, defer changes affecting the running application. Do not add deployment-during-gameplay mechanisms; repository protection and production SQL restrictions remain unchanged.
   * Do not assume that a visual change is harmless merely because it does not intentionally alter gameplay mechanics.
   * Preserve the existing hosted and fully offline LAN functionality.
 

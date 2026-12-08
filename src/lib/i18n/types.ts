@@ -467,7 +467,10 @@ export interface UIStrings {
   confirmAndAssign: string;
   sendRolesToPlayers: string;
   confirmChanges: string;
-  advancedMode: string;
+  advancedCharacters: string;
+  normalMode: string;
+  gameMode: string;
+  gameModeDragHint: string;
   beginnerMode: string;
   completeRulebook: string;
   devTestPlayers: string;
