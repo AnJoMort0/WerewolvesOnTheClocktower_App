@@ -127,7 +127,7 @@ describe("NightScript phone controls", () => {
     const action = container.querySelector<HTMLButtonElement>(phoneModeSelector(PHONE_MODE.GAMBLER_GUESS));
     expect(action).toBeInTheDocument();
     expect(action?.querySelector(".lucide-dices")).toBeInTheDocument();
-    expect(action?.closest(".relative.rounded-lg")?.querySelector("span.line-through")).toBeNull();
+    expect(action?.closest("[data-script-line]")?.querySelector("span.line-through")).toBeNull();
     fireEvent.click(action!);
     expect(onPhoneToggle).toHaveBeenCalledWith(PHONE_MODE.GAMBLER_GUESS, expect.any(String), "gambler", expect.any(Number));
 
@@ -447,7 +447,7 @@ describe("NightScript phone controls", () => {
     const phoneButtons = container.querySelectorAll("button[data-phone-control]");
     phoneButtons.forEach((button) => {
       expect(button).toHaveClass("h-6", "w-6");
-      expect(button.closest("[data-script-actions]")).toHaveClass("absolute", "right-10");
+      expect(button.closest("[data-script-actions]")).toBeInTheDocument();
       fireEvent.click(button);
     });
     expect(container.querySelector(`${phoneModeSelector(PHONE_MODE.WEREWOLF_ALLIES)} .lucide-users`)).toBeInTheDocument();

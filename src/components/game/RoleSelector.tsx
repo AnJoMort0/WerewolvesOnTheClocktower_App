@@ -39,15 +39,15 @@ export const RoleSelector = ({ value, onChange, advancedEnabled = true, travelle
 
   return (
     <Select value={value} disabled={disabled} onValueChange={(roleId) => { if (isRoleId(roleId)) onChange(roleId); }}>
-      <SelectTrigger className={`w-[190px] h-8 text-xs font-display ${accentTextClass ?? ""}`}>
+      <SelectTrigger className={`w-[190px] max-w-full min-w-0 h-auto min-h-8 text-xs font-display ${accentTextClass ?? ""}`}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
         {filteredIds.map((id) => (
           <SelectItem key={id} value={id} className="text-xs font-display">
-            <div className="flex items-center gap-2">
-              <img src={resolveRoleImage(id, { skinPackId }).src} alt={roleLabel(id)} className="w-5 h-5 rounded" />
-              <span>{id}. {roleLabel(id)}</span>
+            <div className="flex min-w-0 items-center gap-2 text-left">
+              <img src={resolveRoleImage(id, { skinPackId }).src} alt={roleLabel(id)} className="w-5 h-5 shrink-0 rounded" />
+              <span className="whitespace-normal break-words">{id}. {roleLabel(id)}</span>
             </div>
           </SelectItem>
         ))}

@@ -1,0 +1,83 @@
+// Built UI geometry and real touch seating, using disposable LAN data only.
+import assert from "node:assert/strict";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { createLanServer } from "../../../server/lan/server.mjs";
+import { closeBrowser, openBrowser, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
+
+const temporary = await mkdtemp(resolve(tmpdir(), "wotct-responsive-"));
+const errors = [], externalRequests = [];
+let base, lan, browser, cdp;
+try {
+  lan = createLanServer({ distDir: resolve(".build/app"), dataDir: resolve(temporary, "data"), joinBaseUrl: () => base });
+  await new Promise(done => lan.server.listen(0, "127.0.0.1", done));
+  base = `http://127.0.0.1:${lan.server.address().port}`;
+  ({ browser, cdp } = await openBrowser(requireBrowser(), temporary, { base, errors, externalRequests }));
+  const gm = await cdp.page(base);
+  await cdp.evaluate(gm, "localStorage.setItem('preferred_language','en');localStorage.setItem('preferred_skin_pack','default')");
+  await cdp.call("Page.reload", {}, gm);
+  await cdp.click(gm, "Start LAN game");
+  await cdp.wait(gm, "location.pathname.startsWith('/gm/') && !!document.querySelector('#beginner-toggle')");
+  const roomId = await cdp.evaluate(gm, "location.pathname.split('/').pop()");
+  const query = async body => {
+    const result = await fetch(`${base}/api/lan/query`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(r => r.json());
+    assert.equal(result.error, null);
+    return result.data;
+  };
+  await cdp.click(gm, "Dev: Add 8 test players");
+  await cdp.wait(gm, "document.body.innerText.includes('8 players in the room')");
+  const sizes = [[320,740], [390,844], [768,1024], [844,390], [1440,1000]];
+  async function checkLayouts(stage) {
+    for (const [width, height] of sizes) {
+      await cdp.call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }, gm);
+      await delay(150);
+      assert.ok(await cdp.evaluate(gm, "document.documentElement.scrollWidth <= innerWidth"), `${stage}: page overflow at ${width}`);
+      assert.deepEqual(await cdp.evaluate(gm, `([...document.querySelectorAll('.gm-layout button,.gm-layout [role=combobox]')].filter(e=>{
+        const r=e.getBoundingClientRect();return r.width && (r.left < -1 || r.right > innerWidth+1);
+      }).map(e=>e.getAttribute('aria-label')||e.textContent))`), [], `${stage}: offscreen controls at ${width}`);
+    }
+  }
+  await checkLayouts("8-player lobby");
+  // Verify double-tap quick seating with actual touch events; single tap is inert.
+  await query({table:"players",operation:"insert",values:{room_id:roomId,name:"Touch player",seat_position:null}});
+  await cdp.wait(gm, "document.body.innerText.includes('Touch player')");
+  await cdp.call("Emulation.setTouchEmulationEnabled", { enabled:true,maxTouchPoints:1 }, gm);
+  const point = await cdp.evaluate(gm, `(()=>{const e=[...document.querySelectorAll('[draggable=true]')].find(e=>e.textContent.includes('Touch player'));e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+30,y:r.y+10};})()`);
+  async function tap() {
+    await cdp.call("Input.dispatchTouchEvent", {type:"touchStart",touchPoints:[{...point,id:1,radiusX:2,radiusY:2,force:1}]},gm);
+    await cdp.call("Input.dispatchTouchEvent", {type:"touchEnd",touchPoints:[]},gm);
+  }
+  const player = async () => (await query({table:"players",filters:[["room_id",roomId]]})).find(p=>p.name==="Touch player");
+  await tap(); await delay(600); assert.equal((await player()).seat_position,null);
+  await tap(); await delay(70); await tap(); await delay(400);
+  assert.equal((await player()).seat_position,8);
+  for(let seat=9;seat<24;seat++) await query({table:"players",operation:"insert",values:{room_id:roomId,name:`Player ${seat+1}`,seat_position:seat}});
+  await cdp.wait(gm,"document.body.innerText.includes('24 players in the room')");
+  await checkLayouts("24-player lobby");
+  const dragged = (await query({table:"players",filters:[["room_id",roomId]]})).find(p=>p.seat_position===0);
+  const drag = await cdp.evaluate(gm, `(()=>{const source=document.querySelector('[draggable=true]').getBoundingClientRect(),target=document.querySelector('[aria-label="Insert after seat 3"]').getBoundingClientRect();return {source:{x:source.x+24,y:source.y+20},target:{x:target.x+16,y:target.y+16}};})()`);
+  const touch = (type,point) => cdp.call("Input.dispatchTouchEvent",{type,touchPoints:type==="touchEnd"?[]:[{...point,id:1,radiusX:2,radiusY:2,force:1}]},gm);
+  await touch("touchStart",drag.source);await delay(350);
+  await touch("touchMove",{x:(drag.source.x+drag.target.x)/2,y:(drag.source.y+drag.target.y)/2});await delay(150);
+  await touch("touchMove",drag.target);await delay(250);await touch("touchEnd",drag.target);await delay(400);
+  assert.equal((await query({table:"players",filters:[["id",dragged.id]]}))[0].seat_position,2,"real touch rearrangement");
+  await cdp.click(gm,"Confirm & Assign Roles"); await cdp.click(gm,"Send Roles to Players");
+  await cdp.wait(gm,"document.body.innerText.includes('End Night 1')");
+  for(const language of ["en","pt","fr"]) {
+    await query({table:"rooms",operation:"update",filters:[["id",roomId]],values:{language}});
+    await delay(200);
+    await checkLayouts(`gameplay ${language}`);
+    assert.ok(await cdp.evaluate(gm, `([...document.querySelectorAll('[data-script-line]')].every(line=>{
+      const controls=line.firstElementChild.getBoundingClientRect(),text=line.lastElementChild.getBoundingClientRect();
+      return controls.right<=text.left+1 || text.right<=controls.left+1 || controls.bottom<=text.top+1;
+    }))`), "script actions overlap prose");
+  }
+  assert.deepEqual(errors,[]); assert.deepEqual(externalRequests,[]);
+  console.log("PASS: 320–1440px, 8/24 seats, EN/PT/FR, controls, script layout and single/double touch seating.");
+} finally {
+  await closeBrowser(cdp,browser);
+  if(lan) await lan.close();
+  await removeBrowserRunDirectory(temporary,"wotct-responsive-");
+}

@@ -5094,7 +5094,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           <Eye className="mr-2 h-4 w-4" />{getTranslation(lang).ui.actions.reopen}
         </Button>
       )}
-      <div className="w-full space-y-6">
+      <div className="gm-layout w-full min-w-0 space-y-6">
         {/* Header */}
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 max-w-7xl mx-auto">
           <div>
@@ -5119,7 +5119,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           </div>
 
           <div className="flex w-full flex-wrap items-center gap-2 md:w-auto md:justify-end">
-            <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-md border border-border bg-card/40 p-1">
+            <div className="flex max-w-full flex-wrap items-center gap-1 rounded-md border border-border bg-card/40 p-1">
               <Button
                 type="button"
                 variant="secondary"
@@ -5240,7 +5240,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           <>
             {/* Circle - full width when playing */}
             <div className="relative w-full">
-            <div className="w-full flex justify-center overflow-x-auto">
+            <div className="w-full min-w-0 flex justify-center">
               {players.length > 0 ? (
                 <PlayerCircle
                   getStatusEffectLabel={(id, effect) => gmEffectLabel(gmGameState, id, effect, lang)}
@@ -5424,7 +5424,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                 )}
               </div>
             )}
-            <div className={`${hideScreenMode ? "hidden" : "grid"} grid-cols-1 lg:grid-cols-2 gap-6 max-w-7xl mx-auto`}>
+            <div className={`${hideScreenMode ? "hidden" : "grid"} grid-cols-[minmax(0,1fr)] lg:grid-cols-2 gap-6 max-w-7xl mx-auto`}>
               {/* Script / Day panel (left) */}
               <div>
                 {gameCyclePhase === "night" ? (
@@ -5588,7 +5588,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
                       const rowContent = (
                         <div
-                          className={`flex items-center gap-2 bg-card border rounded-lg p-2 ${borderClass} ${isThisPoisoned ? POISON_STATUS_CLASS : ""} ${isPermanentDead ? "opacity-40 grayscale" : ""} ${hasHostileObjectiveMarker ? "shadow-[0_0_12px_hsl(var(--destructive)/0.45)]" : ""} ${listDragProps.draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
+                          className={`gm-roster-row flex flex-wrap items-center gap-2 bg-card border rounded-lg p-2 ${borderClass} ${isThisPoisoned ? POISON_STATUS_CLASS : ""} ${isPermanentDead ? "opacity-40 grayscale" : ""} ${hasHostileObjectiveMarker ? "shadow-[0_0_12px_hsl(var(--destructive)/0.45)]" : ""} ${listDragProps.draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
                           onDrop={(e) => handleListDrop(e, player.id)}
                           onDragEnter={handleListDragOver}
                           onDragOver={handleListDragOver}
@@ -5648,7 +5648,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                )}
                             </div>
                           )}
-                          <span className="font-body text-sm flex-1 truncate text-foreground">{player.name}</span>
+                          <span className="font-body text-sm min-w-[6rem] flex-1 break-words text-foreground">{player.name}</span>
                           {/* Status effect icons */}
                           {visibleEffectIcons.length > 0 && (
                             <div className="flex gap-0.5 flex-shrink-0">
@@ -5929,9 +5929,9 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         ) : (
           /* Lobby */
           <div className="flex flex-col lg:flex-row gap-6 max-w-7xl mx-auto items-start">
-            <div className="flex-1 min-w-0 flex justify-center">
+            <div className="w-full flex-1 min-w-0 flex justify-center">
               {players.length > 0 ? (
-                <div className="w-full overflow-hidden flex justify-center">
+                <div className="w-full min-w-0 flex justify-center">
                   <PlayerCircle
                   getStatusEffectLabel={(id, effect) => gmEffectLabel(gmGameState, id, effect, lang)}
                     players={players}
@@ -6044,12 +6044,12 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                       return (
                         <div
                           key={player.id}
-                          className={`flex items-center gap-2 bg-card border rounded-lg p-2 ${isDuplicate ? "border-yellow-500" : "border-border"}`}
+                          className={`gm-roster-row flex flex-wrap items-center gap-2 bg-card border rounded-lg p-2 ${isDuplicate ? "border-yellow-500" : "border-border"}`}
                         >
                           {roleDef && (
                             <img src={resolveRoleImage(roleId, { skinPackId }).src} alt={roleLabel(roleId)} className="w-8 h-8 rounded flex-shrink-0" />
                           )}
-                          <span className="font-body text-sm flex-1 truncate">
+                          <span className="font-body text-sm min-w-[6rem] flex-1 break-words">
                             {player.name}
                             <span className={`ml-2 text-[9px] font-display uppercase tracking-wider ${isPlayerConnected(player) ? "text-green-400" : "text-muted-foreground"}`}>
                               {isPlayerConnected(player) ? (player.is_ready ? tt("ready") : tt("connected")) : tt("disconnected")}

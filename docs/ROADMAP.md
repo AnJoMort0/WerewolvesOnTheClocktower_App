@@ -6,8 +6,6 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Human Tests to Do
 
-* [ ] Touch screen compatibility
-* [ ] Find out what "Clear previous rooms" button does.
 * [ ] Check if the disappearing timer fix worked
 
 ## Decisions and Balance Changes
@@ -24,20 +22,6 @@ Codex maintains implementation progress during development: tick an implementati
 * [ ] Rebalance the game heavily for very small games (under 12)
 
 ## Additions
-
-* [ ] Character expansion: Seasonals and Santa Claus (x01), Shepherd (v30), Fraud (v31) and Medium (t10).
-  * Owner decision: Shepherd is excluded from room-wide Beginner Mode and the Drunkard replacement pool; the future individual Beginner Character list is unchanged.
-  * [x] Seasonal category, shared calendar and weighted assignment, supplied artwork/display copies and EN/PT/FR rulebook integration.
-  * [x] Santa's delayed source-owned effects, actual Coal consumption, private results, correction, copied powers and pending status presentation, also applied to Angel.
-  * [x] Shepherd's two-target information and three uses; Fraud's false ally introduction and current-Tribunal poison announcement; Secret Lover's current living-poison check.
-  * [x] Shared Medium participation and voting population, retained Ghost-power rules and separate Traveller exile. Coal blocks intrinsic Ghost vote powers without removing independently assigned vote effects.
-  * [x] Automated verification: 1,019 Vitest tests across 87 files, browser/Node typechecks, lint, production/LAN/rulebook builds, all 251 display assets, standalone rulebook browser checks, and the character browser flow in prepared offline LAN and disposable local Supabase. Local timer/player-action/checkpoint SQL contracts and hosted phase/timer browser regressions passed. No production SQL or migration is required.
-  * [x] Architectural consolidation: shared `PowerState` definitions/defaults/reset/capacities; all static Narrator wording and explicit digital variants in `rulebookContent.ts`, with typed lookup and blue name markup in all script views; presentation-only use controls preserve existing mutation/correction callbacks. Focused regressions, all 228 digital wording comparisons, final integrated checks and Character Generator/standalone rulebook highlighting checks passed. Existing SQL timer/player-action/checkpoint and hosted phase/timer evidence is reused because storage/transport contracts are unchanged.
-  * Script follow-up: completed missing character-name brackets across EN/PT/FR; moved remaining static i18n overrides beside their analog entries as `digitalText`, preserving both wordings. App-only dynamic result fragments remain in i18n. All 246 analog translations and 139 explicit digital translations retain their wording. After the preceding integrated run, 94 focused tests, app typecheck, affected-file lint, standalone rulebook build/browser checks and full role-line markup coverage in all three languages passed; gameplay/backend suites and physical playtests were not repeated for this content correction.
-  * [x] Physical-playtest corrections implemented and automatically verified: canonical Traveller identity recovery and no serialized-text fallback; retained encoded objectives and Flexible/Traveller artwork; page-language seasonal notice; shared readable selected/selectable/disabled targets independent of death; resolved Raven confusion wording; EN/PT/FR Santa outcome labels from the delivered effect; bounded Sonner feedback stack with newest at bottom and existing dismissal/expiry. The owner confirmed Judge duplication was already fixed; its existing mechanics were retained and verified before death, after death/refresh and after return.
-  * Verification: 162 focused tests followed by the 1,019-test integrated run, both TypeScript checks, lint, production and prepared LAN builds, focused real-browser UI checks (including a 320px warning stack), and the character flow in both prepared LAN and isolated local hosted Supabase. Browser tests use isolated dependency caches. No storage/protocol/schema changes; previous SQL contract evidence remains applicable. The screenshot confirmed the unsafe raw fallback; valid current encoded Medium projections render correctly in tests, and the exact original unresolved identity value was unavailable. Canonical Traveller recovery and malformed-identity privacy are covered explicitly.
-  * [x] Santa synchronisation follow-up (#8): checkboxes, contextual actions, drag/drop and phone actions use the same source-owned effect/use receipts; script checkbox correction runs in one command and clears the actual action's script participation. Shepherd shares the correction fix; Cupid/Big Bad Wolf retain their existing transactional protection controls. Acquired allocations and current-cycle limits remain independent; Full Immunity remains free. Pending Santa/Angel labels share localized future wording and actual acting-character names, preserving the icon background box. Verification: 222 focused tests and the final integrated 1,036 tests across 88 files passed, both TypeScript checks, lint and production/prepared LAN builds passed. Focused cross-control browser checks passed on prepared offline LAN and a production frontend against isolated local hosted Supabase, including refresh, active/pending effects and exhausted script recovery. Storage/transport/schema contracts are unchanged; previous SQL/phase/timer evidence remains applicable. Physical acceptance remains pending below.
-  * [ ] Owner physical acceptance of the four characters and playtest corrections, Narrator timing and touch/multi-device play. Release remains on hold until the owner accepts these corrections. Automated browser emulation does not complete this acceptance.
 
 * [ ]
 
@@ -130,6 +114,29 @@ Codex maintains implementation progress during development: tick an implementati
   * Preserve the existing player-facing rulebook philosophy.
   * Do not use the visual overhaul as an opportunity to expand character descriptions or reveal deliberately undisclosed gameplay interactions.
 
+### GM Responsive Layout and Mobile Usability
+
+* [ ] Improve the responsiveness of the entire GM interface to support occasional gameplay management from a mobile phone.
+  * Desktop and laptop devices remain the primary intended platforms for the GM interface.
+  * Mobile GM gameplay is a secondary use case and does not require a separate interface or dedicated mobile application.
+  * Ensure that all GM screens fit within the available horizontal viewport across desktop, tablet and mobile devices.
+  * Allow vertical scrolling wherever necessary, without requiring horizontal scrolling to access gameplay information or controls.
+  * Resolve horizontal overflow through appropriate responsive layouts, wrapping, repositioning, proportional sizing and compact presentation rather than simply hiding overflowing content.
+  * Prioritise information density and gameplay efficiency, particularly on smaller screens.
+  * Allow smaller typography, icons, buttons, checkboxes and spacing on mobile GM screens than would ordinarily be recommended by conventional accessibility and mobile design guidelines.
+  * Avoid unnecessarily enlarging interactive elements at the expense of the amount of gameplay information that can be displayed simultaneously.
+  * Preserve sufficient readability and interaction precision for practical gameplay management.
+  * Preserve normal browser pinch-to-zoom functionality so that the GM can temporarily enlarge information or controls when necessary.
+  * Adapt the seating circle, player roster, night script, Tribunal instructions, control groups, contextual popovers, feedback messages and modals to the available screen width.
+  * Ensure that important gameplay controls remain accessible without being clipped or positioned outside the viewport.
+  * Preserve the existing desktop layout and information density wherever they already work well.
+  * Make effective use of the existing script-based actions and contextual controls, which allow gameplay to be managed without relying exclusively on drag-and-drop.
+  * Preserve drag-and-drop functionality on both desktop and touchscreen devices, without making it the only available interaction for essential gameplay operations where suitable alternatives already exist.
+  * Reuse the same underlying components, gameplay mechanisms and authoritative state across screen sizes.
+  * Do not introduce a separate mobile gameplay implementation or duplicate GM controls unnecessarily.
+  * Verify the resulting interface through actual browser interaction at representative phone, tablet and desktop sizes, including portrait and landscape orientations.
+  * Focus on making occasional mobile GM gameplay practical rather than attempting to achieve an exhaustive mobile-first redesign.
+
 ### GM Waiting Room
 
 * [ ] Replace the Beginner Mode and Advanced Mode controls with an interactive three-position game mode selector.
@@ -167,6 +174,30 @@ Codex maintains implementation progress during development: tick an implementati
   * Ensure the control is responsive, keyboard-accessible and works with both mouse and touch input.
   * Respect reduced-motion preferences by providing a simplified transition without exaggerated deformation or bouncing.
   * Preserve the existing game configuration behaviour and persistence mechanisms.
+
+* [ ] Preserve the existing quick seating interaction for unseated players in the GM waiting room.
+
+  * Double-clicking or double-tapping an unseated player's name should automatically place that player in the next available numbered seat.
+  * Fill available seats in ascending numerical order, starting with seat 1.
+  * Allow the GM to quickly establish the seating arrangement by double-clicking or double-tapping player names in the order in which the players are physically seated.
+  * If an earlier numbered seat becomes empty, use that seat before proceeding to later available seats.
+  * Preserve the existing ability to manually place and rearrange players through drag-and-drop.
+  * Keep single-click/single-tap from seating a player and distinguish double-click/double-tap from drag interactions to prevent accidental seating changes.
+  * Ensure that the quick seating interaction does not interfere with player-specific controls, such as the individual Beginner Player toggle.
+  * Reuse the existing seating assignment, persistence and visual feedback mechanisms rather than introducing a separate seating implementation.
+  * Support this interaction on both desktop and touchscreen devices, with particular emphasis on simplifying room preparation when using a mobile phone.
+
+* [ ] Reorient the seating circle to reflect the physical perspective of the Narrator.
+
+  * Position seat 1 at the bottom centre of the seating circle, corresponding to the Narrator's position at the edge of the physical player circle.
+  * Arrange subsequent seats in ascending numerical order from the bottom centre towards the left side of the displayed circle around the circle.
+  * From the Narrator's perspective, the seating order should progress from their left, around the physical circle of players, towards their right.
+  * Preserve this orientation regardless of the number of players or available seats.
+  * Apply the same seating order and orientation consistently to the waiting room, GM gameplay circle, Shared Display and player hidden screen.
+  * Ensure that quick seating, drag-and-drop, temporary insertion points, seating rearrangement and Traveller insertion all respect the same authoritative seating order.
+  * Preserve existing player identities, seating relationships and neighbour-dependent gameplay mechanics.
+  * Treat this as a change to seating orientation and presentation, not a change to the underlying gameplay rules.
+  * Verify the resulting arrangement with both odd and even player counts, empty seats and Travellers joining during gameplay.
 
 * [ ] Improve the visual distinction between occupied seats, empty seats and temporary insertion points.
   * Empty seats should be clearly visible and recognisable as legitimate seats.
@@ -442,7 +473,7 @@ Codex maintains implementation progress during development: tick an implementati
   * Organise information clearly by relevance, recency or gameplay phase.
   * Avoid displaying an unfiltered chronological dump of the entire game log.
   * Ensure that older information does not accumulate indefinitely and overwhelm the presentation.
-  * Determine an appropriate presentation and retention policy during the visual audit.
+  * Initially show roughly six to eight entries from the current and previous cycle as display guidelines, not authoritative event-retention limits. Preserve event history needed for correction and recovery.
   * Use authoritative public gameplay events rather than inferring secret information from private GM state.
   * Only display information once it has legitimately become public.
   * Ensure that corrected or reverted events are reflected appropriately without exposing private correction details.
@@ -526,7 +557,8 @@ Codex maintains implementation progress during development: tick an implementati
 
 ### Implementation and Delivery Guidelines
 
-* [ ] Perform a visual and usability audit and establish an implementation plan before beginning the overhaul.
+* [x] Perform a visual and usability audit and establish an implementation plan before beginning the overhaul.
+  * Phase 0 progress (2026-12-08, baseline `cc54888`): browser audit completed across desktop, tablet and phone layouts, including EN/PT/FR, seating, gameplay, player actions, hidden screen, Shared Display and rulebook. Offline LAN build, LAN/recovery browser smoke, touch smoke and standalone rulebook build/browser checks passed. Confirmed GM horizontal overflow, overlapping script controls, initial rulebook navigation scrolling off-screen and private actions pre-empting the hidden screen. Initial delivery plan approved; responsive foundations implemented and verified in the first slice (container-aware circles, wrapping controls/rosters, non-overlapping script actions, bounded dialogs and wrapping action labels). The broader visual/responsive and seating entries remain partial and unchecked. Hidden-screen private-action interruption is an early, separate functional privacy correction with stronger verification. Room cleanup age/active-room handling and reroll scope remain the decisions already identified above.
   * Use the completed gameplay implementation as the baseline.
   * Reuse suitable existing visual components and presentation mechanisms.
   * Identify shared visual foundations before independently redesigning multiple screens.
