@@ -35,6 +35,7 @@
     "test:hosted-timer-local": "node src/test/e2e/hosted-timer.smoke.mjs",
     "test:hosted-phase-local": "node src/test/e2e/hosted-phase.smoke.mjs",
     "test:responsive-browser": "node src/test/e2e/responsive.smoke.mjs",
+    "test:home-rulebook-browser": "node src/test/e2e/home-rulebook.smoke.mjs",
     "test:touch-browser": "node src/test/e2e/touch-drag.smoke.mjs",
     "test:rulebook-browser": "node src/test/e2e/rulebook.smoke.mjs",
     "assets:optimize": "node scripts/optimize-assets.mjs",

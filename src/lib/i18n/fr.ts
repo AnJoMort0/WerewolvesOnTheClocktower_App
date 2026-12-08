@@ -106,6 +106,15 @@ export const fr: Translation = {
     appTitle: "Loups-garous de la Tour Sanglante",
     appTagline: "Le village s'endort cette nuit…",
     byline: "par AnJoMorto et L_PT_1463",
+    home: {
+      joinRoom: "Rejoindre",
+      createBeginnerRoom: "Créer une Salle Débutant",
+      skins: "Skins",
+      playWithoutDevices: "Jouer sans appareils",
+      analogDescription: "Génère une sélection équilibrée de personnages pour jouer sans l’application.",
+      recoverDescription: "Cette option rouvre la partie en tant que Narrateur après un problème technique avec son appareil. Utilise-la uniquement si tu es le Narrateur. Confirmer ?",
+      cancel: "Annuler",
+    },
     createRoom: "Créer une Salle",
     installApp: "Installer l'app",
     installAppUnavailable: "Utilise le menu du navigateur pour installer cette app ou l'ajouter à l'écran d'accueil.",
@@ -442,7 +451,7 @@ export const fr: Translation = {
 
     // Générateur analogique de personnages.
     characterGenerator: {
-      open: "Seulement générer les personnages",
+      open: "Générer les Personnages",
       title: "Générer les personnages",
       subtitle: "Mode analogique pour distribuer les cartes et suivre seulement le script des personnages en jeu.",
       players: "Nombre de joueurs",

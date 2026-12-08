@@ -38,6 +38,13 @@ try {
   await new Promise(done => server.listen(0, "127.0.0.1", done));
   const base = `http://127.0.0.1:${server.address().port}`;
   ({ browser, cdp } = await openBrowser(browserPath, temporary, { base, errors, externalRequests }));
+  const entry = await cdp.page(`${base}${prefix}?lang=en`);
+  for (const [width, height] of [[320, 740], [768, 1024], [844, 390], [1440, 1000]]) {
+    await cdp.call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }, entry);
+    await cdp.call("Page.reload", {}, entry);
+    await cdp.wait(entry, "!!document.querySelector('article') && window.scrollY === 0");
+    assert.equal(await cdp.evaluate(entry, "document.querySelector('nav').getBoundingClientRect().top >= 0 && document.documentElement.scrollWidth <= innerWidth"), true, `Pages entry at ${width}`);
+  }
   const page = await cdp.page(`${base}${prefix}?lang=en#v27`);
   await cdp.wait(page, "!!document.querySelector('article[lang=en]') && document.getElementById('v27').getBoundingClientRect().top >= 0 && document.getElementById('v27').getBoundingClientRect().top < 32");
   assert.ok((await cdp.evaluate(page, "document.title")).includes("Rulebook"));

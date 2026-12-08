@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowUp, X } from "lucide-react";
+import { ArrowLeft, ArrowUp, Baby, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SkinPackSelectButton } from "@/components/game/SkinPackSelector";
 import { getRulebookHtml, RULEBOOK_SUMMARY_ID, RULEBOOK_TOP_ID, isRulebookCharacterId } from "@/lib/rulebook";
@@ -8,7 +8,7 @@ import { coerceLanguage, getTranslation, t, type Language } from "@/lib/i18n";
 import { useSkinPack } from "@/lib/skinPackContext";
 import type { RulebookSkinPreviewValue } from "@/lib/skinPacks";
 import { handleRulebookSkinPreviewChange } from "@/lib/rulebookSkinPreview";
-import type { RulebookCharacterId } from "@/lib/i18n/rulebookContent";
+import { RULEBOOK_TEXT, type RulebookCharacterId } from "@/lib/i18n/rulebookContent";
 import { RulebookLoreNotes } from "@/components/game/RulebookLoreNotes";
 
 function getInitialLanguage(searchLanguage: string | null): Language {
@@ -46,20 +46,22 @@ export default function RulebookPage({ standalone = false }: { standalone?: bool
 
   useEffect(() => {
     const anchorId = hash.slice(1) || null;
-    const targetId = roleId && isRulebookCharacterId(roleId) ? roleId : anchorId ?? RULEBOOK_TOP_ID;
+    const targetId = roleId && isRulebookCharacterId(roleId) ? roleId : anchorId;
     let cancelled = false;
     let frame = 0;
     const scroll = () => {
       if (cancelled) return;
       frame = window.requestAnimationFrame(() => {
-        document.getElementById(targetId)?.scrollIntoView({ block: "start" });
+        const target = targetId ? document.getElementById(targetId) : null;
+        if (target) target.scrollIntoView({ block: "start" });
+        else window.scrollTo({ top: 0, behavior: "instant" });
       });
     };
     // Font loading changes the height of entries above a direct character link.
-    if (targetId !== RULEBOOK_TOP_ID && document.fonts) void document.fonts.ready.then(scroll);
+    if (targetId && targetId !== RULEBOOK_TOP_ID && document.fonts) void document.fonts.ready.then(scroll);
     else scroll();
     return () => { cancelled = true; window.cancelAnimationFrame(frame); };
-  }, [hash, roleId]);
+  }, [hash, roleId, language, beginnerMode]);
 
   const scrollUp = () => {
     const summary = document.getElementById(RULEBOOK_SUMMARY_ID);
@@ -98,7 +100,7 @@ export default function RulebookPage({ standalone = false }: { standalone?: bool
       >
         <X className="h-5 w-5" />
       </Button>}
-      <div className="mx-auto mb-4 flex max-w-6xl flex-wrap items-center justify-between gap-3">
+      <nav aria-label={t("rulebook", language)} className={`mx-auto mb-4 flex max-w-6xl flex-wrap items-center justify-between gap-3 ${standalone ? "" : "pr-14"}`}>
         {standalone ? <div className="flex flex-wrap gap-2" aria-label="Language">
           {([['en', 'English'], ['pt', 'Português'], ['fr', 'Français']] as const).map(([code, label]) => (
             <Button key={code} size="sm" variant={language === code ? "default" : "secondary"}
@@ -115,14 +117,15 @@ export default function RulebookPage({ standalone = false }: { standalone?: bool
             {t("backHome", language)}
           </Link>
         </Button>}
-        <div className={`flex items-center gap-2 ${standalone ? "" : "pr-14 sm:pr-0"}`}>
-          <Button type="button" size="sm" variant="ghost" onClick={switchRulebookMode}
-            className="h-9 px-2 text-xs font-display text-muted-foreground hover:text-foreground">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Button type="button" size="sm" variant={beginnerMode ? "default" : "outline"} onClick={switchRulebookMode}
+            aria-pressed={beginnerMode} className="min-h-11 px-3 font-display">
+            <Baby aria-hidden="true" />
             {beginnerMode ? getTranslation(language).ui.completeRulebook : getTranslation(language).ui.beginnerMode}
           </Button>
-          <SkinPackSelectButton language={language} />
+          <SkinPackSelectButton language={language} className="h-11 w-11" />
         </div>
-      </div>
+      </nav>
       <article
         ref={setArticleElement}
         lang={language}
@@ -136,7 +139,8 @@ export default function RulebookPage({ standalone = false }: { standalone?: bool
         variant="secondary"
         className="fixed bottom-4 right-4 z-20 h-10 w-10 rounded-md shadow-md"
         onClick={scrollUp}
-        aria-label={t("rulebook", language)}
+        aria-label={RULEBOOK_TEXT.backToIndex[language]}
+        title={RULEBOOK_TEXT.backToIndex[language]}
       >
         <ArrowUp className="h-5 w-5" />
       </Button>
