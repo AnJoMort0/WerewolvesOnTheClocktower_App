@@ -361,6 +361,13 @@ export interface UIStrings {
   appTitle: string;
   appTagline: string;
   byline: string;
+  home: {
+    joinRoom: string;
+    createBeginnerRoom: string;
+    skins: string;
+    recoverDescription: string;
+    cancel: string;
+  };
   createRoom: string;
   installApp: string;
   installAppUnavailable: string;

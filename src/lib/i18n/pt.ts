@@ -106,6 +106,13 @@ export const pt: Translation = {
     appTitle: "Lobisomens da Torre Sangrenta",
     appTagline: "A aldeia adormece esta noite…",
     byline: "por AnJoMorto e L_PT_1463",
+    home: {
+      joinRoom: "Entrar na Sala",
+      createBeginnerRoom: "Criar Sala de Iniciantes",
+      skins: "Skins",
+      recoverDescription: "Esta opção reabre o jogo como Narrador após um problema técnico com o dispositivo do Narrador. Usa-a apenas se fores o Narrador. Tens a certeza?",
+      cancel: "Cancelar",
+    },
     createRoom: "Criar Sala",
     installApp: "Instalar App",
     installAppUnavailable: "Usa o menu do navegador para instalar esta app ou adicioná-la ao ecrã inicial.",
@@ -442,7 +449,7 @@ export const pt: Translation = {
 
     // Gerador analógico de personagens.
     characterGenerator: {
-      open: "Só gerar personagens",
+      open: "Gerar Personagens",
       title: "Gerar personagens",
       subtitle: "Modo analógico para distribuir cartas e seguir só o guião das personagens em jogo.",
       players: "Número de jogadores",

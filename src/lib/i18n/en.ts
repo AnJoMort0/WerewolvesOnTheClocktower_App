@@ -106,6 +106,13 @@ export const en: Translation = {
     appTitle: "Werewolves of the Clocktower",
     appTagline: "The village falls asleep tonight…",
     byline: "by AnJoMorto and L_PT_1463",
+    home: {
+      joinRoom: "Join Room",
+      createBeginnerRoom: "Create Beginner Room",
+      skins: "Skins",
+      recoverDescription: "This option reopens the game as the Narrator after a technical issue with the Narrator's device. Only use it if you are the Narrator. Are you sure?",
+      cancel: "Cancel",
+    },
     createRoom: "Create Room",
     installApp: "Install App",
     installAppUnavailable: "Use your browser menu to install this app or add it to the home screen.",
@@ -442,7 +449,7 @@ export const en: Translation = {
 
     // Analog character generator.
     characterGenerator: {
-      open: "Generate characters only",
+      open: "Generate Character Setup",
       title: "Generate characters",
       subtitle: "Analog mode for dealing cards and following only the night script for the characters in play.",
       players: "Number of players",

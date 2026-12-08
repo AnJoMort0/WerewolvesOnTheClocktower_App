@@ -3,8 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Users, Crown, BookOpen, Download, QrCode, Languages } from "lucide-react";
+import { LogIn, Baby, Crown, BookOpen, Download, QrCode, Languages } from "lucide-react";
 import { CharacterGeneratorButton } from "@/components/game/CharacterGeneratorButton";
 import { SkinPackSelectButton } from "@/components/game/SkinPackSelector";
 import villagerIcon from "@/assets/display/icons/villager.webp";
@@ -13,12 +14,12 @@ import { toast } from "sonner";
 import { usePwaInstallPrompt } from "@/lib/pwaInstall";
 import { getLanConfig, lanText, unlockLanHost, prepareLanStorage } from "@/lib/lanMode";
 import { RoomQrScannerModal } from "@/components/RoomQrScannerModal";
+import { parseRoomQrDestination } from "@/lib/roomQr";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from "@/components/ui/select";
 
 const generateRoomCode = () => {
@@ -33,6 +34,8 @@ const MAX_ROOM_CODE_ATTEMPTS = 8;
 const Index = () => {
   const navigate = useNavigate();
   const [joinCode, setJoinCode] = useState("");
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
+  const validCode = parseRoomQrDestination(joinCode, window.location.origin) !== null;
   const [loading, setLoading] = useState(false);
   const [hostPin, setHostPin] = useState("");
   const [lanHost, setLanHost] = useState(getLanConfig()?.host ?? false);
@@ -44,7 +47,9 @@ const Index = () => {
   });
   const { isInstalled, install } = usePwaInstallPrompt();
 
-  const createRoom = async () => {
+  const text = getTranslation(language).ui.home;
+
+  const createRoom = async (beginnerMode = false) => {
     if (loading) return;
     setLoading(true);
     localStorage.setItem("preferred_language", language);
@@ -53,7 +58,7 @@ const Index = () => {
       const code = generateRoomCode();
       const { data, error } = await supabase
         .from("rooms")
-        .insert({ code, language })
+        .insert({ code, language, ...(beginnerMode ? { phase_state: { phase: "night", number: 1, beginnerMode: true } } : {}) })
         .select()
         .single();
 
@@ -81,12 +86,12 @@ const Index = () => {
   };
 
   const joinRoom = () => {
-    if (joinCode.trim().length >= 4) {
+    if (validCode) {
       navigate(`/join/${joinCode.trim().toUpperCase()}`);
     }
   };
   const recoverGM = async () => {
-    if (loading || (lan && !lanHost) || joinCode.trim().length < 4) return;
+    if (loading || (lan && !lanHost) || !validCode) return;
     setLoading(true);
     try {
       const { data, error } = await supabase.from("rooms").select("id").eq("code", joinCode.trim().toUpperCase()).maybeSingle();
@@ -101,12 +106,12 @@ const Index = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
+    <main className="flex min-h-dvh items-center justify-center px-4 py-8 sm:py-12">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.8, ease: "easeOut" }}
-        className="w-full max-w-md text-center space-y-10"
+        className="w-full max-w-md text-center space-y-6 sm:space-y-8"
       >
         <div className="space-y-3">
           <motion.div
@@ -120,7 +125,7 @@ const Index = () => {
             {t("appTitle", language)}
           </h1>
           <p className="text-muted-foreground/40 text-xs font-body">
-            por AnJoMorto e L_PT_1463
+            {t("byline", language)}
           </p>
           <p className="text-muted-foreground text-lg">
             {t("appTagline", language)}
@@ -134,24 +139,6 @@ const Index = () => {
           transition={{ delay: 0.4 }}
           className="space-y-6"
         >
-          <div className="space-y-2 text-left">
-            <label htmlFor="home-language" className="font-display text-xs tracking-widest uppercase text-muted-foreground">
-              {t("language", language)}
-            </label>
-            <Select value={language} onValueChange={(v) => setLanguage(v as Language)}>
-              <SelectTrigger id="home-language" className="h-12 bg-secondary border-border">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SUPPORTED_LANGUAGES.map((l) => (
-                  <SelectItem key={l.code} value={l.code}>
-                    <span className="inline-flex items-center gap-2"><Languages aria-hidden="true" className="h-4 w-4" />{l.label}</span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
           {lan && !lanHost && (
             <div className="space-y-2">
               <Input type="password" inputMode="numeric" value={hostPin} onChange={event => setHostPin(event.target.value)} placeholder={lanText[language].pin} aria-label={lanText[language].pin} />
@@ -162,7 +149,7 @@ const Index = () => {
             </div>
           )}
           <Button
-            onClick={createRoom}
+            onClick={() => void createRoom()}
             disabled={loading || (!!lan && !lanHost)}
             className="w-full h-14 text-lg font-display tracking-wider bg-primary hover:bg-blood-glow glow-blood transition-all duration-300"
           >
@@ -170,89 +157,92 @@ const Index = () => {
             {lan ? lanText[language].start : t("createRoom", language)}
           </Button>
 
-          <div className="-mt-3">
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <CharacterGeneratorButton language={language} />
-              <SkinPackSelectButton
-                language={language}
-                contentAlign="center"
-                className="h-8 w-9 border-transparent bg-transparent shadow-none text-muted-foreground hover:bg-accent hover:text-foreground"
+          <Button type="button" variant="outline" size="sm" onClick={() => void createRoom(true)}
+            disabled={loading || (!!lan && !lanHost)} className="min-h-10 w-full font-display">
+            <Baby aria-hidden="true" />{text.createBeginnerRoom}
+          </Button>
+
+          <form className="space-y-3 rounded-lg border border-gold/25 bg-card p-4 text-left" onSubmit={(event) => { event.preventDefault(); joinRoom(); }}>
+            <label htmlFor="home-room-code" className="flex items-center gap-2 font-display text-lg">
+              <LogIn aria-hidden="true" className="h-5 w-5" />{text.joinRoom}
+            </label>
+            <div className="flex min-w-0 gap-2">
+              <Input
+                id="home-room-code"
+                autoCapitalize="characters"
+                autoComplete="off"
+                spellCheck={false}
+                aria-label={t("roomCode", language)}
+                placeholder={t("roomCode", language)}
+                value={joinCode}
+                onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                maxLength={6}
+                className="min-w-0 h-12 text-center text-xl font-display tracking-[0.3em] bg-secondary border-border placeholder:text-muted-foreground/50 placeholder:tracking-normal placeholder:text-base"
               />
               <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  localStorage.setItem("preferred_language", language);
-                  navigate(`/rulebook?lang=${language}`);
-                }}
-                className="h-8 px-3 text-xs text-muted-foreground hover:text-foreground"
+                type="submit"
+                disabled={!validCode}
+                variant="secondary"
+                className="h-12 shrink-0 px-4"
+                aria-label={getTranslation(language).ui.actions.enter}
+                title={getTranslation(language).ui.actions.enter}
               >
-                <BookOpen className="mr-2 h-3.5 w-3.5" />
-                {t("rulebook", language)}
+                <LogIn aria-hidden="true" className="h-5 w-5" />
               </Button>
-              {!isInstalled && !lan && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={async () => {
-                    const outcome = await install();
-                    if (outcome === "unavailable") {
-                      toast.info(t("installAppUnavailable", language));
-                    }
-                  }}
-                  className="h-8 px-3 text-xs text-muted-foreground hover:text-foreground"
-                >
-                  <Download className="mr-2 h-3.5 w-3.5" />
-                  {t("installApp", language)}
-                </Button>
-              )}
+              <Button
+                type="button"
+                onClick={() => setQrScannerOpen(true)}
+                variant="secondary"
+                className="h-12 shrink-0 px-3"
+                aria-label={t("scanQr", language)}
+                title={t("scanQr", language)}
+              >
+                <QrCode className="h-5 w-5" />
+              </Button>
             </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="flex-1 h-px bg-border" />
-            <span className="text-muted-foreground text-sm font-display tracking-widest uppercase">{t("orJoin", language)}</span>
-            <div className="flex-1 h-px bg-border" />
-          </div>
-
-          <form className="flex gap-3" onSubmit={(event) => { event.preventDefault(); joinRoom(); }}>
-            <Input
-              aria-label={t("roomCode", language)}
-              placeholder={t("roomCode", language)}
-              value={joinCode}
-              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-              maxLength={6}
-              className="h-14 text-center text-xl font-display tracking-[0.3em] bg-secondary border-border placeholder:text-muted-foreground/50 placeholder:tracking-normal placeholder:text-base"
-            />
-            <Button
-              type="submit"
-              disabled={joinCode.trim().length < 4}
-              variant="secondary"
-              className="h-14 px-6"
-              aria-label={getTranslation(language).ui.actions.enter}
-              title={getTranslation(language).ui.actions.enter}
-            >
-              <Users className="h-5 w-5" />
-            </Button>
-            <Button
-              type="button"
-              onClick={() => setQrScannerOpen(true)}
-              variant="secondary"
-              className="h-14 px-4"
-              aria-label={t("scanQr", language)}
-              title={t("scanQr", language)}
-            >
-              <QrCode className="h-5 w-5" />
-            </Button>
           </form>
-          {(!lan || lanHost) && <Button type="button" variant="ghost" className="w-full -mt-2"
-            disabled={loading || joinCode.trim().length < 4} onClick={() => void recoverGM()}>
+          {(!lan || lanHost) && validCode && <Button type="button" variant="ghost" size="sm" className="text-muted-foreground"
+            disabled={loading} onClick={() => setRecoveryOpen(true)}>
             {getTranslation(language).ui.gmRoom.recoverGM}
           </Button>}
+          <nav className="flex flex-wrap justify-center gap-2 border-t border-border pt-5" aria-label={t("appTitle", language)}>
+            <Select value={language} onValueChange={(value) => {
+              setLanguage(value as Language);
+              localStorage.setItem("preferred_language", value);
+            }}>
+              <SelectTrigger aria-label={t("language", language)} className="min-h-11 w-auto gap-2 bg-secondary px-3">
+                <Languages aria-hidden="true" className="h-4 w-4" /><span>{t("language", language)}</span>
+              </SelectTrigger>
+              <SelectContent>
+                {SUPPORTED_LANGUAGES.map((item) => <SelectItem key={item.code} value={item.code}>{item.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <SkinPackSelectButton language={language} showLabel contentAlign="center" className="min-h-11 h-auto w-auto gap-2 px-3" />
+            <Button type="button" variant="secondary" className="min-h-11" onClick={() => {
+              localStorage.setItem("preferred_language", language);
+              navigate(`/rulebook?lang=${language}`);
+            }}><BookOpen aria-hidden="true" />{t("rulebook", language)}</Button>
+          </nav>
+          <div className="flex flex-col items-center gap-2">
+            <CharacterGeneratorButton language={language} />
+            {!isInstalled && !lan && <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={async () => {
+              if (await install() === "unavailable") toast.info(t("installAppUnavailable", language));
+            }}><Download aria-hidden="true" />{t("installApp", language)}</Button>}
+          </div>
         </motion.div>
       </motion.div>
+      <Dialog open={recoveryOpen} onOpenChange={setRecoveryOpen}>
+        <DialogContent showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>{getTranslation(language).ui.gmRoom.recoverGM}</DialogTitle>
+            <DialogDescription>{text.recoverDescription}</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="secondary" autoFocus onClick={() => setRecoveryOpen(false)}>{text.cancel}</Button>
+            <Button disabled={loading} onClick={() => { setRecoveryOpen(false); void recoverGM(); }}>{getTranslation(language).ui.actions.confirm}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <RoomQrScannerModal open={qrScannerOpen} language={language} onClose={() => setQrScannerOpen(false)}
         onScanned={(destination) => {
           setQrScannerOpen(false);
@@ -260,7 +250,7 @@ const Index = () => {
           if (target.origin === window.location.origin) navigate(`/join/${destination.code}`);
           else window.location.assign(destination.href);
         }} />
-    </div>
+    </main>
   );
 };
 

@@ -38,10 +38,12 @@ export function SkinPackSelectButton({
   language: providedLanguage,
   className,
   contentAlign = "end",
+  showLabel = false,
 }: {
   language?: Language;
   className?: string;
   contentAlign?: "start" | "center" | "end";
+  showLabel?: boolean;
 }) {
   const { skinPackId, setSkinPackId } = useSkinPack();
   const [preferredLanguage, setPreferredLanguage] = useState<Language>(() => getPreferredLanguage());
@@ -71,6 +73,7 @@ export function SkinPackSelectButton({
           title={selectorLabel}
         >
           <Shirt className="h-4 w-4 text-amber-300" />
+          {showLabel && <span>{getTranslation(language).ui.home.skins}</span>}
         </SelectTrigger>
         <SelectContent align={contentAlign} className="min-w-[15rem]">
           {SKIN_PACK_ORDER.map((id) => (

@@ -6,6 +6,7 @@ import RulebookPage from "@/pages/RulebookPage";
 
 describe("standalone rulebook lore explanations", () => {
   beforeEach(() => {
+    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     HTMLElement.prototype.scrollIntoView = vi.fn();
     vi.stubGlobal("ResizeObserver", class {
       observe() {}
@@ -14,6 +15,15 @@ describe("standalone rulebook lore explanations", () => {
     });
   });
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it("opens ordinary entries at the document top and exposes the active beginner filter", async () => {
+    render(<MemoryRouter initialEntries={["/rulebook?lang=en"]}><SkinPackProvider><RulebookPage /></SkinPackProvider></MemoryRouter>);
+    await waitFor(() => expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "instant" }));
+    expect(HTMLElement.prototype.scrollIntoView).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Beginner Mode" }));
+    expect(screen.getByRole("button", { name: "Complete Rulebook" })).toHaveAttribute("aria-pressed", "true");
+    expect(document.getElementById("t01")).not.toBeInTheDocument();
+  });
 
   it("opens a public character anchor and lets readers change language without game navigation", async () => {
     render(<MemoryRouter initialEntries={["/?lang=en#v27"]}><SkinPackProvider><RulebookPage standalone /></SkinPackProvider></MemoryRouter>);

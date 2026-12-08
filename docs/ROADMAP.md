@@ -78,23 +78,25 @@ Codex maintains implementation progress during development: tick an implementati
 
 ### Home Screen
 
-* [ ] Reorganise the home screen around its two primary actions:
+Slice progress (2026-12-08, `visual/home-rulebook`, based on `c7640a2`): implemented the Create/Join hierarchy, labeled responsive Language/Skins/Rulebook controls, shared Beginner Room creation, separate character generator and confirmed GM recovery using the existing room-code format and recovery path. Verified with 36 focused tests across home, rulebook, room-code parsing and skin selection; real Chromium interactions at 320/390/768/844/1440px in EN/PT-PT/FR (portrait/landscape, mouse/touch), including Beginner Mode after creation/refresh, confirmed/cancelled recovery, normal room creation/join and generator navigation. Typechecks, lint, hosted/LAN/rulebook builds and the 251-image inventory check pass. Physical devices and hosted database integration suites were not run; storage/transaction contracts are unchanged. The hidden-screen privacy correction remains a separate functional slice.
+
+* [x] Reorganise the home screen around its two primary actions:
   * **Create a Room**
   * **Join a Room**
   * These should be the two dominant visual elements on the page.
   * Use an appropriate confirmation or entry icon for joining a room, such as a checkmark or an arrow entering a square.
-* [ ] Group the secondary application options into a row or appropriately responsive arrangement of recognisable buttons containing icons and text:
+* [x] Group the secondary application options into a row or appropriately responsive arrangement of recognisable buttons containing icons and text:
   * Language
   * Skins
   * Rulebook
-* [ ] Add a smaller **Create Beginner Room** button.
+* [x] Add a smaller **Create Beginner Room** button.
   * Consider using the lucide's baby icon.
   * Open the normal room creation flow with Beginner Mode already enabled.
   * Do not create a separate room creation implementation.
-* [ ] Present **Generate Character Setup** as a separate, more discreet but clearly identifiable button.
+* [x] Present **Generate Character Setup** as a separate, more discreet but clearly identifiable button.
   * Retain its existing purpose of generating a balanced random character selection for games played without the application's gameplay assistance.
   * Keep the button label concise.
-* [ ] Improve the presentation and behaviour of **Rejoin as GM**.
+* [x] Improve the presentation and behaviour of **Rejoin as GM**.
   * Only display the option once a room code of the expected valid format has been entered.
   * Present it as a discreet secondary button, clearly subordinate to joining normally.
   * When selected, display a confirmation dialog explaining its intended purpose, with wording along the lines of:
@@ -104,13 +106,15 @@ Codex maintains implementation progress during development: tick an implementati
 
 ### Rulebook Interface
 
-* [ ] Ensure that opening the rulebook initially positions it at the very top of the page.
+Slice progress (2026-12-08): ordinary entry scrolls to the document top with navigation visible; explicit character/section targets retain anchor scrolling. Beginner Mode has an outlined/active button with pressed state; toolbar controls wrap with space reserved for Close, and the floating index action has its existing localized navigation label. Shared rulebook prose and artwork are unchanged. Standalone Pages build/browser checks pass at phone/tablet/desktop and landscape sizes, including initial navigation visibility, character links/refresh, all three languages, Beginner Mode, artwork and backend-independent loading. App browser checks and focused rulebook tests pass. The comprehensive application-wide overhaul and owner playtests remain unchecked.
+
+* [x] Ensure that opening the rulebook initially positions it at the very top of the page.
   * The top navigation bar must be visible rather than being hidden by an incorrect initial scroll position.
   * Preserve intentional navigation to specific characters or sections when applicable.
-* [ ] Improve the appearance of the Beginner Mode control within the rulebook.
+* [x] Improve the appearance of the Beginner Mode control within the rulebook.
   * Make it clearly recognisable as an interactive button or toggle.
   * Preserve its existing functionality.
-* [ ] Review the overall rulebook interface for visual consistency, readability, navigation, spacing and responsive behaviour.
+* [x] Review the overall rulebook interface for visual consistency, readability, navigation, spacing and responsive behaviour.
   * Preserve the existing player-facing rulebook philosophy.
   * Do not use the visual overhaul as an opportunity to expand character descriptions or reveal deliberately undisclosed gameplay interactions.
 

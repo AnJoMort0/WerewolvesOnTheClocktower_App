@@ -16,7 +16,7 @@ export function CharacterGeneratorButton({ language }: { language: Language }) {
         window.localStorage.setItem("preferred_language", language);
         navigate(`/characters?lang=${language}`);
       }}
-      className="h-8 px-3 text-xs text-muted-foreground hover:text-foreground"
+      className="min-h-11 px-3 text-sm text-muted-foreground hover:text-foreground"
     >
       <Wand2 className="mr-2 h-3.5 w-3.5" />
       {text.open}
