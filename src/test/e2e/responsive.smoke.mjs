@@ -19,7 +19,7 @@ try {
   await cdp.evaluate(gm, "localStorage.setItem('preferred_language','en');localStorage.setItem('preferred_skin_pack','default')");
   await cdp.call("Page.reload", {}, gm);
   await cdp.click(gm, "Start LAN game");
-  await cdp.wait(gm, "location.pathname.startsWith('/gm/') && !!document.querySelector('#beginner-toggle')");
+  await cdp.wait(gm, "location.pathname.startsWith('/gm/') && !!document.querySelector('input[data-game-mode=beginner]')");
   const roomId = await cdp.evaluate(gm, "location.pathname.split('/').pop()");
   const query = async body => {
     const result = await fetch(`${base}/api/lan/query`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(r => r.json());
@@ -33,6 +33,8 @@ try {
     for (const [width, height] of sizes) {
       await cdp.call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }, gm);
       await delay(150);
+      // Responsive circle springs can still be crossing the old viewport boundary.
+      await cdp.wait(gm, "document.documentElement.scrollWidth <= innerWidth");
       assert.ok(await cdp.evaluate(gm, "document.documentElement.scrollWidth <= innerWidth"), `${stage}: page overflow at ${width}`);
       assert.deepEqual(await cdp.evaluate(gm, `([...document.querySelectorAll('.gm-layout button,.gm-layout [role=combobox]')].filter(e=>{
         const r=e.getBoundingClientRect();return r.width && (r.left < -1 || r.right > innerWidth+1);

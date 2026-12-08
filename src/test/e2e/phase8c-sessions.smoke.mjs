@@ -60,7 +60,7 @@ try {
   const english = async page => { await cdp.evaluate(page, "localStorage.setItem('preferred_language','en')"); await reload(page, "!!document.querySelector('#root')?.children.length"); };
   console.log('Phase 8C: launching ordinary setup');
   gm = await cdp.page(base); await english(gm); await cdp.click(gm, hosted ? 'Create Room' : 'Start LAN game');
-  await wait(gm, "!!document.querySelector('#advanced-toggle')");
+  await wait(gm, "!!document.querySelector('input[data-game-mode=advanced]')");
   roomId = await cdp.evaluate(gm, "location.pathname.split('/').pop()");
   if (hosted) {
     const frames = [];
@@ -72,8 +72,8 @@ try {
   }
   const read = hosted ? `fetch(${JSON.stringify(environment.api + '/rest/v1/rpc/read_gm_checkpoint')},{method:'POST',headers:${JSON.stringify({ 'Content-Type': 'application/json', apikey: publicKey, Authorization: `Bearer ${publicKey}` })},body:JSON.stringify({p_room_id:${JSON.stringify(roomId)}})}).then(r=>r.json())` : readLanCheckpoint(roomId);
   const state = () => cdp.evaluate(gm, `(${read}).then(r=>r.checkpoint.state)`);
-  await wait(gm, "!!document.querySelector('#advanced-toggle')");
-  if (await cdp.evaluate(gm, "document.querySelector('#advanced-toggle').getAttribute('aria-checked')==='false'")) await cdp.evaluate(gm, "document.querySelector('#advanced-toggle').click()");
+  await wait(gm, "!!document.querySelector('input[data-game-mode=advanced]')");
+  if (await cdp.evaluate(gm, "document.querySelector('input[data-game-mode=advanced]').checked===false")) await cdp.evaluate(gm, "document.querySelector('input[data-game-mode=advanced]').click()");
   await wait(gm, `(${read}).then(r=>r.checkpoint?.state.advancedEnabled===true)`);
   const room = hosted ? (await environment.rest(`rooms?id=eq.${roomId}`))[0] : await cdp.evaluate(gm, `fetch('/api/lan/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({table:'rooms',filters:[['id','${roomId}']],cardinality:'single'})}).then(r=>r.json()).then(r=>r.data)`);
   const phones = {}, ids = {}, roles = { Witch: 'e02', Wolf: 'e01', Spy: 'f02', Other: 'v02', Dog: 'a02', Paranoid: 'v10', Angel: 'v18', Knight: 'v07' };

@@ -66,7 +66,7 @@ try {
   };
   console.log(`Phase 8 ${hosted ? "local hosted" : "prepared LAN"}: ordinary room setup`);
   const gm = await cdp.page(base); await english(gm); await cdp.click(gm, hosted ? "Create Room" : "Start LAN game");
-  await wait(gm, "!!document.querySelector('#advanced-toggle')");
+  await wait(gm, "!!document.querySelector('input[data-game-mode=advanced]')");
   roomId = await cdp.evaluate(gm, "location.pathname.split('/').pop()");
   if (hosted) {
     const frames=[];
@@ -81,8 +81,8 @@ try {
     const key=publicKey;
     read=`fetch(${JSON.stringify(environment.api+'/rest/v1/rpc/read_gm_checkpoint')},{method:'POST',headers:${JSON.stringify({'Content-Type':'application/json',apikey:key,Authorization:`Bearer ${key}`})},body:JSON.stringify({p_room_id:${JSON.stringify(roomId)}})}).then(r=>r.json())`;
   }
-  await wait(gm, "!!document.querySelector('#advanced-toggle')");
-  if (await cdp.evaluate(gm, "document.querySelector('#advanced-toggle').getAttribute('aria-checked')==='false'")) await cdp.evaluate(gm, "document.querySelector('#advanced-toggle').click()");
+  await wait(gm, "!!document.querySelector('input[data-game-mode=advanced]')");
+  if (await cdp.evaluate(gm, "document.querySelector('input[data-game-mode=advanced]').checked===false")) await cdp.evaluate(gm, "document.querySelector('input[data-game-mode=advanced]').click()");
   await wait(gm,`(${read}).then(r=>r?.checkpoint?.state.advancedEnabled===true)`);
   const code = hosted ? (await environment.rest(`rooms?id=eq.${roomId}`))[0].code : await cdp.evaluate(gm, `fetch('/api/lan/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({table:'rooms',filters:[['id',${JSON.stringify(roomId)}]],cardinality:'single'})}).then(r=>r.json()).then(r=>r.data.code)`);
   const roles = { Actor: "a04", Paranoid: "v10", Knight: "v07", Wolf: "e01", Angel: "v18", Other: "v02", SpareWolf: "m01", Hunter: "v08", Hood: "v08b", Cupid: "s01", Washer: "v12", Bunny: "v21", Investigator: "v28", Thief: "f01", Spy: "f02", Shaman: "e03", Witch: "e02", Dog: "a02" }, phones = {};

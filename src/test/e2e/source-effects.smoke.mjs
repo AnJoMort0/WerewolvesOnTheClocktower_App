@@ -31,7 +31,7 @@ try {
   await cdp.evaluate(gm, "localStorage.setItem('preferred_language','en')");
   await cdp.call("Page.reload", {}, gm);
   await cdp.click(gm, "Start LAN game");
-  await cdp.wait(gm, "location.pathname.startsWith('/gm/') && !!document.querySelector('#beginner-toggle')");
+  await cdp.wait(gm, "location.pathname.startsWith('/gm/') && !!document.querySelector('input[data-game-mode=beginner]')");
   const roomId = await cdp.evaluate(gm, "location.pathname.split('/').pop()");
   const read = readLanCheckpoint(roomId);
   const roster = await cdp.evaluate(gm, `(async () => {

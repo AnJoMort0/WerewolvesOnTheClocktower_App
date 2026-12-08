@@ -32,6 +32,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { motion, AnimatePresence } from "framer-motion";
 import { PlayerCircle } from "@/components/game/PlayerCircle";
 import { AddPlayerForm } from "@/components/game/AddPlayerForm";
+import { GameModeSelector } from "@/components/game/GameModeSelector";
 import { RoleSelector } from "@/components/game/RoleSelector";
 import { CHARACTER_ACCENT, getCharacterAffiliation } from "@/lib/characterAccent";
 import { NightScript } from "@/components/game/NightScript";
@@ -62,9 +63,7 @@ import {
 import { SkinPackSelectButton } from "@/components/game/SkinPackSelector";
 import { Copy, Check, Users, Send, AlertTriangle, X, Minus, Play, Pause, Settings, FlaskConical, BookOpen, RotateCcw, Trash2, Trophy, Eye, EyeOff, ScrollText, MonitorUp, Crosshair } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { assignRoles, ESSENTIAL_ROLES, EVIL_ROLES, ROLES, MIME_COPY_ROLES, TRAVELLER_ROLES, WEREWOLF_ROLES, WEB_IMMUNE_ROLES, getExpectedWerewolfCount, hasSpyInformationPool, isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
@@ -1504,7 +1503,9 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         timer_defaults: normalizeTimerDefaults(result.timerDefaults),
       } : current);
       if (action === "set_phase" && result.phaseState) {
-        setBeginnerMode(!!result.phaseState.beginnerMode);
+        // A completed selector interaction may have superseded this in-flight phase write.
+        // Keep that newer choice; the lobby effect will persist it after this request finishes.
+        if (getState().beginnerMode === !!mode) setBeginnerMode(!!result.phaseState.beginnerMode);
         setNightNumber(result.phaseState.number);
         if (result.phaseState.phase === "night") setGameCyclePhase("night");
         else { setGameCyclePhase("day"); setDayPhase(result.phaseState.phase); }
@@ -1517,7 +1518,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     }
     timerTransitionBusy.current = false;
     setTimerPending(false);
-  }, [roomId, roomTimerLoaded, timerUncertain, checkpointExecuting, recoverTimer, applyDurableTimer, setBeginnerMode, setNightNumber, setGameCyclePhase, setDayPhase, room?.language]);
+  }, [roomId, roomTimerLoaded, timerUncertain, checkpointExecuting, recoverTimer, applyDurableTimer, setBeginnerMode, setNightNumber, setGameCyclePhase, setDayPhase, room?.language, getState]);
 
   const effectiveTimerPhase = gameCyclePhase === "day" ? dayPhase : "night";
   const projectedTimer = useProjectedRoomTimer(syncedTimerState,
@@ -5963,22 +5964,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
               {!rolesAssigned && <AddPlayerForm onAdd={addManualPlayer} existingNames={existingPlayerNames} />}
 
-              {!rolesConfirmed && (
-                <div className="flex items-center gap-2">
-                  <Switch id="advanced-toggle" checked={advancedEnabled} onCheckedChange={setAdvancedEnabled} disabled={beginnerMode} />
-                  <Label htmlFor="advanced-toggle" className="font-display text-sm cursor-pointer">{tt("advancedMode")}</Label>
-                </div>
-              )}
-              {!rolesAssigned && (
-                <div className="flex items-center gap-2">
-                  <Switch id="beginner-toggle" checked={beginnerMode} onCheckedChange={(enabled) => {
-                    setBeginnerMode(enabled);
-                    if (enabled) setAdvancedEnabled(false);
-                  }} />
-                  <Label htmlFor="beginner-toggle" className="font-display text-sm cursor-pointer">{tt("beginnerMode")}</Label>
-                </div>
-              )}
-
               {!rolesAssigned && (
                 <Button
                   variant="outline"
@@ -6028,6 +6013,18 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
               {unseatedPlayers.length === 0 && players.length > 0 && !rolesAssigned && (
                 <p className="text-muted-foreground/60 text-sm">{tt("allSeated")}</p>
+              )}
+
+              {!rolesConfirmed && (
+                <GameModeSelector
+                  value={beginnerMode ? "beginner" : advancedEnabled ? "advanced" : "normal"}
+                  language={lang}
+                  beginnerLocked={rolesAssigned}
+                  onChange={mode => {
+                    setBeginnerMode(mode === "beginner");
+                    setAdvancedEnabled(mode === "advanced");
+                  }}
+                />
               )}
 
               {rolesAssigned && (

@@ -47,7 +47,7 @@ try {
   await cdp.evaluate(gm, "localStorage.setItem('preferred_language','en')");
   await cdp.call("Page.reload", {}, gm);
   await cdp.click(gm, hosted ? "Create Room" : "Start LAN game");
-  await cdp.wait(gm, "!!document.querySelector('#beginner-toggle')");
+  await cdp.wait(gm, "!!document.querySelector('input[data-game-mode=beginner]')");
   roomId = await cdp.evaluate(gm, "location.pathname.split('/').pop()");
   // Fixture roster only. Assignment, opening, resolution and correction use actual GM controls.
   const roles = { Witch: "e02", Wolf: "e01", Spy: "f02", Other: "v02", Monkey: "v26", Investigator: "v29", Washer: "v20", Little: "v01" };

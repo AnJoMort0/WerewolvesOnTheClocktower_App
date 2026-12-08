@@ -112,10 +112,10 @@ try {
   await cdp.evaluate(page, "localStorage.setItem('preferred_language','en')");
   await home();
   await click(byText("Create Beginner Room"));
-  await cdp.wait(page, "document.querySelector('#beginner-toggle')?.getAttribute('aria-checked')==='true'");
+  await cdp.wait(page, "document.querySelector('input[data-game-mode=beginner]')?.checked===true");
   const roomId = await cdp.evaluate(page, "location.pathname.split('/').pop()");
   await cdp.call("Page.reload", {}, page);
-  await cdp.wait(page, "document.querySelector('#beginner-toggle')?.getAttribute('aria-checked')==='true'");
+  await cdp.wait(page, "document.querySelector('input[data-game-mode=beginner]')?.checked===true");
   const rooms = await cdp.evaluate(page, `fetch('/api/lan/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({table:'rooms',filters:[['id',${JSON.stringify(roomId)}]]})}).then(r=>r.json())`);
   assert.equal(rooms.error, null);
   assert.equal(rooms.data[0].phase_state.beginnerMode, true);
@@ -135,10 +135,10 @@ try {
   assert.equal(await cdp.evaluate(page, "location.pathname"), "/");
   await click(byText("Recover as GM"));
   await click(byText("Confirm"));
-  await cdp.wait(page, `location.pathname==='/gm/${roomId}' && !!document.querySelector('#beginner-toggle')`);
+  await cdp.wait(page, `location.pathname==='/gm/${roomId}' && !!document.querySelector('input[data-game-mode=beginner]')`);
   await home();
   await click(byText("Start LAN game"));
-  await cdp.wait(page, "document.querySelector('#beginner-toggle')?.getAttribute('aria-checked')==='false'");
+  await cdp.wait(page, "document.querySelector('input[data-game-mode=beginner]')?.checked===false");
   await home();
   await click("document.querySelector('#home-room-code')");
   await cdp.call("Input.insertText", { text: code }, page);

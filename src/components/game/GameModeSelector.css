@@ -1,0 +1,30 @@
+.game-mode-options { height: 144px; }
+.game-mode-option { height: 48px; padding-left: 54px; cursor: pointer; }
+.game-mode-track {
+  position: absolute; top: 24px; bottom: 24px; left: 21px; width: 2px;
+  background: hsl(var(--muted-foreground) / .35);
+}
+.game-mode-position {
+  position: absolute; left: 16px; width: 12px; height: 12px; border-radius: 50%;
+  background: hsl(var(--card)); border: 2px solid hsl(var(--muted-foreground) / .65);
+}
+.game-mode-highlight {
+  position: absolute; inset: 0 0 auto; height: 48px; border-radius: .85rem;
+  background: hsl(var(--primary) / .13); border: 1px solid hsl(var(--primary) / .45);
+  pointer-events: none;
+}
+.game-mode-label { color: hsl(var(--muted-foreground)); }
+.game-mode-option input:checked ~ .game-mode-label { color: hsl(var(--foreground)); }
+.game-mode-option input:focus-visible ~ .game-mode-focus { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+.game-mode-option:hover .game-mode-label { color: hsl(var(--foreground)); }
+.game-mode-option[data-disabled="true"] { cursor: default; opacity: .45; }
+.game-mode-handle {
+  width: 44px; height: 48px; cursor: grab; touch-action: none;
+  -webkit-user-select: none; user-select: none;
+}
+.game-mode-handle:active { cursor: grabbing; }
+.game-mode-handle:disabled { cursor: default; }
+.game-mode-ball {
+  width: 24px; height: 24px;
+  background: hsl(var(--primary));
+}
