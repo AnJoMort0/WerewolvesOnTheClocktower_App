@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Shirt, X } from "lucide-react";
@@ -33,23 +34,6 @@ function getNoticeScope(pathname: string): string {
   return "global";
 }
 
-export function SkinPackChrome() {
-  const { skinPackId } = useSkinPack();
-  const [language, setLanguage] = useState<Language>(() => getPreferredLanguage());
-
-  useEffect(() => {
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key === "preferred_language") setLanguage(getPreferredLanguage());
-    };
-    window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
-  }, []);
-
-  return (
-    <SkinPackSeasonalNotice language={language} skinPackId={skinPackId} />
-  );
-}
-
 export function SkinPackSelectButton({
   language: providedLanguage,
   className,
@@ -75,28 +59,31 @@ export function SkinPackSelectButton({
   }, [providedLanguage]);
 
   return (
-    <Select value={skinPackId} onValueChange={(value) => setSkinPackId(value as SkinPackId)}>
-      <SelectTrigger
-        className={cn(
-          "h-10 w-10 shrink-0 justify-center gap-1 rounded-md border-border bg-secondary px-0 text-muted-foreground shadow-sm hover:text-foreground [&>span]:flex [&>span]:items-center [&>span]:justify-center [&>svg:last-child]:h-3.5 [&>svg:last-child]:w-3.5",
-          className,
-        )}
-        aria-label={selectorLabel}
-        title={selectorLabel}
-      >
-        <Shirt className="h-4 w-4 text-amber-300" />
-      </SelectTrigger>
-      <SelectContent align={contentAlign} className="min-w-[15rem]">
-        {SKIN_PACK_ORDER.map((id) => (
-          <SelectItem key={id} value={id}>
-            <div className="flex items-center gap-2">
-              <img src={getSkinPackIcon(id)} alt="" className="h-7 w-7 rounded object-cover" />
-              <span>{getSkinPackLabel(id, language)}</span>
-            </div>
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <>
+      <SkinPackSeasonalNotice language={language} skinPackId={skinPackId} />
+      <Select value={skinPackId} onValueChange={(value) => setSkinPackId(value as SkinPackId)}>
+        <SelectTrigger
+          className={cn(
+            "h-10 w-10 shrink-0 justify-center gap-1 rounded-md border-border bg-secondary px-0 text-muted-foreground shadow-sm hover:text-foreground [&>span]:flex [&>span]:items-center [&>span]:justify-center [&>svg:last-child]:h-3.5 [&>svg:last-child]:w-3.5",
+            className,
+          )}
+          aria-label={selectorLabel}
+          title={selectorLabel}
+        >
+          <Shirt className="h-4 w-4 text-amber-300" />
+        </SelectTrigger>
+        <SelectContent align={contentAlign} className="min-w-[15rem]">
+          {SKIN_PACK_ORDER.map((id) => (
+            <SelectItem key={id} value={id}>
+              <div className="flex items-center gap-2">
+                <img src={getSkinPackIcon(id)} alt="" className="h-7 w-7 rounded object-cover" />
+                <span>{getSkinPackLabel(id, language)}</span>
+              </div>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </>
   );
 }
 
@@ -120,7 +107,7 @@ function SkinPackSeasonalNotice({ language, skinPackId }: { language: Language; 
   }
 
   const text = getTranslation(language).ui.skinPacks.notice;
-  return (
+  return createPortal(
     <div className="fixed left-1/2 top-4 z-40 w-[min(calc(100vw-2rem),34rem)] -translate-x-1/2 rounded-md border border-amber-400/70 bg-card/95 p-3 pr-10 text-sm shadow-xl backdrop-blur">
       <div className="font-display text-sm text-amber-300">{text.title}</div>
       <p className="mt-1 leading-snug text-foreground">{text.body}</p>
@@ -136,6 +123,6 @@ function SkinPackSeasonalNotice({ language, skinPackId }: { language: Language; 
       >
         <X className="h-4 w-4" />
       </button>
-    </div>
+    </div>, document.body
   );
 }

@@ -21,7 +21,7 @@ export function encodeActorCharacter(copiedRole: RoleId | null, drunkardReplacem
   return copiedRole ? `${ACTOR_CHARACTER_PREFIX}${copiedRole}` : "a04";
 }
 
-export function parsePlayerCharacter(character: string | null | undefined): {
+export function parsePlayerCharacter(character: string | null | undefined, assignedRole: RoleId | null = null): {
   baseRole: RoleId | null;
   displayRole: RoleId | null;
   actorCopiedRole: RoleId | null;
@@ -52,7 +52,7 @@ export function parsePlayerCharacter(character: string | null | undefined): {
   if (drunkardReplacementRole) {
     return { baseRole: "a01", displayRole: drunkardReplacementRole, actorCopiedRole: null, drunkardReplacementRole };
   }
-  if (!isRoleId(character)) return { baseRole: null, displayRole: null, actorCopiedRole: null, drunkardReplacementRole: null };
+  if (!isRoleId(character)) return { baseRole: assignedRole, displayRole: assignedRole, actorCopiedRole: null, drunkardReplacementRole: null };
   return { baseRole: character, displayRole: character, actorCopiedRole: null, drunkardReplacementRole: null };
 }
 

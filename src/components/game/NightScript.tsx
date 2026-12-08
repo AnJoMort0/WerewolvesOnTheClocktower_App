@@ -15,7 +15,7 @@ import {
   parseScriptText,
   type ScriptLine,
 } from "@/lib/nightScript";
-import { useLanguage, getScripts, getDynamic, getEffectLabel, getRoleLabel, getTranslation, t, getToast, type Language } from "@/lib/i18n";
+import { format, useLanguage, getScripts, getDynamic, getEffectLabel, getRoleLabel, getTranslation, t, getToast, type Language } from "@/lib/i18n";
 import { EVIL_ROLES, WEREWOLF_ROLES, type RoleId } from "@/lib/roles";
 import { resolveRoleImage } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
@@ -798,6 +798,7 @@ export const NightScript = ({
     if (!answer) return undefined;
     if (answer.kind === "confused") return role === "v02" ? dyn.bearConfused : role === "v03" ? dyn.crowConfused : role === "v05" ? dyn.bunnyConfused : getTranslation(lang).ui.information.confused;
     if (answer.kind === "signal") return role === "v02" ? answer.value ? dyn.bearGrowl : dyn.bearSilent : answer.value ? dyn.bunnyHeard : `~~${dyn.bunnyNothing}~~`;
+    if (role === "v03" && answer.kind === "count") return format(dyn.crowReveal, { n: answer.value });
     return `${line.text.replace(/\.$/, "")}: ${answer.kind === "count" ? answer.value : answer.values.join(", ") || getTranslation(lang).ui.information.nonePoisoned}`;
   };
 

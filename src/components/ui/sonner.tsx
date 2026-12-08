@@ -6,7 +6,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme="dark"
-      className="toaster group"
+      className="toaster toaster-stack group"
+      expand
+      visibleToasts={Number.MAX_SAFE_INTEGER}
       toastOptions={{
         classNames: {
           toast:

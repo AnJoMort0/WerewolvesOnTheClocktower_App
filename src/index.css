@@ -11,6 +11,32 @@
 @tailwind components;
 @tailwind utilities;
 
+.player-selection-target { border-radius: .5rem; }
+.player-selection-target:enabled:hover { background: hsl(var(--primary) / .12); }
+.player-selection-target:enabled:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 3px; }
+.player-selection-target:disabled { cursor: default; opacity: .55; }
+.player-selection-target[data-selection-state="unavailable"] { opacity: .55; }
+
+/* Keep Sonner's timers, announcements and dismissal; use flow layout for a bounded stack. */
+[data-sonner-toaster].toaster-stack {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--gap);
+  height: auto;
+  max-height: calc(100dvh - var(--offset-top) - var(--offset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: .5rem;
+}
+[data-sonner-toaster].toaster-stack [data-sonner-toast] {
+  position: relative;
+  inset: auto;
+  flex-shrink: 0;
+  width: 100%;
+  --y: translateY(0);
+}
+[data-sonner-toaster].toaster-stack [data-sonner-toast][data-removed="true"] { display: none; }
+
 .context-action { min-height: 2.25rem; height: auto; padding: .375rem .5rem; }
 .context-submenu[data-pointer-bridge]::before {
   content: ""; position: absolute; left: var(--bridge-left); top: var(--bridge-top);

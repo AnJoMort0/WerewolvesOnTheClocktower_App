@@ -2,7 +2,6 @@ import { lazy, Suspense } from "react";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Index from "./pages/Index";
-import { SkinPackChrome } from "@/components/game/SkinPackSelector";
 import { SkinPackProvider } from "@/components/game/SkinPackProvider";
 
 const CharacterGeneratorPage = lazy(() => import("./pages/CharacterGenerator"));
@@ -18,7 +17,6 @@ const App = () => (
     <Sonner />
     <BrowserRouter>
       <SkinPackProvider>
-        <SkinPackChrome />
         <Suspense fallback={<main className="flex min-h-screen items-center justify-center font-display text-muted-foreground">Loading…</main>}>
           <Routes>
             <Route path="/" element={<Index />} />

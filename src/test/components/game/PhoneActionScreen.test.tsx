@@ -16,6 +16,30 @@ const baseView: PhoneView = {
   ],
 };
 
+it.each(["en", "pt", "fr"] as const)("labels Santa's delivered outcome privately in %s", language => {
+  const view: PhoneView = { ...baseView, mode: PHONE_MODE.SANTA_DELIVER, completed: true,
+    santaReveal: { targetPlayerId: "target", effect: "coal" } };
+  const { rerender } = render(<PhoneActionScreen session={view} playerId="wolf" language={language} pending={false} connected onSend={vi.fn()} />);
+  expect(screen.getByRole("status")).toHaveTextContent(getTranslation(language).ui.phoneActions.naughtyKid);
+  rerender(<PhoneActionScreen session={{ ...view, santaReveal: { targetPlayerId: "target", effect: "immunity_full" } }} playerId="wolf" language={language} pending={false} connected onSend={vi.fn()} />);
+  expect(screen.getByRole("status")).toHaveTextContent(getTranslation(language).ui.phoneActions.niceKid);
+});
+
+it("distinguishes a selectable Ghost, a selected target and an unavailable living player", () => {
+  const view: PhoneView = { ...baseView, mode: PHONE_MODE.SHEPHERD_COMPARE, targetCount: 2,
+    players: [...baseView.players.map(p => ({ ...p, dead: p.id === "target" })), { id: "blocked", name: "Blocked", seat_position: 2, dead: false, redX: false, selectable: false, marker: null }] };
+  render(<PhoneActionScreen session={view} playerId="wolf" language="en" pending={false} connected onSend={vi.fn()} />);
+  const ghost = screen.getByRole("button", { name: "Target" });
+  expect(ghost).toBeEnabled();
+  expect(ghost).toHaveAttribute("data-selection-state", "selectable");
+  const blocked = screen.getByRole("button", { name: "Blocked" });
+  expect(blocked).toBeDisabled();
+  fireEvent.click(blocked);
+  expect(blocked).toHaveAttribute("aria-pressed", "false");
+  fireEvent.click(ghost);
+  expect(ghost).toHaveAttribute("data-selection-state", "selected");
+});
+
 describe("PhoneActionScreen", () => {
   it("requires Santa's single selection and shows only the delivered outcome artwork", () => {
     const onSend = vi.fn();
@@ -29,7 +53,7 @@ describe("PhoneActionScreen", () => {
     rerender(<PhoneActionScreen session={{ ...view, completed: true, santaReveal: { targetPlayerId: "target", effect: "coal" } }}
       playerId="wolf" language="en" pending={false} connected onSend={onSend} />);
     expect(screen.getByRole("img", { name: "Coal" })).toBeInTheDocument();
-    expect(screen.queryByText(/poison|alignment|naughty/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/poison|alignment/i)).not.toBeInTheDocument();
   });
 
   it("lets Shepherd select a Ghost and another player, or Ignore without confirming targets", () => {
@@ -103,7 +127,7 @@ describe("PhoneActionScreen", () => {
     const session: PhoneView = { ...baseView, mode: PHONE_MODE.COLOSSUS_RETALIATION, players: baseView.players.map((p) => p.id === "wolf" ? { ...p, selectable: false } : p) };
     const { rerender } = render(<PhoneActionScreen session={session} playerId="wolf" language="en" pending={false} connected onSend={onSend} />);
     expect(screen.getByRole("button", { name: "Wolf" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Wolf" }).querySelector("span")).toHaveClass("grayscale", "opacity-30");
+    expect(screen.getByRole("button", { name: "Wolf" }).querySelector("span")).toHaveClass("grayscale");
     fireEvent.click(screen.getByRole("button", { name: "Target" }));
     fireEvent.click(screen.getByRole("button", { name: getTranslation("en").ui.actions.confirm }));
     expect(onSend).toHaveBeenCalledWith("confirm", "target");
@@ -125,7 +149,7 @@ describe("PhoneActionScreen", () => {
     const unavailable = screen.getByRole("button", { name: "Wolf" });
     const selectable = screen.getByRole("button", { name: "Target" });
     expect(unavailable).toBeDisabled();
-    expect(unavailable.querySelector("span")).toHaveClass("grayscale", "opacity-30");
+    expect(unavailable.querySelector("span")).toHaveClass("grayscale");
     expect(selectable).toBeEnabled();
     expect(selectable.querySelector("span")).toHaveClass("border-orange-400", "bg-orange-500/25");
   });

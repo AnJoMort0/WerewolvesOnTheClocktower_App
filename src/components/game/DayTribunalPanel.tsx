@@ -191,7 +191,7 @@ export const DayTribunalPanel = forwardRef<DayTribunalPanelHandle, DayTribunalPa
 
           {/* Tribunal script lines */}
           {tribunalLines.length > 0 && (
-            <div className="space-y-1">
+            <div className="space-y-1" data-testid="tribunal-script">
               {tribunalLines.map((line, i) => {
                 const { segments } = parseScriptText(line);
                 const lineKey = `${nightNumber}:tribunal:${i}`;

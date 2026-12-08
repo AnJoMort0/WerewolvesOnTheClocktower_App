@@ -8,7 +8,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Clock, Crosshair, Eye, EyeOff, X, Moon, Sun, Scale, BookOpen, RotateCcw, ScrollText, Waypoints, Bone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { EVIL_ROLES, ROLES, WEREWOLF_ROLES, type RoleId } from "@/lib/roles";
+import { EVIL_ROLES, isRoleId, ROLES, WEREWOLF_ROLES, type RoleId } from "@/lib/roles";
 import { RevealModal } from "@/components/game/RevealModal";
 import { GameOverModal } from "@/components/game/GameOverModal";
 import { GameLogModal } from "@/components/game/GameLogModal";
@@ -560,7 +560,8 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
 
 
 
-  const parsedCharacter = parsePlayerCharacter(player?.character);
+  const assignedTravellerRole = player?.is_traveller && isRoleId(player.traveller_role) ? player.traveller_role : null;
+  const parsedCharacter = parsePlayerCharacter(player?.character, assignedTravellerRole);
   const characterMetadata = parsePlayerCharacterMetadata(player?.character);
   const isDogActorCopying = !!characterMetadata.dogActorCopiedRole;
   const isMimeCopying = !!characterMetadata.mimeCopiedRole;
@@ -1197,10 +1198,11 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
                           aria-label={p.name}
                           disabled={!selectable}
                           onClick={() => setActionTargetId(p.id)}
-                          className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center transition-transform ${selectable ? "hover:scale-105" : "cursor-not-allowed opacity-45"}`}
+                          data-selection-state={selected ? "selected" : selectable ? "selectable" : "unavailable"}
+                          className="player-selection-target absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center transition-transform enabled:hover:scale-105"
                           style={{ left: cx, top: cy }}
                         >
-                          <span className={`relative flex h-10 w-10 items-center justify-center rounded-full border-2 ${selected ? actionSelectedClass : isMe ? "border-primary bg-primary/20" : "border-border/50 bg-card"} ${pDead ? "grayscale" : ""}`}>
+                          <span className={`relative flex h-10 w-10 items-center justify-center rounded-full border-2 ${selected ? actionSelectedClass : isMe ? "border-primary bg-primary/20" : "border-border/50 bg-card"} ${!selectable ? "grayscale" : ""}`}>
                             <span className="font-display text-xs font-bold">
                               {p.name.charAt(0).toUpperCase()}
                             </span>
@@ -1208,7 +1210,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
                               <X className="absolute h-6 w-6 text-muted-foreground" strokeWidth={3} />
                             )}
                           </span>
-                          <span className={`mt-0.5 max-w-[64px] truncate text-[10px] font-body ${pDead ? "text-muted-foreground/50" : selected ? actionAccentClass : ""}`}>
+                          <span className={`mt-0.5 max-w-[64px] truncate text-[10px] font-body ${selected ? actionAccentClass : "text-foreground"}`}>
                             {p.name}
                           </span>
                         </button>
@@ -1404,7 +1406,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
                       {t("yourRole", language)}
                     </p>
                     <h2 className="font-display text-3xl font-bold text-gradient-blood">
-                      {displayRole ? getRoleLabel(displayRole, language) : player.character}
+                      {displayRole ? getRoleLabel(displayRole, language) : t("gmAssigning", language)}
                     </h2>
                     {characterMetadata.cupidCoupleNames?.length === 2 && (
                       <p className="text-sm" data-cupid-couple>

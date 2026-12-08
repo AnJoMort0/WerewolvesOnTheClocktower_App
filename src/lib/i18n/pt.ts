@@ -69,6 +69,7 @@ export const pt: Translation = {
     },
     // GM phone controls and player night action screens.
     phoneActions: {
+      niceKid: "Menino bem-comportado", naughtyKid: "Menino malcomportado",
       alignmentChanged: "A equipa mudou.", alignmentUnchanged: "A equipa manteve-se.",
       colossusInstructions: "Assassinar",
       huntVotes: "Votos da caça em direto",

@@ -839,6 +839,7 @@ describe("NightScript conditional behavior", () => {
       </LanguageContext.Provider>,
     );
     expect(container.textContent).not.toContain("The Raven is confused.");
+    expect(container.textContent).not.toContain("or the Raven is confused");
     rerender(<LanguageContext.Provider value="en"><NightScript {...common} activeRoles={new Set(["v03", "e01"])}
       roleAssignments={{ tamer: "v03", villager: "e01", other: "v01" }} poisonedPlayerIds={new Set(["tamer"])} /></LanguageContext.Provider>);
     expect(container.textContent).toContain("The Raven is confused.");

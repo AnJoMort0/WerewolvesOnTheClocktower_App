@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import PlayerView from "@/pages/PlayerView";
-import { t } from "@/lib/i18n";
+import { getRoleLabel, t } from "@/lib/i18n";
 import { encodePlayerCharacterMetadata } from "@/lib/playerCharacter";
 
 const backend = vi.hoisted(() => {
@@ -98,6 +98,31 @@ beforeEach(() => {
 afterEach(() => { cleanup(); backend.channels.clear(); vi.restoreAllMocks(); });
 
 describe("player recovery and room isolation", () => {
+  it.each(["t10", "t01", "f01", "f02"] as const)("presents encoded %s without losing the assigned objective", async role => {
+    backend.state.traveller = role.startsWith("t");
+    backend.state.travellerState = backend.state.traveller ? "placed" : null;
+    backend.state.travellerRole = backend.state.traveller ? role : null;
+    backend.state.travellerAlignment = backend.state.traveller ? "evil" : null;
+    backend.state.character = encodePlayerCharacterMetadata(role, { effectiveObjective: { ref: { kind: "lovers" }, supporter: false } });
+    const assigned = backend.state.character;
+    showPlayer();
+    await loaded();
+    const label = getRoleLabel(role, "en");
+    expect(await screen.findByRole("heading", { name: label })).toBeInTheDocument();
+    expect(screen.getAllByRole("img", { name: label }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: /Current objective:.*Lovers/i })).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("|objective=");
+    expect(backend.state.character).toBe(assigned);
+  });
+
+  it("uses the canonical Traveller role when its projected identity is unavailable, retaining private metadata", async () => {
+    backend.state.traveller = true; backend.state.travellerState = "placed"; backend.state.travellerRole = "t10";
+    backend.state.character = encodePlayerCharacterMetadata("unavailable", { effectiveObjective: { ref: { kind: "werewolves" }, supporter: false } });
+    showPlayer(); await loaded();
+    expect(await screen.findByRole("heading", { name: "Medium" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Current objective:.*Werewolves/i })).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("unavailable|");
+  });
   it.each([
     ["null", null],
     ["invalid", { version: 2, revision: 4, phase: "day", phaseNumber: 1, status: "running", deadlineAt: null }],

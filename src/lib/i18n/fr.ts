@@ -69,6 +69,7 @@ export const fr: Translation = {
     },
     // GM phone controls and player night action screens.
     phoneActions: {
+      niceKid: "Enfant sage", naughtyKid: "Enfant pas sage",
       alignmentChanged: "Le camp a changé.", alignmentUnchanged: "Le camp reste le même.",
       colossusInstructions: "Assassiner",
       huntVotes: "Votes de chasse en direct",

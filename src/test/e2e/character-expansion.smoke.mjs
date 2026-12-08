@@ -35,7 +35,8 @@ try {
     process.env.VITE_SUPABASE_URL = environment.api;
     process.env.VITE_SUPABASE_PUBLISHABLE_KEY = status.ANON_KEY || status.PUBLISHABLE_KEY;
     process.env.VITE_PUBLIC_APP_URL = base;
-    vite = await createServer({ configFile: "config/vite.config.ts", server: { host: "127.0.0.1", port: 4191, strictPort: true, hmr: false } });
+    vite = await createServer({ configFile: "config/vite.config.ts", cacheDir: resolve(temporary, "vite-cache"),
+      optimizeDeps: { entries: ["index.html"] }, server: { host: "127.0.0.1", port: 4191, strictPort: true, hmr: false } });
     await vite.listen();
   } else {
     lan = createLanServer({ distDir: resolve(".build/app"), dataDir: resolve(temporary, "data"), joinBaseUrl: () => base });
@@ -101,7 +102,13 @@ try {
   await reload(gm, "document.body.innerText.includes('Send Roles to Players')"); await cdp.click(gm, "Send Roles to Players");
   await wait(gm, "document.body.innerText.includes('End Night 1')");
   const phones = {};
-  for (const name of ["Santa", "Shepherd", "Wolf", "Fraud", "Villager"]) phones[name] = await cdp.page(`${base}/play/${id(name)}`);
+  for (const name of ["Santa", "Shepherd", "Wolf", "Fraud", "Villager", "Medium"]) phones[name] = await cdp.page(`${base}/play/${id(name)}`);
+  const mediumReady = "[...document.querySelectorAll('h2')].some(h=>h.textContent==='Medium') && [...document.querySelectorAll('img[alt=Medium]')].some(i=>i.complete&&i.naturalWidth>0)";
+  await wait(phones.Medium, mediumReady);
+  assert.equal(await cdp.evaluate(phones.Medium, "document.body.innerText.includes('|objective=')"), false);
+  assert.ok(await cdp.evaluate(phones.Medium, "!!document.querySelector('button[aria-label=\"Current objective: win with the Village\"]')"));
+  assert.ok(await cdp.evaluate(phones.Medium, "document.body.innerText.includes('Public Traveller role')"));
+  await reload(phones.Medium, mediumReady);
   await cdp.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }, phones.Shepherd);
   const open = async mode => {
     await wait(gm, `(() => { const b=document.querySelector('button[data-phone-mode="${mode}"]'); if(!b || document.querySelector('[aria-busy=true]')) return false; b.click(); return true; })()`);
@@ -145,6 +152,7 @@ try {
   assert.equal(await cdp.evaluate(phones.Santa, "!!document.querySelector('[role=status] img[alt=Coal]')"), false);
   failSanta = false;
   await wait(phones.Santa, "!!document.querySelector('section [role=status] img[alt=Coal]')");
+  assert.ok(await cdp.evaluate(phones.Santa, "document.querySelector('section [role=status]').textContent.includes('Naughty Kid')"));
   const delivered = await read();
   assert.equal(delivered.checkpoint.state.santaCoalCharges, 1); assert.ok(!delivered.checkpoint.state.playerEffects[id("Wolf")].includes("coal"));
   assert.ok(failedCommands.length > 0);
@@ -181,6 +189,14 @@ try {
   await wait(gm, "!document.querySelector('img[alt=Coal]')");
   assert.ok(!(await read()).checkpoint.state.playerEffects[id("Wolf")].includes("coal"), "Santa expiry depended on a visible Santa action");
   await close();
+  await cdp.click(gm, "End Night 4"); await cdp.click(gm, "Start Tribunal");
+  const judgeLines = "[...document.querySelectorAll('[data-testid=tribunal-script] > div')].filter(row=>/Judge.*has a double vote/.test(row.textContent)).length";
+  assert.equal(await cdp.evaluate(gm, judgeLines), 0);
+  await row("Judge"); await cdp.contextAction(gm, "manual-permanent::manual");
+  await wait(gm, `(${judgeLines})===1`);
+  await reload(gm, `(${judgeLines})===1`);
+  await row("Judge"); await cdp.contextAction(gm, "manual-resurrect::manual");
+  await wait(gm, `(${judgeLines})===0`);
   assert.deepEqual(externalRequests, []); assert.deepEqual(errors, [], errors.join("\n"));
   console.log(`PASS (${hosted ? "local hosted Supabase" : "prepared offline LAN"}): Shepherd phone choice/Ignore, Fraud ally secrecy/current-poison announcement/reversion, Santa failed-write retry/private Coal/Dawn/charges/source death/expiry, Medium participation/death/return and refresh.`);
 } catch (error) {

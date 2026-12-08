@@ -91,8 +91,6 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
     || session.mode === PHONE_MODE.SPIDER_TAMER_WEB;
   const roleSelectionCount = session.targetCount ?? 1;
   const roleMinimumSelectionCount = session.minTargetCount ?? roleSelectionCount;
-  const highlightsEligibility = session.mode === PHONE_MODE.COLOSSUS_RETALIATION
-    || session.mode === PHONE_MODE.PYROMANIAC_BURN;
   const neighborhoodTargetIds = new Set((session.mode === PHONE_MODE.FOX_TAMER_CHECK || session.mode === PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK || session.mode === PHONE_MODE.GYPSY_POISON_CHECK) && selected
     ? session.foxReveal?.playerIds ?? session.investigatorReveal?.playerIds ?? session.gypsyReveal?.playerIds
       ?? getLivingSeatGroup(players, selected, player => player.dead)
@@ -152,7 +150,7 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
         selection={selectedNames} selectionLabel={text.selectedTarget} emptyLabel={text.noTargetSelected}
       />}
       {session.santaReveal || session.shepherdReveal ? <div role="status" className="flex flex-col items-center gap-3 rounded-lg border border-primary/40 bg-primary/10 p-6 text-center">
-        {session.santaReveal ? <img src={STATUS_EFFECT_ICONS[session.santaReveal.effect]} alt={getEffectLabel(session.santaReveal.effect, language)} className="h-20 w-20 object-contain" />
+        {session.santaReveal ? <><img src={STATUS_EFFECT_ICONS[session.santaReveal.effect]} alt={getEffectLabel(session.santaReveal.effect, language)} className="h-20 w-20 object-contain" /><strong className="font-display text-xl">{session.santaReveal.effect === "immunity_full" ? text.niceKid : text.naughtyKid}</strong></>
           : <><span aria-hidden="true">{session.shepherdReveal!.sameAlignment ? <Check className="h-12 w-12" /> : <X className="h-12 w-12" />}</span><strong className="font-display text-xl">{session.shepherdReveal!.sameAlignment ? actions.yes : actions.no}</strong></>}
       </div> : session.approvalResult ? <div role="status" className={`flex flex-col items-center gap-3 rounded-lg border p-6 text-center ${
         session.approvalResult === "accepted" ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-200" : "border-destructive/50 bg-destructive/10 text-destructive"
@@ -211,7 +209,8 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
                     : roleSelectionCount === 1 ? [player.id]
                     : current.length < roleSelectionCount ? [...current, player.id] : [...current.slice(1), player.id])
                   : onSelectionChange ? onSelectionChange(player.id) : setSelectedId(player.id)}
-                className={`absolute flex w-[3.25rem] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1 transition-opacity ${player.selectable ? "cursor-pointer" : "cursor-default"}`}
+                data-selection-state={selectedSet.has(player.id) ? "selected" : player.selectable ? "selectable" : "unavailable"}
+                className={`player-selection-target absolute flex w-[3.25rem] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1 transition-opacity ${player.selectable ? "cursor-pointer" : "cursor-default"}`}
                 style={{
                   left: `${50 + MAP_HORIZONTAL_RADIUS * 100 * Math.cos(angle)}%`,
                   top: mapHeight / 2 + verticalRadius * Math.sin(angle),
@@ -228,8 +227,7 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
                   : session.mode === PHONE_MODE.PYROMANIAC_BURN && player.selectable ? "bg-orange-500/25 text-orange-100"
                   : session.mode === PHONE_MODE.COLOSSUS_RETALIATION && player.selectable ? "bg-emerald-500/25 text-emerald-200"
                   : player.marker ? "bg-primary/25" : "bg-background/70"} ${
-                  (player.dead && session.mode !== PHONE_MODE.PRIEST_CONFESSION && session.mode !== PHONE_MODE.SHEPHERD_COMPARE) || (highlightsEligibility && !player.selectable)
-                    ? "grayscale opacity-30" : ""
+                  !player.selectable ? "grayscale" : ""
                 }`}>
                   {player.marker
                     ? <img src={player.marker === "werewolf" ? werewolfIcon : evilBeingIcon} alt="" draggable={false} className="h-8 w-8 object-contain" />
