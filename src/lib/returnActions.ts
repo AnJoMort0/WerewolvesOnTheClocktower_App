@@ -1,3 +1,4 @@
+import { CHARGE_POWERS } from "@/lib/powerState";
 import type { GMGameState } from "@/lib/gmGameState";
 import type { AttackSource } from "@/lib/attackResolution";
 import { replayAttacks } from "@/lib/attackResolution";
@@ -5,7 +6,7 @@ import { currentDeath, returnFromDeath, reconcileDeaths, powerDeathSupport } fro
 import { saveAttacks, revertAttackEvent } from "@/lib/attackState";
 import { applySourceEffect, effectSource, revertSourceEffect } from "@/lib/sourceEffects";
 import { readPowerState, writePowerState, resetPowerUses, powerRoles, spentPowerUses, restoreSpentPowerUses } from "@/lib/powerUsage";
-import { EMPTY_ACTOR_POWER_STATE, type ActorPowerState } from "@/lib/actor";
+import { EMPTY_POWER_STATE, type PowerState } from "@/lib/powerState";
 import { createRandomId } from "@/lib/randomId";
 import { MAX_GAME_LOG_EVENTS, type GameLogPlayerSnapshot } from "@/lib/gameLog";
 import { isRoleId, type RoleId } from "@/lib/roles";
@@ -14,7 +15,7 @@ type Base = { id: string; cycleId: string; source: AttackSource; requestId: stri
   targetId: string; allocationId: string | null; reverted: boolean; effectIds: string[]; requiredDeathIds: string[] };
 export type ReturnAction = Base & ({ kind: "angel"; deathId: string; dueNight: number; completed: boolean; spendsUse: boolean }
   | { kind: "conversion"; targetPowerId: string; keepsPower: boolean; saveIds: string[]; spendsUse: boolean;
-      targetAllocationId: string; previousAllocationId: string | null; previousUses: Partial<ActorPowerState>; previousTravellerUses: number; previousBureaucratUses: number;
+      targetAllocationId: string; previousAllocationId: string | null; previousUses: Partial<PowerState>; previousTravellerUses: number; previousBureaucratUses: number;
       previousTravellerUsed: boolean; previousColossusUsed: boolean });
 
 const alreadyRequested = (state: GMGameState, requestId?: string) => !!requestId && state.returnActions.some(a => a.requestId === requestId);
@@ -29,7 +30,7 @@ export function queueAngelReturn(state: GMGameState, input: { actorId: string; t
   const death = currentDeath(state, targetId), power = readPowerState(state, actorId);
   const spendsUse = state.roleAssignments[actorId] !== "a03";
   if (alreadyRequested(state, requestId) || !state.permanentlyDead.has(targetId) || !death?.finalized
-    || powerRoles(state)[actorId] !== "v18" || spendsUse && power.angelCharges >= 2
+    || powerRoles(state)[actorId] !== "v18" || spendsUse && power.angelCharges >= CHARGE_POWERS.v18.max
     || state.returnActions.some(a => a.kind === "angel" && !a.reverted && !a.completed && a.deathId === death.id)) return state;
   const action: ReturnAction = { ...base(state, effectSource(state, actorId, "v18"), targetId, selectedTargetId, requestId),
     kind: "angel", deathId: death.id, dueNight: state.nightNumber + 1, completed: false, spendsUse };
@@ -172,7 +173,7 @@ export function isReturnActions(value: unknown): value is ReturnAction[] {
       && (a.previousAllocationId === null || id(a.previousAllocationId))
       && typeof a.previousTravellerUsed === "boolean" && typeof a.previousColossusUsed === "boolean"
       && [a.previousTravellerUses, a.previousBureaucratUses].every(n => typeof n === "number" && Number.isSafeInteger(n) && n >= 0)
-      && obj(a.previousUses) && Object.entries(a.previousUses).every(([key, v]) => key in EMPTY_ACTOR_POWER_STATE
-        && (typeof EMPTY_ACTOR_POWER_STATE[key as keyof ActorPowerState] === "number" ? typeof v === "number" && Number.isSafeInteger(v) && v >= 0 : typeof v === "boolean"));
+      && obj(a.previousUses) && Object.entries(a.previousUses).every(([key, v]) => key in EMPTY_POWER_STATE
+        && (typeof EMPTY_POWER_STATE[key as keyof PowerState] === "number" ? typeof v === "number" && Number.isSafeInteger(v) && v >= 0 : typeof v === "boolean"));
   });
 }

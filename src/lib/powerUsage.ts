@@ -1,17 +1,18 @@
-import { EMPTY_ACTOR_POWER_STATE, getEffectiveRoleAssignments, type ActorPowerState } from "@/lib/actor";
+import { getEffectiveRoleAssignments } from "@/lib/actor";
+import { EMPTY_POWER_STATE, CHARGE_CAPACITIES, powerUseFields, type ChargeField, type PowerState } from "@/lib/powerState";
 import { getDogWolfAbilityRoleAssignments } from "@/lib/dogWolf";
 import type { GMGameState } from "@/lib/gmGameState";
 import type { RoleId } from "@/lib/roles";
 import { createRandomId } from "@/lib/randomId";
 
 /** Adapt existing original and independent stores; do not allocate a second counter. */
-export function readPowerState(state: GMGameState, id: string): ActorPowerState {
+export function readPowerState(state: GMGameState, id: string): PowerState {
   return state.dogWolfStates[id]?.powerState ?? state.collectorCopies[id]?.powerState
     ?? (state.roleAssignments[id] === "a04" ? state.actorPowerState : state.roleAssignments[id] === "a03" ? state.mimePowerState
       : state.roleAssignments[id] === "a01" ? state.drunkardPowerState : state);
 }
 
-export function writePowerState(state: GMGameState, id: string, patch: Partial<ActorPowerState>): GMGameState {
+export function writePowerState(state: GMGameState, id: string, patch: Partial<PowerState>): GMGameState {
   if (state.dogWolfStates[id]) return { ...state, dogWolfStates: { ...state.dogWolfStates, [id]: { ...state.dogWolfStates[id], powerState: { ...state.dogWolfStates[id].powerState, ...patch } } } };
   if (state.collectorCopies[id]) return { ...state, collectorCopies: { ...state.collectorCopies, [id]: { ...state.collectorCopies[id], powerState: { ...state.collectorCopies[id].powerState, ...patch } } } };
   const role = state.roleAssignments[id];
@@ -28,22 +29,16 @@ export function powerRoles(state: PowerRoleState, retainedGhosts: Iterable<strin
   return abilities;
 }
 
-const USE_FIELDS: Partial<Record<RoleId, readonly (keyof ActorPowerState)[]>> = {
-  e03: ["shamanCharges"], v04: ["foxDisabled"], v10: ["paranoidCharges"], v13: ["judgeCharges"],
-  v14: ["accuserCharges"], v18: ["angelCharges"], v23: ["spiderDayChangeUsed"], v26: ["monkeyDisabled"],
-  m01: ["bigBadWolfCharges"], m02: ["werewolfSeerUsed"], m03: ["vampireWolfUsed"], m07: ["motherCurseChangeUsed"], s01: ["cupidCharges"],
-};
-
-export function spentPowerUses(state: GMGameState, id: string, role: RoleId): Partial<ActorPowerState> {
+export function spentPowerUses(state: GMGameState, id: string, role: RoleId): Partial<PowerState> {
   const power = readPowerState(state, id);
-  return Object.fromEntries((USE_FIELDS[role] ?? []).map(field => [field, power[field]]));
+  return Object.fromEntries(powerUseFields(role).map(field => [field, power[field]]));
 }
 
-export function restoreSpentPowerUses(state: GMGameState, id: string, spent: Partial<ActorPowerState>): GMGameState {
+export function restoreSpentPowerUses(state: GMGameState, id: string, spent: Partial<PowerState>): GMGameState {
   const power = readPowerState(state, id);
   const patch = Object.fromEntries(Object.entries(spent).map(([key, old]) => {
-    const current = power[key as keyof ActorPowerState];
-    return [key, typeof old === "number" && typeof current === "number" ? Math.min(2, current + old)
+    const current = power[key as keyof PowerState];
+    return [key, typeof old === "number" && typeof current === "number" ? Math.min(CHARGE_CAPACITIES[key as ChargeField], current + old)
       : typeof old === "boolean" && typeof current === "boolean" ? current || old : current];
   }));
   return writePowerState(state, id, patch);
@@ -51,7 +46,7 @@ export function restoreSpentPowerUses(state: GMGameState, id: string, spent: Par
 
 /** New allocation only for a legitimate return, conversion, or fresh role exchange. */
 export function resetPowerUses(state: GMGameState, id: string, role = powerRoles(state)[id]): GMGameState {
-  const patch = Object.fromEntries((role ? USE_FIELDS[role] ?? [] : []).map(field => [field, EMPTY_ACTOR_POWER_STATE[field]]));
+  const patch = Object.fromEntries((role ? powerUseFields(role) : []).map(field => [field, EMPTY_POWER_STATE[field]]));
   let next = writePowerState(state, id, patch);
   const usedTravellerPowerIds = new Set(next.usedTravellerPowerIds), colossusUsedPlayerIds = new Set(next.colossusUsedPlayerIds);
   usedTravellerPowerIds.delete(id); colossusUsedPlayerIds.delete(id);
@@ -71,7 +66,7 @@ export function changeCharacter(state: GMGameState, id: string, role: RoleId): G
   delete dogWolfStates[id]; delete collectorCopies[id];
   return resetPowerUses({ ...state, dogWolfStates, collectorCopies,
     roleAssignments: { ...state.roleAssignments, [id]: role },
-    ...(oldRole === "a04" || role === "a04" ? { actorCopiedRole: null, actorCopyNoticeNight: null, actorPowerState: { ...EMPTY_ACTOR_POWER_STATE } } : {}),
-    ...(oldRole === "a03" || role === "a03" ? { mimeCopiedRole: null, mimeMechanicalRole: null, mimeCornerRole: null, mimePowerState: { ...EMPTY_ACTOR_POWER_STATE } } : {}),
+    ...(oldRole === "a04" || role === "a04" ? { actorCopiedRole: null, actorCopyNoticeNight: null, actorPowerState: { ...EMPTY_POWER_STATE } } : {}),
+    ...(oldRole === "a03" || role === "a03" ? { mimeCopiedRole: null, mimeMechanicalRole: null, mimeCornerRole: null, mimePowerState: { ...EMPTY_POWER_STATE } } : {}),
   }, id, role);
 }

@@ -46,6 +46,9 @@ try {
     // Language controls are above the current character anchor.
     await cdp.click(page, label);
     await cdp.wait(page, `!!document.querySelector('article[lang=${language}]')`);
+    assert.ok(await cdp.evaluate(page, "!!document.querySelector('#first-v30 .rule-role') && !/[{}]/.test(document.querySelector('#first-v30').textContent)"));
+    assert.equal(await cdp.evaluate(page, "getComputedStyle(document.querySelector('#first-v30 .rule-role')).color"), "rgb(36, 93, 189)");
+    assert.deepEqual(await cdp.evaluate(page, "[...document.querySelectorAll('.rulebook-night-script-list li')].filter(li=>!li.id.includes('general') && !li.querySelector('.rule-role')).map(li=>li.id)"), []);
     assert.equal(await cdp.evaluate(page, "location.hash"), "#v27");
   }
   await cdp.call("Page.reload", {}, page);

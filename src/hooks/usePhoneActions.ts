@@ -13,6 +13,8 @@ import { isInformationViews, type InformationResult, type InformationView } from
 type Channel = ReturnType<typeof supabase.channel>;
 const topic = (roomId: string, playerId: string) => `phone-${roomId}-${playerId}`;
 const REVEAL_CACHE_FIELDS = [
+  [PHONE_MODE.SANTA_DELIVER, "santaSessions"],
+  [PHONE_MODE.SHEPHERD_COMPARE, "shepherdSessions"],
   [PHONE_MODE.MONKEY_TAMER_REVEAL, "monkeySessions"],
   [PHONE_MODE.FOX_TAMER_CHECK, "foxSessions"],
   [PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK, "investigatorSessions"],
@@ -251,6 +253,7 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
     const next = {
       id: createRandomId(), lineKey, mode, sourcePlayerId, progressOrder, participantIds, visible: true,
       ...(mode === PHONE_MODE.WEREWOLF_HUNT && lineKey.endsWith(":cubSecondHunt") ? { excludedHuntTargets: current.current.world.packHuntTargets } : {}),
+      ...(mode === PHONE_MODE.WEREWOLF_ALLIES ? { allyPlayerIds: current.current.world.players.filter(p => !p.dead && (p.evil || p.abilityRole === "v31")).map(p => p.id) } : {}),
       votes: {}, sequences: {}, minTargetCount: getPhoneMinimumTargetCount(mode),
       targetCount: getPhoneTargetCount(mode, sourcePlayerId, current.current.world),
       ...(mode === PHONE_MODE.WHITE_WEREWOLF_ASSASSINATION ? { whiteWolfSolo: isWhiteWolfSolo(sourcePlayerId, current.current.world) } : {}),

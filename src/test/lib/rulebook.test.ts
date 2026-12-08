@@ -6,6 +6,15 @@ import { RULEBOOK_CHARACTERS, RULEBOOK_NIGHT_SCRIPT, RULEBOOK_TEXT, type Ruleboo
 import { ROLE_DISPLAY_ORDER } from "@/lib/rolePresentation";
 
 describe("in-app rulebook rendering", () => {
+  it("renders shared script names in blue without exposing markup delimiters", () => {
+    for (const language of ["en", "pt", "fr"] as const) {
+      const page = document.createElement("div");
+      page.innerHTML = getRulebookHtml(language);
+      const line = page.querySelector("#first-v30")!;
+      expect(line.querySelector(".rule-role")?.textContent).toBe(getRoleLabel("v30", language));
+      expect(line.textContent).not.toMatch(/[{}]/);
+    }
+  });
   it("limits the First Time Game lists and script while preserving direct Traveller cards", () => {
     const html = getRulebookHtml("en", null, { beginnerMode: true });
     for (const id of BEGINNER_ROLE_SET) expect(html).toContain(`id="${id}"`);
@@ -31,7 +40,7 @@ describe("in-app rulebook rendering", () => {
     }
     const page = document.createElement("main");
     page.innerHTML = html;
-    expect(page.querySelectorAll('.rulebook-index-link[href^="#x"]')).toHaveLength(0);
+    expect([...page.querySelectorAll('.rulebook-index-link[href^="#x"]')].map(link => link.getAttribute('href'))).toEqual(['#x01']);
     expect(page.querySelectorAll(".role-row.faction-extra")).toHaveLength(0);
     expect(html).toContain('class="rulebook-night-script-link" href="#rulebook-night-script"');
     expect(html).toContain("Ir para os guiões da noite");
@@ -74,7 +83,8 @@ describe("in-app rulebook rendering", () => {
       expect(html).toContain(getRoleLabel("t06", language));
       expect(html).not.toContain('id="normal-t06"');
     }
-    expect(ROLE_DISPLAY_ORDER.slice(-4)).toEqual(["t06", "t07", "t08", "t09"]);
+    expect(ROLE_DISPLAY_ORDER.indexOf("t06")).toBeLessThan(ROLE_DISPLAY_ORDER.indexOf("t10"));
+    expect(ROLE_DISPLAY_ORDER.slice(-2)).toEqual(["t10", "x01"]);
   });
 
   it("calls the Washerwoman only from the second night", () => {

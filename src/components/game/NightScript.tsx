@@ -1,3 +1,5 @@
+import { CHARGE_POWERS } from "@/lib/powerState";
+import { LimitedPowerUses } from "./LimitedPowerUses";
 import type { CollectorCopy } from "@/lib/collector";
 import type { SourceEffects } from "@/lib/sourceEffects";
 import { useEffect, useMemo, useCallback, useRef, type ReactNode } from "react";
@@ -22,7 +24,7 @@ import poisonedIcon from "@/assets/display/icons/poisoned.webp";
 import cursedIcon from "@/assets/display/icons/cursed.webp";
 import { toast } from "sonner";
 import type { PlayerStatus } from "@/lib/effects";
-import { EMPTY_ACTOR_POWER_STATE, type ActorPowerState } from "@/lib/actor";
+import { EMPTY_POWER_STATE, type PowerState } from "@/lib/powerState";
 import { isDrunkardActingPoisoned } from "@/lib/drunkard";
 import type { DogWolfStates } from "@/lib/dogWolf";
 import { ROLE_DRAG_ACTIONS } from "@/lib/roleActions";
@@ -110,8 +112,8 @@ interface NightScriptProps {
   actorPlayerId?: string | null;
   actorCopiedRole?: RoleId | null;
   actorCopyNoticeNight?: number | null;
-  actorPowerState?: ActorPowerState;
-  onActorPowerStateChange?: (state: ActorPowerState) => void;
+  actorPowerState?: PowerState;
+  onActorPowerStateChange?: (state: PowerState) => void;
   mimePlayerId?: string | null;
   mimeMechanicalRole?: RoleId | null;
   deathTriggeredSourcePlayerIds?: Record<string, string[]>;
@@ -120,8 +122,8 @@ interface NightScriptProps {
   abilityRoleAssignments?: Record<string, RoleId>;
   objectiveRoleAssignments?: Record<string, RoleId>;
   spiderCaughtBySource?: Record<string, string[]>;
-  independentPowerStates?: Record<string, ActorPowerState>;
-  onIndependentPowerStateChange?: (playerId: string, state: ActorPowerState) => void;
+  independentPowerStates?: Record<string, PowerState>;
+  onIndependentPowerStateChange?: (playerId: string, state: PowerState) => void;
   drunkardMechanicPlayerIds?: Set<string>;
   collectorCopies?: Record<string, CollectorCopy>;
   sourceEffects?: SourceEffects;
@@ -549,14 +551,8 @@ function ScriptLineDisplay({
         {isShamanLine && !mimeLine && (
           <div className="flex items-center gap-2 mt-2">
             <span className="text-xs text-muted-foreground">{t("uses", lang)}</span>
-            {[0, 1].map((idx) => (
-              <Checkbox
-                key={idx}
-                checked={shamanCharges > idx}
-                onCheckedChange={() => handleShamanCheck(idx)}
-                className="h-5 w-5 border-primary data-[state=checked]:bg-primary"
-              />
-            ))}
+            <LimitedPowerUses consumedUses={shamanCharges} maxUses={CHARGE_POWERS.e03.max}
+                accessibleName={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""}`} onToggle={idx => handleShamanCheck(idx)} checkboxClassName="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
             {isShamanPoisoned && (
               <img src={poisonedIcon} alt="" className="h-4 w-4 ml-1" />
             )}
@@ -582,30 +578,26 @@ function ScriptLineDisplay({
         {/* Generic 2-charge checkboxes for limited-use roles */}
         {isParanoidLine && !mimeLine && onParanoidChargeToggle != null && (
           <div className="flex items-center gap-2 mt-2">
-            {[0, 1].map((idx) => (
-              <Checkbox key={idx} aria-label={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""} · ${idx + 1}`} checked={(paranoidCharges ?? 0) > idx} onCheckedChange={() => { onPowerUseChange((paranoidCharges ?? 0) <= idx, idx); onParanoidChargeToggle(idx); }} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
-            ))}
+            <LimitedPowerUses consumedUses={(paranoidCharges ?? 0)} maxUses={CHARGE_POWERS.v10.max}
+                accessibleName={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""}`} onToggle={idx => { onPowerUseChange((paranoidCharges ?? 0) <= idx, idx); onParanoidChargeToggle(idx); }} checkboxClassName="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
           </div>
         )}
         {isAngelLine && !mimeLine && onAngelChargeToggle != null && (
           <div className="flex items-center gap-2 mt-2">
-            {[0, 1].map((idx) => (
-              <Checkbox key={idx} aria-label={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""} · ${idx + 1}`} checked={(angelCharges ?? 0) > idx} onCheckedChange={() => { onPowerUseChange((angelCharges ?? 0) <= idx, idx); onAngelChargeToggle(idx); }} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
-            ))}
+            <LimitedPowerUses consumedUses={(angelCharges ?? 0)} maxUses={CHARGE_POWERS.v18.max}
+                accessibleName={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""}`} onToggle={idx => { onPowerUseChange((angelCharges ?? 0) <= idx, idx); onAngelChargeToggle(idx); }} checkboxClassName="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
           </div>
         )}
         {isBigBadWolfLine && onBigBadWolfChargeToggle != null && (
           <div className="flex items-center gap-2 mt-2">
-            {[0, 1].map((idx) => (
-              <label key={idx} className="power-usage-target"><Checkbox data-game-command checked={(bigBadWolfCharges ?? 0) > idx} aria-label={`${getEffectLabel("immunity_full", lang)} · ${sourcePlayerName ?? getRoleLabel("m01", lang)} · ${idx + 1}`} onCheckedChange={() => onBigBadWolfChargeToggle(idx)} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" /></label>
-            ))}
+            <LimitedPowerUses data-game-command consumedUses={(bigBadWolfCharges ?? 0)} maxUses={CHARGE_POWERS.m01.max}
+                accessibleName={`${getEffectLabel("immunity_full", lang)} · ${sourcePlayerName ?? getRoleLabel("m01", lang)}`} onToggle={idx => onBigBadWolfChargeToggle(idx)} checkboxClassName="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
           </div>
         )}
         {isCupidLine && showCupidCheckboxes && onCupidChargeToggle != null && (
           <div className="flex items-center gap-2 mt-2">
-            {[0, 1].map((idx) => (
-              <label key={idx} className="power-usage-target"><Checkbox data-game-command aria-label={`${getEffectLabel("immunity_cupid", lang)} · ${sourcePlayerName ?? getRoleLabel("s01", lang)} · ${idx + 1}`} checked={(cupidCharges ?? 0) > idx} onCheckedChange={() => onCupidChargeToggle(idx)} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" /></label>
-            ))}
+            <LimitedPowerUses data-game-command consumedUses={(cupidCharges ?? 0)} maxUses={CHARGE_POWERS.s01.max}
+                accessibleName={`${getEffectLabel("immunity_cupid", lang)} · ${sourcePlayerName ?? getRoleLabel("s01", lang)}`} onToggle={idx => onCupidChargeToggle(idx)} checkboxClassName="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
           </div>
         )}
         {isVampireWolfLine && onVampireWolfToggle != null && (
@@ -615,16 +607,14 @@ function ScriptLineDisplay({
         )}
         {isJudgeLine && onJudgeChargeToggle != null && (
           <div className="flex items-center gap-2 mt-2">
-            {[0, 1].map((idx) => (
-              <Checkbox key={idx} aria-label={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""} · ${idx + 1}`} checked={(judgeCharges ?? 0) > idx} onCheckedChange={() => { onPowerUseChange((judgeCharges ?? 0) <= idx, idx); onJudgeChargeToggle(idx); }} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
-            ))}
+            <LimitedPowerUses consumedUses={(judgeCharges ?? 0)} maxUses={CHARGE_POWERS.v13.max}
+                accessibleName={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""}`} onToggle={idx => { onPowerUseChange((judgeCharges ?? 0) <= idx, idx); onJudgeChargeToggle(idx); }} checkboxClassName="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
           </div>
         )}
         {isAccuserLine && onAccuserChargeToggle != null && (
           <div className="flex items-center gap-2 mt-2">
-            {[0, 1].map((idx) => (
-              <Checkbox key={idx} aria-label={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""} · ${idx + 1}`} checked={(accuserCharges ?? 0) > idx} onCheckedChange={() => { onPowerUseChange((accuserCharges ?? 0) <= idx, idx); onAccuserChargeToggle(idx); }} className="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
-            ))}
+            <LimitedPowerUses consumedUses={(accuserCharges ?? 0)} maxUses={CHARGE_POWERS.v14.max}
+                accessibleName={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""}`} onToggle={idx => { onPowerUseChange((accuserCharges ?? 0) <= idx, idx); onAccuserChargeToggle(idx); }} checkboxClassName="h-5 w-5 border-primary data-[state=checked]:bg-primary" />
           </div>
         )}
         {isMotherLine && onMotherCurseChangeToggle != null && (
@@ -703,7 +693,7 @@ export const NightScript = ({
   actorPlayerId = null,
   actorCopiedRole = null,
   actorCopyNoticeNight = null,
-  actorPowerState = EMPTY_ACTOR_POWER_STATE,
+  actorPowerState = EMPTY_POWER_STATE,
   onActorPowerStateChange,
   mimePlayerId = null,
   mimeMechanicalRole = null,
@@ -856,6 +846,12 @@ export const NightScript = ({
       ? { ...roleAssignments, [sourcePlayerId]: sourceRole }
       : roleAssignments;
     const linePowerState = sourcePlayerId ? independentPowerStates[sourcePlayerId] : undefined;
+    const limitedRole = l.requires?.length === 1 ? l.requires[0] : null;
+    if (limitedRole === "x01" || limitedRole === "v30") {
+      const id = sourcePlayerId ?? Object.entries(abilityRoleAssignments).find(([id, role]) => role === limitedRole && !effectivelyDead.has(id))?.[0];
+      const power = id ? independentPowerStates[id] : undefined;
+      if (power && (limitedRole === "x01" ? power.santaCoalCharges >= CHARGE_POWERS.x01.max : power.shepherdCharges >= CHARGE_POWERS.v30.max)) return false;
+    }
     if (!isLineRelevant(l, lineRoleAssignments, effectivelyDead, prophecyGhostPlayerIds)) return false;
     if (l.conditionKey && !conditionKeys[l.conditionKey]) return false;
     if (l.requires?.length === 1 && l.requires[0] === ("e03" as RoleId)
@@ -873,7 +869,7 @@ export const NightScript = ({
       if (secretLoverId && _playerEffects[secretLoverId]?.has("lover")) return false;
     }
     return true;
-  }, [roleAssignments, effectivelyDead, conditionKeys, shamanCharges, shouldShowFortuneTellerLine, foxDisabled, prophecyGhostPlayerIds, _playerEffects, actorCopiedRole, actorPowerState.foxDisabled, drunkardReplacementRole, independentPowerStates]);
+  }, [abilityRoleAssignments, roleAssignments, effectivelyDead, conditionKeys, shamanCharges, shouldShowFortuneTellerLine, foxDisabled, prophecyGhostPlayerIds, _playerEffects, actorCopiedRole, actorPowerState.foxDisabled, drunkardReplacementRole, independentPowerStates]);
 
   const shouldShowMimeCopiedLine = useCallback((l: ScriptLine): boolean => {
     if (l.conditionKey && !conditionKeys[l.conditionKey]) return false;
@@ -1052,7 +1048,8 @@ export const NightScript = ({
       if (isCopiedRoleLine && !isSharedCopiedRoleLine && actorCanPerform) {
         const conditionMatches = (!line.conditionKey || !!conditionKeys[line.conditionKey])
           && (line.conditionKey !== "spiderHasCaught" || (spiderCaughtBySource[actorPlayerId]?.length ?? 0) > 0);
-        const actorHasCharges = !(line.requires?.length === 1 && line.requires[0] === "e03" && actorPowerState.shamanCharges >= 2);
+        const actorHasCharges = !(line.requires?.length === 1 && (line.requires[0] === "e03" && actorPowerState.shamanCharges >= CHARGE_POWERS.e03.max
+          || line.requires[0] === "x01" && actorPowerState.santaCoalCharges >= CHARGE_POWERS.x01.max || line.requires[0] === "v30" && actorPowerState.shepherdCharges >= CHARGE_POWERS.v30.max));
         const actorFoxEnabled = !(line.requires?.length === 1 && line.requires[0] === "v04" && actorPowerState.foxDisabled);
         const actorFortuneTellerVisible = !(line.requires?.length === 1 && line.requires[0] === "e04" && !shouldShowFortuneTellerLine);
         if (conditionMatches && actorHasCharges && actorFoxEnabled && actorFortuneTellerVisible) {
@@ -1100,7 +1097,8 @@ export const NightScript = ({
         } else if (line.conditionKey && !conditionKeys[line.conditionKey]) return false;
         if (line.conditionKey === "spiderHasCaught" && (spiderCaughtBySource[dogPlayerId]?.length ?? 0) === 0) return false;
         const powerState = independentPowerStates[dogPlayerId];
-        if (abilityRole === "e03" && (powerState?.shamanCharges ?? 0) >= 2) return false;
+        if (abilityRole === "e03" && (powerState?.shamanCharges ?? 0) >= CHARGE_POWERS.e03.max) return false;
+        if (abilityRole === "x01" && (powerState?.santaCoalCharges ?? 0) >= CHARGE_POWERS.x01.max || abilityRole === "v30" && (powerState?.shepherdCharges ?? 0) >= CHARGE_POWERS.v30.max) return false;
         if (abilityRole === "v04" && powerState?.foxDisabled) return false;
         return true;
       });
@@ -1229,7 +1227,7 @@ export const NightScript = ({
         return item;
       }) };
     });
-  }, [collectorCopies, sourceEffects, colossusNightSeed, nightNumber, filterLine, roleAssignments, effectivelyDead, _permanentlyDeadPlayerIds, prophecyGhostPlayerIds, localizedScripts, lang, sectionLabels, actorCopiedRole, actorPlayerId, actorCopyNoticeNight, actorPowerState.shamanCharges, actorPowerState.foxDisabled, baseRoleAssignments, conditionKeys, shouldShowFortuneTellerLine, shouldShowMimeCopiedLine, deathTriggeredSourcePlayerIds, drunkardMechanicPlayerIds, drunkardReplacementRole, poisonedPlayerIds, mimeMechanicalRole, mimePlayerId, dogWolfPlayerIds, dogWolfStates, abilityRoleAssignments, independentPowerStates, isPlayerActingPoisoned, spiderCaughtBySource, _playerEffects]);
+  }, [collectorCopies, sourceEffects, colossusNightSeed, nightNumber, filterLine, roleAssignments, effectivelyDead, _permanentlyDeadPlayerIds, prophecyGhostPlayerIds, localizedScripts, lang, sectionLabels, actorCopiedRole, actorPlayerId, actorCopyNoticeNight, actorPowerState.santaCoalCharges, actorPowerState.shepherdCharges, actorPowerState.shamanCharges, actorPowerState.foxDisabled, baseRoleAssignments, conditionKeys, shouldShowFortuneTellerLine, shouldShowMimeCopiedLine, deathTriggeredSourcePlayerIds, drunkardMechanicPlayerIds, drunkardReplacementRole, poisonedPlayerIds, mimeMechanicalRole, mimePlayerId, dogWolfPlayerIds, dogWolfStates, abilityRoleAssignments, independentPowerStates, isPlayerActingPoisoned, spiderCaughtBySource, _playerEffects]);
 
   const getItemParticipants = useCallback((item: ScriptRenderItem): string[] => {
     const sourcePlayerId = item.sourcePlayerId ?? (item.actorLine || item.actorNotice ? actorPlayerId : item.mimeLine ? mimePlayerId : null);
@@ -1284,14 +1282,14 @@ export const NightScript = ({
     matchingItems.forEach((item) => onLineCompletedChange(item.key, true, item.progressOrder, getItemParticipants(item)));
   }, [autoCompleteRole, autoCompleteSourcePlayerIds, autoCompleteVersion, completedLineKeys, onLineCompletedChange, scriptLines, getItemParticipants]);
 
-  const setActorNumericCharge = useCallback((key: keyof ActorPowerState, index: number) => {
+  const setActorNumericCharge = useCallback((key: keyof PowerState, index: number) => {
     if (!onActorPowerStateChange) return;
     const current = actorPowerState[key];
     if (typeof current !== "number") return;
     onActorPowerStateChange({ ...actorPowerState, [key]: current > index ? index : index + 1 });
   }, [actorPowerState, onActorPowerStateChange]);
 
-  const toggleActorBoolean = useCallback((key: keyof ActorPowerState) => {
+  const toggleActorBoolean = useCallback((key: keyof PowerState) => {
     if (!onActorPowerStateChange) return;
     const current = actorPowerState[key];
     if (typeof current !== "boolean") return;
@@ -1323,9 +1321,10 @@ export const NightScript = ({
               const independentPowerState = sourcePlayerId ? independentPowerStates[sourcePlayerId] : undefined;
               const configuredPhoneMode = item.actorNotice ? null : getScriptPhoneMode(item.line);
               const sourceCursed = !!sourcePlayerId && !!_playerEffects[sourcePlayerId]?.has("cursed");
+              const sourceCoalBlocked = !!sourcePlayerId && !!_playerEffects[sourcePlayerId]?.has("coal");
               const motherActionUnavailable = configuredPhoneMode === PHONE_MODE.MOTHER_OF_WEREWOLVES_CURSE
                 && (!sourcePlayerId || !motherCurseActionSourcePlayerIds.has(sourcePlayerId));
-              const phoneMode = sourceCursed || motherActionUnavailable ? null : (configuredPhoneMode === PHONE_MODE.PRIEST_CONFESSION || configuredPhoneMode === PHONE_MODE.GAMBLER_GUESS)
+              const phoneMode = sourceCursed || sourceCoalBlocked || motherActionUnavailable ? null : (configuredPhoneMode === PHONE_MODE.PRIEST_CONFESSION || configuredPhoneMode === PHONE_MODE.GAMBLER_GUESS)
                 && sourcePlayerId && isPlayerActingPoisoned(sourcePlayerId)
                 ? null : configuredPhoneMode;
               const phoneActive = activePhoneLineKey === item.key;
@@ -1336,24 +1335,29 @@ export const NightScript = ({
               const usesIndependentPowerState = !!independentPowerState || !!item.actorLine
                 || (!!item.drunkardLine && sourcePlayerId === actorPlayerId);
               const powerState = independentPowerState ?? actorPowerState;
-              const setNumericCharge = (key: keyof ActorPowerState, index: number) => {
+              const setNumericCharge = (key: keyof PowerState, index: number) => {
                 const current = powerState[key];
                 if (typeof current !== "number") return;
                 const next = { ...powerState, [key]: current > index ? index : index + 1 };
                 if (sourcePlayerId && onIndependentPowerStateChange) onIndependentPowerStateChange(sourcePlayerId, next);
                 else setActorNumericCharge(key, index);
               };
-              const toggleBoolean = (key: keyof ActorPowerState) => {
+              const toggleBoolean = (key: keyof PowerState) => {
                 const current = powerState[key];
                 if (typeof current !== "boolean") return;
                 const next = { ...powerState, [key]: !current };
                 if (sourcePlayerId && onIndependentPowerStateChange) onIndependentPowerStateChange(sourcePlayerId, next);
                 else toggleActorBoolean(key);
               };
+              const phoneChargePower = item.line.requires?.[0] === "x01" || item.line.requires?.[0] === "v30" ? CHARGE_POWERS[item.line.requires[0]] : null;
               return (
               <ScriptLineDisplay
                 key={item.key}
-                phoneControl={phoneMode && onPhoneToggle ? (
+                phoneControl={<>{!item.mimeLine && sourcePlayerId && phoneChargePower && <LimitedPowerUses
+                  consumedUses={powerState[phoneChargePower.field]} maxUses={phoneChargePower.max}
+                accessibleName={`${t("powerUsed", lang)} · ${players.find(p => p.id === sourcePlayerId)?.name ?? ""}`}
+                onToggle={index => { const field = phoneChargePower.field; const next = { ...powerState, [field]: powerState[field] > index ? index : index + 1 }; onIndependentPowerStateChange?.(sourcePlayerId, next); }} />}
+                  {phoneMode && onPhoneToggle ? (
                   <button
                     type="button"
                     data-phone-control
@@ -1366,7 +1370,7 @@ export const NightScript = ({
                     onClick={(event) => { event.stopPropagation(); onPhoneToggle(phoneMode, item.key, sourcePlayerId, item.progressOrder); }}
                     className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm transition-colors hover:bg-primary/20 ${phoneActive ? "bg-primary/20 ring-1 ring-inset ring-primary/30" : ""} ${phoneIconClass}`}
                   ><PhoneActionIcon className="h-4 w-4" /></button>
-                ) : null}
+                ) : null}</>}
                 line={item.line}
                 poisonedRoles={poisonedRoles}
                 poisonedPlayerId={poisonedPlayerId}
@@ -1387,10 +1391,10 @@ export const NightScript = ({
                 monkeyDisabled={usesIndependentPowerState ? powerState.monkeyDisabled : monkeyDisabled}
                 onMonkeyDisabledToggle={usesIndependentPowerState ? () => toggleBoolean("monkeyDisabled") : onMonkeyDisabledToggle}
                 showFoxCheckbox={nightNumber > 1}
-                forceStrikethrough={item.dogWolfLine && sourcePlayerId
+                forceStrikethrough={sourceCoalBlocked || (item.dogWolfLine && sourcePlayerId
                   ? !!(_playerEffects[sourcePlayerId]?.has("host") || _playerEffects[sourcePlayerId]?.has("burned"))
                   : (item.line.phoneMode === PHONE_MODE.WEREWOLF_HUNT && conditionKeys.astronomerBlocksWerewolvesTonight)
-                    || isLineForcedStrikethrough(item.line)}
+                    || isLineForcedStrikethrough(item.line))}
                 paranoidCharges={usesIndependentPowerState ? powerState.paranoidCharges : paranoidCharges}
                 onParanoidChargeToggle={usesIndependentPowerState ? (idx) => setNumericCharge("paranoidCharges", idx) : onParanoidChargeToggle}
                 angelCharges={usesIndependentPowerState ? powerState.angelCharges : angelCharges}
@@ -1423,7 +1427,7 @@ export const NightScript = ({
                 actorCopiedRole={actorCopiedRole}
                 sourcePlayerId={sourcePlayerId}
                 sourcePlayerName={players.find(player => player.id === sourcePlayerId)?.name}
-                disableDrag={item.actorNotice || motherActionUnavailable || (configuredPhoneMode === PHONE_MODE.WEREWOLF_HUNT && getItemParticipants(item).length === 0) || (!!item.dogWolfLine && !!sourcePlayerId && (
+                disableDrag={item.actorNotice || sourceCoalBlocked || motherActionUnavailable || (configuredPhoneMode === PHONE_MODE.WEREWOLF_HUNT && getItemParticipants(item).length === 0) || (!!item.dogWolfLine && !!sourcePlayerId && (
                   abilityRoleAssignments[sourcePlayerId] === "s01"
                   || (abilityRoleAssignments[sourcePlayerId] === "a04" && (
                     (dogWolfStates[sourcePlayerId]?.actorIdolUses ?? 0) >= 2

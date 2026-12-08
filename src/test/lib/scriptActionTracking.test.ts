@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_ACTOR_POWER_STATE } from "@/lib/actor";
+import { EMPTY_POWER_STATE } from "@/lib/powerState";
 import { changedPowerUse, getNightActors, nightPowerUseKey } from "@/lib/scriptActionTracking";
 
 describe("changedPowerUse", () => {
@@ -7,19 +7,19 @@ describe("changedPowerUse", () => {
     const numeric = ["shamanCharges", "paranoidCharges", "angelCharges", "bigBadWolfCharges", "cupidCharges", "judgeCharges", "accuserCharges"] as const;
     const flags = ["foxDisabled", "monkeyDisabled", "werewolfSeerUsed", "vampireWolfUsed", "spiderDayChangeUsed", "motherCurseChangeUsed"] as const;
     for (const key of numeric) {
-      const used = { ...EMPTY_ACTOR_POWER_STATE, [key]: 1 };
-      expect(changedPowerUse(EMPTY_ACTOR_POWER_STATE, used)).toEqual({ used: true, indexes: [0] });
-      expect(changedPowerUse(used, EMPTY_ACTOR_POWER_STATE)).toEqual({ used: false, indexes: [0] });
+      const used = { ...EMPTY_POWER_STATE, [key]: 1 };
+      expect(changedPowerUse(EMPTY_POWER_STATE, used)).toEqual({ used: true, indexes: [0] });
+      expect(changedPowerUse(used, EMPTY_POWER_STATE)).toEqual({ used: false, indexes: [0] });
     }
     for (const key of flags) {
-      const used = { ...EMPTY_ACTOR_POWER_STATE, [key]: true };
-      expect(changedPowerUse(EMPTY_ACTOR_POWER_STATE, used)).toEqual({ used: true, indexes: [0] });
-      expect(changedPowerUse(used, EMPTY_ACTOR_POWER_STATE)).toEqual({ used: false, indexes: [0] });
+      const used = { ...EMPTY_POWER_STATE, [key]: true };
+      expect(changedPowerUse(EMPTY_POWER_STATE, used)).toEqual({ used: true, indexes: [0] });
+      expect(changedPowerUse(used, EMPTY_POWER_STATE)).toEqual({ used: false, indexes: [0] });
     }
     expect(changedPowerUse(
-      { ...EMPTY_ACTOR_POWER_STATE, shamanCharges: 2 }, EMPTY_ACTOR_POWER_STATE,
+      { ...EMPTY_POWER_STATE, shamanCharges: 2 }, EMPTY_POWER_STATE,
     )).toEqual({ used: false, indexes: [0, 1] });
-    expect(changedPowerUse(EMPTY_ACTOR_POWER_STATE, { ...EMPTY_ACTOR_POWER_STATE, saviourLastTarget: "player" })).toBe(null);
+    expect(changedPowerUse(EMPTY_POWER_STATE, { ...EMPTY_POWER_STATE, saviourLastTarget: "player" })).toBe(null);
   });
 });
 

@@ -3,7 +3,7 @@ import { fireEvent, render, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { NightScript } from "@/components/game/NightScript";
 import { getRoleLabel, getTranslation, LanguageContext } from "@/lib/i18n";
-import { EMPTY_ACTOR_POWER_STATE } from "@/lib/actor";
+import { EMPTY_POWER_STATE } from "@/lib/powerState";
 import { createDogWolfState } from "@/lib/dogWolf";
 import { getScriptOrderIndex } from "@/lib/nightScript";
 
@@ -91,7 +91,7 @@ describe("NightScript phone controls", () => {
     render(<NightScript {...baseProps} nightNumber={3} activeRoles={new Set(["t05"])}
       roleAssignments={{ collector: "e03" }} baseRoleAssignments={{ collector: "t05" }} abilityRoleAssignments={{ collector: "e03" }}
       players={[{ id: "collector", name: "Collector", seat_position: 0 }]}
-      collectorCopies={{ collector: { id: "copy", role: "e03", playerId: "shaman", expiresAfterNight: 3, powerState: { ...EMPTY_ACTOR_POWER_STATE } } }}
+      collectorCopies={{ collector: { id: "copy", role: "e03", playerId: "shaman", expiresAfterNight: 3, powerState: { ...EMPTY_POWER_STATE } } }}
       conditionKeys={{ hasRedXPlayers: true }} onScriptLinesChange={onScriptLinesChange} />);
     expect(onScriptLinesChange).toHaveBeenLastCalledWith(expect.arrayContaining([
       expect.objectContaining({ key: `3:normal:bone-collector:collector:e03:${index}`, progressOrder: index }),
@@ -401,16 +401,16 @@ describe("NightScript phone controls", () => {
       players: [{ id: "monkey", name: "Monkey", seat_position: 0 }, { id: "actor", name: "Actor", seat_position: 1 }],
       monkeyDisabled: true, onMonkeyDisabledToggle, onActorPowerStateChange };
     const { getByRole, queryAllByRole, rerender } = render(<NightScript {...props}
-      powerlessPlayerIds={new Set(["monkey"])} actorPowerState={EMPTY_ACTOR_POWER_STATE} />);
+      powerlessPlayerIds={new Set(["monkey"])} actorPowerState={EMPTY_POWER_STATE} />);
     expect(queryAllByRole("button", { name: getRoleLabel("v26", "pt") })).toHaveLength(1);
     fireEvent.click(getByRole("checkbox", { name: "Poder esgotado" }));
     expect(onActorPowerStateChange).toHaveBeenCalledWith(expect.objectContaining({ monkeyDisabled: true }));
     expect(onMonkeyDisabledToggle).not.toHaveBeenCalled();
     rerender(<NightScript {...props} powerlessPlayerIds={new Set(["monkey", "actor"])}
-      actorPowerState={{ ...EMPTY_ACTOR_POWER_STATE, monkeyDisabled: true }} />);
+      actorPowerState={{ ...EMPTY_POWER_STATE, monkeyDisabled: true }} />);
     expect(queryAllByRole("button", { name: getRoleLabel("v26", "pt") })).toHaveLength(0);
     rerender(<NightScript {...props} monkeyDisabled={false} powerlessPlayerIds={new Set()}
-      actorPowerState={EMPTY_ACTOR_POWER_STATE} />);
+      actorPowerState={EMPTY_POWER_STATE} />);
     expect(queryAllByRole("button", { name: getRoleLabel("v26", "pt") })).toHaveLength(2);
   });
 
@@ -1012,7 +1012,7 @@ describe("NightScript Actor copy", () => {
           ]}
           actorPlayerId="actor"
           actorCopiedRole="a01"
-          actorPowerState={{ ...EMPTY_ACTOR_POWER_STATE, foxDisabled: false }}
+          actorPowerState={{ ...EMPTY_POWER_STATE, foxDisabled: false }}
           onActorPowerStateChange={onActorPowerStateChange}
           foxDisabled
         />
@@ -1237,9 +1237,9 @@ describe("NightScript Bone Collector copy", () => {
       nightNumber={3} roleAssignments={{ c1: "t05", c2: "t05" }} baseRoleAssignments={{ c1: "t05", c2: "t05" }}
       abilityRoleAssignments={{ c1: "e03", c2: "e03" }} conditionKeys={{ hasRedXPlayers: true }}
       players={[{ id: "c1", name: "First Collector", seat_position: 0 }, { id: "c2", name: "Second Collector", seat_position: 1 }]}
-      collectorCopies={{ c1: { id: "first", role: "e03", playerId: "dead1", expiresAfterNight: 3, powerState: { ...EMPTY_ACTOR_POWER_STATE } },
-        c2: { id: "second", role: "e03", playerId: "dead2", expiresAfterNight: 3, powerState: { ...EMPTY_ACTOR_POWER_STATE, shamanCharges: 1 } } }}
-      independentPowerStates={{ c1: { ...EMPTY_ACTOR_POWER_STATE }, c2: { ...EMPTY_ACTOR_POWER_STATE, shamanCharges: 1 } }}
+      collectorCopies={{ c1: { id: "first", role: "e03", playerId: "dead1", expiresAfterNight: 3, powerState: { ...EMPTY_POWER_STATE } },
+        c2: { id: "second", role: "e03", playerId: "dead2", expiresAfterNight: 3, powerState: { ...EMPTY_POWER_STATE, shamanCharges: 1 } } }}
+      independentPowerStates={{ c1: { ...EMPTY_POWER_STATE }, c2: { ...EMPTY_POWER_STATE, shamanCharges: 1 } }}
       onPhoneToggle={vi.fn()} /></LanguageContext.Provider>);
     expect(container.querySelectorAll(phoneModeSelector(PHONE_MODE.SHAMAN_SAVE))).toHaveLength(2);
     const seen: string[] = [];
@@ -1261,8 +1261,8 @@ describe("NightScript Bone Collector copy", () => {
           abilityRoleAssignments={{ collector: "e03" }}
           conditionKeys={{ hasRedXPlayers: true }}
           players={[{ id: "collector", name: "Collector", seat_position: 0 }]}
-          collectorCopies={{ collector: { id: "copy", role: "e03", playerId: "dead", expiresAfterNight: 3, powerState: { ...EMPTY_ACTOR_POWER_STATE } } }}
-          independentPowerStates={{ collector: { ...EMPTY_ACTOR_POWER_STATE } }}
+          collectorCopies={{ collector: { id: "copy", role: "e03", playerId: "dead", expiresAfterNight: 3, powerState: { ...EMPTY_POWER_STATE } } }}
+          independentPowerStates={{ collector: { ...EMPTY_POWER_STATE } }}
           onIndependentPowerStateChange={onIndependentPowerStateChange}
           onPhoneToggle={vi.fn()}
         />
@@ -1276,7 +1276,7 @@ describe("NightScript Bone Collector copy", () => {
       .find((checkbox) => !checkbox.hasAttribute("data-line-checkbox"));
     fireEvent.click(chargeCheckbox!);
     expect(onIndependentPowerStateChange).toHaveBeenCalledWith("collector", {
-      ...EMPTY_ACTOR_POWER_STATE,
+      ...EMPTY_POWER_STATE,
       shamanCharges: 1,
     });
   });
@@ -1294,7 +1294,7 @@ describe("NightScript Bone Collector copy", () => {
           permanentlyDead={new Set(["dead"])}
           lastNightDeadPlayerIds={["dead"]}
           players={[{ id: "collector", name: "Collector", seat_position: 0 }, { id: "dead", name: "Dead", seat_position: 1 }]}
-          collectorCopies={{ collector: { id: "copy", role: "e04", playerId: "dead", expiresAfterNight: 3, powerState: { ...EMPTY_ACTOR_POWER_STATE } } }}
+          collectorCopies={{ collector: { id: "copy", role: "e04", playerId: "dead", expiresAfterNight: 3, powerState: { ...EMPTY_POWER_STATE } } }}
           onFortuneTellerReveal={onFortuneTellerReveal}
         />
       </LanguageContext.Provider>,

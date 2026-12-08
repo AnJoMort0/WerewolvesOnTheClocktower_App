@@ -11,7 +11,7 @@ import { changeObjective, revertObjectiveAction, applyHarlotObjective } from "@/
 import { convertVampireTarget, revertReturnAction } from "@/lib/returnActions";
 import { powerRoles } from "@/lib/powerUsage";
 import { createDogWolfState } from "@/lib/dogWolf";
-import { EMPTY_ACTOR_POWER_STATE } from "@/lib/actor";
+import { EMPTY_POWER_STATE } from "@/lib/powerState";
 
 const player = (
   id: string,
@@ -367,7 +367,7 @@ describe("victory from authoritative gameplay projections", () => {
     if (copy === "Mime") { game.roleAssignments.power = "a03"; game.mimeMechanicalRole = "e01"; }
     if (copy === "Collector") {
       game.roleAssignments.power = "t05";
-      game.collectorCopies.power = { id: "copy", role: "e01", playerId: "source", expiresAfterNight: 2, powerState: { ...EMPTY_ACTOR_POWER_STATE } };
+      game.collectorCopies.power = { id: "copy", role: "e01", playerId: "source", expiresAfterNight: 2, powerState: { ...EMPTY_POWER_STATE } };
     }
     // End the original source through its existing operation; Dog retains its
     // owner's objective even after its copied action becomes unavailable.

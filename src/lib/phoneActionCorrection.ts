@@ -7,7 +7,7 @@ import { revertReturnAction } from "./returnActions";
 import { revertObjectiveAction } from "./objectiveActions";
 import { revertSelection } from "./selectionActions";
 import { reconcileDeaths } from "./deathLifecycle";
-import { writePowerState, powerRoles } from "./powerUsage";
+import { readPowerState, writePowerState, powerRoles } from "./powerUsage";
 import { clearScriptActors } from "./scriptActionTracking";
 import { revertClothesCleaning } from "./observations";
 
@@ -66,6 +66,7 @@ export function revertPhoneAction(state: GMGameState, id: string): GMGameState {
   }
   if (session.sourcePlayerId && (session.allocationId ?? null) === (state.powerAllocationIds[session.sourcePlayerId] ?? null)) {
     const role = powerRoles(state)[session.sourcePlayerId];
+    if (session.shepherdReveal && role === "v30" && state.roleAssignments[session.sourcePlayerId] !== "a03") next = writePowerState(next, session.sourcePlayerId, { shepherdCharges: Math.max(0, readPowerState(next, session.sourcePlayerId).shepherdCharges - 1) });
     if (session.monkeyReveal && role === "v26") next = writePowerState(next, session.sourcePlayerId, { monkeyDisabled: false });
     if (session.foxReveal && role === "v04") next = writePowerState(next, session.sourcePlayerId, { foxDisabled: false });
   }

@@ -1,3 +1,4 @@
+import coalIcon from "@/assets/display/icons/coal.webp";
 import ghostResurrectIcon from "@/assets/display/icons/ghost_resurrect.webp";
 import villagerIcon from "@/assets/display/icons/villager.webp";
 import adoptiveDadIcon from "@/assets/display/icons/adoptive_dad.webp";
@@ -63,6 +64,9 @@ export const POISON_STATUS_CLASS = "outline outline-2 outline-dashed outline-lim
 
 /** One visual source for effects shown in the circle, player list, popover, and log. */
 export const STATUS_EFFECT_ICONS: Record<StatusEffect, string> = {
+  coal: coalIcon,
+  will_coal: coalIcon,
+  will_immunity_full: immunityFullIcon,
   soldier: soldierIcon,
   vote_against: voteAgainstIcon,
   vote_double: voteDoubleIcon,
@@ -112,3 +116,6 @@ export const STATUS_EFFECT_ICONS: Record<StatusEffect, string> = {
   caught_dog: dogCaughtIcon,
   devil_advocate_used_dog: dogDevilAdvocateUsedIcon,
 };
+
+export const isPendingEffect = (effect: StatusEffect) => effect.startsWith("will_");
+export const PENDING_EFFECT_CLASS = "rounded-sm border border-muted-foreground/40 bg-muted/70 p-0.5";

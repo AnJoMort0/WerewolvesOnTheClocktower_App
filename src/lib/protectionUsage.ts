@@ -1,3 +1,4 @@
+import { CHARGE_POWERS } from "@/lib/powerState";
 import type { GMGameState } from "./gmGameState";
 import { powerRoles, readPowerState, writePowerState } from "./powerUsage";
 import { applySourceEffect, effectSource, revertSourceEffect } from "./sourceEffects";
@@ -8,15 +9,15 @@ export function spendProtectionUse(state: GMGameState, id: string, role: "s01" |
   if (role === "s01") return protectCouple(state, id, poisoned);
   if (powerRoles(state)[id] !== role || state.permanentlyDead.has(id) || state.gameCyclePhase !== "night") return state;
   const mime = state.roleAssignments[id] === "a03", power = readPowerState(state, id);
-  if (!mime && power.bigBadWolfCharges >= 2) return state;
+  if (!mime && power.bigBadWolfCharges >= CHARGE_POWERS.m01.max) return state;
   const next = mime ? state : writePowerState(state, id, { bigBadWolfCharges: power.bigBadWolfCharges + 1 });
   return applySourceEffect(next, { source: effectSource(next, id, role), targetId: id, effect: "immunity_full" });
 }
 
 /** Unticking corrects only this allocation's most recent current-cycle grants. Older uses remain counters. */
 export function toggleProtectionUse(state: GMGameState, id: string, role: "s01" | "m01", index: number, poisoned: boolean): GMGameState {
-  if (index !== 0 && index !== 1 || powerRoles(state)[id] !== role) return state;
-  const field = role === "s01" ? "cupidCharges" : "bigBadWolfCharges";
+  if (!Number.isInteger(index) || index < 0 || index >= CHARGE_POWERS[role].max || powerRoles(state)[id] !== role) return state;
+  const field = CHARGE_POWERS[role].field;
   const count = readPowerState(state, id)[field];
   if (count <= index) return spendProtectionUse(state, id, role, poisoned);
   const desired = count - 1;

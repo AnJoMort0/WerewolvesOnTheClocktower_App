@@ -1,3 +1,5 @@
+import { STATUS_EFFECT_ICONS } from "@/lib/effectPresentation";
+import { getEffectLabel } from "@/lib/i18n";
 import { Check, Crosshair, X, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RevealCardGallery } from "./RevealCardGallery";
@@ -149,7 +151,10 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
           : roleSelectionCount > 1 ? text.chooseTwoPlayers : text.chooseOnePlayer}
         selection={selectedNames} selectionLabel={text.selectedTarget} emptyLabel={text.noTargetSelected}
       />}
-      {session.approvalResult ? <div role="status" className={`flex flex-col items-center gap-3 rounded-lg border p-6 text-center ${
+      {session.santaReveal || session.shepherdReveal ? <div role="status" className="flex flex-col items-center gap-3 rounded-lg border border-primary/40 bg-primary/10 p-6 text-center">
+        {session.santaReveal ? <img src={STATUS_EFFECT_ICONS[session.santaReveal.effect]} alt={getEffectLabel(session.santaReveal.effect, language)} className="h-20 w-20 object-contain" />
+          : <><span aria-hidden="true">{session.shepherdReveal!.sameAlignment ? <Check className="h-12 w-12" /> : <X className="h-12 w-12" />}</span><strong className="font-display text-xl">{session.shepherdReveal!.sameAlignment ? actions.yes : actions.no}</strong></>}
+      </div> : session.approvalResult ? <div role="status" className={`flex flex-col items-center gap-3 rounded-lg border p-6 text-center ${
         session.approvalResult === "accepted" ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-200" : "border-destructive/50 bg-destructive/10 text-destructive"
       }`}>
         {session.approvalResult === "accepted" ? <Check className="h-12 w-12" /> : <X className="h-12 w-12" />}
@@ -223,7 +228,7 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
                   : session.mode === PHONE_MODE.PYROMANIAC_BURN && player.selectable ? "bg-orange-500/25 text-orange-100"
                   : session.mode === PHONE_MODE.COLOSSUS_RETALIATION && player.selectable ? "bg-emerald-500/25 text-emerald-200"
                   : player.marker ? "bg-primary/25" : "bg-background/70"} ${
-                  (player.dead && session.mode !== PHONE_MODE.PRIEST_CONFESSION) || (highlightsEligibility && !player.selectable)
+                  (player.dead && session.mode !== PHONE_MODE.PRIEST_CONFESSION && session.mode !== PHONE_MODE.SHEPHERD_COMPARE) || (highlightsEligibility && !player.selectable)
                     ? "grayscale opacity-30" : ""
                 }`}>
                   {player.marker

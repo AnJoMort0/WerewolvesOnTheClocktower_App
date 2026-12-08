@@ -3,13 +3,14 @@ import { ROLES, type RoleCategory, type RoleId } from "@/lib/roles";
 // Game role pickers and the rulebook share this display order.
 export const ROLE_DISPLAY_ORDER: readonly RoleId[] = [
   "e01", "e02", "e03", "e04",
-  "v01", "v02", "v03", "v28", "v04", "v05", "v26", "v23", "v06", "v20", "v21", "v29", "v25", "v16", "v07", "v08", "v08b", "v09", "v27", "v10", "v11", "v12", "v13", "v14", "v15", "v22", "v17", "v18", "v19", "v24",
+  "v01", "v02", "v03", "v28", "v30", "v04", "v05", "v26", "v23", "v06", "v31", "v20", "v21", "v29", "v25", "v16", "v07", "v08", "v08b", "v09", "v27", "v10", "v11", "v12", "v13", "v14", "v15", "v22", "v17", "v18", "v19", "v24",
   "m01", "m02", "m03", "m06", "m07", "m08", "m04", "m05",
   "s01", "s02",
   "f01", "f02",
   "a01", "a03", "a07", "a04", "a05", "a02", "a06", "as01b",
   "l01", "l02", "l03", "l04", "l05", "l06",
-  "t01", "t02", "t03", "t04", "t05", "t06", "t07", "t08", "t09",
+  "t02", "t03", "t07", "t04", "t09", "t05", "t08", "t01", "t06", "t10",
+  "x01",
 ];
 
 const ROLE_GROUPS = {
@@ -21,6 +22,7 @@ const ROLE_GROUPS = {
   a: "complex",
   l: "lame",
   t: "traveller",
+  x: "seasonal",
 } as const satisfies Record<RoleCategory, string>;
 
 export type RoleGroup = typeof ROLE_GROUPS[RoleCategory];
@@ -50,6 +52,7 @@ const CATEGORY_TEAMS: Record<RoleCategory, RoleTeam> = {
   a: "villagers",
   l: "villagers",
   t: "traveller",
+  x: "flexible",
 };
 
 const TEAM_OVERRIDES: Partial<Record<RoleId, RoleTeam>> = {
@@ -65,5 +68,7 @@ const TEAM_OVERRIDES: Partial<Record<RoleId, RoleTeam>> = {
 };
 
 export function getRoleTeam(roleId: RoleId): RoleTeam {
+  const alignment = ROLES[roleId].alignment;
+  if (alignment) return ({ villager: "villagers", evil: "evilBeing", solo: "solo", neutral: "flexible" } as const)[alignment];
   return TEAM_OVERRIDES[roleId] ?? CATEGORY_TEAMS[ROLES[roleId].category];
 }

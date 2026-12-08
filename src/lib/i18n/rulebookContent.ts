@@ -7,7 +7,8 @@ import type { NightScriptPhase } from "@/lib/nightScript";
   To add a playable character:
   1. Choose a unique id. Existing prefixes are e (essential), v (villager),
      m (evil), s (solo), f (flexible), a (advanced), l (lame/simple), and
-     t (traveller).
+     t (traveller), and x (seasonal). Seasonal entries define their alignment
+     independently and include a recurring localized availability line.
   2. Add the card image as src/assets/roles/<id>.png.
   3. Run npm run assets:optimize to generate the display WebP copy. In
      src/lib/roles.ts, import src/assets/display/roles/<id>.webp and add one ROLE_DEFINITIONS entry.
@@ -20,8 +21,12 @@ import type { NightScriptPhase } from "@/lib/nightScript";
      printed team override there if its category's default does not apply.
   5. If the character wakes at night, add its printed/analog instructions to
      RULEBOOK_NIGHT_SCRIPT. When implementing the in-app behavior, add a matching
-     step to nightScript.ts and its wording to all three translation files.
-  6. Add role-specific state or interactions in the relevant game modules and
+     step to nightScript.ts. Identical wording is shared automatically; explicit
+     digital differences belong in that entry's digitalText. Wrap character names in
+     {braces} to highlight them in all three script views.
+  6. For ordinary counters, add the field/capacity in powerState.ts; defaults,
+     validation, resets, death journalling and shared controls derive from it.
+     Add role-specific state or interactions in the relevant game modules and
      cover them with focused tests. Run: npm test, npm run typecheck, npm run lint,
      and npm run build.
 
@@ -92,6 +97,8 @@ export type RulebookNightScriptLine = {
     id: string;
     refs: RulebookScriptRef[];
     text: LocalizedText;
+    /** Only when digital instructions differ; printed scripts always use text. */
+    digitalText?: Partial<LocalizedText>;
 };
 export type RulebookCharacter = {
     name: LocalizedText;
@@ -220,7 +227,8 @@ export const RULEBOOK_TEXT = {
         { id: "flexible", label: { pt: `Personagens Flexíveis`, fr: `Personnages flexibles`, en: `Flexible Characters` } },
         { id: "complex", label: { pt: `Personagens Complexos`, fr: `Personnages complexes`, en: `Complex Characters` } },
         { id: "lame", label: { pt: `Personagens Forretas`, fr: `Personnages nuls`, en: `Lame Characters` } },
-        { id: "traveller", label: { pt: `Viajantes`, fr: `Voyageurs`, en: `Travellers` } }
+        { id: "traveller", label: { pt: `Viajantes`, fr: `Voyageurs`, en: `Travellers` } },
+        { id: "seasonal", label: { pt: `Personagens Sazonais`, fr: `Personnages saisonniers`, en: `Seasonals` } }
     ],
     sections: {
         // PORTUGUESE — general rules
@@ -1123,6 +1131,32 @@ export const RULEBOOK_CHARACTERS = {
         },
     },
 
+    // v30 | Shepherd
+    "v30": {
+        name: { pt: "Pastor", fr: "Berger", en: "Shepherd" },
+        mainDescription: {
+            pt: [
+                `<red>Três vezes por jogo</red>, o Pastor pode escolher dois outros jogadores, vivos ou mortos, e perguntar ao Narrador se têm o mesmo alinhamento.`,
+            ],
+            fr: [
+                `<red>Trois fois par partie</red>, le Berger peut choisir deux autres joueurs, vivants ou morts, et demander au Narrateur s’ils ont le même alignement.`,
+            ],
+            en: [
+                `<red>Three times per game</red>, the Shepherd may choose two other players, dead or alive, and ask the Narrator whether they have the same alignment.`,
+            ],
+        },
+        details: [{
+            title: { pt: `Se envenenado:`, fr: `Si empoisonné :`, en: `If poisoned:` },
+            description: { pt: `Recebe a informação errada.`, fr: `Reçoit de fausses informations.`, en: `Receives incorrect information.` }
+        }],
+        objective: VILLAGER_OBJECTIVE,
+        lore: [{ text: {
+            pt: `Tem uma excelente visão: distingue um Aldeão de um Lobisomem tão bem como distingue as suas ovelhas dos lobos.`,
+            fr: `Il a une excellente vue : il distingue un Villageois d’un Loup-garou aussi bien que ses moutons des loups.`,
+            en: `He has great eyesight and can tell a Villager apart from a Werewolf just as well as he can tell his sheep apart from wolves.` } }],
+        origin: { pt: [`Costureira`, BOCT], fr: [`Couturière`, BOCT], en: [`Seamstress`, BOCT] },
+    },
+
     // v04 | Fox Tamer
     "v04": {
         name: { pt: "Domador da Raposa", fr: "Maître du Renard", en: "Fox Tamer" },
@@ -1291,6 +1325,35 @@ export const RULEBOOK_CHARACTERS = {
             fr: [`Marionnettiste`, WOMH],
             en: [`Puppeteer`, WOMH]
         },
+    },
+
+    // v31 | Fraud
+    "v31": {
+        name: { pt: "Vigarista", fr: "Escroc", en: "Fraud" },
+        mainDescription: {
+            pt: [
+                `<red>No início da segunda noite</red>, o Vigarista é apresentado aos Lobisomens como um dos seus Aliados.`,
+                `O Vigarista <red>NÃO</red> ACORDA COM OS LOBISOMENS.`,
+            ],
+            fr: [
+                `<red>Au début de la deuxième nuit</red>, l’Escroc est présenté aux Loups-garous comme l’un de leurs Alliés.`,
+                `L’Escroc <red>NE</red> SE RÉVEILLE <red>PAS</red> AVEC LES LOUPS-GAROUS.`,
+            ],
+            en: [
+                `<red>At the beginning of the second night</red>, the Fraud is presented to the Werewolves as one of their Allies.`,
+                `The Fraud <red>DOES NOT</red> WAKE UP WITH THE WEREWOLVES.`,
+            ],
+        },
+        details: [{
+            title: { pt: `Se envenenado:`, fr: `Si empoisonné :`, en: `If poisoned:` },
+            description: { pt: `O Narrador anuncia publicamente durante o Tribunal que há um Vigarista em jogo.`, fr: `Le Narrateur annonce publiquement au Tribunal qu’un Escroc est en jeu.`, en: `The Narrator publicly announces during the Tribunal that there is a Fraud in play.` }
+        }],
+        objective: VILLAGER_OBJECTIVE,
+        lore: [{ text: {
+            pt: `Nos tempos livres, pratica prestidigitação em festas de aniversário de crianças. São quase tão fáceis de enganar como os Lobisomens.`,
+            fr: `Pendant son temps libre, il pratique la prestidigitation lors des fêtes d’anniversaire des enfants. Ils sont presque aussi faciles à tromper que les Loups-garous.`,
+            en: `In his free time, he practises prestidigitation at children’s birthday parties. They’re about as easy to trick as Werewolves.` } }],
+        origin: { pt: [`Mágico`, BOCT], fr: [`Magicien`, BOCT], en: [`Magician`, BOCT] },
     },
 
     // v07 | Rusted Knight
@@ -3307,39 +3370,6 @@ export const RULEBOOK_CHARACTERS = {
 
     // ---- TRAVELLERS ---------------------------------------------
 
-    // t01 | Lawyer
-    "t01": {
-        name: { pt: "Advogada", fr: "Avocate", en: "Lawyer" },
-        mainDescription: {
-            pt: [`<red>Uma vez por jogo</red>, a Advogada pode anular ou escolher o resultado de uma nomeação, salvando o Acusado ou mandando-o executar.`],
-            fr: [`<red>Une fois par partie</red>, l'Avocate peut annuler ou choisir le résultat d'une nomination, en sauvant l'Accusé ou en le faisant exécuter.`],
-            en: [`<red>Once per game</red>, the Lawyer may override or choose the result of a nomination, saving the Accused or having them executed.`]
-        },
-        details: [{
-            title: { pt: `Se envenenada:`, fr: `Si empoisonnée :`, en: `If poisoned:` },
-            description: {
-                pt: `Acontece o efeito contrário.`,
-                fr: `L'effet inverse se produit.`,
-                en: `The opposite result occurs.`
-            }
-        }],
-        objective: TRAVELLER_OBJECTIVE,
-        lore: [
-            {
-                text: {
-                    pt: `É uma mestre da retórica. Com persuasão suficiente, o Ilusionista parece um mero flautista quando comparado com o Paranoico que mata à machadada.`,
-                    fr: `C’est une maîtresse de la rhétorique. Avec assez de persuasion, l’Illusionniste passe pour un simple flûtiste à côté du Paranoïaque qui tue à coups de hache.`,
-                    en: `She is a master of rhetoric. With enough persuasion, the Illusionist seems like a mere flutist when compared to the axe-murdering Paranoid.`
-                },
-            },
-        ],
-        origin: {
-            pt: [`Juiz`, BOCT],
-            fr: [`Juge`, BOCT],
-            en: [`Judge`, BOCT]
-        },
-    },
-
     // t02 | Gambler
     "t02": {
         name: { pt: "Apostador", fr: "Parieur", en: "Gambler" },
@@ -3397,6 +3427,52 @@ export const RULEBOOK_CHARACTERS = {
         },
     },
 
+    // t07 | Gangster
+    "t07": {
+        name: { pt: "Gangster", fr: "Gangster", en: "Gangster" },
+        mainDescription: {
+            pt: [
+                `<red>Uma vez por dia</red>, no final do dia, antes do Tribunal, o Gangster pode pedir que um dos seus vizinhos seja assassinado.`,
+                `Para que o assassinato aconteça, <red>o outro vizinho deve dar publicamente o seu consentimento</red>.`
+            ],
+            fr: [
+                `<red>Une fois par jour</red>, à la fin de la journée, avant le Tribunal, le Gangster peut demander à ce que l'un de ses voisins soit assassiné.`,
+                `Pour que l'assassinat ait lieu, <red>l'autre voisin doit donner publiquement son accord</red>.`
+            ],
+            en: [
+                `<red>Once per day</red>, at the end of the day, before the Tribunal, the Gangster may ask for one of his neighbours to be assassinated.`,
+                `For the assassination to take place, <red>the other neighbour must publicly agree to it</red>.`
+            ]
+        },
+        details: [{
+            title: {
+                pt: `Se envenenado:`,
+                fr: `Si empoisonné :`,
+                en: `If poisoned:`
+            },
+            description: {
+                pt: `O outro vizinho é assassinado em vez do vizinho escolhido.`,
+                fr: `L'autre voisin est assassiné à la place du voisin choisi.`,
+                en: `The other neighbour is assassinated instead of the chosen neighbour.`
+            }
+        }],
+        objective: TRAVELLER_OBJECTIVE,
+        lore: [
+            {
+                text: {
+                    pt: `Se tivessem sido vizinhos durante mais tempo, talvez tivessem resolvido as suas diferenças. Afinal, viver temporariamente lado a lado ainda se tolera, mas sentarem-se um ao lado do outro no Tribunal já é pedir demais.`,
+                    fr: `S'ils avaient été voisins plus longtemps, peut-être auraient-ils réglé leurs différends. Après tout, vivre temporairement côte à côte, passe encore, mais s'asseoir l'un à côté de l'autre au Tribunal, c'est un peu trop demander.`,
+                    en: `Had they been neighbours for longer, perhaps they would have worked out their differences. After all, living next to each other temporarily is fine, but sitting next to each other at the courthouse is taking it one step too far.`
+                },
+            },
+        ],
+        origin: {
+            pt: [`Gangster`, BOCT],
+            fr: [`Gangster`, BOCT],
+            en: [`Gangster`, BOCT]
+        },
+    },
+
     // t04 | Devil's Advocate
     "t04": {
         name: { pt: "Advogado do Diabo", fr: "Avocat du Diable", en: "Devil's Advocate" },
@@ -3441,6 +3517,39 @@ export const RULEBOOK_CHARACTERS = {
             fr: [`Avocat du Diable`, BOCT],
             en: [`Devil's Advocate`, BOCT]
         },
+    },
+
+    // t09 | Archangel
+    "t09": {
+        name: { pt: "Arcanjo", fr: "Archange", en: "Archangel" },
+        mainDescription: {
+            pt: [
+                `<red>Duas vezes por jogo</red> o Arcanjo pode escolher uma personagem (e não um jogador).`,
+                `Se a personagem escolhida for um Fantasma, o jogador regressa à vida. Se houver vários Fantasmas com essa personagem, é escolhido um ao acaso.`
+            ],
+            fr: [
+                `<red>Deux fois par partie</red> l’Archange peut choisir un personnage (et non un joueur).`,
+                `Si le personnage choisi est un Fantôme, le joueur revient à la vie. Si plusieurs Fantômes ont ce personnage, un seul est choisi au hasard.`
+            ],
+            en: [
+                `<red>Twice per game</red> the Archangel may choose a character (not a player).`,
+                `If the chosen character is a Ghost, the player comes back to life. If several Ghosts have that character, one is chosen at random.`
+            ]
+        },
+        details: [{
+            title: {
+                pt: `Se envenenado:`,
+                fr: `Si empoisonné :`,
+                en: `If poisoned:`
+            },
+            description: {
+                pt: `Ressuscita um Fantasma ao acaso, mesmo que a personagem escolhida esteja viva ou não esteja em jogo.`,
+                fr: `Ressuscite un Fantôme au hasard, même si le personnage choisi est vivant ou absent de la partie.`,
+                en: `Resurrects a random Ghost, even if the chosen character is alive or absent from the game.`
+            }
+        }],
+        objective: TRAVELLER_OBJECTIVE,
+        origin: WOTCT,
     },
 
     // t05 | Bone Collector
@@ -3492,6 +3601,72 @@ export const RULEBOOK_CHARACTERS = {
         },
     },
 
+    // t08 | Harlot
+    "t08": {
+        name: { pt: "Cortesã", fr: "Courtisane", en: "Harlot" },
+        mainDescription: {
+            pt: [
+                `<red>Uma vez por jogo</red>, durante a noite, a Cortesã pode escolher um jogador vivo, que é então acordado.`,
+                `Se pertencer a uma equipa diferente, o jogador muda para a equipa da Cortesã.`
+            ],
+            fr: [
+                `<red>Une fois par partie</red>, durant la nuit, la Courtisane peut choisir un joueur vivant, qui est alors réveillé.`,
+                `Si le joueur appartient à un camp différent, il rejoint celui de la Courtisane.`
+            ],
+            en: [
+                `<red>Once per game</red>, during the night, the Harlot may choose a living player, who is then awakened.`,
+                `If the player is of a different alignment, they switch to the Harlot’s alignment.`
+            ]
+        },
+        details: [{
+            title: {
+                pt: `Se envenenada:`,
+                fr: `Si empoisonnée :`,
+                en: `If poisoned:`
+            },
+            description: {
+                pt: `Muda para a equipa do jogador escolhido.`,
+                fr: `Rejoint le camp du joueur choisi.`,
+                en: `Switches to the chosen player’s alignment.`
+            }
+        }],
+        objective: TRAVELLER_OBJECTIVE,
+        origin: {pt: [`Cortesã`, BOCT], fr: [`Courtisane`, BOCT], en: [`Harlot`, BOCT]},
+    },
+
+    // t01 | Lawyer
+    "t01": {
+        name: { pt: "Advogada", fr: "Avocate", en: "Lawyer" },
+        mainDescription: {
+            pt: [`<red>Uma vez por jogo</red>, a Advogada pode anular ou escolher o resultado de uma nomeação, salvando o Acusado ou mandando-o executar.`],
+            fr: [`<red>Une fois par partie</red>, l'Avocate peut annuler ou choisir le résultat d'une nomination, en sauvant l'Accusé ou en le faisant exécuter.`],
+            en: [`<red>Once per game</red>, the Lawyer may override or choose the result of a nomination, saving the Accused or having them executed.`]
+        },
+        details: [{
+            title: { pt: `Se envenenada:`, fr: `Si empoisonnée :`, en: `If poisoned:` },
+            description: {
+                pt: `Acontece o efeito contrário.`,
+                fr: `L'effet inverse se produit.`,
+                en: `The opposite result occurs.`
+            }
+        }],
+        objective: TRAVELLER_OBJECTIVE,
+        lore: [
+            {
+                text: {
+                    pt: `É uma mestre da retórica. Com persuasão suficiente, o Ilusionista parece um mero flautista quando comparado com o Paranoico que mata à machadada.`,
+                    fr: `C’est une maîtresse de la rhétorique. Avec assez de persuasion, l’Illusionniste passe pour un simple flûtiste à côté du Paranoïaque qui tue à coups de hache.`,
+                    en: `She is a master of rhetoric. With enough persuasion, the Illusionist seems like a mere flutist when compared to the axe-murdering Paranoid.`
+                },
+            },
+        ],
+        origin: {
+            pt: [`Juiz`, BOCT],
+            fr: [`Juge`, BOCT],
+            en: [`Judge`, BOCT]
+        },
+    },
+
     // t06 | Bureaucrat
     "t06": {
         name: { pt: "Burocrata", fr: "Bureaucrate", en: "Bureaucrat" },
@@ -3535,115 +3710,69 @@ export const RULEBOOK_CHARACTERS = {
             en: [`Organ Grinder`, BOCT] },
     },
 
-    // t07 | Gangster
-    "t07": {
-        name: { pt: "Gangster", fr: "Gangster", en: "Gangster" },
+    // t10 | Medium
+    "t10": {
+        name: { pt: "Médium", fr: "Médium", en: "Medium" },
         mainDescription: {
             pt: [
-                `<red>Uma vez por dia</red>, no final do dia, antes do Tribunal, o Gangster pode pedir que um dos seus vizinhos seja assassinado.`,
-                `Para que o assassinato aconteça, <red>o outro vizinho deve dar publicamente o seu consentimento</red>.`
+                `Apenas os Fantasmas e o Médium podem votar e nomear no Tribunal.`,
             ],
             fr: [
-                `<red>Une fois par jour</red>, à la fin de la journée, avant le Tribunal, le Gangster peut demander à ce que l'un de ses voisins soit assassiné.`,
-                `Pour que l'assassinat ait lieu, <red>l'autre voisin doit donner publiquement son accord</red>.`
+                `Seuls les Fantômes et le Médium peuvent voter et nommer au Tribunal.`,
             ],
             en: [
-                `<red>Once per day</red>, at the end of the day, before the Tribunal, the Gangster may ask for one of his neighbours to be assassinated.`,
-                `For the assassination to take place, <red>the other neighbour must publicly agree to it</red>.`
-            ]
+                `Only Ghosts and the Medium may vote and nominate in the Tribunal.`,
+            ],
         },
         details: [{
-            title: {
-                pt: `Se envenenado:`,
-                fr: `Si empoisonné :`,
-                en: `If poisoned:`
-            },
-            description: {
-                pt: `O outro vizinho é assassinado em vez do vizinho escolhido.`,
-                fr: `L'autre voisin est assassiné à la place du voisin choisi.`,
-                en: `The other neighbour is assassinated instead of the chosen neighbour.`
-            }
+            title: { pt: `Se envenenado:`, fr: `Si empoisonné :`, en: `If poisoned:` },
+            description: { pt: `O Tribunal decorre normalmente.`, fr: `Le Tribunal se déroule normalement.`, en: `The Tribunal proceeds as usual.` }
         }],
         objective: TRAVELLER_OBJECTIVE,
-        lore: [
-            {
-                text: {
-                    pt: `Se tivessem sido vizinhos durante mais tempo, talvez tivessem resolvido as suas diferenças. Afinal, viver temporariamente lado a lado ainda se tolera, mas sentarem-se um ao lado do outro no Tribunal já é pedir demais.`,
-                    fr: `S'ils avaient été voisins plus longtemps, peut-être auraient-ils réglé leurs différends. Après tout, vivre temporairement côte à côte, passe encore, mais s'asseoir l'un à côté de l'autre au Tribunal, c'est un peu trop demander.`,
-                    en: `Had they been neighbours for longer, perhaps they would have worked out their differences. After all, living next to each other temporarily is fine, but sitting next to each other at the courthouse is taking it one step too far.`
-                },
-            },
-        ],
-        origin: {
-            pt: [`Gangster`, BOCT],
-            fr: [`Gangster`, BOCT],
-            en: [`Gangster`, BOCT]
-        },
+        lore: [{ text: {
+            pt: `Ficou bastante surpreendido ao ver Fantasmas a vaguear por Freeburgo. Apesar desta comunicação bem estabelecida com os mortos, o Médium encontrou trabalho como porteiro do Tribunal.`,
+            fr: `Il fut bien surpris de voir des Fantômes errer dans Freebourg. Malgré cette communication bien établie avec les morts, le Médium a trouvé du travail comme portier du Tribunal.`,
+            en: `He was quite surprised by the sight of wandering Ghosts in the town of Freeborough. Despite this well-established communication with the dead, the Medium still found work as the courthouse doorman.` } }],
+        origin: { pt: [`Voudon`, BOCT], fr: [`Voudon`, BOCT], en: [`Voudon`, BOCT] },
     },
 
-    // t08 | Harlot
-    "t08": {
-        name: { pt: "Cortesã", fr: "Courtisane", en: "Harlot" },
-        mainDescription: {
-            pt: [
-                `<red>Uma vez por jogo</red>, durante a noite, a Cortesã pode escolher um jogador vivo, que é então acordado.`,
-                `Se pertencer a uma equipa diferente, o jogador muda para a equipa da Cortesã.`
-            ],
-            fr: [
-                `<red>Une fois par partie</red>, durant la nuit, la Courtisane peut choisir un joueur vivant, qui est alors réveillé.`,
-                `Si le joueur appartient à un camp différent, il rejoint celui de la Courtisane.`
-            ],
-            en: [
-                `<red>Once per game</red>, during the night, the Harlot may choose a living player, who is then awakened.`,
-                `If the player is of a different alignment, they switch to the Harlot’s alignment.`
-            ]
-        },
-        details: [{
-            title: {
-                pt: `Se envenenada:`,
-                fr: `Si empoisonnée :`,
-                en: `If poisoned:`
-            },
-            description: {
-                pt: `Muda para a equipa do jogador escolhido.`,
-                fr: `Rejoint le camp du joueur choisi.`,
-                en: `Switches to the chosen player’s alignment.`
-            }
-        }],
-        objective: TRAVELLER_OBJECTIVE,
-        origin: {pt: [`Cortesã`, BOCT], fr: [`Courtisane`, BOCT], en: [`Harlot`, BOCT]},
-    },
+    // ---- SEASONAL CHARACTERS -----------------------------------------
 
-    // t09 | Archangel
-    "t09": {
-        name: { pt: "Arcanjo", fr: "Archange", en: "Archangel" },
+    // x01 | Santa Claus
+    "x01": {
+        name: { pt: "Pai Natal", fr: "Père Noël", en: "Santa Claus" },
         mainDescription: {
             pt: [
-                `<red>Duas vezes por jogo</red> o Arcanjo pode escolher uma personagem (e não um jogador).`,
-                `Se a personagem escolhida for um Fantasma, o jogador regressa à vida. Se houver vários Fantasmas com essa personagem, é escolhido um ao acaso.`
+                `**Disponível durante o Natal — do início do Advento a 6 de janeiro.**`,
+                `<red>A partir da segunda noite</red>, o Pai Natal escolhe um jogador. Se estiver na lista dos bem-comportados (Aldeões), recebe um presente que lhe dá imunidade total durante o dia e a noite seguintes.`,
+                `Se estiver na lista dos malcomportados (Criaturas Malvadas ou Personagens Independentes), recebe carvão e não pode usar os seus poderes durante o dia e a noite seguintes.`,
+                `Depois de oferecer carvão duas vezes, o Pai Natal perde o seu poder.`,
             ],
             fr: [
-                `<red>Deux fois par partie</red> l’Archange peut choisir un personnage (et non un joueur).`,
-                `Si le personnage choisi est un Fantôme, le joueur revient à la vie. Si plusieurs Fantômes ont ce personnage, un seul est choisi au hasard.`
+                `**Disponible pendant Noël — du début de l’Avent au 6 janvier.**`,
+                `<red>Dès la deuxième nuit</red>, le Père Noël choisit un joueur. S’il figure sur la liste des enfants sages (Villageois), il reçoit un cadeau qui lui donne une immunité totale pendant le jour et la nuit suivants.`,
+                `S’il figure sur la liste des enfants pas sages (Créatures Maléfiques ou Personnages indépendants), il reçoit du charbon et ne peut pas utiliser ses pouvoirs pendant le jour et la nuit suivants.`,
+                `Après avoir offert du charbon deux fois, le Père Noël perd son pouvoir.`,
             ],
             en: [
-                `<red>Twice per game</red> the Archangel may choose a character (not a player).`,
-                `If the chosen character is a Ghost, the player comes back to life. If several Ghosts have that character, one is chosen at random.`
-            ]
+                `**Available during Christmas — from the beginning of Advent to January 6.**`,
+                `<red>From the second night</red>, Santa Claus chooses a player. If they are on the nice list (Villagers), they receive a gift of Full Immunity for the following day and night.`,
+                `If they are on the naughty list (Evil Beings or Independent Characters), they receive Coal and cannot use their powers during the following day and night.`,
+                `After giving Coal twice, Santa Claus loses his power.`,
+            ],
         },
         details: [{
-            title: {
-                pt: `Se envenenado:`,
-                fr: `Si empoisonné :`,
-                en: `If poisoned:`
-            },
+            title: { pt: `Se envenenado:`, fr: `Si empoisonné :`, en: `If poisoned:` },
             description: {
-                pt: `Ressuscita um Fantasma ao acaso, mesmo que a personagem escolhida esteja viva ou não esteja em jogo.`,
-                fr: `Ressuscite un Fantôme au hasard, même si le personnage choisi est vivant ou absent de la partie.`,
-                en: `Resurrects a random Ghost, even if the chosen character is alive or absent from the game.`
-            }
+                pt: `Oferece carvão aos bem-comportados e imunidade aos malcomportados.`,
+                fr: `Offre du charbon aux enfants sages et une immunité aux enfants pas sages.`,
+                en: `Gives Coal to the nice list and Full Immunity to the naughty list.` }
         }],
-        objective: TRAVELLER_OBJECTIVE,
+        objective: VILLAGER_OBJECTIVE,
+        lore: [{ text: {
+            pt: `É realmente triste ver tantas crianças malcomportadas. Especialmente quando já gastou a maior parte do carvão a aquecer a sua casa.`,
+            fr: `Il est vraiment triste de voir autant d’enfants pas sages. Surtout quand il a déjà utilisé la majeure partie de son charbon pour chauffer sa maison.`,
+            en: `It is truly saddening to see so many naughty children. Especially when he has already used most of the coal to heat his home.` } }],
         origin: WOTCT,
     },
 
@@ -4176,9 +4305,12 @@ export const RULEBOOK_NIGHT_SCRIPT = {
             id: "first-general.1",
             refs: ["general"],
             text: {
-                pt: `Esta noite não terá mortos.`,
+                pt: "Esta noite não terá mortos.",
                 fr: `Cette nuit n’aura pas de morts.`,
-                en: `There will be no deaths tonight.`
+                en: "There will be no deaths tonight."
+            },
+            digitalText: {
+                fr: "Cette nuit n'aura pas de morts."
             }
         },
         {
@@ -4195,153 +4327,206 @@ export const RULEBOOK_NIGHT_SCRIPT = {
             id: "first-t08",
             refs: ["t08"],
             text: {
-                pt: `A Cortesã acorda e pode escolher um jogador. Se o jogador não for da mesma equipa, ele será acordado para saber que mudou de equipa.`,
-                fr: `La Courtisane se réveille et peut choisir un joueur. Si le joueur change de camp, le Narrateur le réveille et lui indique qu'il a changé de camp.`,
-                en: `The Harlot wakes up and may choose a player. If the player's alignment changes, the Narrator will wake them up and indicate their alignment changed.`
+                pt: "A {Cortesã} acorda e pode escolher um jogador. Se o jogador não for da mesma equipa, ele será acordado para saber que mudou de equipa.",
+                fr: "La {Courtisane} se réveille et peut choisir un joueur. Si le joueur change de camp, le Narrateur le réveille et lui indique qu'il a changé de camp.",
+                en: "The {Harlot} wakes up and may choose a player. If the player's alignment changes, the Narrator will wake them up and indicate their alignment changed."
+            },
+            digitalText: {
+                en: "The {Harlot} wakes up and may choose a player. If their alignment changes, the Narrator wakes them up to tell them.",
+                pt: "A {Cortesã} acorda e pode escolher um jogador. Se a equipa mudar, o Narrador acorda o jogador para o informar.",
+                fr: "La {Courtisane} se réveille et peut choisir un joueur. Si son camp change, le Narrateur le réveille pour le lui annoncer."
             }
         },
         {
             id: "first-s01",
             refs: ["s01"],
             text: {
-                pt: `O Cupido acorda e escolhe dois jogadores que serão Namorados. O Cupido adormece e os Namorados serão agora tocados e podem se conhecer. Se um Namorado morre, o outro se suicida. O objetivo dos Namorados e do Cupido é que os Namorados sejam os últimos sobreviventes. Enquanto os Namorados estiverem vivos, o jogo continua.`,
-                fr: `Cupidon se réveille et choisit deux joueurs qui seront Amoureux. Cupidon s’endort et les Amoureux seront maintenant touchés pour qu’ils se connaissent. Si un Amoureux meurt, l’autre se suicide. L’objectif des Amoureux et de Cupidon est que les Amoureux soient les derniers survivants. Tant que les Amoureux sont en vie, le jeu continue.`,
-                en: `Cupid wakes up and chooses two players who will become Lovers. Cupid goes back to sleep, and the Lovers are touched so they can wake up and get to know each other. If one Lover dies, the other commits suicide. The goal of the Lovers and Cupid is for the Lovers to be the last survivors. The game continues for as long as both Lovers are alive.`
+                pt: "O {Cupido} acorda e escolhe dois jogadores que serão {Namorados}. O {Cupido} adormece e os {Namorados} serão agora tocados e podem se conhecer. Se um Namorado morre, o outro se suicida. O objetivo dos {Namorados} e do {Cupido} é que os {Namorados} sejam os últimos sobreviventes. Enquanto os {Namorados} estiverem vivos, o jogo continua.",
+                fr: "{Cupidon} se réveille et choisit deux joueurs qui seront {Amoureux}. {Cupidon} s’endort et les {Amoureux} seront maintenant touchés pour qu’ils se connaissent. Si un {Amoureux} meurt, l’autre se suicide. L’objectif des {Amoureux} et de {Cupidon} est que les {Amoureux} soient les derniers survivants. Tant que les {Amoureux} sont en vie, le jeu continue.",
+                en: "{Cupid} wakes up and chooses two players who will become {Lovers}. {Cupid} goes back to sleep, and the {Lovers} are touched so they can wake up and get to know each other. If one Lover dies, the other commits suicide. The goal of the {Lovers} and {Cupid} is for the {Lovers} to be the last survivors. The game continues for as long as both {Lovers} are alive."
+            },
+            digitalText: {
+                en: "{Cupid} wakes up and chooses two players who will become Lovers. {Cupid} goes back to sleep, and the Lovers are now touched so they can wake up and get to know each other. If one Lover dies, the other commits suicide. The goal of the Lovers and {Cupid} is for the Lovers to be the last survivors. The game continues for as long as both Lovers are alive.",
+                fr: "Le {Cupidon} se réveille et choisit deux joueurs qui seront Amoureux. Le {Cupidon} s'endort et les Amoureux seront maintenant touchés et peuvent se connaître. Si un Amoureux meurt, l'autre se suicide. L'objectif des Amoureux et du {Cupidon} est que les Amoureux soient les derniers survivants. Tant que les Amoureux sont en vie, le jeu continue."
             }
         },
         {
             id: "first-m05",
             refs: ["m05"],
             text: {
-                pt: `O Cupido Malvado acorda e escolhe dois jogadores que serão Inimigos. O Cupido Malvado adormece e os Inimigos serão tocados e podem se conhecer. Se um Inimigo consegue condenar o outro a execução, o primeiro recebe imunidade na próxima tentativa de assassinato.`,
-                fr: `Le Méchant Cupidon se réveille et choisit deux joueurs qui seront Ennemis. Le Méchant Cupidon s’endort et les Ennemis seront maintenant touchés pour qu’ils se connaissent. Si un Ennemi parvient à amener l’autre à exécution, le premier reçoit immunité contre le prochain assassinat.`,
-                en: `Evil Cupid wakes up and chooses two players who will become Enemies. Evil Cupid goes back to sleep, and the Enemies are touched so they can wake up and get to know each other. If one Enemy manages to have the other condemned to execution, the first gains immunity from the next assassination attempt.`
+                pt: "O {Cupido Malvado} acorda e escolhe dois jogadores que serão Inimigos. O {Cupido Malvado} adormece e os Inimigos serão tocados e podem se conhecer. Se um Inimigo consegue condenar o outro a execução, o primeiro recebe imunidade na próxima tentativa de assassinato.",
+                fr: "Le {Méchant Cupidon} se réveille et choisit deux joueurs qui seront Ennemis. Le {Méchant Cupidon} s’endort et les Ennemis seront maintenant touchés pour qu’ils se connaissent. Si un Ennemi parvient à amener l’autre à exécution, le premier reçoit immunité contre le prochain assassinat.",
+                en: "{Evil Cupid} wakes up and chooses two players who will become Enemies. {Evil Cupid} goes back to sleep, and the Enemies are touched so they can wake up and get to know each other. If one Enemy manages to have the other condemned to execution, the first gains immunity from the next assassination attempt."
+            },
+            digitalText: {
+                fr: "Le {Méchant Cupidon} se réveille et choisit deux joueurs qui seront Ennemis. Le {Méchant Cupidon} s'endort et les Ennemis seront touchés et peuvent se connaître. Si un Ennemi parvient à faire condamner l'autre à l'exécution, le premier reçoit une immunité contre la prochaine tentative d'assassinat."
             }
         },
         {
             id: "first-l03",
             refs: ["l03"],
             text: {
-                pt: `As Irmãs acordam para se conhecerem.`,
-                fr: `Les Sœurs se réveillent pour se connaître.`,
-                en: `The Sisters wake up to see each other.`
+                pt: "As {Irmãs} acordam para se conhecerem.",
+                fr: "Les {Sœurs} se réveillent pour se connaître.",
+                en: "The {Sisters} wake up to see each other."
             }
         },
         {
             id: "first-l04",
             refs: ["l04"],
             text: {
-                pt: `Os Irmãos acordam para se conhecerem.`,
-                fr: `Les Frères se réveillent pour se connaître.`,
-                en: `The Brothers wake up to see each other.`
+                pt: "Os {Irmãos} acordam para se conhecerem.",
+                fr: "Les {Frères} se réveillent pour se connaître.",
+                en: "The {Brothers} wake up to see each other."
             }
         },
         {
             id: "first-a04",
             refs: ["a04"],
             text: {
-                pt: `O Ator acorda e escolhe um Ídolo cujo poder copiará quando o Ídolo morrer. Só lhe será revelado o poder do Ídolo, na noite a seguir à morte do Ídolo.`,
-                fr: `Le Comédien se réveille et choisit une Idole dont il copiera le pouvoir lorsque l’Idole mourra. Son nouveau rôle ne lui sera révélé que la nuit suivant la mort de l’Idole.`,
-                en: `The Actor wakes up and chooses an Idol whose power he will copy when the Idol dies. His new role is revealed only on the night after the Idol dies.`
+                pt: "O {Ator} acorda e escolhe um Ídolo cujo poder copiará quando o Ídolo morrer. Só lhe será revelado o poder do Ídolo, na noite a seguir à morte do Ídolo.",
+                fr: "Le {Comédien} se réveille et choisit une Idole dont il copiera le pouvoir lorsque l’Idole mourra. Son nouveau rôle ne lui sera révélé que la nuit suivant la mort de l’Idole.",
+                en: "The {Actor} wakes up and chooses an Idol whose power he will copy when the Idol dies. His new role is revealed only on the night after the Idol dies."
+            },
+            digitalText: {
+                en: "The {Actor} wakes up and chooses an Idol whose power he will copy when the Idol dies. Their new role is revealed only on the night after the Idol dies.",
+                fr: "Le {Comédien} se réveille et choisit une Idole dont il copiera le pouvoir lorsque l'Idole mourra. Son nouveau rôle ne lui sera révélé que la nuit suivant la mort de l'Idole."
             }
         },
         {
             id: "first-v23",
             refs: ["v23"],
             text: {
-                pt: `O Domador da Aranha acorda e escolhe um jogador no qual tece uma teia de aranha. O Domador da Aranha, a cada noite, descobre quais personagens apontaram para esse jogador naquela noite.`,
-                fr: `Le Maître de l'Araignée se réveille et choisit un joueur sur lequel il tisse une toile d'araignée. Chaque nuit, le Maître de l'Araignée apprend quels personnages ont désigné ce joueur durant cette nuit.`,
-                en: `The Spider Tamer wakes up and chooses a player on whom to weave a spiderweb. Each night, the Spider Tamer learns which characters pointed at that player during the night.`
+                pt: "O {Domador da Aranha} acorda e escolhe um jogador no qual tece uma teia de aranha. O {Domador da Aranha}, a cada noite, descobre quais personagens apontaram para esse jogador naquela noite.",
+                fr: "Le {Maître de l'Araignée} se réveille et choisit un joueur sur lequel il tisse une toile d'araignée. Chaque nuit, le {Maître de l'Araignée} apprend quels personnages ont désigné ce joueur durant cette nuit.",
+                en: "The {Spider Tamer} wakes up and chooses a player on whom to weave a spiderweb. Each night, the {Spider Tamer} learns which characters pointed at that player during the night."
             }
         },
         {
             id: "first-m07",
             refs: ["m07"],
             text: {
-                pt: `A Mãe dos Lobisomens acorda e escolhe um jogador para amaldiçoar. Ela volta a dormir, depois o jogador amaldiçoado acorda e descobre que está amaldiçoado. O jogador amaldiçoado continuará a ser chamado, mas não poderá usar o seu poder. Para quebrar a Maldição, o jogador terá de nominar alguém no Tribunal.`,
-                fr: `La Mère des Loups-garous se réveille et choisit un joueur à maudire. Elle se rendort, puis le joueur maudit se réveille et apprend qu'il est maudit. Le joueur maudit continuera à être appelé, mais ne pourra pas utiliser son pouvoir. Pour briser la Malédiction, le joueur devra nommer quelqu'un au Tribunal.`,
-                en: `The Mother of Werewolves wakes up and chooses a player to curse. She goes back to sleep, then the cursed player wakes up and learns that they are cursed. The cursed player will continue to be called, but cannot use their power. To break the Curse, the player must nominate someone at the Tribunal.`
+                pt: "A {Mãe dos Lobisomens} acorda e escolhe um jogador para amaldiçoar. Ela volta a dormir, depois o jogador amaldiçoado acorda e descobre que está amaldiçoado. O jogador amaldiçoado continuará a ser chamado, mas não poderá usar o seu poder. Para quebrar a Maldição, o jogador terá de nominar alguém no Tribunal.",
+                fr: "La {Mère des Loups-garous} se réveille et choisit un joueur à maudire. Elle se rendort, puis le joueur maudit se réveille et apprend qu'il est maudit. Le joueur maudit continuera à être appelé, mais ne pourra pas utiliser son pouvoir. Pour briser la Malédiction, le joueur devra nommer quelqu'un au Tribunal.",
+                en: "The {Mother of Werewolves} wakes up and chooses a player to curse. She goes back to sleep, then the cursed player wakes up and learns that they are cursed. The cursed player will continue to be called, but cannot use their power. To break the Curse, the player must nominate someone at the Tribunal."
             }
         },
         {
             id: "first-v03",
             refs: ["v03"],
             text: {
-                pt: `O Domador do Corvo acorda e é-lhe revelado o número de Criaturas Malvadas que vivem na Aldeia.`,
-                fr: `Le Maître du Corbeau se réveille et apprend le nombre de Créatures Maléfiques en jeu.`,
-                en: `The Raven Tamer wakes up and learns how many Evil Beings are in play.`
+                pt: "O {Domador do Corvo} acorda e é-lhe revelado o número de Criaturas Malvadas que vivem na Aldeia.",
+                fr: "Le {Maître du Corbeau} se réveille et apprend le nombre de Créatures Maléfiques en jeu.",
+                en: "The {Raven Tamer} wakes up and learns how many Evil Beings are in play."
+            },
+            digitalText: {
+                en: "The {Raven Tamer} wakes up and learns how many Evil Beings live in the Village.",
+                fr: "Le {Maître du Corbeau} se réveille et apprend le nombre de Créatures Maléfiques qui vivent dans le Village."
             }
         },
         {
             id: "first-v28",
             refs: ["v28"],
             text: {
-                pt: `O Domador dos Cisnes acorda e o Narrador mostra com os dedos quantos pares de Criaturas Malvadas vizinhas existem na Aldeia.`,
-                fr: `Le Maître des Cygnes se réveille et le Narrateur lui montre avec les doigts combien de paires de Créatures Maléfiques voisines se trouvent dans le Village.`,
-                en: `The Swan Tamer wakes up and the Narrator shows them with their fingers how many pairs of neighboring Evil Beings exist in the Village.`
+                pt: "O {Domador dos Cisnes} acorda e o Narrador mostra com os dedos quantos pares de Criaturas Malvadas vizinhas existem na Aldeia.",
+                fr: "Le {Maître des Cygnes} se réveille et le Narrateur lui montre avec les doigts combien de paires de Créatures Maléfiques voisines se trouvent dans le Village.",
+                en: "The {Swan Tamer} wakes up and the Narrator shows them with their fingers how many pairs of neighboring Evil Beings exist in the Village."
+            },
+            digitalText: {
+                en: "The {Swan Tamer} wakes up and learns how many pairs of neighboring Evil Beings exist in the Village.",
+                pt: "O {Domador dos Cisnes} acorda e descobre quantos pares de Criaturas Malvadas vizinhas existem na Aldeia.",
+                fr: "Le {Maître des Cygnes} se réveille et apprend combien de paires de Créatures Maléfiques voisines se trouvent dans le Village."
+            }
+        },
+        {
+            id: "first-v30",
+            refs: ["v30"],
+            text: {
+                pt: "O {Pastor} acorda e pode indicar dois outros jogadores, vivos ou mortos. O Narrador indica com o polegar se têm o mesmo alinhamento. Pode usar este poder três vezes por jogo.",
+                fr: "Le {Berger} se réveille et peut désigner deux autres joueurs, vivants ou morts. Le Narrateur indique du pouce s’ils ont le même alignement. Il peut utiliser ce pouvoir trois fois par partie.",
+                en: "The {Shepherd} wakes up and may point at two other players, dead or alive. The Narrator indicates with a thumb signal whether they have the same alignment. He may use this power three times per game."
             }
         },
         {
             id: "first-v04",
             refs: ["v04"],
             text: {
-                pt: `O Domador da Raposa acorda e indica três vizinhos. Será-lhe revelado, com o polegar, se um desses três jogadores é uma Criatura Malvada.`,
-                fr: `Le Maître du Renard se réveille et indique trois joueurs voisins. Il lui sera révélé, par le pouce, si oui ou non un des joueurs est une Créature Maléfique.`,
-                en: `The Fox Tamer wakes up and indicates three neighboring players. A thumb signal reveals whether at least one of those players is an Evil Being.`
+                pt: "O {Domador da Raposa} acorda e indica três vizinhos. Será-lhe revelado, com o polegar, se um desses três jogadores é uma Criatura Malvada.",
+                fr: "Le {Maître du Renard} se réveille et indique trois joueurs voisins. Il lui sera révélé, par le pouce, si oui ou non un des joueurs est une Créature Maléfique.",
+                en: "The {Fox Tamer} wakes up and indicates three neighboring players. A thumb signal reveals whether at least one of those players is an Evil Being."
+            },
+            digitalText: {
+                en: "The {Fox Tamer} wakes up and indicates three neighboring players. A thumbs-up or thumbs-down reveals whether at least one of those three players is an Evil Being.",
+                fr: "Le {Maître du Renard} se réveille et indique trois voisins. Il lui sera révélé, par le pouce, si l'un de ces trois joueurs est une Créature Maléfique."
             }
         },
         {
             id: "first-v02",
             refs: ["v02"],
             text: {
-                pt: `O Urso rosna/não rosna.`,
-                fr: `L’Ours grogne / ne grogne pas.`,
-                en: `The Bear growls / does not growl.`
+                pt: "O {Urso} rosna/não rosna.",
+                fr: "L’{Ours} grogne / ne grogne pas.",
+                en: "The {Bear} growls / does not growl."
+            },
+            digitalText: {
+                fr: "L'{Ours} grogne / ne grogne pas."
             }
         },
         {
             id: "first-v26",
             refs: ["v26"],
             text: {
-                pt: `O Domador do Macaco acorda e escolhe um jogador cuja carta lhe será revelada.`,
-                fr: `Le Maître du Singe se réveille et choisit un joueur dont la carte lui sera révélée.`,
-                en: `The Monkey Tamer wakes up and chooses a player whose card will be revealed.`
+                pt: "O {Domador do Macaco} acorda e escolhe um jogador cuja carta lhe será revelada.",
+                fr: "Le {Maître du Singe} se réveille et choisit un joueur dont la carte lui sera révélée.",
+                en: "The {Monkey Tamer} wakes up and chooses a player whose card will be revealed."
             }
         },
         {
             id: "first-v11",
             refs: ["v11"],
             text: {
-                pt: `O Chefe da Aldeia acorda e escolhe um jogador que automaticamente terá 2 votos contra ele no próximo Tribunal.`,
-                fr: `L’Ancien du Village se réveille et choisit un joueur qui aura automatiquement deux votes contre lui au prochain Tribunal.`,
-                en: `The Village Elder wakes up and chooses a player who will automatically have 2 votes against them at the next Tribunal.`
+                pt: "O {Chefe da Aldeia} acorda e escolhe um jogador que automaticamente terá 2 votos contra ele no próximo Tribunal.",
+                fr: "L’{Ancien du Village} se réveille et choisit un joueur qui aura automatiquement deux votes contre lui au prochain Tribunal.",
+                en: "The {Village Elder} wakes up and chooses a player who will automatically have 2 votes against them at the next Tribunal."
+            },
+            digitalText: {
+                fr: "L'{Ancien du Village} se réveille et choisit un joueur qui aura automatiquement 2 votes contre lui au prochain Tribunal."
             }
         },
         {
             id: "first-t04",
             refs: ["t04"],
             text: {
-                pt: `O Advogado do Diabo acorda e escolhe um jogador. Esse jogador fica imune a execução durante o próximo dia. O Advogado do Diabo não pode escolher o mesmo jogador duas vezes durante o jogo.`,
-                fr: `L'Avocat du Diable se réveille et choisit un joueur. Ce joueur est immunisé contre l'exécution pendant la journée suivante. L'Avocat du Diable ne peut pas choisir le même joueur deux fois pendant la partie.`,
-                en: `The Devil's Advocate wakes up and chooses a player. That player is immune to execution during the next day. The Devil's Advocate cannot choose the same player twice during the game.`
+                pt: "O {Advogado do Diabo} acorda e escolhe um jogador. Esse jogador fica imune a execução durante o próximo dia. O {Advogado do Diabo} não pode escolher o mesmo jogador duas vezes durante o jogo.",
+                fr: "L'{Avocat du Diable} se réveille et choisit un joueur. Ce joueur est immunisé contre l'exécution pendant la journée suivante. L'{Avocat du Diable} ne peut pas choisir le même joueur deux fois pendant la partie.",
+                en: "The {Devil's Advocate} wakes up and chooses a player. That player is immune to execution during the next day. The {Devil's Advocate} cannot choose the same player twice during the game."
             }
         },
         {
             id: "first-v29",
             refs: ["v29"],
             text: {
-                pt: `O Detetive Privado acorda e escolhe três jogadores vizinhos e o Narrador indica quantos deles agiram nesta noite.`,
-                fr: `Le Détective Privé se réveille et choisit trois joueurs voisins et le Narrateur indique combien d'entre eux ont agi cette nuit.`,
-                en: `The Private Investigator wakes up and selects three neighboring players, and the Narrator indicates how many of them acted tonight.`
+                pt: "O {Detetive Privado} acorda e escolhe três jogadores vizinhos e o Narrador indica quantos deles agiram nesta noite.",
+                fr: "Le {Détective Privé} se réveille et choisit trois joueurs voisins et le Narrateur indique combien d'entre eux ont agi cette nuit.",
+                en: "The {Private Investigator} wakes up and selects three neighboring players, and the Narrator indicates how many of them acted tonight."
+            },
+            digitalText: {
+                en: "The {Private Investigator} wakes up and selects three neighboring living players. The Narrator shows how many of them acted tonight.",
+                pt: "O {Detetive Privado} acorda e escolhe três jogadores vivos vizinhos. O Narrador indica quantos deles agiram nesta noite.",
+                fr: "Le {Détective Privé} se réveille et choisit trois joueurs vivants voisins. Le Narrateur indique combien d’entre eux ont agi cette nuit."
             }
         },
         {
             id: "first-general.3",
             refs: ["general"],
             text: {
-                pt: `No fim desta noite ouve-se um uivar. A Aldeia sabe então que os Lobisomens se revelaram e estão com fome. A Aldeia acorda desconfiada de toda a gente.`,
-                fr: `À la fin de la nuit, le Village entend le hurlement d'un loup. Les Villageois savent que les Loups-garous sont en ville et se réveillent méfiants.`,
-                en: `At the end of the night, a howl is heard. The Village knows that the Werewolves have revealed themselves and are hungry, and everyone wakes up suspicious.`
+                pt: "No fim desta noite ouve-se um uivar. A Aldeia sabe então que os {Lobisomens} se revelaram e estão com fome. A Aldeia acorda desconfiada de toda a gente.",
+                fr: "À la fin de la nuit, le Village entend le hurlement d'un loup. Les Villageois savent que les {Loups-garous} sont en ville et se réveillent méfiants.",
+                en: "At the end of the night, a howl is heard. The Village knows that the {Werewolves} have revealed themselves and are hungry, and everyone wakes up suspicious."
+            },
+            digitalText: {
+                en: "At the end of the night, a howl is heard. The Village now knows that the Werewolves have revealed themselves and are hungry. The Village wakes up suspicious of everyone.",
+                fr: "À la fin de cette nuit, un hurlement se fait entendre. Le Village sait alors que les Loups-garous se sont révélés et qu'ils ont faim. Le Village se réveille méfiant envers tout le monde."
             }
         },
     ],
@@ -4351,45 +4536,67 @@ export const RULEBOOK_NIGHT_SCRIPT = {
             id: "second-f01",
             refs: ["f01"],
             text: {
-                pt: `O Ladrão acorda e escolhe com o polegar se quer jogar do lado dos Aldeões ou do lado dos Lobisomens.`,
-                fr: `Le Voleur se réveille et indique du pouce s'il veut rejoindre les Villageois ou les Loups-garous.`,
-                en: `The Thief wakes up and uses a thumb signal to choose whether to play for the Villagers or the Werewolves.`
+                pt: "O {Ladrão} acorda e escolhe com o polegar se quer jogar do lado dos Aldeões ou do lado dos {Lobisomens}.",
+                fr: "Le {Voleur} se réveille et indique du pouce s'il veut rejoindre les Villageois ou les {Loups-garous}.",
+                en: "The {Thief} wakes up and uses a thumb signal to choose whether to play for the Villagers or the {Werewolves}."
+            },
+            digitalText: {
+                fr: "Le {Voleur} se réveille et choisit avec le pouce s'il veut jouer du côté des Villageois ou du côté des Loups-garous."
             }
         },
         {
             id: "second-f02",
             refs: ["f02"],
             text: {
-                pt: `O Espião acorda e escolhe com o polegar se quer jogar do lado dos Aldeões ou do lado dos Lobisomens.`,
-                fr: `L'Espion se réveille et indique du pouce s'il veut rejoindre les Villageois ou les Loups-garous.`,
-                en: `The Spy wakes up and uses a thumb signal to choose whether to play for the Villagers or the Werewolves.`
+                pt: "O {Espião} acorda e escolhe com o polegar se quer jogar do lado dos Aldeões ou do lado dos {Lobisomens}.",
+                fr: "L'{Espion} se réveille et indique du pouce s'il veut rejoindre les Villageois ou les {Loups-garous}.",
+                en: "The {Spy} wakes up and uses a thumb signal to choose whether to play for the Villagers or the {Werewolves}."
+            },
+            digitalText: {
+                fr: "L'{Espion} se réveille et choisit du pouce s'il veut être du côté du Village ou des Loups-Garous."
             }
         },
         {
             id: "second-a02",
             refs: ["a02"],
             text: {
-                pt: `O Cão-Lobo acorda e diz com o polegar se quer ser um Cão ou um Lobisomem. Se escolher ser um Cão vai indicar um dono, que vai ser tocado e que poderá acordar para conhecer o seu cachorro. É revelado ao Cão o papel do seu dono. A partir deste momento, o Cão acorda sempre com o seu dono e deve também usar o seu poder independentemente do dono. Se escolher ser um Lobisomem, pode voltar a dormir.`,
-                fr: `Le Chien-loup se réveille et choisit du pouce s’il veut devenir Chien ou Loup-garou. S’il choisit être Chien, il choisit ensuite un maître qui sera touché et se réveillera pour le connaître. Son rôle est révélé au Chien. Dès lors, le Chien se réveille avec son maître et agit sur ses pouvoirs indépendamment. S’il choisit être Loup-garou, il peut simplement se rendormir.`,
-                en: `The Wolf-Dog wakes up and uses a thumb signal to choose whether to become a Dog or a Werewolf. If Dog is chosen, the Wolf-Dog indicates an owner, who is touched and wakes up to meet their puppy. The owner’s role is revealed to the Dog. From then on, the Dog wakes up with the owner and uses the copied power independently. If Werewolf is chosen, the Wolf-Dog goes back to sleep.`
+                pt: "O {Cão-Lobo} acorda e diz com o polegar se quer ser um Cão ou um {Lobisomem}. Se escolher ser um Cão vai indicar um dono, que vai ser tocado e que poderá acordar para conhecer o seu cachorro. É revelado ao Cão o papel do seu dono. A partir deste momento, o Cão acorda sempre com o seu dono e deve também usar o seu poder independentemente do dono. Se escolher ser um {Lobisomem}, pode voltar a dormir.",
+                fr: "Le {Chien-loup} se réveille et choisit du pouce s’il veut devenir Chien ou {Loup-garou}. S’il choisit être Chien, il choisit ensuite un maître qui sera touché et se réveillera pour le connaître. Son rôle est révélé au Chien. Dès lors, le Chien se réveille avec son maître et agit sur ses pouvoirs indépendamment. S’il choisit être {Loup-garou}, il peut simplement se rendormir.",
+                en: "The {Wolf-Dog} wakes up and uses a thumb signal to choose whether to become a Dog or a {Werewolf}. If Dog is chosen, the {Wolf-Dog} indicates an owner, who is touched and wakes up to meet their puppy. The owner’s role is revealed to the Dog. From then on, the Dog wakes up with the owner and uses the copied power independently. If {Werewolf} is chosen, the {Wolf-Dog} goes back to sleep."
+            },
+            digitalText: {
+                en: "The {Wolf-Dog} wakes up and uses a thumb signal to choose whether to be a Dog or a Werewolf. If they choose Dog, they indicate an owner, who is touched and may wake up to meet their puppy. The owner's role is revealed to the Dog. From then on, the Dog always wakes up with their owner and must also use their power independently. If they choose Werewolf, they may go back to sleep.",
+                fr: "Le {Chien-Loup} se réveille et indique avec le pouce s'il veut être un Chien ou un Loup-garou. S'il choisit d'être un Chien, il indiquera un maître, qui sera touché et qui pourra se réveiller pour connaître son chiot. Le rôle de son maître est révélé au Chien. À partir de ce moment, le Chien se réveille toujours avec son maître et doit aussi utiliser son pouvoir indépendamment de son maître. S'il choisit d'être un Loup-garou, il peut se rendormir."
             }
         },
         {
             id: "second-l02",
             refs: ["l02"],
             text: {
-                pt: `A Criança Selvagem acorda e escolhe o seu Pai Adotivo. Se este morrer durante o jogo, a Criança Selvagem se tornará um Lobisomem.`,
-                fr: `L’Enfant Sauvage se réveille et choisit son Père Adoptif. Si celui-ci meurt pendant le jeu, l’Enfant Sauvage devient un Loup-garou.`,
-                en: `The Wild Child wakes up and chooses an Adoptive Parent. If that player dies during the game, the Wild Child becomes a Werewolf.`
+                pt: "A {Criança Selvagem} acorda e escolhe o seu Pai Adotivo. Se este morrer durante o jogo, a {Criança Selvagem} se tornará um {Lobisomem}.",
+                fr: "L’{Enfant Sauvage} se réveille et choisit son Père Adoptif. Si celui-ci meurt pendant le jeu, l’{Enfant Sauvage} devient un {Loup-garou}.",
+                en: "The {Wild Child} wakes up and chooses an Adoptive Parent. If that player dies during the game, the {Wild Child} becomes a {Werewolf}."
+            },
+            digitalText: {
+                fr: "L'{Enfant Sauvage} se réveille et choisit son Père Adoptif. Si celui-ci meurt pendant le jeu, l'{Enfant Sauvage} deviendra un Loup-garou."
             }
         },
         {
             id: "second-general",
             refs: ["general"],
             text: {
-                pt: `Os Lobisomens acordam e são-lhe apresentados as Criaturas Malvadas.`,
-                fr: `Les Loups-garous se réveillent et les Créatures Maléfiques leur sont présentées.`,
-                en: `The Werewolves wake up and are shown the Evil Beings.`
+                pt: "Os {Lobisomens} acordam e são-lhe apresentados as Criaturas Malvadas.",
+                fr: "Les {Loups-garous} se réveillent et les Créatures Maléfiques leur sont présentées.",
+                en: "The {Werewolves} wake up and are shown the Evil Beings."
+            }
+        },
+        {
+            id: "second-v31",
+            refs: ["v31"],
+            text: {
+                pt: "(Apresentar também o {Vigarista} aos {Lobisomens} como um Aliado, sem o acordar.)",
+                fr: "(Présenter également l’{Escroc} aux {Loups-garous} comme un Allié, sans le réveiller.)",
+                en: "(Also show the {Fraud} to the {Werewolves} as an Ally, without waking him up.)"
             }
         }
     ],
@@ -4408,270 +4615,381 @@ export const RULEBOOK_NIGHT_SCRIPT = {
             id: "normal-t02",
             refs: ["t02"],
             text: {
-                pt: `O Apostador acorda, aponta para um grupo de jogadores e pergunta discretamente ao Narrador se um deles tem uma personagem específica.`,
-                fr: `Le Parieur se réveille, désigne un groupe de joueurs et demande discrètement au Meneur si l'un d'eux possède un personnage précis.`,
-                en: `The Gambler wakes up, points at a group of players, and discreetly asks the Narrator whether one of them has a specific character.`
+                pt: "O {Apostador} acorda, aponta para um grupo de jogadores e pergunta discretamente ao Narrador se um deles tem uma personagem específica.",
+                fr: "Le {Parieur} se réveille, désigne un groupe de joueurs et demande discrètement au Meneur si l'un d'eux possède un personnage précis.",
+                en: "The {Gambler} wakes up, points at a group of players, and discreetly asks the Narrator whether one of them has a specific character."
             }
         },
         {
             id: "normal-t08",
             refs: ["t08"],
             text: {
-                pt: `A Cortesã acorda e pode escolher um jogador. Se o jogador não for da mesma equipa, ele será acordado para saber que mudou de equipa.`,
-                fr: `La Courtisane se réveille et peut choisir un joueur. Si le joueur change de camp, le Narrateur le réveille et lui indique qu'il a changé de camp.`,
-                en: `The Harlot wakes up and may choose a player. If the player's alignment changes, the Narrator will wake them up and indicate their alignment changed.`
+                pt: "A {Cortesã} acorda e pode escolher um jogador. Se o jogador não for da mesma equipa, ele será acordado para saber que mudou de equipa.",
+                fr: "La {Courtisane} se réveille et peut choisir un joueur. Si le joueur change de camp, le Narrateur le réveille et lui indique qu'il a changé de camp.",
+                en: "The {Harlot} wakes up and may choose a player. If the player's alignment changes, the Narrator will wake them up and indicate their alignment changed."
+            },
+            digitalText: {
+                en: "The {Harlot} wakes up and may choose a player. If their alignment changes, the Narrator wakes them up to tell them.",
+                pt: "A {Cortesã} acorda e pode escolher um jogador. Se a equipa mudar, o Narrador acorda o jogador para o informar.",
+                fr: "La {Courtisane} se réveille et peut choisir un joueur. Si son camp change, le Narrateur le réveille pour le lui annoncer."
             }
         },
         {
             id: "normal-v18",
             refs: ["v18"],
             text: {
-                pt: `Ressuscitar o jogador salvo pelo Anjo, se aplicável.`,
-                fr: `Ressusciter le joueur sauvé par l’Ange.`,
-                en: `Resurrect the player saved by the Angel, if applicable.`
+                pt: "Ressuscitar o jogador salvo pelo {Anjo}, se aplicável.",
+                fr: "Ressusciter le joueur sauvé par l’{Ange}.",
+                en: "Resurrect the player saved by the {Angel}, if applicable."
             }
         },
         {
             id: "normal-v07.1",
             refs: ["v07"],
             text: {
-                pt: `LEMBRE-SE: se o Cavaleiro Enferrujado morreu durante o dia, assassinar o Lobisomem mais próximo durante o dia seguinte.`,
-                fr: `SOUVIENS-TOI : si le Chevalier Rouillé est mort pendant la journée, assassiner le Loup-garou le plus proche pendant la journée suivante.`,
-                en: `REMEMBER: If the Rusted Knight died during the day, assassinate the nearest Werewolf during the following day.`
+                pt: "LEMBRE-SE: se o {Cavaleiro Enferrujado} morreu durante o dia, assassinar o {Lobisomem} mais próximo durante o dia seguinte.",
+                fr: "SOUVIENS-TOI : si le {Chevalier Rouillé} est mort pendant la journée, assassiner le {Loup-garou} le plus proche pendant la journée suivante.",
+                en: "REMEMBER: If the {Rusted Knight} died during the day, assassinate the nearest {Werewolf} during the following day."
             }
         },
         {
             id: "normal-v23.1",
             refs: ["v23"],
             text: {
-                pt: `(Se o jogador com a teia morreu) O Domador da Aranha acorda e escolhe um novo jogador no qual tece uma teia.`,
-                fr: `Si le joueur pris dans la toile est mort, le Maître de l'Araignée se réveille et choisit un nouveau joueur sur lequel il tisse sa toile.`,
-                en: `If the webbed player died, the Spider Tamer wakes up and chooses a new player on whom to weave the web.`
+                pt: "(Se o jogador com a teia morreu) O {Domador da Aranha} acorda e escolhe um novo jogador no qual tece uma teia.",
+                fr: "Si le joueur pris dans la toile est mort, le {Maître de l'Araignée} se réveille et choisit un nouveau joueur sur lequel il tisse sa toile.",
+                en: "If the webbed player died, the {Spider Tamer} wakes up and chooses a new player on whom to weave the web."
+            },
+            digitalText: {
+                en: "The {Spider Tamer} wakes up and chooses a new player on whom to weave a web.",
+                pt: "O {Domador da Aranha} acorda e escolhe um novo jogador no qual tece uma teia.",
+                fr: "Le {Maître de l'Araignée} se réveille et choisit un nouveau joueur sur lequel il tisse sa toile."
             }
         },
         {
             id: "normal-v08.1",
             refs: ["v08", "v08b"],
             text: {
-                pt: `(Se o Capuchinho Vermelho foi executado) O Caçador acorda furioso e escolhe quem quer assassinar.`,
-                fr: `(Si le Petit Chaperon Rouge a été exécuté) Le Chasseur se réveille et indique qui il veut assassiner.`,
-                en: `If Little Red Riding Hood was executed, the Hunter wakes up furious and chooses whom to assassinate.`
+                pt: "(Se o {Capuchinho Vermelho} foi executado) O {Caçador} acorda furioso e escolhe quem quer assassinar.",
+                fr: "(Si le {Petit Chaperon Rouge} a été exécuté) Le {Chasseur} se réveille et indique qui il veut assassiner.",
+                en: "If {Little Red Riding Hood} was executed, the {Hunter} wakes up furious and chooses whom to assassinate."
+            },
+            digitalText: {
+                en: "({Little Red Riding Hood} was executed) The {Hunter} wakes up furious and chooses whom to assassinate.",
+                pt: "(O {Capuchinho Vermelho} foi executado) O {Caçador} acorda furioso e escolhe quem quer assassinar.",
+                fr: "({Petit Chaperon Rouge} a été exécuté) Le {Chasseur} se réveille furieux et choisit qui il veut assassiner."
             }
         },
         {
             id: "normal-v08.2",
             refs: ["v08"],
             text: {
-                pt: `(Se o Caçador morreu) O Fantasma do Caçador acorda e escolhe quem quer assassinar.`,
-                fr: `(Si le Chasseur est mort) Le Fantôme du Chasseur se réveille et indique qui il veut assassiner.`,
-                en: `If the Hunter died, the Hunter’s Ghost wakes up and chooses whom to assassinate.`
+                pt: "(Se o {Caçador} morreu) O Fantasma do {Caçador} acorda e escolhe quem quer assassinar.",
+                fr: "(Si le {Chasseur} est mort) Le Fantôme du {Chasseur} se réveille et indique qui il veut assassiner.",
+                en: "If the {Hunter} died, the {Hunter}’s Ghost wakes up and chooses whom to assassinate."
+            },
+            digitalText: {
+                en: "(The {Hunter} died) The {Hunter}'s Ghost wakes up and chooses whom to assassinate.",
+                pt: "(O {Caçador} morreu) O Fantasma do {Caçador} acorda e escolhe quem quer assassinar.",
+                fr: "({Chasseur} est mort) Le Fantôme du {Chasseur} se réveille et choisit qui il veut assassiner."
             }
         },
         {
             id: "normal-v09.1",
             refs: ["v09"],
             text: {
-                pt: `(Se o SOLDADO morreu) O Fantasma do Soldado acorda e escolhe quem quer assassinar.`,
-                fr: `(Si le SOLDAT est mort) Le Fantôme du Soldat se réveille et indique qui il veut assassiner.`,
-                en: `If the Soldier died, the Soldier's Ghost wakes up and chooses whom to assassinate.`
+                pt: "(Se o {SOLDADO} morreu) O Fantasma do {Soldado} acorda e escolhe quem quer assassinar.",
+                fr: "(Si le {SOLDAT} est mort) Le Fantôme du {Soldat} se réveille et indique qui il veut assassiner.",
+                en: "If the {Soldier} died, the {Soldier}'s Ghost wakes up and chooses whom to assassinate."
+            },
+            digitalText: {
+                en: "(The SOLDIER died) The {Soldier}'s Ghost wakes up and chooses whom to assassinate.",
+                pt: "(O SOLDADO morreu) O Fantasma do {Soldado} acorda e escolhe quem quer assassinar.",
+                fr: "(Le SOLDAT est mort) Le Fantôme du {Soldat} se réveille et choisit qui il veut assassiner."
             }
         },
         {
             id: "normal-a04",
             refs: ["a04"],
             text: {
-                pt: `O Ator acorda. Se o seu Ídolo morreu, é-lhe mostrado o papel ao qual irá responder de agora em diante, senão o Ator indica ao apontar outra pessoa se quer trocar de Ídolo.`,
-                fr: `Le Comédien se réveille. Si son Idol est mort, le rôle lui est révélé et il répondra à celui-ci dès lors. Sinon il peut indiquer un joueur s’il souhaite changer d’Idol.`,
-                en: `The Actor wakes up. If the Idol died, his copied role is revealed and he answers to that role from then on. Otherwise, he points at another player to indicate whether he wants to change Idols.`
+                pt: "O {Ator} acorda. Se o seu Ídolo morreu, é-lhe mostrado o papel ao qual irá responder de agora em diante, senão o {Ator} indica ao apontar outra pessoa se quer trocar de Ídolo.",
+                fr: "Le {Comédien} se réveille. Si son Idol est mort, le rôle lui est révélé et il répondra à celui-ci dès lors. Sinon il peut indiquer un joueur s’il souhaite changer d’Idol.",
+                en: "The {Actor} wakes up. If the Idol died, his copied role is revealed and he answers to that role from then on. Otherwise, he points at another player to indicate whether he wants to change Idols."
+            },
+            digitalText: {
+                en: "The {Actor} wakes up. If their Idol has died, they are shown the role they will answer to from now on. Otherwise, the {Actor} points at another player to indicate whether they want to change Idols.",
+                fr: "Le {Comédien} se réveille. Si son Idole est morte, le rôle auquel il répondra désormais lui est montré, sinon le {Comédien} indique, en pointant une autre personne, s'il veut changer d'Idole."
             }
         },
         {
             id: "normal-m05",
             refs: ["m05"],
             text: {
-                pt: `(Se um Inimigo morrer) O Cupido Malvado acorda e escolhe um segundo Inimigo.`,
-                fr: `(Si un Ennemi meurt) Le Méchant Cupidon se réveille et choisit un nouvel ennemi.`,
-                en: `If an Enemy died, Evil Cupid wakes up and chooses a new Enemy.`
+                pt: "(Se um Inimigo morrer) O {Cupido Malvado} acorda e escolhe um segundo Inimigo.",
+                fr: "(Si un Ennemi meurt) Le {Méchant Cupidon} se réveille et choisit un nouvel ennemi.",
+                en: "If an Enemy died, {Evil Cupid} wakes up and chooses a new Enemy."
+            },
+            digitalText: {
+                en: "(An Enemy died) {Evil Cupid} wakes up and chooses a second Enemy. {Evil Cupid} goes back to sleep, and the Enemies are touched so they can wake up and get to know each other. If one Enemy manages to have the other condemned to execution, the first gains immunity from the next assassination attempt.",
+                pt: "(Um Inimigo morreu) O {Cupido Malvado} acorda e escolhe um segundo Inimigo. O {Cupido Malvado} adormece e os Inimigos serão tocados e podem se conhecer. Se um Inimigo consegue condenar o outro a execução, o primeiro recebe imunidade na próxima tentativa de assassinato.",
+                fr: "(Un Ennemi est mort) Le {Méchant Cupidon} se réveille et choisit un deuxième Ennemi. Le {Méchant Cupidon} s'endort et les Ennemis seront touchés et peuvent se connaître. Si un Ennemi arrive à faire condamner l'autre à l'exécution, le premier reçoit une immunité contre la prochaine tentative d'assassinat."
             }
         },
         {
             id: "normal-v16",
             refs: ["v16"],
             text: {
-                pt: `O Sonâmbulo acorda e escolhe um jogador para visitar, uma vez a escolha feita, adormece na casa dessa pessoa. Essa pessoa vai ser tocada e sabe que mesmo se for chamada, não acordará.`,
-                fr: `Le Somnambule se réveille et indique quel joueur il visitera cette nuit. Une fois le choix fait, il s’endort chez le dernier. Cette personne sera touchée et saura que même si appelée, elle ne se réveillera pas.`,
-                en: `The Sleepwalker wakes up and chooses a player to visit. Once the choice is made, the Sleepwalker falls asleep at that player’s home. That player is touched and knows that even if called, they will not wake up.`
+                pt: "O {Sonâmbulo} acorda e escolhe um jogador para visitar, uma vez a escolha feita, adormece na casa dessa pessoa. Essa pessoa vai ser tocada e sabe que mesmo se for chamada, não acordará.",
+                fr: "Le {Somnambule} se réveille et indique quel joueur il visitera cette nuit. Une fois le choix fait, il s’endort chez le dernier. Cette personne sera touchée et saura que même si appelée, elle ne se réveillera pas.",
+                en: "The {Sleepwalker} wakes up and chooses a player to visit. Once the choice is made, the {Sleepwalker} falls asleep at that player’s home. That player is touched and knows that even if called, they will not wake up."
+            },
+            digitalText: {
+                en: "The {Sleepwalker} wakes up and chooses a player to visit. Once the choice is made, the {Sleepwalker} falls asleep in that player's home. That player is touched and knows that even if called, they will not wake up.",
+                fr: "Le {Somnambule} se réveille et choisit un joueur à visiter. Une fois le choix fait, il s'endort dans la maison de cette personne. Cette personne sera touchée et saura que même si elle est appelée, elle ne se réveillera pas."
             }
         },
         {
             id: "normal-m07.1",
             refs: ["m07"],
             text: {
-                pt: `A Mãe dos Lobisomens acorda. Se ninguém estiver amaldiçoado, escolhe um jogador para amaldiçoar. Se alguém já estiver amaldiçoado e ela ainda não tiver mudado de alvo, pode escolher outro jogador. O jogador amaldiçoado acorda e descobre que está amaldiçoado.`,
-                fr: `La Mère des Loups-garous se réveille. Si personne n’est maudit, elle choisit un joueur à maudire. Si quelqu’un est déjà maudit et qu’elle n’a encore jamais changé de cible, elle peut choisir un nouveau joueur à la place. Le joueur maudit se réveille et apprend qu’il est maudit.`,
-                en: `The Mother of Werewolves wakes up. If nobody is cursed, she chooses a player to curse. If somebody is already cursed and she has not changed her target before, she may choose a new player instead. The cursed player wakes up and learns that they are cursed.`
+                pt: "A {Mãe dos Lobisomens} acorda. Se ninguém estiver amaldiçoado, escolhe um jogador para amaldiçoar. Se alguém já estiver amaldiçoado e ela ainda não tiver mudado de alvo, pode escolher outro jogador. O jogador amaldiçoado acorda e descobre que está amaldiçoado.",
+                fr: "La {Mère des Loups-garous} se réveille. Si personne n’est maudit, elle choisit un joueur à maudire. Si quelqu’un est déjà maudit et qu’elle n’a encore jamais changé de cible, elle peut choisir un nouveau joueur à la place. Le joueur maudit se réveille et apprend qu’il est maudit.",
+                en: "The {Mother of Werewolves} wakes up. If nobody is cursed, she chooses a player to curse. If somebody is already cursed and she has not changed her target before, she may choose a new player instead. The cursed player wakes up and learns that they are cursed."
+            },
+            digitalText: {
+                fr: "La {Mère des Loups-garous} se réveille. Si personne n'est maudit, elle choisit un joueur à maudire. Si quelqu'un est déjà maudit et qu'elle n'a encore jamais changé de cible, elle peut choisir un nouveau joueur à la place. Le joueur maudit se réveille et apprend qu’il est maudit."
             }
         },
         {
             id: "normal-v15",
             refs: ["v15"],
             text: {
-                pt: `O Piromaníaco acorda/não acorda. São-lhe mostradas as pessoas inocentadas no último Tribunal. Ele decide, ao indicar ou mostrar o polegar para baixo, se quer ou não incendiar a casa de uma delas.`,
-                fr: `Le Pyromane se réveille / ne se réveille pas. Les personnes innocentées au dernier Tribunal lui sont montrées. Il décide, en pointant ou par un pouce vers le bas, s’il veut brûler la maison d’un d’entre eux.`,
-                en: `The Pyromaniac wakes up / does not wake up. The players acquitted at the previous Tribunal are shown. By pointing at one of them or showing a thumbs-down, the Pyromaniac decides whether to set one of their homes on fire.`
+                pt: "O {Piromaníaco} acorda/não acorda. São-lhe mostradas as pessoas inocentadas no último Tribunal. Ele decide, ao indicar ou mostrar o polegar para baixo, se quer ou não incendiar a casa de uma delas.",
+                fr: "Le {Pyromane} se réveille / ne se réveille pas. Les personnes innocentées au dernier Tribunal lui sont montrées. Il décide, en pointant ou par un pouce vers le bas, s’il veut brûler la maison d’un d’entre eux.",
+                en: "The {Pyromaniac} wakes up / does not wake up. The players acquitted at the previous Tribunal are shown. By pointing at one of them or showing a thumbs-down, the {Pyromaniac} decides whether to set one of their homes on fire."
+            },
+            digitalText: {
+                en: "The {Pyromaniac} wakes up. The players acquitted at the previous Tribunal are shown. By pointing at one of them or showing a thumbs-down, the {Pyromaniac} decides whether to set one of their homes on fire.",
+                pt: "O {Piromaníaco} acorda. São-lhe mostradas as pessoas inocentadas no último tribunal. Ele decide, ao indicar ou mostrar o polegar para baixo, se quer ou não incendiar a casa de uma delas.",
+                fr: "Le {Pyromane} se réveille. Les personnes innocentées au dernier Tribunal lui sont montrées. Il décide, en pointant ou en montrant le pouce vers le bas, s'il veut ou non incendier la maison de l'une d'elles."
             }
         },
         {
             id: "normal-e02",
             refs: ["e02"],
             text: {
-                pt: `A Bruxa Malvada acorda e escolhe um jogador que irá envenenar esta noite.`,
-                fr: `La Méchante Sorcière se réveille et indique quel joueur elle souhaite empoisonner.`,
-                en: `The Evil Witch wakes up and chooses a player to poison tonight.`
+                pt: "A {Bruxa Malvada} acorda e escolhe um jogador que irá envenenar esta noite.",
+                fr: "La {Méchante Sorcière} se réveille et indique quel joueur elle souhaite empoisonner.",
+                en: "The {Evil Witch} wakes up and chooses a player to poison tonight."
+            },
+            digitalText: {
+                fr: "La {Méchante Sorcière} se réveille et choisit un joueur qu'elle empoisonnera cette nuit."
             }
         },
         {
             id: "normal-v24",
             refs: ["v24"],
             text: {
-                pt: `O Vinicultor acorda e escolhe um jogador que irá envenenar mas que recebe imunidade.`,
-                fr: `Le Vigneron se réveille et indique quel joueur il souhaite empoisonner. Ce joueur bénéficiera également de l’immunité.`,
-                en: `The Vintner wakes up and chooses a player to poison. That player also receives immunity.`
+                pt: "O {Vinicultor} acorda e escolhe um jogador que irá envenenar mas que recebe imunidade.",
+                fr: "Le {Vigneron} se réveille et indique quel joueur il souhaite empoisonner. Ce joueur bénéficiera également de l’immunité.",
+                en: "The {Vintner} wakes up and chooses a player to poison. That player also receives immunity."
+            },
+            digitalText: {
+                en: "The {Vintner} wakes up and chooses a player to poison; that player also receives immunity.",
+                fr: "Le {Vigneron} se réveille et indique quel joueur il souhaite empoisonner. Le joueur reçoit également immunité."
             }
         },
         {
             id: "normal-v20",
             refs: ["v20"],
             text: {
-                pt: `A Empregada acorda e são-lhe reveladas as distâncias a todos os jogadores envenenados.`,
-                fr: `La Domestique se réveille et les distances jusqu'à tous les joueurs empoisonnés lui sont révélées.`,
-                en: `The Housemaid wakes up and learns the distances to all poisoned players.`
+                pt: "A {Empregada} acorda e são-lhe reveladas as distâncias a todos os jogadores envenenados.",
+                fr: "La {Domestique} se réveille et les distances jusqu'à tous les joueurs empoisonnés lui sont révélées.",
+                en: "The {Housemaid} wakes up and learns the distances to all poisoned players."
             }
         },
         {
             id: "normal-v12",
             refs: ["v12"],
             text: {
-                pt: `A Cigana acorda e indica 3 vizinhos. Se um deles estiver envenenado, ele perde o veneno e a Cigana passa a estar envenenada.`,
-                fr: `La Gitane se réveille et indique trois joueurs voisins. Si l’un d’eux est empoisonné, il perd son poison et la Gitane devient empoisonnée.`,
-                en: `The Gypsy wakes up and indicates three neighboring players. If one is poisoned, that player loses the poison and the Gypsy becomes poisoned.`
+                pt: "A {Cigana} acorda e indica 3 vizinhos. Se um deles estiver envenenado, ele perde o veneno e a {Cigana} passa a estar envenenada.",
+                fr: "La {Gitane} se réveille et indique trois joueurs voisins. Si l’un d’eux est empoisonné, il perd son poison et la {Gitane} devient empoisonnée.",
+                en: "The {Gypsy} wakes up and indicates three neighboring players. If one is poisoned, that player loses the poison and the {Gypsy} becomes poisoned."
+            },
+            digitalText: {
+                en: "The {Gypsy} wakes up and indicates 3 neighboring players. If one of them is poisoned, that player loses the poison and the {Gypsy} becomes poisoned instead.",
+                fr: "La {Gitane} se réveille et indique 3 voisins. Si l'un d'eux est empoisonné, il perd le poison et la {Gitane} devient empoisonnée."
             }
         },
         {
             id: "normal-a06",
             refs: ["a06"],
             text: {
-                pt: `O Ilusionista acorda e indica o jogador cuja a identidade será obstruída.`,
-                fr: `L’Illusionniste se réveille et indique un joueur dont l’identité sera offusquée.`,
-                en: `The Illusionist wakes up and indicates the player whose identity will be obscured.`
+                pt: "O {Ilusionista} acorda e indica o jogador cuja a identidade será obstruída.",
+                fr: "L’{Illusionniste} se réveille et indique un joueur dont l’identité sera offusquée.",
+                en: "The {Illusionist} wakes up and indicates the player whose identity will be obscured."
+            },
+            digitalText: {
+                fr: "L'{Illusionniste} se réveille et indique le joueur dont l'identité sera obstruée."
             }
         },
         {
             id: "normal-e04",
             refs: ["e04"],
             text: {
-                pt: `(Se alguém morreu) A Vidente acorda e é-lhe revelado o papel dos mortos de ontem.`,
-                fr: `(Si quelqu’un est mort) La Voyante se réveille et les rôles des morts d’hier lui sont révélés.`,
-                en: `If someone died, the Fortune Teller wakes up and is shown the roles of those who died yesterday.`
+                pt: "(Se alguém morreu) A {Vidente} acorda e é-lhe revelado o papel dos mortos de ontem.",
+                fr: "(Si quelqu’un est mort) La {Voyante} se réveille et les rôles des morts d’hier lui sont révélés.",
+                en: "If someone died, the {Fortune Teller} wakes up and is shown the roles of those who died yesterday."
+            },
+            digitalText: {
+                en: "(Someone died) The {Fortune Teller} wakes up and is shown the roles of those who died yesterday.",
+                pt: "(Alguém morreu) A {Vidente} acorda e é-lhe revelado o papel dos mortos de ontem.",
+                fr: "(Quelqu'un est mort) La {Voyante} se réveille et les rôles des morts d'hier lui sont révélés."
             }
         },
         {
             id: "normal-f02",
             refs: ["f02"],
             text: {
-                pt: `O Espião acorda e é-lhe revelado um papel em jogo.`,
-                fr: `L’Espion se réveille et un rôle en jeu lui est révélé.`,
-                en: `The Spy wakes up and is shown a role that is in play.`
+                pt: "O {Espião} acorda e é-lhe revelado um papel em jogo.",
+                fr: "L’{Espion} se réveille et un rôle en jeu lui est révélé.",
+                en: "The {Spy} wakes up and is shown a role that is in play."
+            },
+            digitalText: {
+                fr: "L'{Espion} se réveille et un rôle en jeu lui est révélé."
             }
         },
         {
             id: "normal-v03",
             refs: ["v03"],
             text: {
-                pt: `O Domador do Corvo acorda e é-lhe revelado o número de Criaturas Malvadas que ainda vivem na Aldeia (ou o Corvo está confuso).`,
-                fr: `Le Maître du Corbeau se réveille et apprend le nombre de Créatures Maléfiques en jeu. (ou si le Corbeau est confus)`,
-                en: `The Raven Tamer wakes up and learns how many Evil Beings are still alive in the Village (or the Raven is confused).`
+                pt: "O {Domador do Corvo} acorda e é-lhe revelado o número de Criaturas Malvadas que ainda vivem na Aldeia (ou o {Corvo} está confuso).",
+                fr: "Le {Maître du Corbeau} se réveille et apprend le nombre de Créatures Maléfiques en jeu. (ou si le {Corbeau} est confus)",
+                en: "The {Raven Tamer} wakes up and learns how many Evil Beings are still alive in the Village (or the {Raven} is confused)."
+            },
+            digitalText: {
+                fr: "Le {Maître du Corbeau} se réveille et apprend le nombre de Créatures Maléfiques qui vivent encore dans le Village (ou le {Corbeau} est confus)."
             }
         },
         {
             id: "normal-v28",
             refs: ["v28"],
             text: {
-                pt: `O Domador dos Cisnes acorda e o Narrador mostra com os dedos quantos pares de Criaturas Malvadas vizinhas existem na Aldeia.`,
-                fr: `Le Maître des Cygnes se réveille et le Narrateur lui montre avec les doigts combien de paires de Créatures Maléfiques voisines se trouvent dans le Village.`,
-                en: `The Swan Tamer wakes up and the Narrator shows them with their fingers how many pairs of neighboring Evil Beings exist in the Village.`
+                pt: "O {Domador dos Cisnes} acorda e o Narrador mostra com os dedos quantos pares de Criaturas Malvadas vizinhas existem na Aldeia.",
+                fr: "Le {Maître des Cygnes} se réveille et le Narrateur lui montre avec les doigts combien de paires de Créatures Maléfiques voisines se trouvent dans le Village.",
+                en: "The {Swan Tamer} wakes up and the Narrator shows them with their fingers how many pairs of neighboring Evil Beings exist in the Village."
+            },
+            digitalText: {
+                en: "The {Swan Tamer} wakes up and learns how many pairs of neighboring Evil Beings exist in the Village.",
+                pt: "O {Domador dos Cisnes} acorda e descobre quantos pares de Criaturas Malvadas vizinhas existem na Aldeia.",
+                fr: "Le {Maître des Cygnes} se réveille et apprend combien de paires de Créatures Maléfiques voisines se trouvent dans le Village."
+            }
+        },
+        {
+            id: "normal-v30",
+            refs: ["v30"],
+            text: {
+                pt: "O {Pastor} acorda e pode indicar dois outros jogadores, vivos ou mortos. O Narrador indica com o polegar se têm o mesmo alinhamento. Pode usar este poder três vezes por jogo.",
+                fr: "Le {Berger} se réveille et peut désigner deux autres joueurs, vivants ou morts. Le Narrateur indique du pouce s’ils ont le même alignement. Il peut utiliser ce pouvoir trois fois par partie.",
+                en: "The {Shepherd} wakes up and may point at two other players, dead or alive. The Narrator indicates with a thumb signal whether they have the same alignment. He may use this power three times per game."
             }
         },
         {
             id: "normal-v04",
             refs: ["v04"],
             text: {
-                pt: `O Domador da Raposa acorda e indica três vizinhos. Será-lhe revelado, com o polegar, se um desses três jogadores é uma Criatura Malvada (ou se a Raposa está confusa).`,
-                fr: `Le Maître du Renard se réveille et indique trois joueurs voisins. Il lui sera révélé, par le pouce, si oui ou non un des joueurs est une Créature Maléfique. (ou si le Renard est confus)`,
-                en: `The Fox Tamer wakes up and indicates three neighboring players. A thumb signal reveals whether at least one of those players is an Evil Being, or the Fox is confused.`
+                pt: "O {Domador da Raposa} acorda e indica três vizinhos. Será-lhe revelado, com o polegar, se um desses três jogadores é uma Criatura Malvada (ou se a {Raposa} está confusa).",
+                fr: "Le {Maître du Renard} se réveille et indique trois joueurs voisins. Il lui sera révélé, par le pouce, si oui ou non un des joueurs est une Créature Maléfique. (ou si le {Renard} est confus)",
+                en: "The {Fox Tamer} wakes up and indicates three neighboring players. A thumb signal reveals whether at least one of those players is an Evil Being, or the {Fox} is confused."
+            },
+            digitalText: {
+                en: "The {Fox Tamer} wakes up and indicates three neighboring players. A thumb signal reveals whether at least one of those three players is an Evil Being (or the {Fox} is confused).",
+                fr: "Le {Maître du Renard} se réveille et indique trois voisins. Il lui sera révélé, par le pouce, si l'un de ces trois joueurs est une Créature Maléfique (ou si le {Renard} est confus)."
             }
         },
         {
             id: "normal-v02",
             refs: ["v02"],
             text: {
-                pt: `O Urso rosna/não rosna (/está confuso).`,
-                fr: `L’Ours grogne / ne grogne pas. (/ est confus)`,
-                en: `The Bear growls / does not growl (/ is confused).`
+                pt: "O {Urso} rosna/não rosna (/está confuso).",
+                fr: "L’{Ours} grogne / ne grogne pas. (/ est confus)",
+                en: "The {Bear} growls / does not growl (/ is confused)."
+            },
+            digitalText: {
+                fr: "L'{Ours} grogne / ne grogne pas (/ est confus)."
             }
         },
         {
             id: "normal-v11",
             refs: ["v11"],
             text: {
-                pt: `O Chefe da Aldeia acorda e escolhe um jogador que automaticamente terá 2 votos contra ele no próximo Tribunal.`,
-                fr: `L’Ancien du Village se réveille et choisit un joueur qui aura automatiquement deux votes contre lui au prochain Tribunal.`,
-                en: `The Village Elder wakes up and chooses a player who will automatically have 2 votes against them at the next Tribunal.`
+                pt: "O {Chefe da Aldeia} acorda e escolhe um jogador que automaticamente terá 2 votos contra ele no próximo Tribunal.",
+                fr: "L’{Ancien du Village} se réveille et choisit un joueur qui aura automatiquement deux votes contre lui au prochain Tribunal.",
+                en: "The {Village Elder} wakes up and chooses a player who will automatically have 2 votes against them at the next Tribunal."
+            },
+            digitalText: {
+                fr: "L'{Ancien du Village} se réveille et choisit un joueur qui aura automatiquement 2 votes contre lui au prochain Tribunal."
             }
         },
         {
             id: "normal-t04",
             refs: ["t04"],
             text: {
-                pt: `O Advogado do Diabo acorda e escolhe um jogador que ainda não tenha escolhido. Esse jogador fica imune a execução durante o próximo dia.`,
-                fr: `L'Avocat du Diable se réveille et choisit un joueur qu'il n'a pas encore choisi. Ce joueur est immunisé contre l'exécution pendant la journée suivante.`,
-                en: `The Devil's Advocate wakes up and chooses a player they have not previously chosen. That player is immune to execution during the next day.`
+                pt: "O {Advogado do Diabo} acorda e escolhe um jogador que ainda não tenha escolhido. Esse jogador fica imune a execução durante o próximo dia.",
+                fr: "L'{Avocat du Diable} se réveille et choisit un joueur qu'il n'a pas encore choisi. Ce joueur est immunisé contre l'exécution pendant la journée suivante.",
+                en: "The {Devil's Advocate} wakes up and chooses a player they have not previously chosen. That player is immune to execution during the next day."
             }
         },
         {
             id: "normal-f01",
             refs: ["f01"],
             text: {
-                pt: `O Ladrão acorda e indica a quem quer retirar o voto no próximo Tribunal.`,
-                fr: `Le Voleur se réveille et indique à qui il souhaite voler le vote au prochain Tribunal.`,
-                en: `The Thief wakes up and indicates whose vote will be removed at the next Tribunal.`
+                pt: "O {Ladrão} acorda e indica a quem quer retirar o voto no próximo Tribunal.",
+                fr: "Le {Voleur} se réveille et indique à qui il souhaite voler le vote au prochain Tribunal.",
+                en: "The {Thief} wakes up and indicates whose vote will be removed at the next Tribunal."
+            },
+            digitalText: {
+                fr: "Le {Voleur} se réveille et indique à qui il veut retirer le vote au prochain Tribunal."
             }
         },
         {
             id: "normal-v09.2",
             refs: ["v09"],
             text: {
-                pt: `O Capitão acorda e escolhe um jogador que será um SOLDADO durante esta noite e o próximo dia.`,
-                fr: `Le Capitaine se réveille et indique le joueur qui sera un SOLDAT pendant un jour et une nuit.`,
-                en: `The Captain wakes up and chooses a player who will be a Soldier during this night and the following day.`
+                pt: "O {Capitão} acorda e escolhe um jogador que será um {SOLDADO} durante esta noite e o próximo dia.",
+                fr: "Le {Capitaine} se réveille et indique le joueur qui sera un {SOLDAT} pendant un jour et une nuit.",
+                en: "The {Captain} wakes up and chooses a player who will be a {Soldier} during this night and the following day."
+            },
+            digitalText: {
+                en: "The {Captain} wakes up and chooses a player who will be a SOLDIER during this night and the following day.",
+                fr: "Le {Capitaine} se réveille et choisit un joueur qui sera un SOLDAT pendant cette nuit et le jour suivant."
             }
         },
         {
             id: "normal-s01",
             refs: ["s01"],
             text: {
-                pt: `O Cupido acorda e decide com o polegar se quer usar uma das suas duas flechas de proteção para dar imunidade aos Namorados esta noite.`,
-                fr: `Cupidon se réveille et indique s’il veut utiliser une de ses deux flèches de protection pour donner immunité aux Amoureux.`,
-                en: `Cupid wakes up and uses a thumb signal to decide whether to spend one of the two protective arrows to grant the Lovers immunity tonight.`
+                pt: "O {Cupido} acorda e decide com o polegar se quer usar uma das suas duas flechas de proteção para dar imunidade aos {Namorados} esta noite.",
+                fr: "{Cupidon} se réveille et indique s’il veut utiliser une de ses deux flèches de protection pour donner immunité aux {Amoureux}.",
+                en: "{Cupid} wakes up and uses a thumb signal to decide whether to spend one of the two protective arrows to grant the {Lovers} immunity tonight."
+            },
+            digitalText: {
+                en: "{Cupid} wakes up and uses a thumb signal to decide whether to spend one of their two protective arrows to grant the Lovers immunity tonight.",
+                fr: "Le {Cupidon} se réveille et décide avec le pouce s'il veut utiliser l'une de ses deux flèches de protection pour donner une immunité aux Amoureux cette nuit."
             }
         },
         {
             id: "normal-as01b",
             refs: ["as01b"],
             text: {
-                pt: `O Amante Secreto acorda e aponta para um jogador, e será revelado se é um dos Namorados.`,
-                fr: `L’Arnaœur se réveille et indique un joueur. Il apprend s’il s’agit d’un des Amoureux.`,
-                en: `The Secret Lover wakes up and points at a player, then learns whether that player is one of the Lovers.`
+                pt: "O {Amante Secreto} acorda e aponta para um jogador, e será revelado se é um dos {Namorados}.",
+                fr: "L’Arnaœur se réveille et indique un joueur. Il apprend s’il s’agit d’un des {Amoureux}.",
+                en: "The {Secret Lover} wakes up and points at a player, then learns whether that player is one of the {Lovers}."
+            },
+            digitalText: {
+                en: "The {Secret Lover} wakes up and points at a player; it is revealed whether that player is one of the Lovers. If so, that Lover is touched and may wake up to learn the identity of their new Lover, who replaces the previous Lover.",
+                pt: "O {Amante Secreto} acorda e aponta para um jogador, e será revelado se é um dos Namorados. Se for o caso, esse Namorado será tocado e pode acordar para lhe ser revelado o seu Amante, que substitui o antigo Namorado.",
+                fr: "L'{Arnacœur} se réveille et pointe un joueur, et il lui sera révélé s'il s'agit de l'un des Amoureux. Si c'est le cas, cet Amoureux sera touché et pourra se réveiller pour découvrir son Amant, qui remplace l'ancien Amoureux."
             }
         },
 
@@ -4679,204 +4997,324 @@ export const RULEBOOK_NIGHT_SCRIPT = {
             id: "normal-v17",
             refs: ["v17"],
             text: {
-                pt: `O Salvador acorda e indica quem será imune durante esta noite.`,
-                fr: `Le Sauveur se réveille et choisit qui sera immunisé durant cette nuit.`,
-                en: `The Saviour wakes up and chooses who will be immune during this night.`
+                pt: "O {Salvador} acorda e indica quem será imune durante esta noite.",
+                fr: "Le {Sauveur} se réveille et choisit qui sera immunisé durant cette nuit.",
+                en: "The {Saviour} wakes up and chooses who will be immune during this night."
+            },
+            digitalText: {
+                en: "The {Saviour} wakes up and indicates who will be immune during this night and the following day.",
+                pt: "O {Salvador} acorda e indica quem será imune durante esta noite e o dia.",
+                fr: "Le {Sauveur} se réveille et indique qui sera immunisé pendant cette nuit et le jour."
             }
         },
         {
             id: "normal-v22",
             refs: ["v22"],
             text: {
-                pt: `O Pedro acorda (todas as noites). Se ele acusou alguém em Tribunal, é-lhe indicado se essas pessoas são Lobisomens. Relembro que o Pedro não pode levar a mesma pessoa a Tribunal duas vezes.`,
-                fr: `L’Enfant se réveille (toutes les nuits). S’il a accusé quelqu’un au dernier Tribunal, il apprend s’il s’agissait d’un Loup-garou. Je rappelle que l’Enfant ne peut pas accuser une même personne au Tribunal deux fois.`,
-                en: `The Boy wakes up every night. If the Boy accused anyone at the Tribunal, the Narrator indicates whether those players are Werewolves. Remember that the Boy cannot bring the same player to the Tribunal twice.`
+                pt: "O {Pedro} acorda (todas as noites). Se ele acusou alguém em Tribunal, é-lhe indicado se essas pessoas são {Lobisomens}. Relembro que o {Pedro} não pode levar a mesma pessoa a Tribunal duas vezes.",
+                fr: "L’{Enfant} se réveille (toutes les nuits). S’il a accusé quelqu’un au dernier Tribunal, il apprend s’il s’agissait d’un {Loup-garou}. Je rappelle que l’{Enfant} ne peut pas accuser une même personne au Tribunal deux fois.",
+                en: "The {Boy} wakes up every night. If the {Boy} accused anyone at the Tribunal, the Narrator indicates whether those players are {Werewolves}. Remember that the {Boy} cannot bring the same player to the Tribunal twice."
+            },
+            digitalText: {
+                en: "The {Boy} wakes up every night. If they accused anyone at the Tribunal, they are told whether those players are Werewolves. Remember that the {Boy} cannot bring the same player to the Tribunal twice.",
+                fr: "L'{Enfant} se réveille (toutes les nuits). S'il a accusé quelqu'un au Tribunal, il lui est indiqué si ces personnes sont des Loups-garous. Je rappelle que l'{Enfant} ne peut pas amener la même personne au Tribunal deux fois."
             }
         },
         {
             id: "normal-e01",
             refs: WEREWOLF_ROLES,
             text: {
-                pt: `Os Lobisomens acordam e escolhem em conjunto uma vítima que irão tentar assassinar esta noite. / Se qualquer Lobisomem estiver envenenado, a caça acontece normalmente, mas o ataque não assassina a vítima. / Se o Astrónomo morreu na noite anterior, os Lobisomens não acordam.`,
-                fr: `Les Loups-garous se réveillent et choisissent ensemble une victime qu’ils tenteront d’assassiner cette nuit. / Si un Loup-garou est empoisonné, la chasse se déroule normalement, mais l’attaque n’assassine pas la victime. / Si l’Astronome est mort la nuit précédente, les Loups-garous ne se réveillent pas.`,
-                en: `The Werewolves wake up and jointly choose a victim they will attempt to assassinate tonight. / If any Werewolf is poisoned, the hunt proceeds normally, but the attack does not assassinate the victim. / If the Astronomer died the previous night, the Werewolves do not wake up.`
+                pt: "Os {Lobisomens} acordam e escolhem em conjunto uma vítima que irão tentar assassinar esta noite. / Se qualquer {Lobisomem} estiver envenenado, a caça acontece normalmente, mas o ataque não assassina a vítima. / Se o Astrónomo morreu na noite anterior, os {Lobisomens} não acordam.",
+                fr: "Les {Loups-garous} se réveillent et choisissent ensemble une victime qu’ils tenteront d’assassiner cette nuit. / Si un {Loup-garou} est empoisonné, la chasse se déroule normalement, mais l’attaque n’assassine pas la victime. / Si l’{Astronome} est mort la nuit précédente, les {Loups-garous} ne se réveillent pas.",
+                en: "The {Werewolves} wake up and jointly choose a victim they will attempt to assassinate tonight. / If any {Werewolf} is poisoned, the hunt proceeds normally, but the attack does not assassinate the victim. / If the {Astronomer} died the previous night, the {Werewolves} do not wake up."
+            },
+            digitalText: {
+                en: "The {Werewolves} wake up and jointly choose a victim to assassinate tonight.",
+                pt: "Os {Lobisomens} acordam e escolhem em conjunto uma vitima que irão assassinar esta noite.",
+                fr: "Les {Loups-garous} se réveillent et choisissent ensemble une victime qu'ils assassineront cette nuit."
             }
         },
         {
             id: "normal-m08",
             refs: ["m08"],
-            text: { en: "(If the Werewolf's Cub died, the Werewolves may choose a second victim.)", pt: "(Se a Cria de Lobisomem morreu, os Lobisomens podem escolher uma segunda vítima.)", fr: "(Si le Louveteau-Garou est mort, les Loups-garous peuvent choisir une deuxième victime.)" }
+            text: { en: "(If the {Werewolf}'s Cub died, the {Werewolves} may choose a second victim.)", pt: "(Se a {Cria de Lobisomem} morreu, os {Lobisomens} podem escolher uma segunda vítima.)", fr: "(Si le {Louveteau-Garou} est mort, les {Loups-garous} peuvent choisir une deuxième victime.)" },
+            digitalText: {
+                en: "(The {Werewolf Cub} died, the {Werewolves} may choose a second victim.)",
+                pt: "(A {Cria de Lobisomem} morreu, os {Lobisomens} podem escolher uma segunda vítima.)",
+                fr: "(Le {Louveteau-Garou} est mort, les {Loups-garous} peuvent choisir une deuxième victime.)"
+            }
         },
         {
             id: "normal-m01",
             refs: ["m01"],
             text: {
-                pt: `O Lobisomem Mau acorda e escolhe com o polegar se quer se mascarar de Avózinha esta noite e dia, ou não. Pode usar esse poder duas vezes durante todo o jogo.`,
-                fr: `Le Méchant Loup-garou se réveille et indique du pouce s’il veut ou non se déguiser en Grand-maman aujourd’hui. Il ne peut utiliser ce pouvoir que deux fois par jeu.`,
-                en: `The Big Bad Werewolf wakes up and uses a thumb signal to choose whether to disguise himself as Grandmother for this night and day. He may use this power twice during the game.`
+                pt: "O {Lobisomem Mau} acorda e escolhe com o polegar se quer se mascarar de Avózinha esta noite e dia, ou não. Pode usar esse poder duas vezes durante todo o jogo.",
+                fr: "Le {Méchant Loup-garou} se réveille et indique du pouce s’il veut ou non se déguiser en Grand-maman aujourd’hui. Il ne peut utiliser ce pouvoir que deux fois par jeu.",
+                en: "The {Big Bad Werewolf} wakes up and uses a thumb signal to choose whether to disguise himself as Grandmother for this night and day. He may use this power twice during the game."
+            },
+            digitalText: {
+                en: "The {Big Bad Werewolf} wakes up and uses a thumb signal to choose whether to disguise himself as Grandmother for this night and day. This power may be used twice during the game.",
+                fr: "Le {Méchant Loup-garou} se réveille et choisit avec le pouce s'il veut se déguiser en Grand-mère cette nuit et ce jour, ou non. Il peut utiliser ce pouvoir deux fois pendant toute la partie."
             }
         },
         {
             id: "normal-m02",
             refs: ["m02"],
             text: {
-                pt: `O Lobisomem Vidente acorda/não acorda se envenenado e decide com o polegar se quer salvar a vítima para ver o seu papel ou deixá-la morrer.`,
-                fr: `Le Loup-garou Voyant se réveille / ne se réveille pas si empoisonné. Il indique du pouce s’il veut sauver la victime pour savoir son rôle ou la laisser mourir.`,
-                en: `The Werewolf Seer wakes up / does not wake up if poisoned and uses a thumb signal to decide whether to save the victim and see the victim's role, or allow the assassination to proceed.`
+                pt: "O {Lobisomem Vidente} acorda/não acorda se envenenado e decide com o polegar se quer salvar a vítima para ver o seu papel ou deixá-la morrer.",
+                fr: "Le {Loup-garou Voyant} se réveille / ne se réveille pas si empoisonné. Il indique du pouce s’il veut sauver la victime pour savoir son rôle ou la laisser mourir.",
+                en: "The {Werewolf Seer} wakes up / does not wake up if poisoned and uses a thumb signal to decide whether to save the victim and see the victim's role, or allow the assassination to proceed."
+            },
+            digitalText: {
+                en: "The {Werewolf Seer} wakes up and uses a thumb signal to decide whether to save the victim and see their role, or let them die.",
+                pt: "O {Lobisomem Vidente} acorda e decide com o polegar se quer salvar a vítima para ver o seu papel ou deixá-la morrer.",
+                fr: "Le {Loup-garou Voyant} se réveille et décide avec le pouce s'il veut sauver la victime pour voir son rôle ou la laisser mourir."
             }
         },
         {
             id: "normal-m03",
             refs: ["m03"],
             text: {
-                pt: `O Lobisomem Vampiro acorda/não acorda se salvo pela Vidente ou se envenenado e diz com o polegar se quer transformar a vítima em Lobisomem.`,
-                fr: `Le Loup-garou Vampire se réveille / ne se réveille pas si empoisonné ou si la victime a été sauvée par le Loup-garou Voyant. Il indique du pouce s’il veut transformer la victime en Loup-garou.`,
-                en: `The Vampire Werewolf wakes up / does not wake up if poisoned or if the victim was saved by the Werewolf Seer, then uses a thumb signal to decide whether to turn the victim into a Werewolf.`
+                pt: "O {Lobisomem Vampiro} acorda/não acorda se salvo pela {Vidente} ou se envenenado e diz com o polegar se quer transformar a vítima em {Lobisomem}.",
+                fr: "Le {Loup-garou Vampire} se réveille / ne se réveille pas si empoisonné ou si la victime a été sauvée par le {Loup-garou Voyant}. Il indique du pouce s’il veut transformer la victime en {Loup-garou}.",
+                en: "The {Vampire Werewolf} wakes up / does not wake up if poisoned or if the victim was saved by the {Werewolf Seer}, then uses a thumb signal to decide whether to turn the victim into a {Werewolf}."
+            },
+            digitalText: {
+                en: "The {Vampire Werewolf} wakes up and uses a thumb signal to decide whether to turn the victim into a Werewolf. If so, the victim is touched and will wake up with the Werewolves from now on. The victim uses a thumb signal to choose whether to keep their powers.",
+                pt: "O {Lobisomem Vampiro} acorda e diz com o polegar se quer transformar a vítima em Lobisomem. Se for o caso, a vítima será tocada, e passará a acordar sempre com os Lobisomens. A vítima diz com o polegar se quer guardar os seus poderes ou não.",
+                fr: "Le {Loup-garou Vampire} se réveille et indique avec le pouce s'il veut transformer la victime en Loup-garou. Si c'est le cas, la victime sera touchée et commencera à se réveiller toujours avec les Loups-garous. La victime indique avec le pouce si elle veut garder ses pouvoirs ou non."
             }
         },
         {
             id: "normal-s02",
             refs: ["s02"],
             text: {
-                pt: `(A cada 3 noites) o Lobisomem Branco acorda e escolhe um Lobisomem para assassinar. Se for o único Lobisomem, escolhe outro jogador para assassinar.`,
-                fr: `(Toutes les 3 nuits) le Loup-garou Blanc se réveille et choisit un Loup-garou à assassiner. S'il est le seul Loup-garou, il choisit un autre joueur à assassiner.`,
-                en: `(Every 3 nights) the White Werewolf wakes up and chooses a Werewolf to assassinate. If he is the only Werewolf, he chooses one additional player to assassinate.`
+                pt: "(A cada 3 noites) o {Lobisomem Branco} acorda e escolhe um {Lobisomem} para assassinar. Se for o único {Lobisomem}, escolhe outro jogador para assassinar.",
+                fr: "(Toutes les 3 nuits) le {Loup-garou Blanc} se réveille et choisit un {Loup-garou} à assassiner. S'il est le seul {Loup-garou}, il choisit un autre joueur à assassiner.",
+                en: "(Every 3 nights) the {White Werewolf} wakes up and chooses a {Werewolf} to assassinate. If he is the only {Werewolf}, he chooses one additional player to assassinate."
+            },
+            digitalText: {
+                en: "(Every 3 nights) The {White Werewolf} wakes up and chooses a Werewolf to kill.",
+                pt: "(A cada 3 noites) O {Lobisomem Branco} acorda e escolhe o Lobisomem que quer matar.",
+                fr: "(Toutes les 3 nuits) Le {Loup-garou Blanc} se réveille et choisit le Loup-garou qu'il veut tuer."
             }
         },
         {
             id: "normal-v27",
             refs: ["v27"],
             text: {
-                pt: `(Assassinado pelos Lobisomens esta noite) O Colosso acorda, escolhe um jogador que agiu esta noite e assassina-o.`,
-                fr: `(Assassiné par les Loups-garous cette nuit) Le Colosse se réveille, choisit un joueur qui a agi cette nuit et l’assassine.`,
-                en: `(Assassinated by the Werewolves tonight) The Colossus wakes up, chooses a player who acted tonight, and assassinates them.`
+                pt: "(Assassinado pelos {Lobisomens} esta noite) O {Colosso} acorda, escolhe um jogador que agiu esta noite e assassina-o.",
+                fr: "(Assassiné par les {Loups-garous} cette nuit) Le {Colosse} se réveille, choisit un joueur qui a agi cette nuit et l’assassine.",
+                en: "(Assassinated by the {Werewolves} tonight) The {Colossus} wakes up, chooses a player who acted tonight, and assassinates them."
+            },
+            digitalText: {
+                en: "(Killed by the Werewolves tonight) The {Colossus} wakes up and chooses a player who has acted tonight to assassinate.",
+                pt: "(Assassinado pelos Lobisomens esta noite) O {Colosso} acorda e escolhe um jogador que agiu esta noite para assassinar.",
+                fr: "(Tué par les Loups-garous cette nuit) Le {Colosse} se réveille et choisit un joueur qui a agi cette nuit pour l’assassiner."
             }
         },
         {
             id: "normal-v05",
             refs: ["v05"],
             text: {
-                pt: `O Domador dos Coelhos ouviu os Coelhos assustados esta noite / [nada] (/os Coelhos estão confusos).`,
-                fr: `Le Maître des Lapins a entendu les Lapins effrayés cette nuit / [rien] (/ les Lapins sont confus).`,
-                en: `The Bunny Tamer heard the frightened Bunnies tonight / [nothing] (/ the Bunnies are confused).`
+                pt: "O {Domador dos Coelhos} ouviu os {Coelhos} assustados esta noite / [nada] (/os {Coelhos} estão confusos).",
+                fr: "Le {Maître des Lapins} a entendu les {Lapins} effrayés cette nuit / [rien] (/ les {Lapins} sont confus).",
+                en: "The {Bunny Tamer} heard the frightened {Bunnies} tonight / [nothing] (/ the {Bunnies} are confused)."
+            },
+            digitalText: {
+                en: "The {Bunny Tamer} heard the frightened {Bunnies} tonight. / [nothing] (/ the {Bunnies} are confused)",
+                pt: "O {Domador dos Coelhos} ouviu os {Coelhos} assustados esta noite. / [nada] (/os {Coelhos} estão confusos)",
+                fr: "Le {Maître des Lapins} a entendu les {Lapins} effrayés cette nuit. / [rien] (/ les {Lapins} sont confus)"
             }
         },
         {
             id: "normal-v26",
             refs: ["v26"],
             text: {
-                pt: `O Domador do Macaco acorda e escolhe um jogador cuja carta lhe será revelada. Se a personagem revelada for uma Criatura Malvada, o Domador do Macaco perde o seu poder.`,
-                fr: `Le Maître du Singe se réveille et choisit un joueur dont la carte lui sera révélée. Si le personnage révélé est une Créature Maléfique, le Maître du Singe perd son pouvoir.`,
-                en: `The Monkey Tamer wakes up and chooses a player whose card will be revealed. If the revealed character is an Evil Being, the Monkey Tamer loses his power.`
+                pt: "O {Domador do Macaco} acorda e escolhe um jogador cuja carta lhe será revelada. Se a personagem revelada for uma Criatura Malvada, o {Domador do Macaco} perde o seu poder.",
+                fr: "Le {Maître du Singe} se réveille et choisit un joueur dont la carte lui sera révélée. Si le personnage révélé est une Créature Maléfique, le {Maître du Singe} perd son pouvoir.",
+                en: "The {Monkey Tamer} wakes up and chooses a player whose card will be revealed. If the revealed character is an Evil Being, the {Monkey Tamer} loses his power."
+            },
+            digitalText: {
+                en: "The {Monkey Tamer} wakes up and chooses a player whose card will be revealed. If the revealed character is an Evil Being, the {Monkey Tamer} loses their power."
             }
         },
         {
             id: "normal-v25",
             refs: ["v25"],
             text: {
-                pt: `O Padre acorda. Se algum jogador, vivo ou Fantasma, quiser se confessar, revelando a sua carta ao Padre, pode levantar a mão. O Padre escolhe um desses jogadores, que será tocado para acordar. Ele vê quem é o Padre e mostra o seu papel.`,
-                fr: `Le Prêtre se réveille. Si un joueur, vivant ou Fantôme, souhaite se confesser, révélant ainsi son rôle au Prêtre, il peut lever la main. Le Prêtre choisit l'un de ces joueurs, qui sera touché pour se réveiller. Il voit qui est le Prêtre et montre son rôle.`,
-                en: `The Priest wakes up. Any player, living or a Ghost, who wishes to confess by revealing their card to the Priest may raise a hand. The Priest chooses one of those players, who is touched and wakes up. That player sees who the Priest is and shows their role.`
+                pt: "O {Padre} acorda. Se algum jogador, vivo ou Fantasma, quiser se confessar, revelando a sua carta ao {Padre}, pode levantar a mão. O {Padre} escolhe um desses jogadores, que será tocado para acordar. Ele vê quem é o {Padre} e mostra o seu papel.",
+                fr: "Le {Prêtre} se réveille. Si un joueur, vivant ou Fantôme, souhaite se confesser, révélant ainsi son rôle au {Prêtre}, il peut lever la main. Le {Prêtre} choisit l'un de ces joueurs, qui sera touché pour se réveiller. Il voit qui est le {Prêtre} et montre son rôle.",
+                en: "The {Priest} wakes up. Any player, living or a Ghost, who wishes to confess by revealing their card to the {Priest} may raise a hand. The {Priest} chooses one of those players, who is touched and wakes up. That player sees who the {Priest} is and shows their role."
+            },
+            digitalText: {
+                en: "The {Priest} wakes up. Any other player, living or a Ghost, may raise a hand to confess by revealing their card. The {Priest} chooses one of them, who is touched and wakes up. That player sees who the Priest is and shows their role.",
+                pt: "O {Padre} acorda. Qualquer outro jogador, vivo ou Fantasma, pode levantar a mão para se confessar e revelar a sua carta. O {Padre} escolhe um deles, que será tocado para acordar. Ele vê quem é o Padre e mostra o seu papel.",
+                fr: "Le {Prêtre} se réveille. Tout autre joueur, vivant ou Fantôme, peut lever la main pour se confesser en révélant son rôle. Le {Prêtre} choisit l'un d'eux, qui sera touché pour se réveiller. Il voit qui est le Prêtre et montre son rôle."
             }
         },
         {
             id: "normal-a03",
             refs: ["a03"],
             text: {
-                pt: `O Mimo acorda e é-lhe mostrado um papel em jogo. Ele age silenciosamente segundo esse papel ou recebe as informações que esse papel receberia.`,
-                fr: `Le Mime se réveille et voit un rôle en jeu. Il agit silencieusement selon ce rôle ou reçoit les informations que ce rôle recevrait.`,
-                en: `The Mime wakes up and is shown a role that is in play. The Mime silently performs that role’s action or receives the information that role would receive.`
+                pt: "O {Mimo} acorda e é-lhe mostrado um papel em jogo. Ele age silenciosamente segundo esse papel ou recebe as informações que esse papel receberia.",
+                fr: "Le {Mime} se réveille et voit un rôle en jeu. Il agit silencieusement selon ce rôle ou reçoit les informations que ce rôle recevrait.",
+                en: "The {Mime} wakes up and is shown a role that is in play. The {Mime} silently performs that role’s action or receives the information that role would receive."
+            },
+            digitalText: {
+                en: "The {Mime} wakes up and is shown a role that is in play. They silently perform that role's action or receive the information that role would receive.",
+                fr: "Le {Mime} se réveille et on lui montre un rôle en jeu. Il agit silencieusement selon ce rôle ou reçoit les informations que ce rôle recevrait."
             }
         },
         {
             id: "normal-e03",
             refs: ["e03"],
             text: {
-                pt: `O Chaman acorda/não acorda se não houver vítimas e são-lhe apresentadas as vítimas. Ele escolhe então com o polegar se as quer salvar uma delas ou não. Relembro que pode salvar duas pessoas durante o jogo todo.`,
-                fr: `Le Chaman se réveille / ne se réveille pas s’il n’y a pas de victimes. Les victimes lui sont présentées, puis il choisit avec le pouce s’il veut en sauver une ou non. Je rappelle qu’il peut sauver deux personnes pendant toute la partie.`,
-                en: `The Shaman wakes up / does not wake up if there are no victims. The victims are shown, and the Shaman uses a thumb signal to choose whether to save one of them. Remember that the Shaman may save two people during the entire game.`
+                pt: "O {Chaman} acorda/não acorda se não houver vítimas e são-lhe apresentadas as vítimas. Ele escolhe então com o polegar se as quer salvar uma delas ou não. Relembro que pode salvar duas pessoas durante o jogo todo.",
+                fr: "Le {Chaman} se réveille / ne se réveille pas s’il n’y a pas de victimes. Les victimes lui sont présentées, puis il choisit avec le pouce s’il veut en sauver une ou non. Je rappelle qu’il peut sauver deux personnes pendant toute la partie.",
+                en: "The {Shaman} wakes up / does not wake up if there are no victims. The victims are shown, and the {Shaman} uses a thumb signal to choose whether to save one of them. Remember that the {Shaman} may save two people during the entire game."
+            },
+            digitalText: {
+                en: "The {Shaman} wakes up and is shown the victims. The {Shaman} then uses a thumb signal to choose whether to save on of them. Remember that the {Shaman} may save two people during the entire game.",
+                pt: "O {Chaman} acorda e são-lhe apresentadas as vítimas. Ele escolhe então com o polegar se quer salvar uma delas ou não. Relembro que pode salvar duas pessoas durante o jogo todo.",
+                fr: "Le {Chaman} se réveille et les victimes lui sont présentées. Il choisit alors avec le pouce s'il veut en sauver une ou non. Je rappelle qu'il peut sauver deux personnes pendant toute la partie."
             }
         },
         {
             id: "normal-l06",
             refs: ["l06"],
             text: {
-                pt: `A Serva Devota acorda/não acorda se não houver vítimas e são-lhe apresentadas as vítimas. Ela escolhe então com o polegar se as quer salvar ou não. Ao salvar uma vítima, a Serva Devota suicida-se.`,
-                fr: `La Servante Dévouée se réveille  / ne se réveille pas s’il n’y a pas de victimes et les victimes de cette nuit lui sont révélées. Elle choisit s’il souhaite sauver une des victimes. En sauvant une victime, la Servante Dévouée se suicide.`,
-                en: `The Devout Servant wakes up / does not wake up if there are no victims. The victims are shown, and the Devout Servant chooses whether to save one of them. When a victim is saved, the Devout Servant commits suicide.`
+                pt: "A {Serva Devota} acorda/não acorda se não houver vítimas e são-lhe apresentadas as vítimas. Ela escolhe então com o polegar se as quer salvar ou não. Ao salvar uma vítima, a {Serva Devota} suicida-se.",
+                fr: "La {Servante Dévouée} se réveille  / ne se réveille pas s’il n’y a pas de victimes et les victimes de cette nuit lui sont révélées. Elle choisit s’il souhaite sauver une des victimes. En sauvant une victime, la {Servante Dévouée} se suicide.",
+                en: "The {Devout Servant} wakes up / does not wake up if there are no victims. The victims are shown, and the {Devout Servant} chooses whether to save one of them. When a victim is saved, the {Devout Servant} commits suicide."
+            },
+            digitalText: {
+                en: "The {Devout Servant} wakes up and is shown the victims. They choose whether to save one of them. When the {Devout Servant} saves a victim, they commit suicide.",
+                pt: "A {Serva Devota} acorda e são-lhe apresentadas as vítimas. Ela escolhe então se quer salvar uma das vítimas. Ao salvar uma vítima, a {Serva Devota} suicida-se.",
+                fr: "La {Servante Dévouée} se réveille et les victimes de cette nuit lui sont révélées. Elle choisit si elle souhaite sauver une des victimes. En sauvant une victime, la {Servante Dévouée} se suicide."
             }
         },
         {
             id: "normal-v21",
             refs: ["v21"],
             text: {
-                pt: `O Faroleiro acorda e é-lhe mostrado um personagem em jogo com um poder limitado e é informado de quantos usos esse personagem ainda tem.`,
-                fr: `Le Falotier se réveille et on lui montre un personnage en jeu avec un pouvoir limité, puis on l’informe du nombre d’utilisations qu’il reste à ce personnage.`,
-                en: `The Lamplighter wakes up and is shown a character in play with a limited-use power, then learns how many uses that character has left.`
+                pt: "O {Faroleiro} acorda e é-lhe mostrado um personagem em jogo com um poder limitado e é informado de quantos usos esse personagem ainda tem.",
+                fr: "Le {Falotier} se réveille et on lui montre un personnage en jeu avec un pouvoir limité, puis on l’informe du nombre d’utilisations qu’il reste à ce personnage.",
+                en: "The {Lamplighter} wakes up and is shown a character in play with a limited-use power, then learns how many uses that character has left."
+            },
+            digitalText: {
+                fr: "Le {Falotier} se réveille et on lui montre un personnage en jeu avec un pouvoir limité, puis on l'informe du nombre d'utilisations qu'il reste à ce personnage."
             }
         },
         {
             id: "normal-a05",
             refs: ["a05"],
             text: {
-                pt: `O Rouba-Túmulos acorda/não acorda se não houver vítimas e lhe são apresentadas as vítimas. Ele decide, ao indicar ou mostrar com o polegar para baixo, se quer ou não tomar o lugar de uma delas.`,
-                fr: `Le Pilleur de Tombes se réveille / ne se réveille pas s’il n’y a pas de victimes. Les victimes lui sont présentées, puis il choisit s’il veut ou non prendre la place de l’une d’elles.`,
-                en: `The Grave Robber wakes up / does not wake up if there are no victims. The victims are shown, and the Grave Robber points at one or shows a thumbs-down to choose whether to take a victim’s place.`
+                pt: "O {Rouba-Túmulos} acorda/não acorda se não houver vítimas e lhe são apresentadas as vítimas. Ele decide, ao indicar ou mostrar com o polegar para baixo, se quer ou não tomar o lugar de uma delas.",
+                fr: "Le {Pilleur de Tombes} se réveille / ne se réveille pas s’il n’y a pas de victimes. Les victimes lui sont présentées, puis il choisit s’il veut ou non prendre la place de l’une d’elles.",
+                en: "The {Grave Robber} wakes up / does not wake up if there are no victims. The victims are shown, and the {Grave Robber} points at one or shows a thumbs-down to choose whether to take a victim’s place."
+            },
+            digitalText: {
+                en: "The {Grave Robber} wakes up and is shown the victims. By pointing at one of them or showing a thumbs-down, the {Grave Robber} chooses whether to take a victim's place. If they replace a victim, the {Grave Robber} swaps powers with that Ghost.",
+                pt: "O {Rouba-Túmulos} acorda e lhe são apresentadas as vítimas. Ele decide, ao indicar ou mostrar com o polegar para baixo, se quer ou não tomar o lugar de uma delas. Se escolher substituir uma das vítimas, o {Rouba-Túmulos} troca de poder com esse fantasma.",
+                fr: "Le {Pilleur de Tombes} se réveille et les victimes lui sont présentées. Il décide, en pointant ou en montrant le pouce vers le bas, s'il veut ou non prendre la place de l'une d'elles. S'il choisit de remplacer l'une des victimes, le {Pilleur de Tombes} échange son pouvoir avec ce fantôme."
             }
         },
         {
             id: "normal-a07",
             refs: ["a07"],
             text: {
-                pt: `A Lavadeira acorda e escolhe um jogador. O Narrador indica com os dedos mostrando números, o estado da roupa desse jogador.`,
-                fr: `La Lavandière se réveille et choisit un joueur. Le Narrateur lui indique avec les doigts en montrant des chiffres, l'état des vêtements de ce joueur.`,
-                en: `The Washerwoman wakes up and chooses a player. The Narrator shows with the fingers indicating numbers, the condition of that player's clothes.`
+                pt: "A {Lavadeira} acorda e escolhe um jogador. O Narrador indica com os dedos mostrando números, o estado da roupa desse jogador.",
+                fr: "La {Lavandière} se réveille et choisit un joueur. Le Narrateur lui indique avec les doigts en montrant des chiffres, l'état des vêtements de ce joueur.",
+                en: "The {Washerwoman} wakes up and chooses a player. The Narrator shows with the fingers indicating numbers, the condition of that player's clothes."
+            },
+            digitalText: {
+                en: "The {Washerwoman} wakes up and chooses a player. The Narrator shows the numbers corresponding to the state of that player's clothes.",
+                pt: "A {Lavadeira} acorda e escolhe um jogador. O Narrador indica os números correspondentes ao estado da roupa desse jogador.",
+                fr: "La {Lavandière} se réveille et choisit un joueur. Le Narrateur indique les numéros correspondant à l'état de ses vêtements."
             }
         },
         {
             id: "normal-v01",
             refs: ["v01"],
             text: {
-                pt: `A Menina acorda/não acorda se não houver vítimas e vê como as vítimas desta noite morreram.`,
-                fr: `La Petite Fille se réveille / ne se réveille pas s’il n’y a pas de victimes et voit comment les victimes de cette nuit sont mortes.`,
-                en: `The Little Girl wakes up / does not wake up if there are no victims and sees how each of tonight’s victims died.`
+                pt: "A {Menina} acorda/não acorda se não houver vítimas e vê como as vítimas desta noite morreram.",
+                fr: "La {Petite Fille} se réveille / ne se réveille pas s’il n’y a pas de victimes et voit comment les victimes de cette nuit sont mortes.",
+                en: "The {Little Girl} wakes up / does not wake up if there are no victims and sees how each of tonight’s victims died."
+            },
+            digitalText: {
+                en: "The {Little Girl} wakes up and sees how each of tonight's victims died.",
+                pt: "A {Menina} acorda e vê como as vítimas desta noite morreram.",
+                fr: "La {Petite Fille} se réveille et voit comment les victimes de cette nuit sont mortes."
             }
         },
         {
             id: "normal-v19",
             refs: ["v19"],
             text: {
-                pt: `O Profeta acorda/não acorda se não houver vítimas e indica, ao apontar um jogador que acha que morreu esta noite. Se estiver correto, o jogador será tocado, para saber que pode guardar o seu poder, mesmo como Fantasma, durante o próximo dia e a noite.`,
-                fr: `Le Prophète se réveille / ne se réveille pas s’il n’y a pas de victimes et indique un joueur qu’il pense mort cette nuit. S’il a raison, le joueur sera touché pour savoir qu’il peut garder son pouvoir, même comme Fantôme, pendant le jour suivant et la nuit suivante.`,
-                en: `The Prophet wakes up / does not wake up if there are no victims and points at a player believed to have died tonight. If correct, that player is touched and learns that they may keep their power as a Ghost during the following day and night.`
+                pt: "O {Profeta} acorda/não acorda se não houver vítimas e indica, ao apontar um jogador que acha que morreu esta noite. Se estiver correto, o jogador será tocado, para saber que pode guardar o seu poder, mesmo como Fantasma, durante o próximo dia e a noite.",
+                fr: "Le {Prophète} se réveille / ne se réveille pas s’il n’y a pas de victimes et indique un joueur qu’il pense mort cette nuit. S’il a raison, le joueur sera touché pour savoir qu’il peut garder son pouvoir, même comme Fantôme, pendant le jour suivant et la nuit suivante.",
+                en: "The {Prophet} wakes up / does not wake up if there are no victims and points at a player believed to have died tonight. If correct, that player is touched and learns that they may keep their power as a Ghost during the following day and night."
+            },
+            digitalText: {
+                en: "The {Prophet} wakes up and points at a player they believe died tonight. If correct, that player is touched to learn that they may keep their power as a Ghost during the following day and night.",
+                pt: "O {Profeta} acorda e indica, ao apontar um jogador que acha que morreu esta noite. Se estiver correto, o jogador será tocado, para saber que pode guardar o seu poder, mesmo como Fantasma, durante o próximo dia e a noite.",
+                fr: "Le {Prophète} se réveille et indique, en pointant, un joueur qu'il pense être mort cette nuit. S'il a raison, le joueur sera touché pour savoir qu'il peut garder son pouvoir, même en tant que Fantôme, pendant le jour suivant et la nuit suivante."
+            }
+        },
+        {
+            id: "normal-x01",
+            refs: ["x01"],
+            text: {
+                pt: "O {Pai Natal} acorda e escolhe um jogador. O Narrador indica se recebe um presente (imunidade total) ou carvão para o dia e a noite seguintes. Se receber carvão, o jogador será tocado para saber que não deve acordar na noite seguinte, mesmo que seja chamado. O {Pai Natal} perde o poder depois de oferecer carvão duas vezes.",
+                fr: "Le {Père Noël} se réveille et choisit un joueur. Le Narrateur indique s’il reçoit un cadeau (immunité totale) ou du charbon pour le jour et la nuit suivants. Si le joueur reçoit du charbon, il est touché pour savoir qu’il ne doit pas se réveiller la nuit suivante, même s’il est appelé. Le {Père Noël} perd son pouvoir après avoir offert du charbon deux fois.",
+                en: "{Santa Claus} wakes up and chooses a player. The Narrator indicates whether they receive a gift (Full Immunity) or Coal for the following day and night. If the player receives Coal, they are touched so they know not to wake up the following night, even if called. {Santa Claus} loses his power after giving Coal twice."
             }
         },
         {
             id: "normal-v23.2",
             refs: ["v23"],
             text: {
-                pt: `O Domador da Aranha acorda/não acorda se não houver necessidade e é-lhe mostrado todos os papéis dos jogadores que foram apanhados pela teia esta noite.`,
-                fr: `Le Maître de l'Araignée se réveille / ne se réveille pas si ce n'est pas nécessaire. Les rôles de tous les joueurs pris dans la toile cette nuit lui sont révélés.`,
-                en: `The Spider Tamer wakes up / does not wake up if unnecessary and is shown the roles of all players caught in the web tonight.`
+                pt: "O {Domador da Aranha} acorda/não acorda se não houver necessidade e é-lhe mostrado todos os papéis dos jogadores que foram apanhados pela teia esta noite.",
+                fr: "Le {Maître de l'Araignée} se réveille / ne se réveille pas si ce n'est pas nécessaire. Les rôles de tous les joueurs pris dans la toile cette nuit lui sont révélés.",
+                en: "The {Spider Tamer} wakes up / does not wake up if unnecessary and is shown the roles of all players caught in the web tonight."
+            },
+            digitalText: {
+                en: "The {Spider Tamer} wakes up and is shown the roles of all players caught in the web tonight.",
+                pt: "O {Domador da Aranha} acorda e é-lhe mostrado todos os papéis dos jogadores que foram apanhados pela teia esta noite.",
+                fr: "Le {Maître de l'Araignée} se réveille. Les rôles de tous les joueurs qui ont été pris dans la toile cette nuit lui sont alors révélés."
             }
         },
         {
             id: "normal-v29",
             refs: ["v29"],
             text: {
-                pt: `O Detetive Privado acorda e escolhe três jogadores vivos vizinhos e o Narrador indica quantos deles agiram nesta noite.`,
-                fr: `Le Détective Privé se réveille et choisit trois joueurs vivants voisins et le Narrateur indique combien d'entre eux ont agi cette nuit.`,
-                en: `The Private Investigator wakes up and selects three neighboring living players, and the Narrator indicates how many of them acted tonight.`
+                pt: "O {Detetive Privado} acorda e escolhe três jogadores vivos vizinhos e o Narrador indica quantos deles agiram nesta noite.",
+                fr: "Le {Détective Privé} se réveille et choisit trois joueurs vivants voisins et le Narrateur indique combien d'entre eux ont agi cette nuit.",
+                en: "The {Private Investigator} wakes up and selects three neighboring living players, and the Narrator indicates how many of them acted tonight."
+            },
+            digitalText: {
+                en: "The {Private Investigator} wakes up and selects three neighboring living players. The Narrator shows how many of them acted tonight.",
+                pt: "O {Detetive Privado} acorda e escolhe três jogadores vivos vizinhos. O Narrador indica quantos deles agiram nesta noite.",
+                fr: "Le {Détective Privé} se réveille et choisit trois joueurs vivants voisins. Le Narrateur indique combien d’entre eux ont agi cette nuit."
             }
         },
         {
             id: "normal-v07.2",
             refs: ["v07"],
             text: {
-                pt: `(Se o Cavaleiro Enferrujado morreu durante a noite, assassinar o Lobisomem mais próximo no início do próximo Tribunal.)`,
-                fr: `(Si le Chevalier Rouillé est mort pendant la nuit, assassiner le Loup-garou le plus proche au début du prochain Tribunal.)`,
-                en: `(If the Rusted Knight died during the night, assassinate the nearest Werewolf at the start of the next Tribunal.)`
+                pt: "(Se o {Cavaleiro Enferrujado} morreu durante a noite, assassinar o {Lobisomem} mais próximo no início do próximo Tribunal.)",
+                fr: "(Si le {Chevalier Rouillé} est mort pendant la nuit, assassiner le {Loup-garou} le plus proche au début du prochain Tribunal.)",
+                en: "(If the {Rusted Knight} died during the night, assassinate the nearest {Werewolf} at the start of the next Tribunal.)"
             }
         },
     ]
 } as const satisfies Record<RulebookNightPhase, readonly RulebookNightScriptLine[]>;
+
+
+// TRIBUNAL — contextual public announcements
+export const RULEBOOK_TRIBUNAL_ANNOUNCEMENTS = {
+    fraud: { pt: `Há um Vigarista na aldeia.`, fr: `Il y a un Escroc dans le village.`, en: `There is a Fraud in the village.` },
+    mediumActive: { pt: `Hoje, apenas os Fantasmas e o Médium podem participar no Tribunal.`, fr: `Aujourd’hui, seuls les Fantômes et le Médium peuvent participer au Tribunal.`, en: `Today, only Ghosts and the Medium may participate in the Tribunal.` },
+    mediumInactive: { pt: `Hoje, apenas os jogadores vivos podem participar no Tribunal.`, fr: `Aujourd’hui, seuls les joueurs vivants peuvent participer au Tribunal.`, en: `Today, only living players may participate in the Tribunal.` }
+} as const;

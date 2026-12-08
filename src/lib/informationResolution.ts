@@ -1,3 +1,4 @@
+import { getChargePower } from "@/lib/powerState";
 import type { GMGameState } from "./gmGameState";
 import { findInformation, resolveIdentity, saveInformation, captureInformationConditions, type InformationConditions, type EyeRole, type InformationCard, type InformationResult } from "./information";
 import { getLittleGirlAnswerKind, LITTLE_GIRL_POISONED_ANSWERS } from "./gameRules";
@@ -6,7 +7,7 @@ import { replayAttacks } from "./attackResolution";
 import { applySourceEffect, effectSource, sourceHasHistory, revertSourceEffect } from "./sourceEffects";
 import { readPowerState, writePowerState, spentPowerUses, powerRoles } from "./powerUsage";
 import { saveAttacks, revertAttackEvent } from "./attackState";
-import { EMPTY_ACTOR_POWER_STATE } from "./actor";
+import { EMPTY_POWER_STATE } from "./powerState";
 import { revertAcquiredPowerActions } from "./selectionActions";
 import { reconcileDeaths } from "./deathLifecycle";
 import { clearScriptActors } from "./scriptActionTracking";
@@ -69,10 +70,8 @@ export function resolveEyeInformation(state: GMGameState, receiver: string, role
       if (!id) break;
       targetIds = [id];
       const ability = context.abilities[id], power = readPowerState(state, id);
-      const charge = ability === "e03" ? power.shamanCharges : ability === "v10" ? power.paranoidCharges
-        : ability === "v18" ? power.angelCharges : ability === "m01" ? power.bigBadWolfCharges
-        : ability === "s01" ? power.cupidCharges : ability === "v13" ? power.judgeCharges : ability === "v14" ? power.accuserCharges : null;
-      let checkboxes = charge !== null ? [charge > 0, charge > 1]
+      const charge = getChargePower(ability);
+      let checkboxes = charge ? Array.from({ length: charge.max }, (_, i) => power[charge.field] > i)
         : [ability === "m03" ? power.vampireWolfUsed : ability === "v23" ? power.spiderDayChangeUsed : power.motherCurseChangeUsed];
       let roleId = state.roleAssignments[id];
       if (context.illusions.has(id)) { roleId = "a06"; checkboxes = []; }
@@ -111,7 +110,7 @@ export function resolveEyeInformation(state: GMGameState, receiver: string, role
       const acquired = old ? { displayRole: state.mimeCopiedRole, mechanicalRole: state.mimeMechanicalRole, cornerRole: state.mimeCornerRole } : pick(context.mimeCandidates ?? []);
       if (!acquired.displayRole || !acquired.mechanicalRole) throw new Error("The Mime has no acquired power.");
       if (!old) next = { ...next, mimeCopiedRole: acquired.displayRole, mimeMechanicalRole: acquired.mechanicalRole,
-        mimeCornerRole: acquired.cornerRole, mimePowerState: { ...EMPTY_ACTOR_POWER_STATE } };
+        mimeCornerRole: acquired.cornerRole, mimePowerState: { ...EMPTY_POWER_STATE } };
       cards = [{ roleId: acquired.displayRole, ...(acquired.cornerRole ? { cornerRoleId: acquired.cornerRole } : {}) }];
       break;
     }
@@ -168,7 +167,7 @@ export function revertEyeInformation(state: GMGameState, id: string): GMGameStat
   if (result.role === "m02" && sameAllocation && powerRoles(state)[result.receiverId] === "m02") next = writePowerState(next, result.receiverId, { werewolfSeerUsed: false });
   if (result.role === "a03" && sameAllocation && state.roleAssignments[result.receiverId] === "a03" && state.mimeMechanicalRole) {
     next = revertAcquiredPowerActions(next, result.receiverId, new Set([effectSource(next, result.receiverId, state.mimeMechanicalRole).powerId]));
-    next = { ...next, mimeCopiedRole: null, mimeMechanicalRole: null, mimeCornerRole: null, mimePowerState: { ...EMPTY_ACTOR_POWER_STATE } };
+    next = { ...next, mimeCopiedRole: null, mimeMechanicalRole: null, mimeCornerRole: null, mimePowerState: { ...EMPTY_POWER_STATE } };
   }
   return reconcileDeaths({ ...clearScriptActors(next, result.lineKeys ?? [], [result.receiverId]), informationResults: next.informationResults.filter(r => r.id !== id),
     usedNightPowerKeys: new Set([...next.usedNightPowerKeys].filter(key => !key.startsWith(`${next.nightNumber}:${result.role}:${result.receiverId}:`))),

@@ -1,3 +1,4 @@
+import { CHARGE_POWERS } from "@/lib/powerState";
 import { createRandomId } from "@/lib/randomId";
 import type { GMGameState } from "@/lib/gmGameState";
 import { MAX_GAME_LOG_EVENTS, type GameLogEvent } from "@/lib/gameLog";
@@ -82,7 +83,7 @@ export function planParanoidAction(state: GMGameState, input: {
 }, random = Math.random): GameplayAction | null {
   if (input.requestId && state.gameplay.actions.some(action => action.requestId === input.requestId)) return null;
   const uses = readOriginalParanoidUses(state, input.actorId);
-  if (uses >= 2) return null;
+  if (uses >= CHARGE_POWERS.v10.max) return null;
   const candidates = [...new Set(input.randomTargetIds)].filter(id => id !== input.actorId && id !== input.targetId);
   const resolvedId = input.poisoned ? candidates[Math.floor(random() * candidates.length)] : input.targetId;
   if (!resolvedId) return null;
@@ -144,7 +145,7 @@ export function isGameplayState(value: unknown, nightNumber: unknown): value is 
       || !ids(action.randomChoices) || action.randomChoices.length > 1
       || (action.randomChoices.length === 1 && action.randomChoices[0] !== action.resolvedTargetIds[0])
       || !record(action.use) || action.use.field !== "paranoidCharges"
-      || (action.use.before !== 0 && action.use.before !== 1) || action.use.after !== action.use.before + 1
+      || (typeof action.use.before !== "number" || !Number.isInteger(action.use.before) || action.use.before < 0 || action.use.before >= CHARGE_POWERS.v10.max) || action.use.after !== action.use.before + 1
       || !ids(action.dependencyIds) || action.dependencyIds.some(id => !actionIds.has(id))
       || !ids(action.logIds) || !record(action.result) || !identity(action.result.id) || resultIds.has(action.result.id)
       || action.result.revision !== 1 || !["successful", "prevented"].includes(String(action.result.outcome))) return false;

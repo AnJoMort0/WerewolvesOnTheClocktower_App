@@ -5,6 +5,7 @@ import type { RoleId } from "@/lib/roles";
  * Screen-specific actions (such as the Werewolf hunt) stay with their screen.
  */
 export const ROLE_DRAG_ACTIONS = {
+  x01: "role-x01",
   v08: "role-v08",
   v09: "role-v09",
   v10: "role-v10",

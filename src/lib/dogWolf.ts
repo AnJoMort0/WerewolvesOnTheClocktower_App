@@ -1,10 +1,10 @@
-import { EMPTY_ACTOR_POWER_STATE, type ActorPowerState } from "@/lib/actor";
+import { EMPTY_POWER_STATE, type PowerState } from "@/lib/powerState";
 import { isCopyableRole, type RoleId } from "@/lib/roles";
 
 export type DogWolfState = {
   ownerPlayerId: string | null;
   ownerSelectedNight: number | null;
-  powerState: ActorPowerState;
+  powerState: PowerState;
   independentRole: RoleId | null;
   objectiveRoleOverride: RoleId | null;
   actorIdolPlayerId: string | null;
@@ -21,7 +21,7 @@ export function createDogWolfState(ownerPlayerId: string | null = null): DogWolf
   return {
     ownerPlayerId,
     ownerSelectedNight: null,
-    powerState: { ...EMPTY_ACTOR_POWER_STATE },
+    powerState: { ...EMPTY_POWER_STATE },
     independentRole: null,
     objectiveRoleOverride: null,
     actorIdolPlayerId: null,
@@ -123,7 +123,7 @@ export function advanceDogWolfStateForNight(
         actorCopiedRole: copiedRole,
         independentRole: copiedRole === "a01" ? drunkardReplacementRole ?? "a01" : copiedRole,
         objectiveRoleOverride: copiedRole,
-        powerState: { ...EMPTY_ACTOR_POWER_STATE },
+        powerState: { ...EMPTY_POWER_STATE },
       };
     }
   }
@@ -136,7 +136,7 @@ export function advanceDogWolfStateForNight(
       ...state,
       independentRole: "e01",
       objectiveRoleOverride: "e01",
-      powerState: { ...EMPTY_ACTOR_POWER_STATE },
+      powerState: { ...EMPTY_POWER_STATE },
     };
   }
   return state;

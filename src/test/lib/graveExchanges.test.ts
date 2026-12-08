@@ -3,7 +3,7 @@ import { createGMGameState, decodeGMCheckpoint, encodeGMCheckpoint } from "@/lib
 import { applyAttack, revertAttackEvent } from "@/lib/attackState";
 import { finalizeDeaths, reconcileDeaths, returnFromDeath, settleGraveExchanges, sealDeathCommand } from "@/lib/deathLifecycle";
 import { applySourceEffect, effectSource, reconcileSourceEffects, revertSourceEffect } from "@/lib/sourceEffects";
-import { EMPTY_ACTOR_POWER_STATE } from "@/lib/actor";
+import { EMPTY_POWER_STATE } from "@/lib/powerState";
 import { createDogWolfState } from "@/lib/dogWolf";
 
 function game() {
@@ -11,7 +11,7 @@ function game() {
   state.roleAssignments = { robber: "a05", mime: "a03", dog: "a02", actor: "a04", collector: "t05", target: "v02", other: "v03" };
   state.mimeCopiedRole = state.mimeMechanicalRole = "a05"; state.actorCopiedRole = "a05";
   state.dogWolfStates.dog = createDogWolfState("robber");
-  state.collectorCopies.collector = { id: "copy", role: "a05", playerId: "robber", expiresAfterNight: 2, powerState: { ...EMPTY_ACTOR_POWER_STATE } };
+  state.collectorCopies.collector = { id: "copy", role: "a05", playerId: "robber", expiresAfterNight: 2, powerState: { ...EMPTY_POWER_STATE } };
   return state;
 }
 function kill(state: ReturnType<typeof game>, id = "target") {

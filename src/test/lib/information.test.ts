@@ -7,7 +7,7 @@ import { applyAttack, makeAttackObservations, revertAttackEvent, saveAttacks, pr
 import { applySourceEffect, effectSource, projectSourceEffects, revertSourceEffect, sealSourceEffects, sourceHasHistory, transferPoison } from "@/lib/sourceEffects";
 import { toggleLover, revertRelationship } from "@/lib/relationships";
 import { cleanClothes } from "@/lib/observations";
-import { EMPTY_ACTOR_POWER_STATE } from "@/lib/actor";
+import { EMPTY_POWER_STATE } from "@/lib/powerState";
 import { createDogWolfState } from "@/lib/dogWolf";
 import { resolveFoxReveal, resolveInvestigatorReveal, resolveMonkeyReveal, resolveWasherwomanReveal, resolveGypsyReveal, reconcilePhoneInformation, type PhoneWorld, type PhoneSession } from "@/lib/phoneActions";
 import { PHONE_MODE } from "@/lib/phoneActionModes";
@@ -82,7 +82,7 @@ describe("shared information resolution", () => {
     if (variant === "Actor") { s.roleAssignments.source = "a04"; s.actorCopiedRole = "e04"; }
     if (variant === "Dog") { s.roleAssignments.source = "a02"; s.dogWolfStates.source = { ...createDogWolfState(), ownerPlayerId: "first" }; }
     if (variant === "Mime") { s.roleAssignments.source = "a03"; s.mimeCopiedRole = "e04"; s.mimeMechanicalRole = "e04"; }
-    if (variant === "Collector") { s.roleAssignments.source = "t05"; s.collectorCopies.source = { id: "acquisition", playerId: "first", role: "e04", expiresAfterNight: 2, powerState: { ...EMPTY_ACTOR_POWER_STATE } }; }
+    if (variant === "Collector") { s.roleAssignments.source = "t05"; s.collectorCopies.source = { id: "acquisition", playerId: "first", role: "e04", expiresAfterNight: 2, powerState: { ...EMPTY_POWER_STATE } }; }
     if (variant === "Drunkard") { s.roleAssignments.source = "a01"; s.drunkardReplacementRole = "e04"; }
     s = resolveEyeInformation(s, "source", "e04", { ...context(s, true), illusions: new Set(["first"]) });
     const saved = findInformation(restored(s), "source", "e04")!;

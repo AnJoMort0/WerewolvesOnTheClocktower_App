@@ -38,6 +38,8 @@ type PhoneActionPresentation = {
 
 /** Shared visual language for night-script buttons and their action screens. */
 export const PHONE_ACTION_PRESENTATION: Record<PhoneMode, PhoneActionPresentation> = {
+  [PHONE_MODE.SANTA_DELIVER]: { icon: ShieldPlus, iconClass: "text-gold" },
+  [PHONE_MODE.SHEPHERD_COMPARE]: { icon: Eye, iconClass: "text-sky-300" },
   [PHONE_MODE.WEREWOLF_SEER_SAVE]: { icon: Eye, iconClass: "text-blue-400" },
   [PHONE_MODE.VAMPIRE_WEREWOLF_TURN]: { icon: Moon, iconClass: "text-red-400" },
   [PHONE_MODE.HARLOT_CONVERT]: { icon: Heart, iconClass: "text-pink-400" },

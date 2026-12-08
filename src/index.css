@@ -209,6 +209,8 @@
     border-top: 1px solid hsl(var(--border));
   }
 
+  .rulebook-content .rule-role { color: #245dbd; }
+
   .rulebook-content .rule-red {
     color: #cc0000;
     font-weight: 800;

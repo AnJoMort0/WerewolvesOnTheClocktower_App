@@ -17,6 +17,37 @@ const baseView: PhoneView = {
 };
 
 describe("PhoneActionScreen", () => {
+  it("requires Santa's single selection and shows only the delivered outcome artwork", () => {
+    const onSend = vi.fn();
+    const view = { ...baseView, mode: PHONE_MODE.SANTA_DELIVER, sourcePlayerId: "wolf", targetCount: 1, minTargetCount: 1 };
+    const { rerender } = render(<PhoneActionScreen session={view} playerId="wolf" language="en" pending={false} connected onSend={onSend} />);
+    expect(screen.queryByRole("button", { name: "Ignore" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Wolf" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(onSend).toHaveBeenCalledWith("confirm", "wolf", ["wolf"]);
+    rerender(<PhoneActionScreen session={{ ...view, completed: true, santaReveal: { targetPlayerId: "target", effect: "coal" } }}
+      playerId="wolf" language="en" pending={false} connected onSend={onSend} />);
+    expect(screen.getByRole("img", { name: "Coal" })).toBeInTheDocument();
+    expect(screen.queryByText(/poison|alignment|naughty/i)).not.toBeInTheDocument();
+  });
+
+  it("lets Shepherd select a Ghost and another player, or Ignore without confirming targets", () => {
+    const onSend = vi.fn();
+    const view = { ...baseView, mode: PHONE_MODE.SHEPHERD_COMPARE, sourcePlayerId: "source", targetCount: 2, minTargetCount: 2,
+      players: baseView.players.map(p => ({ ...p, marker: null, dead: p.id === "target" })) };
+    const { rerender } = render(<PhoneActionScreen session={view} playerId="source" language="en" pending={false} connected onSend={onSend} />);
+    fireEvent.click(screen.getByRole("button", { name: "Target" }));
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Wolf" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(onSend).toHaveBeenCalledWith("confirm", "target", ["target", "wolf"]);
+    fireEvent.click(screen.getByRole("button", { name: "Ignore" })); expect(onSend).toHaveBeenCalledWith("ignore");
+    rerender(<PhoneActionScreen session={{ ...view, completed: true, shepherdReveal: { playerIds: ["target", "wolf"], sameAlignment: false } }}
+      playerId="source" language="en" pending={false} connected onSend={onSend} />);
+    expect(screen.getByRole("status")).toHaveTextContent("NO");
+  });
+
   it.each([PHONE_MODE.WEREWOLF_SEER_SAVE, PHONE_MODE.VAMPIRE_WEREWOLF_TURN])("shows only victim names for %s", (mode) => {
     const onSend = vi.fn();
     render(<PhoneActionScreen session={{ ...baseView, mode,

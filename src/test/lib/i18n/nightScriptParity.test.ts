@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { getScripts, SUPPORTED_LANGUAGES } from "@/lib/i18n";
 import type { ScriptLine } from "@/lib/nightScript";
+import { localizeNightScripts } from "@/lib/nightScript";
+import { getNarratorScriptText } from "@/lib/narratorScript";
+import { parseScriptText } from "@/lib/scriptText";
 import { RULEBOOK_NIGHT_SCRIPT, type RulebookNightPhase, type RulebookNightScriptLine } from "@/lib/i18n/rulebookContent";
 
 const PHASES = ["firstNight", "secondNight", "normalNight"] as const satisfies readonly RulebookNightPhase[];
 const ANALOG_DICE_ROLLS = new Set(["first-general.2", "normal-general"]);
-const ANALOG_REMINDERS = new Set(["normal-v18", "normal-v07.1", "normal-v07.2"]);
+// Fraud is a reminder inside the existing ally introduction; Fraud never wakes.
+const ANALOG_REMINDERS = new Set(["second-v31","normal-v18", "normal-v07.1", "normal-v07.2"]);
 
 function sharedRulebookSteps(phase: RulebookNightPhase): readonly RulebookNightScriptLine[] {
   return RULEBOOK_NIGHT_SCRIPT[phase].filter((line) => (
@@ -22,12 +26,34 @@ function appRoleSignature(lines: readonly ScriptLine[]) {
 }
 
 describe("night script parity", () => {
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))("marks character names throughout the printed %s script", language => {
+    for (const phase of PHASES) for (const line of RULEBOOK_NIGHT_SCRIPT[phase]) {
+      if (line.refs.every(ref => ref === "general")) continue;
+      expect(parseScriptText(line.text[language]).segments.some(segment => segment.isRole), line.id).toBe(true);
+    }
+  });
+  it("shares ordinary wording and name markup while retaining digital differences", () => {
+    for (const { code } of SUPPORTED_LANGUAGES) {
+      const defaults = localizeNightScripts(code);
+      const shepherd = defaults.firstNight.find(line => line.id === "first-v30")!;
+      expect(shepherd.text).toBe(getNarratorScriptText("first-v30", code));
+      expect(getScripts(code).firstNight.find(line => line.id === shepherd.id)?.text).toBe(shepherd.text);
+      expect(parseScriptText(shepherd.text).segments.some(segment => segment.isRole)).toBe(true);
+    }
+    expect(getScripts("en").firstNight.find(line => line.id === "first-a04")?.text)
+      .not.toBe(getNarratorScriptText("first-a04", "en"));
+    expect(getScripts("en").firstNight.find(line => line.id === "first-a04")?.text)
+      .toBe(getNarratorScriptText("first-a04", "en", "digital"));
+  });
   it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))("renders the corresponding rulebook steps in %s", (language) => {
     for (const phase of PHASES) {
       const analog = sharedRulebookSteps(phase);
       const digital = getScripts(language)[phase];
       expect(digital.map((line) => line.id), phase).toEqual(analog.map((line) => line.id));
-      for (const line of digital) expect(line.text.trim(), line.id).not.toBe("");
+      for (const line of digital) {
+        expect(line.text.trim(), line.id).not.toBe("");
+        expect(line.text, line.id).toBe(getNarratorScriptText(line.id, language, "digital"));
+      }
     }
   });
 

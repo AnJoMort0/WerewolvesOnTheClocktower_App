@@ -20,9 +20,21 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Fixes
 
-* [ ]
+* [ ] Update the Beginner Mode to include actually all beginner characters, remove characters that make no sense in such a small selection
+* [ ] Rebalance the game heavily for very small games (under 12)
 
 ## Additions
+
+* [ ] Character expansion: Seasonals and Santa Claus (x01), Shepherd (v30), Fraud (v31) and Medium (t10).
+  * Owner decision: Shepherd is excluded from room-wide Beginner Mode and the Drunkard replacement pool; the future individual Beginner Character list is unchanged.
+  * [x] Seasonal category, shared calendar and weighted assignment, supplied artwork/display copies and EN/PT/FR rulebook integration.
+  * [x] Santa's delayed source-owned effects, actual Coal consumption, private results, correction, copied powers and pending status presentation, also applied to Angel.
+  * [x] Shepherd's two-target information and three uses; Fraud's false ally introduction and current-Tribunal poison announcement; Secret Lover's current living-poison check.
+  * [x] Shared Medium participation and voting population, retained Ghost-power rules and separate Traveller exile. Coal blocks intrinsic Ghost vote powers without removing independently assigned vote effects.
+  * [x] Automated verification: 1,006 Vitest tests across 86 files, browser/Node typechecks, lint, production/LAN/rulebook builds, all 251 display assets, standalone rulebook browser checks, and the character browser flow in prepared offline LAN and disposable local Supabase. Local timer/player-action/checkpoint SQL contracts and hosted phase/timer browser regressions passed. No production SQL or migration is required.
+  * [x] Architectural consolidation: shared `PowerState` definitions/defaults/reset/capacities; all static Narrator wording and explicit digital variants in `rulebookContent.ts`, with typed lookup and blue name markup in all script views; presentation-only use controls preserve existing mutation/correction callbacks. Focused regressions, all 228 digital wording comparisons, final integrated checks and Character Generator/standalone rulebook highlighting checks passed. Existing SQL timer/player-action/checkpoint and hosted phase/timer evidence is reused because storage/transport contracts are unchanged.
+  * Script follow-up: completed missing character-name brackets across EN/PT/FR; moved remaining static i18n overrides beside their analog entries as `digitalText`, preserving both wordings. App-only dynamic result fragments remain in i18n. All 246 analog translations and 139 explicit digital translations retain their wording. After the preceding integrated run, 94 focused tests, app typecheck, affected-file lint, standalone rulebook build/browser checks and full role-line markup coverage in all three languages passed; gameplay/backend suites and physical playtests were not repeated for this content correction.
+  * [ ] Owner physical acceptance of the four characters, Narrator timing and touch/multi-device play. Automated browser emulation does not complete this acceptance.
 
 * [ ]
 
@@ -188,7 +200,7 @@ Codex maintains implementation progress during development: tick an implementati
     "v.08b", "v.10", "v.11", "v.13", "v.14",
     "v.17", "v.18", "v.19", "v.20", "v.21",
     "v.22", "v.23", "v.24", "v.26", "v.27",
-    "v.28", "v.29",
+    "v.28", "v.29", "v30",
     "t.01", "t.03", "t.04", "t.06", "t.07", "t.08", "t.09"
   ]
   ```
@@ -423,6 +435,7 @@ Codex maintains implementation progress during development: tick an implementati
     * Recent public executions.
     * Travellers joining or leaving the village.
     * Other meaningful public events where appropriate.
+    * Appropriate public Narrator announcements, including Fraud and Secret Lover announcements, in Village Chronicles gossip.
   * Organise information clearly by relevance, recency or gameplay phase.
   * Avoid displaying an unfiltered chronological dump of the entire game log.
   * Ensure that older information does not accumulate indefinitely and overwhelm the presentation.

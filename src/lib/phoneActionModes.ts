@@ -4,6 +4,8 @@
  * action configuration rather than in UI state.
  */
 export const PHONE_MODE = {
+  SANTA_DELIVER: "santa-deliver",
+  SHEPHERD_COMPARE: "shepherd-compare",
   WEREWOLF_SEER_SAVE: "werewolf-seer-save",
   VAMPIRE_WEREWOLF_TURN: "vampire-werewolf-turn",
   HARLOT_CONVERT: "harlot-convert",

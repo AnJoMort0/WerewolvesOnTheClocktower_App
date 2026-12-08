@@ -7,7 +7,7 @@
  *
  * Seasons (inclusive dates, using the device's local calendar):
  * - new_years: December 25–January 8.
- * - christmas: Advent start–January 6 (start = Sunday on/before December 25 minus 21 days).
+ * - christmas: Advent start–January 6 (start = Sunday on/before December 24 minus 21 days).
  * - easter: Palm Sunday–49 days after Easter Sunday (Easter Sunday minus 7 / plus 49 days).
  * - mayforth: May 4 only.
  * - halloween: October 24–November 7.
@@ -21,6 +21,7 @@
  * - laetare: Fourth Sunday of Lent (Easter minus 21 days; rose Priest).
  * - Overlap priority: gaudete > laetare > passion > pentecost > advent > lent > new_years > christmas > easter > mayforth > halloween > carnival.
  */
+import { getAdventStart, isChristmasSeason } from "@/lib/seasonalCalendar";
 import { isRoleId, ROLES, TRAVELLER_ROLES, type RoleId } from "@/lib/roles";
 import { getTranslation, type Language } from "@/lib/i18n";
 import { normalizeStatusEffectSet } from "@/lib/effects";
@@ -292,18 +293,6 @@ function isWithinDays(day: Date, center: Date, daysBefore: number, daysAfter: nu
 
 function isNewYearsSeason(day: Date): boolean {
   return (day.getMonth() === 11 && day.getDate() >= 25) || (day.getMonth() === 0 && day.getDate() <= 8);
-}
-
-function isChristmasSeason(day: Date): boolean {
-  if (day.getMonth() === 0 && day.getDate() <= 6) return true;
-  if (day.getMonth() !== 11) return false;
-  return day >= getAdventStart(day.getFullYear());
-}
-
-function getAdventStart(year: number): Date {
-  const christmas = new Date(year, 11, 25);
-  const lastSundayBeforeChristmas = addDays(christmas, -christmas.getDay());
-  return addDays(lastSundayBeforeChristmas, -21);
 }
 
 function getEasterSunday(year: number): Date {

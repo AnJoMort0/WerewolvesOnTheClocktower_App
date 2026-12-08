@@ -1,7 +1,7 @@
 import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { PlayerCircle } from "@/components/game/PlayerCircle";
-import { EMPTY_ACTOR_POWER_STATE } from "@/lib/actor";
+import { EMPTY_POWER_STATE } from "@/lib/powerState";
 import { getEffectLabel, getRoleLabel } from "@/lib/i18n";
 import { ROLES } from "@/lib/roles";
 import { resolveRoleImage, SKIN_PACK_ORDER } from "@/lib/skinPacks";
@@ -18,7 +18,7 @@ describe("PlayerCircle drag and power controls", () => {
     fireEvent.click(boxes[1]); expect(original).toHaveBeenCalledWith(1);
     rerender(<PlayerCircle isGM isPlaying totalSlots={2} players={players} onDropPlayer={vi.fn()}
       roleAssignments={{ paranoid: "v10", angel: "v18" }} baseRoleAssignments={{ paranoid: "a04", angel: "v18" }}
-      independentPowerStates={{ paranoid: { ...EMPTY_ACTOR_POWER_STATE, paranoidCharges: 1 } }}
+      independentPowerStates={{ paranoid: { ...EMPTY_POWER_STATE, paranoidCharges: 1 } }}
       onIndependentPowerStateChange={copied} onParanoidChargeToggle={original} />);
     fireEvent.click(getAllByRole("checkbox")[0]);
     expect(copied).toHaveBeenCalledWith("paranoid", expect.objectContaining({ paranoidCharges: 0 }));
@@ -45,16 +45,16 @@ describe("PlayerCircle drag and power controls", () => {
       players: [{ id: "bureaucrat", name: "Bureaucrat", seat_position: 0, character: "t06", is_alive: true, is_traveller: true }],
       roleAssignments: { bureaucrat: "t06" as const }, onBureaucratUseToggle };
     const { getByRole, rerender, queryByRole } = render(<PlayerCircle {...props} />);
-    expect(getByRole("checkbox", { name: "Poder usado 1" })).not.toBeChecked();
-    expect(getByRole("checkbox", { name: "Poder usado 2" })).not.toBeChecked();
-    fireEvent.click(getByRole("checkbox", { name: "Poder usado 1" }));
+    expect(getByRole("checkbox", { name: "Poder usado · Bureaucrat · 1" })).not.toBeChecked();
+    expect(getByRole("checkbox", { name: "Poder usado · Bureaucrat · 2" })).not.toBeChecked();
+    fireEvent.click(getByRole("checkbox", { name: "Poder usado · Bureaucrat · 1" }));
     expect(onBureaucratUseToggle).toHaveBeenCalledWith("bureaucrat", 0);
     rerender(<PlayerCircle {...props} bureaucratUsesByPlayer={{ bureaucrat: 1 }} />);
-    expect(getByRole("checkbox", { name: "Poder usado 1" })).toBeChecked();
-    fireEvent.click(getByRole("checkbox", { name: "Poder usado 2" }));
+    expect(getByRole("checkbox", { name: "Poder usado · Bureaucrat · 1" })).toBeChecked();
+    fireEvent.click(getByRole("checkbox", { name: "Poder usado · Bureaucrat · 2" }));
     expect(onBureaucratUseToggle).toHaveBeenCalledWith("bureaucrat", 1);
     rerender(<PlayerCircle {...props} isGM={false} bureaucratUsesByPlayer={{ bureaucrat: 2 }} />);
-    expect(queryByRole("checkbox", { name: "Poder usado 1" })).toBeNull();
+    expect(queryByRole("checkbox", { name: "Poder usado · Bureaucrat · 1" })).toBeNull();
   });
   it("distinguishes GM affiliations while keeping public circles neutral", () => {
     const players = [
@@ -220,7 +220,7 @@ describe("PlayerCircle drag and power controls", () => {
       onDropPlayer={vi.fn()} contextualActions={() => [{ id: "manual-kill", category: "Kill", label: "Kill", onSelect: onPlayerStatusChange }]}
       roleAssignments={{ monkey: "v26", actor: "v26" }} baseRoleAssignments={{ monkey: "v26", actor: "a04" }}
       monkeyDisabled onMonkeyDisabledToggle={onMonkeyDisabledToggle}
-      independentPowerStates={{ actor: { ...EMPTY_ACTOR_POWER_STATE, monkeyDisabled: true } }}
+      independentPowerStates={{ actor: { ...EMPTY_POWER_STATE, monkeyDisabled: true } }}
       onIndependentPowerStateChange={onIndependentPowerStateChange} />);
     const checkboxes = getAllByRole("checkbox", { name: "Poder esgotado" });
     expect(checkboxes).toHaveLength(2);

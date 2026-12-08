@@ -9,7 +9,7 @@ import { sealPhoneActions, reconcileActionSessions, revertPhoneAction } from "@/
 import { applyPhoneCommand, phoneCompletionKey, resolveGypsyReveal, resolveMonkeyReveal, resolveFoxReveal, resolveWasherwomanReveal, type PhoneSession, type PhoneWorld } from "@/lib/phoneActions";
 import { PHONE_MODE } from "@/lib/phoneActionModes";
 import { createDogWolfState } from "@/lib/dogWolf";
-import { EMPTY_ACTOR_POWER_STATE } from "@/lib/actor";
+import { EMPTY_POWER_STATE } from "@/lib/powerState";
 import { playerActionUses, planPlayerActionSync } from "@/lib/gmPlayerActionSync";
 import { normalizePlayerActionState } from "@/lib/playerActions";
 import { cleanClothes } from "@/lib/observations";
@@ -93,7 +93,7 @@ describe("Current-action information corrections", () => {
     if (variant === "Actor") { s.roleAssignments.source = "a04"; s.roleAssignments.copy = "v03"; }
     if (variant === "Dog") { s.roleAssignments.source = "a02"; s.roleAssignments.second = "e04"; s.dogWolfStates.source = { ...createDogWolfState(), ownerPlayerId: "second" }; }
     if (variant === "Mime") { s.roleAssignments.source = "a03"; s.mimeCopiedRole = "e04"; s.mimeMechanicalRole = "e04"; }
-    if (variant === "Collector") { s.roleAssignments.source = "t05"; s.collectorCopies.source = { id: "copy", role: "e04", playerId: "second", expiresAfterNight: 2, powerState: { ...EMPTY_ACTOR_POWER_STATE } }; }
+    if (variant === "Collector") { s.roleAssignments.source = "t05"; s.collectorCopies.source = { id: "copy", role: "e04", playerId: "second", expiresAfterNight: 2, powerState: { ...EMPTY_POWER_STATE } }; }
     if (variant === "Drunkard") { s.roleAssignments.source = "a01"; s.drunkardReplacementRole = "e04"; }
     s = poison(s, "source");
     s = resolve(s, "source", "e04");

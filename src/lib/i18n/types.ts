@@ -423,6 +423,7 @@ export interface UIStrings {
   diedTonightPlural: string;
   votesNeeded: string;
   alivePlayers: string;
+  eligibleVoters: string;
   dayTimerEnded: string;
   tribunalTimerEnded: string;
   timeUp: string;

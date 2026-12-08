@@ -3,7 +3,7 @@ import type { AttackLedger, AttackSource } from "@/lib/attackResolution";
 import type { Json } from "@/integrations/supabase/types";
 import { isRoleId } from "@/lib/roles";
 import { normalizeStatusEffect } from "@/lib/effects";
-import { EMPTY_ACTOR_POWER_STATE } from "@/lib/actor";
+import { POWER_USE_FIELDS, POWER_FLAG_FIELDS, isPowerState } from "@/lib/powerState";
 
 /** One life ending, supported by any of its independent successful attacks. */
 type DeathInstance = {
@@ -19,10 +19,9 @@ type TetanusTrigger = {
 export const DEATH_FIELDS = ["roleAssignments", "actorCopiedRole", "actorCopyNoticeNight", "actorPowerState",
   "collectorCopies",
   "dogWolfStates", "usedTravellerPowerIds", "colossusUsedPlayerIds", "prophecyDeadAtNight", "playerEffects",
-  "judgeCharges", "accuserCharges", "actorIdolUses", "powerAllocationIds", "travellerUses", "bureaucratUsesByPlayer",
+  "actorIdolUses", "powerAllocationIds", "travellerUses", "bureaucratUsesByPlayer",
   "mimeCopiedRole", "mimeMechanicalRole", "mimeCornerRole", "mimePowerState",
-  "shamanCharges", "paranoidCharges", "angelCharges", "bigBadWolfCharges", "cupidCharges", "werewolfSeerUsed",
-  "vampireWolfUsed", "foxDisabled", "monkeyDisabled", "spiderDayChangeUsed", "motherCurseChangeUsed"] as const;
+  ...POWER_USE_FIELDS] as const;
 export type DeathField = typeof DEATH_FIELDS[number];
 export type DeathMutation = { field: DeathField; key: string | null; before: Json; after: Json };
 export type DeathConsequence = {
@@ -43,10 +42,8 @@ const json = (v: unknown): boolean => v === null || typeof v === "string" || typ
 const count = (v: unknown) => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
 const optionalId = (v: unknown) => v === null || id(v);
 const optionalRole = (v: unknown) => v === null || isRoleId(v);
-const powerState = (v: unknown): boolean => object(v) && Object.entries(EMPTY_ACTOR_POWER_STATE).every(([key, sample]) =>
-  typeof sample === "number" ? count(v[key]) : typeof sample === "boolean" ? typeof v[key] === "boolean" : optionalId(v[key]));
 const dogState = (v: unknown): boolean => v === null || object(v) && optionalId(v.ownerPlayerId) && (v.ownerSelectedNight === null || count(v.ownerSelectedNight))
-  && powerState(v.powerState) && [v.independentRole, v.objectiveRoleOverride, v.actorCopiedRole].every(optionalRole)
+  && isPowerState(v.powerState) && [v.independentRole, v.objectiveRoleOverride, v.actorCopiedRole].every(optionalRole)
   && optionalId(v.actorIdolPlayerId) && count(v.actorIdolUses) && typeof v.actorModeActive === "boolean"
   && optionalId(v.adoptiveDadPlayerId) && ids(v.enemyPlayerIds);
 
@@ -61,11 +58,11 @@ export function isDeathMutation(m: unknown): m is DeathMutation {
       case "powerAllocationIds": return optionalId(v);
       case "travellerUses": case "bureaucratUsesByPlayer": return v === null || count(v);
       case "collectorCopies": return v === null || isCollectorCopies({ entry: v });
-      case "actorPowerState": case "mimePowerState": return powerState(v);
+      case "actorPowerState": case "mimePowerState": return isPowerState(v);
       case "dogWolfStates": return dogState(v);
       case "playerEffects": return Array.isArray(v) && v.every(e => typeof e === "string" && normalizeStatusEffect(e) === e);
-      case "usedTravellerPowerIds": case "colossusUsedPlayerIds": case "werewolfSeerUsed": case "vampireWolfUsed": case "foxDisabled": case "monkeyDisabled": case "spiderDayChangeUsed": case "motherCurseChangeUsed": return typeof v === "boolean";
-      default: return count(v);
+      case "usedTravellerPowerIds": case "colossusUsedPlayerIds": return typeof v === "boolean";
+      default: return POWER_FLAG_FIELDS.some(field => field === m.field) ? typeof v === "boolean" : count(v);
     }
   };
   return valid(m.before) && valid(m.after);

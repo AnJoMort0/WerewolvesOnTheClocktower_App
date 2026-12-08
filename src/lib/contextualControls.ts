@@ -105,7 +105,7 @@ export function contextGroup(control: ContextControl): "kill" | "poison" | "prot
   if (effect === "poison" || control.category === "poison") return "poison";
   if (effect?.startsWith("immunity_") || effect?.startsWith("devil_advocate_") || control.category === "protection") return "protection";
   // The existing Host effect carries the Asleep artwork and wake blocker.
-  if (["cursed", "burned", "host"].includes(effect ?? "")) return "blockers";
+  if (["cursed", "burned", "host", "coal"].includes(effect ?? "")) return "blockers";
   if (effect === "will_resurrect") return "resurrect";
   if (effect?.startsWith("clothes_") || control.role === "v25") return "clothing";
   if (effect?.startsWith("vote_")) return "votes";

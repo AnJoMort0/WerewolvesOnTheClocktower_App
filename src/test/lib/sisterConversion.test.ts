@@ -4,7 +4,7 @@ import { convertPoisonedSisters } from "@/lib/sisterConversion";
 import { applySourceEffect, effectSource, endSourceEffect, reconcileSourceEffects, revertSourceEffect } from "@/lib/sourceEffects";
 import { applyAttack, revertAttackEvent } from "@/lib/attackState";
 import { finalizeDeaths, inheritActorAfterDeath, reconcileDeaths, returnFromDeath, sealDeathCommand } from "@/lib/deathLifecycle";
-import { EMPTY_ACTOR_POWER_STATE } from "@/lib/actor";
+import { EMPTY_POWER_STATE } from "@/lib/powerState";
 import { createDogWolfState } from "@/lib/dogWolf";
 import { powerRoles } from "@/lib/powerUsage";
 import type { RoleId } from "@/lib/roles";
@@ -20,7 +20,7 @@ function game(role: RoleId) {
   }
   if (role === "a03") state.mimeCopiedRole = state.mimeMechanicalRole = "l03";
   if (role === "a04") state.actorCopiedRole = "l03";
-  if (role === "t05") state.collectorCopies.source = { id: "copy", playerId: "sister", role: "l03", expiresAfterNight: 2, powerState: { ...EMPTY_ACTOR_POWER_STATE } };
+  if (role === "t05") state.collectorCopies.source = { id: "copy", playerId: "sister", role: "l03", expiresAfterNight: 2, powerState: { ...EMPTY_POWER_STATE } };
   state = applySourceEffect(state, { source: effectSource(state, "witch", "e02"), targetId: "source", effect: "poison" });
   return state;
 }

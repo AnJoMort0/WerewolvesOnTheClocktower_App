@@ -1,3 +1,5 @@
+import { CHARGE_POWERS } from "@/lib/powerState";
+import { isChristmasSeason } from "@/lib/seasonalCalendar";
 import e01Img from "@/assets/display/roles/e01.webp";
 import e02Img from "@/assets/display/roles/e02.webp";
 import e03Img from "@/assets/display/roles/e03.webp";
@@ -68,16 +70,25 @@ import t09Img from "@/assets/display/roles/t09.webp";
 import t07Img from "@/assets/display/roles/t07.webp";
 import t06Img from "@/assets/display/roles/t06.webp";
 
-export type RoleCategory = "e" | "v" | "m" | "s" | "f" | "a" | "l" | "t";
+import x01Img from "@/assets/display/roles/x01.webp";
+import v30Img from "@/assets/display/roles/v30.webp";
+import v31Img from "@/assets/display/roles/v31.webp";
+import t10Img from "@/assets/display/roles/t10.webp";
+
+export type RoleCategory = "e" | "v" | "m" | "s" | "f" | "a" | "l" | "t" | "x";
 
 type RoleDefinition = {
   image: string;
-  category: RoleCategory;
   requires?: string;
   groupSize?: number;
-};
+} & ({ category: "x"; seasonal: "christmas"; alignment: "villager" | "evil" | "solo" | "neutral" }
+  | { category: Exclude<RoleCategory, "x">; seasonal?: never; alignment?: never });
 
 const ROLE_DEFINITIONS = {
+  x01: { image: x01Img, category: "x", seasonal: "christmas", alignment: "villager" },
+  v30: { image: v30Img, category: "v" },
+  v31: { image: v31Img, category: "v" },
+  t10: { image: t10Img, category: "t" },
   e01: { image: e01Img, category: "e" },
   e02: { image: e02Img, category: "e" },
   e03: { image: e03Img, category: "e" },
@@ -197,7 +208,7 @@ export const EVIL_ROLES: RoleId[] = ["e01", "e02", "s02", "a06", "m01", "m02", "
 /** Setup balance is separate from detectable Evil and from acquired objectives. */
 export const RANDOM_FLEXIBLE_ROLES: readonly RoleId[] = ["f01", "f02", "a02", "a04", "a05", "l02", "l03"];
 export function isRandomEvilRole(role: RoleId): boolean {
-  return ROLES[role].category === "m" || role === "e01" || role === "e02" || role === "a06";
+  return ROLES[role].alignment === "evil" || ROLES[role].category === "m" || role === "e01" || role === "e02" || role === "a06";
 }
 export function isWithinRandomTeamLimit(roles: readonly RoleId[], playerCount: number): boolean {
   const evil = roles.filter(isRandomEvilRole).length;
@@ -224,17 +235,17 @@ export function isDetectableWerewolfRole(roleId: RoleId): boolean {
 
 export const WEB_IMMUNE_ROLES: RoleId[] = ["v10", "v18", "v22"];
 
-export const MIME_COPY_ROLES: RoleId[] = [
+export const MIME_COPY_ROLES: RoleId[] = ["x01", "v30",
   "e01",  "e02",  "e03",  "e04",  "v01",  "v02",  "v03", "v28", "v29",  "v04",  "v05", "v26",  "v08",  "v09", "v27",  "v10",  "v11",  "v12",  "v15",  "v17",  "v18",  "v20",  "v21",  "v24",  "m01",  "m02", "m07",  "f01",  "f02",  "s01",  "a01",  "a02",  "a05",  "a06", "a07", "l06"
 ];
 
 /** Information characters — randomizer tries to include at least one of these. */
-export const INFO_ROLES: RoleId[] = ["v02", "v03", "v28", "v04", "v05", "v26", "v23", "v06", "v22", "v25"];
+export const INFO_ROLES: RoleId[] = ["x01", "v30", "v02", "v03", "v28", "v04", "v05", "v26", "v23", "v06", "v22", "v25"];
 
 export const ESSENTIAL_ROLES: readonly RoleId[] = ["e02", "e03", "e04"];
 const SPECIAL_WEREWOLVES: RoleId[] = ["m01", "m02", "m03", "m06", "m07", "m08", "s02"];
 const VILLAGER_UNIQUE: RoleId[] = [
-  "v01", "v02", "v03", "v28", "v29", "v04", "v05", "v26", "v06", "v07", "v08", "v08b", "v09", "v27", "v10", "v11", "v12", "v13", "v14", "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25"
+  "v30", "v31", "v01", "v02", "v03", "v28", "v29", "v04", "v05", "v26", "v06", "v07", "v08", "v08b", "v09", "v27", "v10", "v11", "v12", "v13", "v14", "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25"
 ];
 const ADVANCED_ROLES: RoleId[] = ["a01", "a02", "a03", "a04", "a05", "a06", "a07", "as01b"];
 const OTHER_UNIQUE: RoleId[] = ["m04", "m05", "s01", "f01", "f02"];
@@ -246,7 +257,7 @@ const LAME_SINGLES: RoleId[] = ["l02", "l05", "l06"];
 export const EXTRA_DEATH_ROLES: RoleId[] = ["v07", "v08", "v09", "v27", "v10", "v15", "s01", "s02", "l06"];
 
 /** Keep this shared with the Lamplighter reveal: these powers have finite uses. */
-export const LIMITED_USE_ROLES: RoleId[] = ["e03", "v10", "v18", "m01", "s01", "m03", "m07", "v13", "v14", "v23", "a04"];
+export const LIMITED_USE_ROLES: RoleId[] = [...Object.keys(CHARGE_POWERS) as RoleId[], "m03", "m07", "v23", "a04"];
 
 /** Copy eligibility is about the acquired role, not the copier's category. */
 export function isCopyableRole(role: unknown): role is RoleId {
@@ -255,7 +266,7 @@ export function isCopyableRole(role: unknown): role is RoleId {
 
 /** Roles with no unconditional recurring night line. First-night introductions
  * do not expose them throughout the game; conditional wakeups remain hidden. */
-export const NO_UNCONDITIONAL_SCRIPT_ROLES: RoleId[] = [
+export const NO_UNCONDITIONAL_SCRIPT_ROLES: RoleId[] = ["v31",
   "e03", "v01", "v27", "v07", "v08", "v08b", "v10", "v12", "v13", "v14", "v15", "v18", "v19", "v20", "v23",
   "m04", "m05", "s01", "l01", "l02", "l03", "l04", "l05", "l06", "a01", "a02", "a05",
 ];
@@ -324,9 +335,11 @@ function weightedShuffle<T>(items: T[], weight: (item: T) => number): T[] {
     .sort((a, b) => a.priority - b.priority).map(({ item }) => item);
 }
 
-export function assignRoles(playerCount: number, advancedEnabled: boolean = false, preferredRoleIds: readonly RoleId[] = [], beginnerMode = false): RoleId[] {
+export function assignRoles(playerCount: number, advancedEnabled: boolean = false, preferredRoleIds: readonly RoleId[] = [], beginnerMode = false, date: Date = new Date()): RoleId[] {
   if (!Number.isInteger(playerCount) || playerCount < 8) throw new RangeError("Random assignment requires at least 8 players.");
   const preferredRoles = new Set(preferredRoleIds);
+  const seasonEligible = (id: RoleId) => !ROLES[id].seasonal || isChristmasSeason(date);
+  const seasonalWeight = (id: RoleId) => ROLES[id].seasonal ? 3 : 1;
   const allowedRoles = beginnerMode ? BEGINNER_ROLE_SET : null;
   const roles: RoleId[] = [];
   // Witch, Shaman, and Fortune Teller anchor every automatically generated game.
@@ -340,7 +353,7 @@ export function assignRoles(playerCount: number, advancedEnabled: boolean = fals
   // Force-include one random INFO role first (if there's room).
   if (roles.length < playerCount) {
     const shuffledInfo = weightedShuffle(INFO_ROLES.filter((id) => (advancedEnabled || !ADVANCED_ROLES.includes(id))
-      && (!allowedRoles || allowedRoles.has(id)) && canRandomlyAssignRole(id, roles, playerCount)), (id) => preferredRoles.has(id) ? 1.25 : 1);
+      && (!allowedRoles || allowedRoles.has(id)) && seasonEligible(id) && canRandomlyAssignRole(id, roles, playerCount)), (id) => seasonalWeight(id) * (preferredRoles.has(id) ? 1.25 : 1));
     for (const id of shuffledInfo) {
       if (!assigned.has(id)) {
         roles.push(id);
@@ -354,13 +367,13 @@ export function assignRoles(playerCount: number, advancedEnabled: boolean = fals
   // in one draw. Previously villagers consumed every slot before advanced mode.
   // Lame Characters are strictly fallback options. Seasonal preference changes
   // odds within an eligible pool; it never moves a filler into the main draw.
-  const pool: RoleId[] = [...VILLAGER_UNIQUE, ...OTHER_UNIQUE, ...(advancedEnabled ? ADVANCED_ROLES : [])].filter((id) => !allowedRoles || allowedRoles.has(id));
+  const pool: RoleId[] = [...ALL_ROLE_IDS.filter(id => ROLES[id].category === "x" && seasonEligible(id)), ...VILLAGER_UNIQUE, ...OTHER_UNIQUE, ...(advancedEnabled ? ADVANCED_ROLES : [])].filter((id) => !allowedRoles || allowedRoles.has(id));
   const fallbackPool: RoleId[] = ([...LAME_SINGLES, "l03", "l04"] as RoleId[]).filter((id) => !allowedRoles || allowedRoles.has(id));
   const weight = (id: RoleId) => {
     const prerequisite = ROLES[id].requires;
     // Once a parent is present, give its optional linked card a small nudge.
     // Eligibility still controls when it can enter the pool; no slot is reserved.
-    return (ADVANCED_ROLES.includes(id) ? 2 : 1)
+    return seasonalWeight(id) * (ADVANCED_ROLES.includes(id) ? 2 : 1)
       * (preferredRoles.has(id) ? 1.25 : 1)
       * (prerequisite && assigned.has(prerequisite) ? 1.15 : 1);
   };

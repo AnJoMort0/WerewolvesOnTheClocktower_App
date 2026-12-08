@@ -32,8 +32,11 @@ export function hasPoisonedPackMember(abilities: Record<string, RoleId>, dead: R
     && (isWerewolfRole(role) || effects[id]?.has("werewolf_turned")));
 }
 
-export function hasPoisonedSecretLover(abilities: Record<string, RoleId>, poisoned: ReadonlySet<string>): boolean {
-  return Object.entries(abilities).some(([id, role]) => role === "as01b" && poisoned.has(id));
+export function hasPoisonedLivingPower(abilities: Record<string, RoleId>, power: RoleId, poisoned: ReadonlySet<string>, dead: ReadonlySet<string>): boolean {
+  return Object.entries(abilities).some(([id, role]) => role === power && poisoned.has(id) && !dead.has(id));
+}
+export function hasPoisonedSecretLover(abilities: Record<string, RoleId>, poisoned: ReadonlySet<string>, dead: ReadonlySet<string> = new Set()): boolean {
+  return hasPoisonedLivingPower(abilities, "as01b", poisoned, dead);
 }
 
 export function canWhiteWolfTarget(

@@ -1,6 +1,6 @@
 import { isSelectionActions, type SelectionAction } from "./selectionActions";
 import { isCollectorCopies, type CollectorCopy } from "@/lib/collector";
-import { EMPTY_ACTOR_POWER_STATE } from "@/lib/actor";
+import { EMPTY_POWER_STATE, isPowerState } from "@/lib/powerState";
 import type { DogWolfStates } from "@/lib/dogWolf";
 import { normalizeStatusEffect, type PlayerStatus, type StatusEffect } from "@/lib/effects";
 import { hasSpyInformationPool, isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
@@ -19,6 +19,7 @@ import { isClothingCleanings, type ClothingCleaning } from "./observations";
 
 export function createGMGameState() {
   return {
+    ...EMPTY_POWER_STATE,
     gameplay: createGameplayState(),
     selectionActions: [] as SelectionAction[],
     relationships: createRelationships(),
@@ -38,9 +39,7 @@ export function createGMGameState() {
     permanentlyDead: new Set<string>(),
     poisonTargetsBySource: ({}) as Record<string, string>,
     illusionTargetsBySource: ({}) as Record<string, string>,
-    shamanCharges: 0,
     lastNightDeadPlayerIds: ([]) as string[],
-    foxDisabled: false,
     nightTargetedPlayerIds: new Set<string>(),
     rustedKnightLinkedDeath: (null) as string | null,
     tetanusSourcePlayerIds: ({}) as Record<string, string>,
@@ -53,21 +52,9 @@ export function createGMGameState() {
     playerEffects: ({}) as Record<string, Set<StatusEffect>>,
     clothesPersistentCharredPlayerIds: new Set<string>(),
     clothesBaselineKey: "",
-    paranoidCharges: 0,
-    angelCharges: 0,
-    bigBadWolfCharges: 0,
-    cupidCharges: 0,
-    werewolfSeerUsed: false,
-    vampireWolfUsed: false,
     dayKilledPlayerIds: ([]) as string[],
     paranoidKillName: (null) as string | null,
     prophecyDeadAtNight: ({}) as Record<string, number>,
-    judgeCharges: 0,
-    accuserCharges: 0,
-    saviourLastTarget: (null) as string | null,
-    villageElderLastTarget: (null) as string | null,
-    spiderDayChangeUsed: false,
-    motherCurseChangeUsed: false,
     packHuntTargets: ([]) as string[],
     alignmentOverrides: ({}) as Record<string, AlignmentObjective>,
     objectiveSupportTargets: ({}) as Record<string, string>,
@@ -75,7 +62,6 @@ export function createGMGameState() {
     travellerUses: ({}) as Record<string, number>,
     cubSecondHunt: false,
     astronomerBlocksWerewolvesTonight: false,
-    monkeyDisabled: false,
     declinedAutomaticVictory: (null) as { kind: AutomaticWinKind; signature: string } | null,
     completedScriptLineKeys: new Set<string>(),
     completedScriptLineActors: ({}) as Record<string, string[]>,
@@ -92,14 +78,14 @@ export function createGMGameState() {
     actorIdolUses: 0,
     actorCopiedRole: (null) as RoleId | null,
     actorCopyNoticeNight: (null) as number | null,
-    actorPowerState: { ...EMPTY_ACTOR_POWER_STATE },
+    actorPowerState: { ...EMPTY_POWER_STATE },
     mimeCopiedRole: (null) as RoleId | null,
     mimeMechanicalRole: (null) as RoleId | null,
     mimeCornerRole: (null) as RoleId | null,
-    mimePowerState: { ...EMPTY_ACTOR_POWER_STATE },
+    mimePowerState: { ...EMPTY_POWER_STATE },
     collectorCopies: ({}) as Record<string, CollectorCopy>,
     drunkardReplacementRole: (null) as RoleId | null,
-    drunkardPowerState: { ...EMPTY_ACTOR_POWER_STATE },
+    drunkardPowerState: { ...EMPTY_POWER_STATE },
     dogWolfStates: ({}) as DogWolfStates,
     sourcedEffectTargets: ({}) as Record<string, Partial<Record<StatusEffect, string>>>,
     spiderCaughtBySource: ({}) as Record<string, string[]>,
@@ -108,7 +94,7 @@ export function createGMGameState() {
 
 export type GMGameState = ReturnType<typeof createGMGameState>;
 
-const GM_CHECKPOINT_VERSION = 12;
+const GM_CHECKPOINT_VERSION = 13;
 const SET_FIELDS = [
   "permanentlyDead", "nightTargetedPlayerIds", "clothesPersistentCharredPlayerIds", "completedScriptLineKeys",
   "usedNightPowerKeys", "trackedActedTonightPlayerIds", "trackedAlertPlayerIds", "colossusUsedPlayerIds",
@@ -142,10 +128,11 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isStringList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every(item => typeof item === "string");
 
-/** New games only: every field is required in version 12; older formats are incompatible. */
+/** New games only: every field is required in version 13; older formats are incompatible. */
 export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
   if (!isRecord(checkpoint) || checkpoint.version !== GM_CHECKPOINT_VERSION || !isRecord(checkpoint.state)) return null;
   const wire = checkpoint.state;
+  if (!isPowerState(wire)) return null;
   if (!isInformationResults(wire.informationResults) || !isSavedPhoneSessions(wire.phoneSessions) || !isClothingCleanings(wire.clothingCleanings)) return null;
   if (!isRelationships(wire.relationships)) return null;
   const relationships = wire.relationships;
@@ -159,6 +146,7 @@ export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
   if (!isReturnActions(wire.returnActions) || !isRecord(wire.powerAllocationIds)
     || Object.values(wire.powerAllocationIds).some(id => typeof id !== "string" || !id.length)) return null;
   if (!isSelectionActions(wire.selectionActions)) return null;
+  if (![wire.actorPowerState, wire.mimePowerState, wire.drunkardPowerState].every(isPowerState)) return null;
   if (!isCollectorCopies(wire.collectorCopies) || !isSourceEffects(wire.sourceEffects) || !isGameplayState(wire.gameplay, wire.nightNumber)) return null;
   const defaults = createGMGameState();
   for (const [key, sample] of Object.entries(defaults)) {
@@ -185,6 +173,7 @@ export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
     || [wire.actorCopiedRole, wire.mimeCopiedRole, wire.mimeMechanicalRole, wire.mimeCornerRole,
       wire.drunkardReplacementRole].some(role => role !== null && !isCopyableRole(role))
     || !isRecord(wire.dogWolfStates) || Object.values(wire.dogWolfStates).some(dog => !isRecord(dog)
+      || !isPowerState(dog.powerState)
       || [dog.independentRole, dog.actorCopiedRole].some(role => role !== null && !isCopyableRole(role)))
     || Object.values(wire.playerEffects).filter(effects => Array.isArray(effects) && effects.includes("lover")).length > 2) return null;
 

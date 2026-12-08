@@ -1,3 +1,5 @@
+import { CHARGE_POWERS } from "@/lib/powerState";
+import { broadAlignment, resolveSantaReveal, resolveShepherdReveal, type SantaReveal, type ShepherdReveal } from "./characterInformation";
 import { EVIL_ROLES, ROLES, WEREWOLF_ROLES, isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
 import type { ScriptLine } from "@/lib/nightScript";
 import { isColossusTarget } from "@/lib/colossus";
@@ -9,6 +11,8 @@ import { hasSameAlignment } from "@/lib/harlot";
 import { isInformationConditions, type InformationConditions } from "./information";
 
 const ROLE_ACTION_PHONE_MODES = {
+  [PHONE_MODE.SANTA_DELIVER]: { roleId: "x01", dragAction: "role-x01" },
+  [PHONE_MODE.SHEPHERD_COMPARE]: { roleId: "v30", dragAction: "role-v30", canIgnore: true },
   [PHONE_MODE.HARLOT_CONVERT]: { roleId: "t08", dragAction: "role-t08", canIgnore: true },
   [PHONE_MODE.WEREWOLF_SEER_SAVE]: { roleId: "m02", dragAction: "seer-save", canIgnore: true },
   [PHONE_MODE.VAMPIRE_WEREWOLF_TURN]: { roleId: "m03", dragAction: "role-m03", canIgnore: true },
@@ -48,6 +52,7 @@ export function canIgnoreRoleActionPhoneMode(mode: RoleActionPhoneMode): boolean
 }
 
 const PHONE_MODES_THAT_CANNOT_TARGET_SELF = new Set<PhoneMode>([
+  PHONE_MODE.SHEPHERD_COMPARE,
   PHONE_MODE.WOLF_DOG_CHOOSE_OWNER,
   PHONE_MODE.ACTOR_CHOOSE_IDOL,
   PHONE_MODE.SECRET_LOVER_CHECK,
@@ -94,6 +99,8 @@ export type PhonePlayer = {
   displayRole?: RoleId;
   actingPoisoned?: boolean;
   illusion?: boolean;
+  santaCoalCharges?: number;
+  shepherdCharges?: number;
   foxDisabled?: boolean;
   monkeyDisabled?: boolean;
   colossusReady?: boolean;
@@ -124,6 +131,7 @@ export type PhoneSession = {
   id: string;
   lineKey: string;
   excludedHuntTargets?: string[];
+  allyPlayerIds?: string[];
   mode: PhoneMode;
   sourcePlayerId: string | null;
   progressOrder?: number | null;
@@ -131,6 +139,8 @@ export type PhoneSession = {
   votes: Record<string, string>;
   sequences: Record<string, number>;
   visible?: boolean;
+  santaReveal?: SantaReveal;
+  shepherdReveal?: ShepherdReveal;
   monkeyReveal?: MonkeyReveal;
   foxReveal?: FoxReveal;
   gypsyReveal?: GypsyReveal;
@@ -160,7 +170,7 @@ export type PhoneCommand = {
 };
 
 export function hasPhoneInformation(session: PhoneSession): boolean {
-  return !!(session.monkeyReveal || session.foxReveal || session.gypsyReveal || session.investigatorReveal
+  return !!(session.santaReveal || session.shepherdReveal || session.monkeyReveal || session.foxReveal || session.gypsyReveal || session.investigatorReveal
     || session.washerwomanReveal || session.priestReveal || session.gamblerReveal);
 }
 export type PhoneAction = {
@@ -168,6 +178,8 @@ export type PhoneAction = {
   targetPlayerId: string;
   targetPlayerIds?: string[];
   sourcePlayerId: string | null;
+  santaReveal?: SantaReveal;
+  shepherdReveal?: ShepherdReveal;
   monkeyReveal?: MonkeyReveal;
   foxReveal?: FoxReveal;
   gypsyReveal?: GypsyReveal;
@@ -184,6 +196,8 @@ export type PhoneView = Pick<PhoneSession, "id" | "mode" | "votes" | "participan
   alignmentChanged?: boolean;
   sourcePlayerId?: string | null;
   visible?: boolean;
+  santaReveal?: SantaReveal;
+  shepherdReveal?: ShepherdReveal;
   monkeyReveal?: MonkeyReveal;
   foxReveal?: FoxReveal;
   gypsyReveal?: GypsyReveal;
@@ -220,7 +234,7 @@ export function isSavedPhoneSessions(value: unknown): value is Record<string, Ph
       || !(s.sourcePlayerId === null || id(s.sourcePlayerId)) || !ids(s.participantIds)
       || !object(s.votes) || !Object.values(s.votes).every(id) || !object(s.sequences) || !Object.values(s.sequences).every(integer)
       || ["visible", "completed", "ignored", "whiteWolfSolo", "alignmentChanged"].some(k => s[k] !== undefined && typeof s[k] !== "boolean")
-      || ["pendingTargetPlayerIds", "excludedHuntTargets", "requiredDeathIds", "actionIds", "logIds"].some(k => s[k] !== undefined && !ids(s[k]))
+      || ["allyPlayerIds", "pendingTargetPlayerIds", "excludedHuntTargets", "requiredDeathIds", "actionIds", "logIds"].some(k => s[k] !== undefined && !ids(s[k]))
       || s.actingRole !== undefined && !isRoleId(s.actingRole)
       || s.cycleId !== undefined && !id(s.cycleId)
       || s.powerId !== undefined && !id(s.powerId)
@@ -232,6 +246,14 @@ export function isSavedPhoneSessions(value: unknown): value is Record<string, Ph
       || ["minTargetCount", "targetCount", "resultRevision"].some(k => s[k] !== undefined && !integer(s[k]))
       || s.error !== undefined && s.error !== "noSafeCard"
       || s.approvalResult !== undefined && s.approvalResult !== "accepted" && s.approvalResult !== "denied") return false;
+    if (s.santaReveal !== undefined) {
+      const r = s.santaReveal;
+      if (!object(r) || !id(r.targetPlayerId) || !["coal", "immunity_full"].includes(String(r.effect)) || !s.conditions || typeof s.informationInputs !== "string") return false;
+    }
+    if (s.shepherdReveal !== undefined) {
+      const r = s.shepherdReveal;
+      if (!object(r) || !ids(r.playerIds) || r.playerIds.length !== 2 || r.playerIds[0] === r.playerIds[1] || typeof r.sameAlignment !== "boolean" || !s.conditions || typeof s.informationInputs !== "string") return false;
+    }
     for (const key of ["monkeyReveal", "foxReveal", "gypsyReveal", "investigatorReveal", "washerwomanReveal", "priestReveal", "gamblerReveal"]) {
       const r = s[key];
       if (r === undefined) continue;
@@ -270,7 +292,7 @@ export function getCompletedPhoneActionParticipants(session: PhoneSession): stri
 }
 
 export function getPhoneTargetCount(mode: PhoneMode, sourcePlayerId: string | null, world: PhoneWorld): number {
-  if (mode === PHONE_MODE.CUPID_PAIR || mode === PHONE_MODE.EVIL_CUPID_PAIR) return 2;
+  if (mode === PHONE_MODE.SHEPHERD_COMPARE || mode === PHONE_MODE.CUPID_PAIR || mode === PHONE_MODE.EVIL_CUPID_PAIR) return 2;
   if (mode === PHONE_MODE.WHITE_WEREWOLF_ASSASSINATION
     && world.players.some((player) => player.id === sourcePlayerId && player.actingPoisoned)) return 2;
   return 1;
@@ -280,7 +302,7 @@ export function getPhoneMinimumTargetCount(mode: PhoneMode): number {
   // Poison lets the White Werewolf kill one additional Werewolf; the second
   // victim remains optional and may not exist late in the game.
   return mode === PHONE_MODE.WHITE_WEREWOLF_ASSASSINATION ? 1
-    : mode === PHONE_MODE.CUPID_PAIR || mode === PHONE_MODE.EVIL_CUPID_PAIR ? 2 : 1;
+    : mode === PHONE_MODE.SHEPHERD_COMPARE || mode === PHONE_MODE.CUPID_PAIR || mode === PHONE_MODE.EVIL_CUPID_PAIR ? 2 : 1;
 }
 
 export function isWhiteWolfSolo(sourcePlayerId: string | null, world: PhoneWorld): boolean {
@@ -366,10 +388,12 @@ export function resolveWasherwomanReveal(sourcePlayerId: string, targetPlayerId:
 }
 
 export function getPhoneParticipants(mode: PhoneMode, sourcePlayerId: string | null, world: PhoneWorld): string[] {
+  if (mode === PHONE_MODE.SANTA_DELIVER && world.nightNumber === 1) return [];
   if (mode === PHONE_MODE.GAMBLER_GUESS && world.nightNumber === 1) return [];
   if (sourcePlayerId) {
     const player = world.players.find((p) => p.id === sourcePlayerId);
     if (!player || player.powerless) return [];
+    if (!player.mime && (mode === PHONE_MODE.SANTA_DELIVER && (player.santaCoalCharges ?? 0) >= CHARGE_POWERS.x01.max || mode === PHONE_MODE.SHEPHERD_COMPARE && (player.shepherdCharges ?? 0) >= CHARGE_POWERS.v30.max)) return [];
     if (isRoleActionPhoneMode(mode)) {
       const config = getRoleActionPhoneConfig(mode);
       const deathAction = mode === PHONE_MODE.HUNTER_ASSASSINATION || mode === PHONE_MODE.SOLDIER_ASSASSINATION;
@@ -424,6 +448,7 @@ export function isPhoneTarget(session: PhoneSession, player: PhonePlayer): boole
       return !!player.acquitted && !player.dead
         && (sourceIds.length === 0 || !!session.sourcePlayerId && sourceIds.includes(session.sourcePlayerId));
     }
+    if (session.mode === PHONE_MODE.SHEPHERD_COMPARE) return player.id !== session.sourcePlayerId;
     if (player.dead) return false;
     if (PHONE_MODES_THAT_CANNOT_TARGET_SELF.has(session.mode) && player.id === session.sourcePlayerId) return false;
     return true;
@@ -450,6 +475,7 @@ export function isPhoneTarget(session: PhoneSession, player: PhonePlayer): boole
 export function reconcilePhoneSession(session: PhoneSession | null, world: PhoneWorld): PhoneSession | null {
   if (!session) return null;
   if (session.mode === PHONE_MODE.GAMBLER_GUESS && world.nightNumber === 1) return null;
+  if (session.santaReveal || session.shepherdReveal) return session;
   // Keep a resolved card available even after its source loses powers or dies.
   if (session.mode === PHONE_MODE.MONKEY_TAMER_REVEAL && session.monkeyReveal) {
     return world.players.some((p) => p.id === session.sourcePlayerId && p.abilityRole === "v26") ? session : null;
@@ -568,6 +594,15 @@ export function applyPhoneCommand(session: PhoneSession | null, actorId: string,
       world.players.some((player) => player.id === targetId && isPhoneTarget(session!, player))
     ));
     if (!valid) return { session: next };
+    if (session.mode === PHONE_MODE.SANTA_DELIVER || session.mode === PHONE_MODE.SHEPHERD_COMPARE) {
+      const santaReveal = session.mode === PHONE_MODE.SANTA_DELIVER ? resolveSantaReveal(actorId, targetIds[0], world) : undefined;
+      const shepherdReveal = session.mode === PHONE_MODE.SHEPHERD_COMPARE ? resolveShepherdReveal(actorId, targetIds, world) : undefined;
+      if (session.mode === PHONE_MODE.SANTA_DELIVER && !santaReveal || session.mode === PHONE_MODE.SHEPHERD_COMPARE && !shepherdReveal) return { session: next };
+      const result = { ...(santaReveal ? { santaReveal } : {}), ...(shepherdReveal ? { shepherdReveal } : {}) };
+      const completed = { ...next, ...result, completed: true, pendingTargetPlayerId: targetIds[0], pendingTargetPlayerIds: targetIds };
+      return { session: completed, completedSession: completed,
+        action: { action: session.mode, sourcePlayerId: actorId, targetPlayerId: targetIds[0], targetPlayerIds: targetIds, ...result } };
+    }
     if (session.mode === PHONE_MODE.SECRET_LOVER_CHECK) {
       const chosen = world.players.find((player) => player.id === targetIds[0])!;
       const accepted = !!chosen.lover && !chosen.identityProtected;
@@ -689,6 +724,8 @@ export function getPhoneView(session: PhoneSession | null, viewerId: string, wor
     minTargetCount: session.minTargetCount,
     targetCount: session.targetCount,
     approvalResult: session.approvalResult,
+    santaReveal: session.santaReveal,
+    shepherdReveal: session.shepherdReveal,
     alignmentChanged: session.alignmentChanged,
     completed: session.completed,
     ignored: session.ignored,
@@ -733,7 +770,7 @@ export function getPhoneView(session: PhoneSession | null, viewerId: string, wor
       marker: (session.mode === PHONE_MODE.WEREWOLF_HUNT || session.mode === PHONE_MODE.WEREWOLF_ALLIES
         || session.mode === PHONE_MODE.WHITE_WEREWOLF_ASSASSINATION) && !viewerIsMime && looksLikeWerewolf(p)
         ? "werewolf"
-        : session.mode === PHONE_MODE.WEREWOLF_ALLIES && (p.evil || (!!p.objectiveRole && EVIL_ROLES.includes(p.objectiveRole)))
+        : session.mode === PHONE_MODE.WEREWOLF_ALLIES && !p.dead && (session.allyPlayerIds ? session.allyPlayerIds.includes(p.id) : p.evil || p.abilityRole === "v31" || (!!p.objectiveRole && EVIL_ROLES.includes(p.objectiveRole)))
         ? "evil" : null,
     })),
   };
@@ -747,7 +784,13 @@ export function reconcilePhoneInformation(session: PhoneSession, world: PhoneWor
   const source = session.sourcePlayerId;
   if (!source) return null;
   let updated: PhoneSession | null = null;
-  if (session.monkeyReveal) {
+  if (session.santaReveal) {
+    const santaReveal = resolveSantaReveal(source, session.santaReveal.targetPlayerId, world);
+    if (santaReveal) updated = { ...session, santaReveal };
+  } else if (session.shepherdReveal) {
+    const shepherdReveal = resolveShepherdReveal(source, session.shepherdReveal.playerIds, world);
+    if (shepherdReveal) updated = { ...session, shepherdReveal };
+  } else if (session.monkeyReveal) {
     const monkeyReveal = resolveMonkeyReveal(source, session.monkeyReveal.targetPlayerId, world);
     if (monkeyReveal) updated = { ...session, monkeyReveal };
   } else if (session.foxReveal) {
@@ -781,6 +824,11 @@ export function reconcilePhoneInformation(session: PhoneSession, world: PhoneWor
 /** Small result-specific descriptions, excluding completion/use and visibility. */
 export function phoneInformationInputs(session: PhoneSession, world: PhoneWorld): string | null {
   const source = world.players.find(p => p.id === session.sourcePlayerId);
+  if (session.santaReveal || session.shepherdReveal) {
+    const ids = session.shepherdReveal?.playerIds ?? [session.santaReveal!.targetPlayerId];
+    const targets = ids.map(id => world.players.find(p => p.id === id));
+    return JSON.stringify([targets.some(p => p?.illusion) ? null : source?.actingPoisoned, targets.map(p => p ? [p.id, broadAlignment(p), !!p.illusion] : null)]);
+  }
   const targetId = session.monkeyReveal?.targetPlayerId ?? session.foxReveal?.targetPlayerId
     ?? session.investigatorReveal?.targetPlayerId ?? session.washerwomanReveal?.targetPlayerId
     ?? session.gypsyReveal?.targetPlayerId ?? session.priestReveal?.targetPlayerId;

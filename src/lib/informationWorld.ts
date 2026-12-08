@@ -10,7 +10,7 @@ import { resolveEyeInformation, revertEyeInformation } from "./informationResolu
 import { writePowerState } from "./powerUsage";
 import { revertPhoneAction } from "./phoneActionCorrection";
 import { applyAttack, revertAttackEvent, makeAttackObservations } from "./attackState";
-import { effectSource, revertSourceEffect } from "./sourceEffects";
+import { effectSource, revertSourceEffect, projectSourceEffects } from "./sourceEffects";
 import { retainedPowerPlayers } from "./gmPlayerActionSync";
 import { reconcileDeaths } from "./deathLifecycle";
 import { findInformation, captureInformationConditions, reconcileInformationConditions, type InformationConditions } from "./information";
@@ -58,6 +58,19 @@ export function reconcileCurrentInformation(before: GMGameState, after: GMGameSt
     if (revised.resultRevision !== session.resultRevision && session.sourcePlayerId
       && (session.allocationId ?? null) === (next.powerAllocationIds[session.sourcePlayerId] ?? null)) {
       const role = powerRoles(next, retainedPowerPlayers(next))[session.sourcePlayerId];
+      if (revised.santaReveal && revised.santaReveal.effect !== session.santaReveal?.effect) {
+        const apps = next.sourceEffects.applications.filter(a => session.actionIds?.includes(a.id) && a.source.mechanicalRole === "x01" && !a.reverted);
+        const delta = Number(revised.santaReveal.effect === "coal") - Number(session.santaReveal?.effect === "coal");
+        const charges = readPowerState(next, session.sourcePlayerId).santaCoalCharges;
+        const mime = next.roleAssignments[session.sourcePlayerId] === "a03";
+        if (!mime) next = writePowerState(next, session.sourcePlayerId, { santaCoalCharges: Math.max(0, charges + delta) });
+        const playerEffects = { ...next.playerEffects };
+        for (const app of apps) { const effects = new Set(playerEffects[app.targetId]); effects.delete(app.effect as import("./effects").StatusEffect); playerEffects[app.targetId] = effects; }
+        next = { ...next, playerEffects };
+        next = projectSourceEffects({ ...next, sourceEffects: { ...next.sourceEffects, applications: next.sourceEffects.applications.map(a => apps.includes(a) ? { ...a, effect: revised.santaReveal!.effect,
+          costs: stateSantaCosts(a.costs, !mime && revised.santaReveal!.effect === "coal", charges) } : a) } });
+        next = { ...next, gameLogEvents: next.gameLogEvents.map(l => session.logIds?.includes(l.id) && l.action === "effect_add" ? { ...l, effect: revised.santaReveal!.effect } : l) };
+      }
       if (revised.monkeyReveal && role === "v26") next = writePowerState(next, session.sourcePlayerId, { monkeyDisabled: (next.nightNumber > 1) && revised.monkeyReveal.evil });
       if (revised.foxReveal && role === "v04") next = writePowerState(next, session.sourcePlayerId, { foxDisabled: revised.foxReveal.foxRanAway });
       if (revised.gamblerReveal && revised.gamblerReveal.correct !== session.gamblerReveal?.correct) {
@@ -114,6 +127,12 @@ export function informationWorld(state: GMGameState, world: PhoneWorld): PhoneWo
       poisoned: poison.has(id), actingPoisoned: isDrunkardActingPoisoned(id, drunkards, poison), illusion: illusions.has(id),
       evil: !effects?.has("villager_aligned") && (!!effects?.has("evil_being") || !!role && EVIL_ROLES.includes(role)),
       actedTonight: actors.has(id), clothing: WASHERWOMAN_CLOTHES.filter(effect => effects?.has(effect)),
+      santaCoalCharges: power.santaCoalCharges, shepherdCharges: power.shepherdCharges,
       foxDisabled: power.foxDisabled, monkeyDisabled: power.monkeyDisabled };
   }) };
+}
+
+function stateSantaCosts(costs: import("./sourceEffects").EffectApplication["costs"], coal: boolean, before: number): import("./sourceEffects").EffectApplication["costs"] {
+  const old = costs.find(c => c.field === "santaCoalCharges");
+  return [...costs.filter(c => c.field !== "santaCoalCharges"), ...(coal ? [{ field: "santaCoalCharges" as const, before: old?.before ?? before, after: Number(old?.before ?? before) + 1 }] : [])];
 }

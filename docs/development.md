@@ -269,7 +269,9 @@ The [database guide](database.md) describes the authoritative fresh-install base
 
 Gameplay schemas and checkpoint versions belong to the application. Hosted and LAN storage validate only the stable `{ version, state }` envelope, safe JSON, resource bounds and transaction metadata. Ordinary character/effect/checkpoint fields and structurally valid role-prefixed action identifiers need no database migration. Schema, permission or transaction/protocol changes require the affected backend contracts and a genuine database change. Keep room/actor/target checks, revisions, deduplication, locking and atomic commits.
 
-The app strictly decodes checkpoint v12. Updates happen between games, so there are no historical gameplay-save readers or conversions. Current-version reconnect, refresh, GM recovery, uncertain-write handling and LAN server restart recovery remain required. An incompatible save is rejected without deleting unrelated browser preferences or user data.
+The app strictly decodes checkpoint v13. Updates happen between games, so there are no historical gameplay-save readers or conversions. Current-version reconnect, refresh, GM recovery, uncertain-write handling and LAN server restart recovery remain required. An incompatible save is rejected without deleting unrelated browser preferences or user data.
+
+The focused character expansion browser checks are `npm run test:characters-lan` (after `npm run lan:prepare`) and `npm run test:characters-hosted-local` (against the disposable local Supabase configured through `LOCAL_SUPABASE_WORKDIR`). They seed a fixed roster, then exercise the ordinary GM and phone action controls, private results, failed-write retry, Dawn, current-poison announcements, Medium participation and recovery. They do not access production databases or replace physical multi-device acceptance.
 
 ### Test the baseline locally
 

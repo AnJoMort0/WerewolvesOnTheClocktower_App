@@ -1,4 +1,4 @@
-import type { ActorPowerState } from "@/lib/actor";
+import { CHARGE_CAPACITIES, POWER_FLAG_FIELDS, type ChargeField, type PowerState } from "@/lib/powerState";
 import type { RoleId } from "@/lib/roles";
 import type { GMGameState } from "./gmGameState";
 
@@ -15,17 +15,14 @@ export function clearScriptActors(state: GMGameState, keys: readonly string[], a
 }
 
 // The GM may untick a use to correct a mistake. Only spending a use is an action.
-const numericUses = ["shamanCharges", "paranoidCharges", "angelCharges", "bigBadWolfCharges", "cupidCharges", "judgeCharges", "accuserCharges"] as const;
-const usedFlags = ["foxDisabled", "monkeyDisabled", "werewolfSeerUsed", "vampireWolfUsed", "spiderDayChangeUsed", "motherCurseChangeUsed"] as const;
-
-export function changedPowerUse(before: ActorPowerState, after: ActorPowerState): { used: boolean; indexes: number[] } | null {
-  for (const key of numericUses) {
+export function changedPowerUse(before: PowerState, after: PowerState): { used: boolean; indexes: number[] } | null {
+  for (const key of Object.keys(CHARGE_CAPACITIES) as ChargeField[]) {
     if (before[key] !== after[key]) return {
       used: after[key] > before[key],
-      indexes: [0, 1].filter((index) => (before[key] > index) !== (after[key] > index)),
+      indexes: Array.from({ length: CHARGE_CAPACITIES[key] }, (_, index) => index).filter((index) => (before[key] > index) !== (after[key] > index)),
     };
   }
-  for (const key of usedFlags) {
+  for (const key of POWER_FLAG_FIELDS) {
     if (before[key] !== after[key]) return { used: after[key], indexes: [0] };
   }
   return null;

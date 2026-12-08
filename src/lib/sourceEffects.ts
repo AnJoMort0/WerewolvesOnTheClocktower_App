@@ -7,12 +7,12 @@ import { isRoleId, type RoleId } from "@/lib/roles";
 import { ATTACK_SHIELDS, type AttackShield, type ProtectionChange } from "@/lib/attackResolution";
 import { projectAttackState } from "@/lib/attackState";
 import { MAX_GAME_LOG_EVENTS, type GameLogPlayerSnapshot } from "@/lib/gameLog";
-import type { ActorPowerState } from "@/lib/actor";
+import type { PowerState } from "@/lib/powerState";
 import { readPowerState, writePowerState } from "@/lib/powerUsage";
 import { isSisterConversions, reconcileSisterConversions, type SisterConversion } from "./sisterConversion";
 import { reconcileGraveExchanges } from "./deathLifecycle";
 
-type EffectCostField = "spiderDayChangeUsed" | "motherCurseChangeUsed" | "bigBadWolfCharges" | "cupidCharges";
+type EffectCostField = "spiderDayChangeUsed" | "motherCurseChangeUsed" | "bigBadWolfCharges" | "cupidCharges" | "santaCoalCharges";
 type EffectCost = { field: EffectCostField; before: number | boolean; after: number | boolean };
 
 export type EffectKind = StatusEffect | "poison" | "illusion";
@@ -26,6 +26,7 @@ export type EffectApplication = {
   costs: EffectCost[];
   allocationId: string | null;
   endedByDeathId?: string;
+  activatesAtDawn?: number | null;
 };
 export type PoisonTransfer = { id: string; cycleId: string; source: AttackSource; from: string; to: string; applicationIds: string[]; reverted: boolean };
 export type SourceEffects = { applications: EffectApplication[]; transfers: PoisonTransfer[]; hostBloodiedPlayerIds: string[]; conversions?: SisterConversion[] };
@@ -54,7 +55,7 @@ export const isSupportedEffect = (state: GMGameState, a: EffectApplication) => !
   && !a.relationshipActionIds?.some(id => state.relationships.actions.some(r => r.id === id && r.reverted));
 
 export function currentApplications(state: GMGameState): EffectApplication[] {
-  const active = state.sourceEffects.applications.filter(a => !a.ended && isSupportedEffect(state, a));
+  const active = state.sourceEffects.applications.filter(a => !a.ended && !a.activatesAtDawn && isSupportedEffect(state, a));
   return active.filter((a, index) => ["enemy", "caught", "caught_dog", "burned", "accused_next", "accused_next_dog", "accused", "accused_dog", "spied_on", "devil_advocate_used", "devil_advocate_used_dog"].includes(a.effect)
     || !active.slice(index + 1).some(later => later.source.powerId === a.source.powerId && effectSlot(later.effect) === effectSlot(a.effect)
       && (a.effect !== "immunity_cupid" || later.targetId === a.targetId)));
@@ -193,6 +194,7 @@ export function applySourceEffect(state: GMGameState, input: {
   source: AttackSource; targetId: string; selectedTargetId?: string; effect: EffectKind;
   expires?: EffectExpiry; mime?: boolean; observations?: AttackObservation[]; id?: string; actionId?: string;
   relationshipActionIds?: string[];
+  activatesAtDawn?: number | null;
 }): GMGameState {
   const id = input.id ?? createRandomId();
   if (state.sourceEffects.applications.some(a => a.id === id)) return state;
@@ -202,6 +204,7 @@ export function applySourceEffect(state: GMGameState, input: {
     source: input.source, targetId: input.targetId, selectedTargetId: input.selectedTargetId ?? input.targetId,
     effect: input.effect, expires: input.expires === undefined ? effectExpiry(role, input.effect, state.nightNumber, input.mime) : input.expires,
     ...(input.relationshipActionIds ? { relationshipActionIds: input.relationshipActionIds } : {}),
+    ...(input.activatesAtDawn ? { activatesAtDawn: input.activatesAtDawn } : {}),
     ended: false, reverted: false, costs: [], allocationId: input.source.playerId ? state.powerAllocationIds[input.source.playerId] ?? null : null, observations: [...(input.observations ?? []),
       ...(state.gameCyclePhase === "night" && input.source.playerId && !["caught", "caught_dog", "spied_on"].includes(input.effect) ? [{ playerId: input.source.playerId, effect: "acted_tonight" as const }] : []),
       ...(input.effect === "burned" ? [{ playerId: input.targetId, effect: "clothes_charred" as const }] : [])],
@@ -252,7 +255,8 @@ export function expireSourceEffects(state: GMGameState, boundary: "dawn" | "nigh
     const sourceEnded = boundary === "turn" && inactive && passedRoles.includes(a.source.mechanicalRole as RoleId) && ["soldier", "webbed", "webbed_dog", "cursed"].includes(a.effect);
     const due = sourceEnded || a.expires && a.expires.night <= night && (a.expires.boundary === boundary && (boundary !== "turn" || passedRoles.includes(a.expires.role))
       || boundary === "dawn" && a.expires.boundary === "turn");
-    return due && !a.ended ? { ...a, ended: true } : a;
+    const activated = boundary === "dawn" && a.activatesAtDawn && a.activatesAtDawn <= night ? { ...a, activatesAtDawn: null } : a;
+    return due && !a.ended ? { ...activated, ended: true } : activated;
   }) } }));
 }
 
@@ -287,7 +291,7 @@ export function revertSourceEffect(state: GMGameState, id: string): GMGameState 
       transfers: state.sourceEffects.transfers.map(t => t.id === id ? { ...t, reverted: true } : t) } }));
 }
 
-function powerState(state: GMGameState, id: string): Pick<ActorPowerState, EffectCostField> {
+function powerState(state: GMGameState, id: string): Pick<PowerState, EffectCostField> {
   return readPowerState(state, id);
 }
 function writePowerCost(state: GMGameState, id: string, field: EffectCostField, value: number | boolean): GMGameState {
@@ -305,7 +309,7 @@ export function sealSourceEffects(before: GMGameState, state: GMGameState, snaps
   const applications = state.sourceEffects.applications.map(a => {
     if (!added.includes(a)) return a;
     const id = a.source.playerId;
-    const costs: EffectCost[] = a.effect === "spied_on" || !id || added.find(p => p.source.playerId === id) !== a ? [] : (["spiderDayChangeUsed", "motherCurseChangeUsed", "bigBadWolfCharges", "cupidCharges"] as const).flatMap(field => {
+    const costs: EffectCost[] = a.effect === "spied_on" || !id || added.find(p => p.source.playerId === id) !== a ? [] : (["spiderDayChangeUsed", "motherCurseChangeUsed", "bigBadWolfCharges", "cupidCharges", "santaCoalCharges"] as const).flatMap(field => {
       const prior = powerState(before, id)[field], next = powerState(state, id)[field];
       return prior !== next ? [{ field, before: prior, after: next }] : [];
     });
@@ -342,11 +346,12 @@ export function isSourceEffects(v: unknown): v is SourceEffects {
   for (const a of v.applications) {
     if (!object(a) || !identity(a.id) || !id(a.actionId) || !id(a.cycleId) || !source(a.source) || !id(a.targetId) || !id(a.selectedTargetId)
       || a.allocationId !== null && !id(a.allocationId)
+      || a.activatesAtDawn !== undefined && a.activatesAtDawn !== null && (!Number.isSafeInteger(a.activatesAtDawn) || Number(a.activatesAtDawn) < 1)
       || a.endedByDeathId !== undefined && !id(a.endedByDeathId)
       || a.relationshipActionIds !== undefined && (!Array.isArray(a.relationshipActionIds) || !a.relationshipActionIds.every(id))
       || typeof a.effect !== "string" || !["poison", "illusion"].includes(a.effect) && normalizeStatusEffect(a.effect) !== a.effect
       || !Array.isArray(a.requiredDeathIds) || !a.requiredDeathIds.every(id) || typeof a.ended !== "boolean" || typeof a.reverted !== "boolean" || !Array.isArray(a.observations)
-      || !Array.isArray(a.costs) || !a.costs.every(c => object(c) && ["spiderDayChangeUsed", "motherCurseChangeUsed", "bigBadWolfCharges", "cupidCharges"].includes(String(c.field)) && (["bigBadWolfCharges", "cupidCharges"].includes(String(c.field)) ? [c.before, c.after].every(n => typeof n === "number" && Number.isSafeInteger(n) && n >= 0) : [c.before, c.after].every(n => typeof n === "boolean")))
+      || !Array.isArray(a.costs) || !a.costs.every(c => object(c) && ["spiderDayChangeUsed", "motherCurseChangeUsed", "bigBadWolfCharges", "cupidCharges", "santaCoalCharges"].includes(String(c.field)) && (["bigBadWolfCharges", "cupidCharges", "santaCoalCharges"].includes(String(c.field)) ? [c.before, c.after].every(n => typeof n === "number" && Number.isSafeInteger(n) && n >= 0) : [c.before, c.after].every(n => typeof n === "boolean")))
       || !a.observations.every(o => object(o) && id(o.playerId) && (o.effect === "targeted" || ["clothes_damaged", "clothes_bloodied", "clothes_stained", "clothes_charred", "alert", "acted_tonight"].includes(String(o.effect))))
       || a.expires !== null && (!object(a.expires) || !["dawn", "night", "turn"].includes(String(a.expires.boundary)) || !Number.isSafeInteger(a.expires.night) || Number(a.expires.night) < 1 || !isRoleId(a.expires.role))) return false;
   }

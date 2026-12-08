@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  encodeActorCharacter,
-  getActorIdolUsesAfterSelection,
-  getEffectiveRoleAssignments,
-  parsePlayerCharacter,
-  shouldShowActorBadge,
-} from "@/lib/actor";
+import { encodeActorCharacter, getActorIdolUsesAfterSelection, getEffectiveRoleAssignments, parsePlayerCharacter, shouldShowActorBadge,  } from "@/lib/actor";
 
 describe("Actor role encoding", () => {
   it("does not spend a change when choosing the first Idol", () => {

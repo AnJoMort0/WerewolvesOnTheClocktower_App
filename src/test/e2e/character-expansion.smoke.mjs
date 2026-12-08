@@ -1,0 +1,193 @@
+// Shared user flows against each independent backend; fixtures only choose roster inputs.
+import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
+import { execFileSync } from "node:child_process";
+import { createServer } from "vite";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { resolve } from "node:path";
+import { createLanServer } from "../../../server/lan/server.mjs";
+import { closeBrowser, openBrowser, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
+import { localHostedEnvironment } from "./helpers/localSupabase.mjs";
+
+const hosted = process.argv.includes("--hosted");
+const temporary = mkdtempSync(resolve(tmpdir(), "wotct-characters-"));
+const errors = [], externalRequests = [], failedCommands = [];
+let browser, cdp, lan, vite, base, rest, roomId, failSanta = false;
+async function wait(page, expression) {
+  for (let attempt = 0; ; attempt++) {
+    try { return await cdp.wait(page, expression); }
+    catch (error) { if (attempt >= 10 || !/Inspected target navigated|context was destroyed|Cannot find context/.test(error.message)) throw error; await delay(100); }
+  }
+}
+async function reload(page, ready) {
+  await cdp.evaluate(page, "window.charactersBeforeReload=true");
+  await cdp.call("Page.reload", {}, page);
+  await wait(page, `!window.charactersBeforeReload && (${ready})`);
+}
+try {
+  let allowedOrigins = [];
+  if (hosted) {
+    const environment = localHostedEnvironment(process.cwd(), 4191);
+    ({ base, rest } = environment); allowedOrigins = [environment.api];
+    const status = JSON.parse(execFileSync(process.execPath, ["node_modules/supabase/dist/supabase.js", "status", "-o", "json",
+      ...(process.env.LOCAL_SUPABASE_WORKDIR ? ["--workdir", process.env.LOCAL_SUPABASE_WORKDIR] : [])], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
+    process.env.VITE_SUPABASE_URL = environment.api;
+    process.env.VITE_SUPABASE_PUBLISHABLE_KEY = status.ANON_KEY || status.PUBLISHABLE_KEY;
+    process.env.VITE_PUBLIC_APP_URL = base;
+    vite = await createServer({ configFile: "config/vite.config.ts", server: { host: "127.0.0.1", port: 4191, strictPort: true, hmr: false } });
+    await vite.listen();
+  } else {
+    lan = createLanServer({ distDir: resolve(".build/app"), dataDir: resolve(temporary, "data"), joinBaseUrl: () => base });
+    await new Promise(done => lan.server.listen(0, "127.0.0.1", done));
+    base = `http://127.0.0.1:${lan.server.address().port}`;
+  }
+  const rpc = async (name, args) => {
+    if (hosted) return rest(`rpc/${name}`, { method: "POST", body: JSON.stringify(args) });
+    const response = await fetch(`${base}/api/lan/rpc`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, args }) });
+    const result = await response.json(); if (result.error) throw Error(result.error.message); return result.data;
+  };
+  const read = () => rpc("read_gm_checkpoint", { p_room_id: roomId });
+  ({ browser, cdp } = await openBrowser(requireBrowser(), temporary, { base, allowedOrigins, errors, externalRequests,
+    interceptRequest: (message, client) => {
+      const { request, requestId } = message.params;
+      if (!failSanta || request.method !== "POST") return false;
+      const body = JSON.parse(request.postData || "{}");
+      const command = hosted ? body.p_command : body.args?.p_command;
+      if (!command?.checkpoint?.state.sourceEffects.applications.some(a => a.source.mechanicalRole === "x01")) return false;
+      failedCommands.push(command);
+      void client.call("Fetch.failRequest", { requestId, errorReason: "Aborted" }, message.sessionId).catch(error => errors.push(error.message));
+      return true;
+    },
+  }));
+  if (hosted) {
+    const room = (await rest("rooms", { method: "POST", body: JSON.stringify({ code: `C${String(Date.now()).slice(-4)}`, language: "en" }) }))[0];
+    roomId = room.id;
+  }
+  const generator = await cdp.page(`${base}/characters?lang=en`);
+  await wait(generator, "!!document.querySelector('form button[type=submit]')");
+  await cdp.evaluate(generator, "document.querySelector('form button[type=submit]').click()");
+  await wait(generator, "!!document.querySelector('article button[role=combobox]')");
+  await cdp.evaluate(generator, "document.querySelector('article button[role=combobox]').click()");
+  await wait(generator, "[...document.querySelectorAll('[role=option]')].some(o=>o.textContent.includes('v30. Shepherd'))");
+  await cdp.evaluate(generator, "[...document.querySelectorAll('[role=option]')].find(o=>o.textContent.includes('v30. Shepherd')).click()");
+  await wait(generator, "[...document.querySelectorAll('ol li .text-blue-400')].some(s=>s.textContent==='Shepherd')");
+  assert.equal(await cdp.evaluate(generator, "[...document.querySelectorAll('ol li')].some(li=>/[{}]/.test(li.textContent))"), false);
+  const gm = await cdp.page(hosted ? `${base}/gm/${roomId}` : base);
+  await cdp.evaluate(gm, "localStorage.setItem('preferred_language','en')");
+  await reload(gm, "!!document.querySelector('#root')?.children.length");
+  if (!hosted) {
+    await cdp.click(gm, "Start LAN game");
+    await wait(gm, "location.pathname.startsWith('/gm/')");
+    roomId = await cdp.evaluate(gm, "location.pathname.split('/').pop()");
+  }
+  const roles = { Santa: "x01", Shepherd: "v30", Fraud: "v31", Medium: "t10", Witch: "e02", Wolf: "e01", Shaman: "e03", Fortune: "e04", Judge: "v13", Investigator: "v29", Villager: "v01" };
+  const values = Object.keys(roles).map((name, seat_position) => ({ room_id: roomId, name, seat_position, is_traveller: false, traveller_state: null, traveller_role: null, traveller_alignment: null, character: null,
+    ...(name === "Medium" ? { is_traveller: true, traveller_state: "placed", traveller_role: "t10", traveller_alignment: "villager", character: "t10" } : {}) }));
+  let players;
+  if (hosted) players = await rest("players", { method: "POST", body: JSON.stringify(values) });
+  else {
+    await cdp.evaluate(gm, `fetch('/api/lan/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({table:'players',operation:'insert',values:${JSON.stringify(values)}})})`);
+    players = await cdp.evaluate(gm, `fetch('/api/lan/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({table:'players',filters:[['room_id',${JSON.stringify(roomId)}]],order:'seat_position'})}).then(r=>r.json()).then(r=>r.data)`);
+  }
+  const id = name => players.find(p => p.name === name).id;
+  await cdp.click(gm, "Confirm & Assign Roles");
+  await wait(gm, "document.body.innerText.includes('Send Roles to Players')");
+  let initial;
+  for (let attempt = 0; attempt < 100; attempt++) { initial = await read(); if (initial?.checkpoint?.state.rolesAssigned) break; await delay(100); }
+  assert.ok(initial?.checkpoint?.state.rolesAssigned, "Fixture assignment checkpoint did not become durable");
+  initial.checkpoint.state.roleAssignments = Object.fromEntries(players.map(p => [p.id, roles[p.name]]));
+  assert.equal((await rpc("commit_gm_checkpoint", { p_room_id: roomId, p_command: { id: "character-fixture", expectedRevision: initial.revision, checkpoint: initial.checkpoint } })).status, "saved");
+  await reload(gm, "document.body.innerText.includes('Send Roles to Players')"); await cdp.click(gm, "Send Roles to Players");
+  await wait(gm, "document.body.innerText.includes('End Night 1')");
+  const phones = {};
+  for (const name of ["Santa", "Shepherd", "Wolf", "Fraud", "Villager"]) phones[name] = await cdp.page(`${base}/play/${id(name)}`);
+  await cdp.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }, phones.Shepherd);
+  const open = async mode => {
+    await wait(gm, `(() => { const b=document.querySelector('button[data-phone-mode="${mode}"]'); if(!b || document.querySelector('[aria-busy=true]')) return false; b.click(); return true; })()`);
+    await wait(gm, "!!document.querySelector('[role=dialog]')");
+  };
+  const choose = async (screen, name) => {
+    await wait(screen, `!!document.querySelector('[data-testid=phone-action-map] button[aria-label="${name}"]:not(:disabled)')`);
+    await cdp.evaluate(screen, `document.querySelector('[data-testid=phone-action-map] button[aria-label="${name}"]').click()`);
+  };
+  const close = async () => {
+    await wait(gm, "(() => { const b=[...document.querySelectorAll('[role=dialog] button')].find(b=>b.getAttribute('aria-label')==='Close'||b.textContent.trim()==='Close'); if(!b) return !document.querySelector('[role=dialog]'); if(!document.querySelector('[aria-busy=true]')) b.click(); return false; })()");
+  };
+  const row = async name => {
+    await wait(gm, `(() => {const b=document.querySelector('button[data-status-trigger][aria-label^="GM actions"][aria-label$=" ${name}"]'); if(!b || document.querySelector('[aria-busy=true]'))return false; if(b.getAttribute('data-state')!=='open')b.click();return true;})()`);
+    await wait(gm, `document.querySelector('button[data-status-trigger][aria-label^="GM actions"][aria-label$=" ${name}"]')?.getAttribute('data-state')==='open' && document.querySelectorAll('[data-context-root]').length===1`);
+  };
+  const nextNight = async number => {
+    await cdp.click(gm, `End Night ${number}`); await cdp.click(gm, "Start Tribunal"); await cdp.click(gm, "Next Night");
+    await wait(gm, `document.body.innerText.includes('End Night ${number + 1}')`);
+  };
+  assert.equal(await cdp.evaluate(gm, "!!document.querySelector('[data-phone-mode=santa-deliver]')"), false);
+  await open("shepherd-compare"); await choose(phones.Shepherd, "Wolf"); await choose(phones.Shepherd, "Villager"); await cdp.click(phones.Shepherd, "Confirm");
+  await wait(phones.Shepherd, "document.querySelector('section[aria-label=Shepherd] [role=status]')?.textContent.includes('NO')");
+  assert.match(await cdp.evaluate(phones.Shepherd, "document.querySelector('section[aria-label=Shepherd] [role=status]').textContent"), /NO/);
+  assert.equal((await read()).checkpoint.state.shepherdCharges, 1);
+  assert.equal(await cdp.evaluate(phones.Villager, "!!document.querySelector('[data-testid=phone-action-map]')"), false);
+  await close(); await nextNight(1);
+  await open("werewolf-allies");
+  await wait(phones.Wolf, "!!document.querySelector('[data-testid=phone-action-map]')");
+  const allies = await cdp.evaluate(phones.Wolf, "[...document.querySelectorAll('[data-testid=phone-action-map] button')].filter(b=>b.querySelector('img')).map(b=>({name:b.getAttribute('aria-label'),art:b.querySelector('img').src}))");
+  assert.ok(allies.some(a => a.name === "Fraud") && allies.some(a => a.name === "Witch"));
+  assert.equal(allies.find(a => a.name === "Fraud").art, allies.find(a => a.name === "Witch").art, "Fraud looked different from the legitimate ally");
+  assert.equal(await cdp.evaluate(phones.Fraud, "!!document.querySelector('[data-testid=phone-action-map]')"), false); await close();
+  await open("shepherd-compare"); await cdp.click(phones.Shepherd, "Ignore"); await close();
+  assert.equal((await read()).checkpoint.state.shepherdCharges, 1);
+  await open("evil-witch-poison"); await choose(gm, "Fraud"); await cdp.click(gm, "Confirm");
+  await wait(gm, "document.querySelector('[role=dialog] [role=status]')?.textContent.includes('Fraud')"); await close();
+  await open("santa-deliver"); await choose(phones.Santa, "Wolf"); failSanta = true; await cdp.click(phones.Santa, "Confirm");
+  await wait(gm, "document.body.innerText.includes('The room could not be updated.')");
+  assert.equal((await read()).checkpoint.state.santaCoalCharges, 0);
+  assert.equal(await cdp.evaluate(phones.Santa, "!!document.querySelector('[role=status] img[alt=Coal]')"), false);
+  failSanta = false;
+  await wait(phones.Santa, "!!document.querySelector('section [role=status] img[alt=Coal]')");
+  const delivered = await read();
+  assert.equal(delivered.checkpoint.state.santaCoalCharges, 1); assert.ok(!delivered.checkpoint.state.playerEffects[id("Wolf")].includes("coal"));
+  assert.ok(failedCommands.length > 0);
+  assert.equal(delivered.commandId, failedCommands[0].id, "Retry changed the resolved command identity");
+  assert.equal(await cdp.evaluate(phones.Wolf, "!!document.querySelector('[data-testid=phone-action-map]')"), false); await close();
+  await cdp.click(gm, "End Night 2");
+  await wait(gm, "document.body.innerText.includes('Start Tribunal')");
+  let state = (await read()).checkpoint.state;
+  assert.ok(state.playerEffects[id("Wolf")].includes("coal")); assert.ok(!state.playerEffects[id("Wolf")].includes("burned")); assert.ok(!state.permanentlyDead.includes(id("Wolf")));
+  await reload(gm, "document.body.innerText.includes('Start Tribunal')");
+  await cdp.click(gm, "Start Tribunal");
+  await wait(gm, "document.body.innerText.includes('Today, only Ghosts and the Medium may participate in the Tribunal.') && document.body.innerText.includes('1 eligible voters')");
+  await wait(gm, "document.body.innerText.includes('There is a Fraud in the village.')");
+  const fraudPoison = state.sourceEffects.applications.find(a => a.effect === "poison" && a.targetId === id("Fraud"));
+  assert.ok(fraudPoison);
+  await row("Fraud"); await cdp.contextAction(gm, `revert:${fraudPoison.id}`);
+  await wait(gm, "!document.body.innerText.includes('There is a Fraud in the village.')");
+  await row("Villager"); await cdp.contextAction(gm, "manual-permanent::manual");
+  await wait(gm, "document.body.innerText.includes('2 eligible voters')");
+  await row("Medium"); await cdp.contextAction(gm, "manual-permanent::manual");
+  await wait(gm, "!document.body.innerText.includes('eligible voters')");
+  await row("Medium"); await cdp.contextAction(gm, "manual-resurrect::manual");
+  await wait(gm, "document.body.innerText.includes('2 eligible voters')");
+  await cdp.click(gm, "Next Night"); await wait(gm, "document.body.innerText.includes('End Night 3')");
+  assert.equal(await cdp.evaluate(gm, "!!document.querySelector('[data-phone-mode=werewolf-hunt]')"), false, "Coal allowed the sole Werewolf to hunt");
+  await open("santa-deliver"); await choose(phones.Santa, "Wolf"); await cdp.click(phones.Santa, "Confirm");
+  await wait(phones.Santa, "!!document.querySelector('section [role=status] img[alt=Coal]')"); await close();
+  assert.equal((await read()).checkpoint.state.santaCoalCharges, 2);
+  await row("Santa"); await cdp.contextAction(gm, "manual-permanent::manual");
+  await nextNight(3);
+  state = (await read()).checkpoint.state; assert.ok(state.playerEffects[id("Wolf")].includes("coal"), "Scheduled Coal was lost when Santa died");
+  assert.equal(await cdp.evaluate(gm, "!!document.querySelector('[data-phone-mode=santa-deliver]')"), false);
+  await open("private-investigator-check");
+  await wait(gm, "!document.querySelector('img[alt=Coal]')");
+  assert.ok(!(await read()).checkpoint.state.playerEffects[id("Wolf")].includes("coal"), "Santa expiry depended on a visible Santa action");
+  await close();
+  assert.deepEqual(externalRequests, []); assert.deepEqual(errors, [], errors.join("\n"));
+  console.log(`PASS (${hosted ? "local hosted Supabase" : "prepared offline LAN"}): Shepherd phone choice/Ignore, Fraud ally secrecy/current-poison announcement/reversion, Santa failed-write retry/private Coal/Dawn/charges/source death/expiry, Medium participation/death/return and refresh.`);
+} catch (error) {
+  console.error("Browser diagnostics:", JSON.stringify({ errors, externalOrigins: externalRequests.map(value => { try { return new URL(value).origin; } catch { return "invalid"; } }) }));
+  throw error;
+} finally {
+  await closeBrowser(cdp, browser); await lan?.close();
+  if (hosted && roomId) await rest(`rooms?id=eq.${roomId}`, { method: "DELETE" });
+  await vite?.close(); await removeBrowserRunDirectory(temporary, "wotct-characters-");
+}

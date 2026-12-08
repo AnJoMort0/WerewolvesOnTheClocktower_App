@@ -11,7 +11,7 @@ import { replayAttacks, type AttackSource } from "@/lib/attackResolution";
 import { applyAttack, projectAttackState, revertAttackEvent, restoreDependentAttack } from "@/lib/attackState";
 import { DEATH_FIELDS, type DeathConsequence, type DeathField, type DeathMutation } from "@/lib/deathLedger";
 import { MAX_GAME_LOG_EVENTS, type GameLogEvent, type GameLogPlayerSnapshot } from "@/lib/gameLog";
-import { EMPTY_ACTOR_POWER_STATE } from "@/lib/actor";
+import { EMPTY_POWER_STATE } from "@/lib/powerState";
 import { advanceDogWolfStateForNight, createInheritedDogWolfState } from "@/lib/dogWolf";
 import { reconcileOriginalPowerInstances } from "@/lib/gameplayActions";
 
@@ -22,7 +22,7 @@ export const currentDeath = (state: GMGameState, playerId: string) => [...state.
 export function brotherRescueTargets(state: GMGameState, poisoned: (id: string) => boolean, abilities = powerRoles(state)): string[] {
   const family = Object.entries(abilities).filter(([, role]) => role === "l04").map(([id]) => id);
   const survivors = family.filter(id => !state.permanentlyDead.has(id) && state.playerStatuses[id] !== "dead-this-night");
-  return survivors.length >= 2 && !family.some(poisoned)
+  return survivors.length >= 2 && !family.some(id => poisoned(id) || state.playerEffects[id]?.has("coal"))
     ? family.filter(id => !state.permanentlyDead.has(id) && state.playerStatuses[id] === "dead-this-night") : [];
 }
 
@@ -37,7 +37,7 @@ export function powerDeathSupport(state: GMGameState, playerId: string): string[
 export function inheritActorAfterDeath(state: GMGameState, actorId: string, idolId: string, effectiveRoles: Record<string, RoleId>): GMGameState {
   const death = currentDeath(state, idolId), copiedRole = state.roleAssignments[idolId];
   if (!death?.finalized || !state.permanentlyDead.has(idolId) || state.permanentlyDead.has(actorId)
-    || state.actorCopiedRole || !isCopyableRole(copiedRole) || !isCopyableRole(effectiveRoles[idolId]) || copiedRole === "a04") return state;
+    || state.playerEffects[actorId]?.has("coal") || state.actorCopiedRole || !isCopyableRole(copiedRole) || !isCopyableRole(effectiveRoles[idolId]) || copiedRole === "a04") return state;
   let dogWolfStates = state.dogWolfStates;
   if (copiedRole === "a02") {
     const inherited = createInheritedDogWolfState(dogWolfStates[idolId]);
@@ -49,7 +49,7 @@ export function inheritActorAfterDeath(state: GMGameState, actorId: string, idol
   }
   return linkDeathConsequence(state, { ...state, dogWolfStates, actorCopiedRole: copiedRole,
     powerAllocationIds: { ...state.powerAllocationIds, [actorId]: createRandomId() },
-    actorCopyNoticeNight: state.gameCyclePhase === "night" ? state.nightNumber : state.nightNumber + 1, actorPowerState: { ...EMPTY_ACTOR_POWER_STATE } }, [death.id], "inheritance");
+    actorCopyNoticeNight: state.gameCyclePhase === "night" ? state.nightNumber : state.nightNumber + 1, actorPowerState: { ...EMPTY_POWER_STATE } }, [death.id], "inheritance");
 }
 
 export function collectDeadPower(state: GMGameState, collectorId: string, targetId: string, role: RoleId): GMGameState {
@@ -60,7 +60,7 @@ export function collectDeadPower(state: GMGameState, collectorId: string, target
   const dogWolfStates = role === "a02" ? { ...state.dogWolfStates,
     [collectorId]: createInheritedDogWolfState(state.dogWolfStates[targetId]) } : state.dogWolfStates;
   return linkDeathConsequence(state, { ...state, dogWolfStates, collectorCopies: { ...state.collectorCopies,
-    [collectorId]: { id: createRandomId(), role, playerId: targetId, expiresAfterNight: state.nightNumber + 1, powerState: { ...EMPTY_ACTOR_POWER_STATE } } },
+    [collectorId]: { id: createRandomId(), role, playerId: targetId, expiresAfterNight: state.nightNumber + 1, powerState: { ...EMPTY_POWER_STATE } } },
     usedTravellerPowerIds: new Set(state.usedTravellerPowerIds).add(collectorId) }, [death.id], "inheritance");
 }
 
@@ -176,7 +176,7 @@ export function finalizeDeaths(state: GMGameState, playerIds: string[], abilitie
   const idolId = Object.keys(next.playerEffects).find(id => next.playerEffects[id]?.has("idol"));
   if (actorId && idolId) next = inheritActorAfterDeath(next, actorId, idolId, powerRoles(next));
   for (const [id, dog] of Object.entries(next.dogWolfStates)) {
-    if (next.permanentlyDead.has(id) || !dog.actorModeActive || dog.independentRole || !dog.actorIdolPlayerId
+    if (next.playerEffects[id]?.has("coal") || next.permanentlyDead.has(id) || !dog.actorModeActive || dog.independentRole || !dog.actorIdolPlayerId
       || !currentDeath(next, dog.actorIdolPlayerId)?.finalized) continue;
     const advanced = advanceDogWolfStateForNight(dog, next.roleAssignments, next.permanentlyDead, next.drunkardReplacementRole);
     if (advanced !== dog) next = linkDeathConsequence(next, { ...next, dogWolfStates: { ...next.dogWolfStates, [id]: advanced },
@@ -203,10 +203,10 @@ export function returnFromDeath(state: GMGameState, playerId: string): GMGameSta
   const dogWolfStates = Object.fromEntries(Object.entries(state.dogWolfStates).flatMap(([id, dog]) => {
     if (returnedCollectors.has(id)) return [];
     return [[id, dog.actorIdolPlayerId === playerId && dog.independentRole ? { ...dog, actorCopiedRole: null,
-      independentRole: null, objectiveRoleOverride: null, powerState: { ...EMPTY_ACTOR_POWER_STATE } } : dog]];
+      independentRole: null, objectiveRoleOverride: null, powerState: { ...EMPTY_POWER_STATE } } : dog]];
   }));
   let next: GMGameState = { ...state, permanentlyDead, killSources, killSourcePlayerIds, werewolfDeathFlags, dogWolfStates,
-    ...(idolReturned ? { actorCopiedRole: null, actorCopyNoticeNight: null, actorPowerState: { ...EMPTY_ACTOR_POWER_STATE } } : {}),
+    ...(idolReturned ? { actorCopiedRole: null, actorCopyNoticeNight: null, actorPowerState: { ...EMPTY_POWER_STATE } } : {}),
     collectorCopies: Object.fromEntries(Object.entries(state.collectorCopies).filter(([id]) => !returnedCollectors.has(id))),
     playerStatuses: { ...state.playerStatuses, [playerId]: "alive" },
     gameplay: { ...state.gameplay, deaths: { ...state.gameplay.deaths,
@@ -374,7 +374,7 @@ export function resolveKnightTriggers(state: GMGameState, players: DeathPlayer[]
   const resolved = new Set<string>();
   const seated = players.filter(p => p.seat !== null).sort((a, b) => a.seat! - b.seat!);
   for (const d of state.gameplay.deaths.records) {
-    if (d.revoked || d.returned || d.exile || d.knightResolved || d.ability !== "v07") continue;
+    if (d.revoked || d.returned || d.exile || d.knightResolved || d.ability !== "v07" || d.effects.includes("coal")) continue;
     resolved.add(d.id);
     const knight = players.find(p => p.id === d.playerId);
     const eligible = (p: DeathPlayer) => p.id !== d.playerId && !state.permanentlyDead.has(p.id) && state.playerStatuses[p.id] !== "dead-this-night";

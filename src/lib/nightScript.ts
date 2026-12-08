@@ -1,5 +1,7 @@
 import { WEREWOLF_ROLES, type RoleId } from "@/lib/roles";
 import { PHONE_MODE, type PhoneMode } from "@/lib/phoneActionModes";
+import { getNarratorScriptText, type NarratorScriptId } from "@/lib/narratorScript";
+import type { Language } from "@/lib/i18n";
 
 export interface ScriptLine {
   text: string;
@@ -11,7 +13,7 @@ export interface ScriptLine {
 
 export type NightScriptPhase = "firstNight" | "secondNight" | "normalNight";
 
-type ScriptStep = ScriptLine & { id: string };
+type ScriptStep = ScriptLine & { id: NarratorScriptId };
 type ScriptDefinition<Id extends string = string> = {
   id: Id;
   requires?: readonly RoleId[];
@@ -33,6 +35,7 @@ const NIGHT_SCRIPT_STEPS = {
     { id: "first-m07", requires: ["m07"], phoneMode: PHONE_MODE.MOTHER_OF_WEREWOLVES_CURSE },
     { id: "first-v03", requires: ["v03"] },
     { id: "first-v28", requires: ["v28"] },
+    { id: "first-v30", requires: ["v30"], phoneMode: PHONE_MODE.SHEPHERD_COMPARE },
     { id: "first-v04", requires: ["v04"], phoneMode: PHONE_MODE.FOX_TAMER_CHECK },
     { id: "first-v02", requires: ["v02"] },
     { id: "first-v26", requires: ["v26"] },
@@ -69,6 +72,7 @@ const NIGHT_SCRIPT_STEPS = {
     { id: "normal-f02", requires: ["f02"], conditionKey: "spyHasUnseen" },
     { id: "normal-v03", requires: ["v03"] },
     { id: "normal-v28", requires: ["v28"] },
+    { id: "normal-v30", requires: ["v30"], phoneMode: PHONE_MODE.SHEPHERD_COMPARE },
     { id: "normal-v04", requires: ["v04"], phoneMode: PHONE_MODE.FOX_TAMER_CHECK },
     { id: "normal-v02", requires: ["v02"] },
     { id: "normal-v11", requires: ["v11"], phoneMode: PHONE_MODE.VILLAGE_ELDER_ASSIGN_VOTES },
@@ -97,50 +101,27 @@ const NIGHT_SCRIPT_STEPS = {
     { id: "normal-a07", requires: ["a07"], phoneMode: PHONE_MODE.WASHERWOMAN_CHECK },
     { id: "normal-v01", requires: ["v01"], conditionKey: "hasRedXPlayers" },
     { id: "normal-v19", requires: ["v19"], conditionKey: "hasRedXPlayers", phoneMode: PHONE_MODE.PROPHET_MARK },
+    { id: "normal-x01", requires: ["x01"], phoneMode: PHONE_MODE.SANTA_DELIVER },
     { id: "normal-v23.2", requires: ["v23"], conditionKey: "spiderHasCaught" },
     { id: "normal-v29", requires: ["v29"], phoneMode: PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK },
   ],
 } as const satisfies Record<NightScriptPhase, readonly ScriptDefinition[]>;
 
-type NightScriptText = {
-  [Phase in NightScriptPhase]: Record<(typeof NIGHT_SCRIPT_STEPS)[Phase][number]["id"], string>;
-};
-
 export type LocalizedNightScripts = Record<NightScriptPhase, ScriptStep[]>;
 
-function localizeSteps<Id extends string>(steps: readonly ScriptDefinition<Id>[], text: Record<Id, string>): ScriptStep[] {
-  return steps.map(step => ({ ...step, text: text[step.id] }));
+function localizeSteps<Id extends NarratorScriptId>(steps: readonly ScriptDefinition<Id>[], language: Language): ScriptStep[] {
+  return steps.map(step => ({ ...step, text: getNarratorScriptText(step.id, language, "digital") }));
 }
 
-export function localizeNightScripts(text: NightScriptText): LocalizedNightScripts {
+export function localizeNightScripts(language: Language): LocalizedNightScripts {
   return {
-    firstNight: localizeSteps(NIGHT_SCRIPT_STEPS.firstNight, text.firstNight),
-    secondNight: localizeSteps(NIGHT_SCRIPT_STEPS.secondNight, text.secondNight),
-    normalNight: localizeSteps(NIGHT_SCRIPT_STEPS.normalNight, text.normalNight),
+    firstNight: localizeSteps(NIGHT_SCRIPT_STEPS.firstNight, language),
+    secondNight: localizeSteps(NIGHT_SCRIPT_STEPS.secondNight, language),
+    normalNight: localizeSteps(NIGHT_SCRIPT_STEPS.normalNight, language),
   };
 }
 
-/** Render script text with character names wrapped in blue spans. */
-export function parseScriptText(text: string): { segments: Array<{ text: string; isRole: boolean }> } {
-  const segments: Array<{ text: string; isRole: boolean }> = [];
-  const regex = /\{([^}]+)\}/g;
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
-
-  while ((match = regex.exec(text)) !== null) {
-    if (match.index > lastIndex) {
-      segments.push({ text: text.slice(lastIndex, match.index), isRole: false });
-    }
-    segments.push({ text: match[1], isRole: true });
-    lastIndex = regex.lastIndex;
-  }
-
-  if (lastIndex < text.length) {
-    segments.push({ text: text.slice(lastIndex), isRole: false });
-  }
-
-  return { segments };
-}
+export { parseScriptText } from "@/lib/scriptText";
 
 export function getScriptOrderIndex(roleId: RoleId): number {
   const steps: readonly ScriptDefinition[] = NIGHT_SCRIPT_STEPS.normalNight;

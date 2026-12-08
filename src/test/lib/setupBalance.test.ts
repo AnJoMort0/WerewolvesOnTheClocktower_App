@@ -39,7 +39,7 @@ describe("owner-approved random team balance", () => {
 
 it("rejects a complete catalogue with Spy in setup, random eligibility and checkpoint recovery while retaining ordinary manual team freedom", () => {
   const full: RoleId[] = ALL_ROLE_IDS.flatMap(r => Array.from({ length: ROLES[r].groupSize ?? 1 }, () => r));
-  expect(full).toHaveLength(72);
+  expect(full).toHaveLength(76);
   expect(hasSpyInformationPool(full)).toBe(false);
   expect(validateRoleSelection(full, "en")).toContain("The Spy requires at least one character to be absent from the game.");
   expect(canRandomlyAssignRole("f02", full.filter(r => r !== "f02"), full.length)).toBe(false);

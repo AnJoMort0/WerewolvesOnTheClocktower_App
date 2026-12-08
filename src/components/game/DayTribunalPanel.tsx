@@ -12,6 +12,7 @@ import type { TimerProjection } from "@/lib/timerState";
 interface DayTribunalPanelProps {
   nightNumber: number;
   alivePlayers: number;
+  votingPopulation?: number;
   travellerCount?: number;
   totalPlayers?: number;
   onStartNight: () => void;
@@ -37,6 +38,7 @@ export interface DayTribunalPanelHandle {
 export const DayTribunalPanel = forwardRef<DayTribunalPanelHandle, DayTribunalPanelProps>(({
   nightNumber,
   alivePlayers,
+  votingPopulation,
   travellerCount = 0,
   totalPlayers = 0,
   onStartNight,
@@ -83,7 +85,7 @@ export const DayTribunalPanel = forwardRef<DayTribunalPanelHandle, DayTribunalPa
     },
   }), [isRunning, onTimerAction, resetTimer]);
 
-  const votesNeeded = Math.ceil(alivePlayers / 2);
+  const votesNeeded = Math.ceil((votingPopulation ?? alivePlayers) / 2);
 
   const handleSaveDuration = () => {
     const m = parseInt(editMinutes);
@@ -179,7 +181,7 @@ export const DayTribunalPanel = forwardRef<DayTribunalPanelHandle, DayTribunalPa
             <p className="text-sm font-body">
               {t("votesNeeded")} <span className="font-display text-primary text-lg">{votesNeeded}</span>
             </p>
-            <p className="text-xs text-muted-foreground">({alivePlayers} {t("alivePlayers")})</p>
+            <p className="text-xs text-muted-foreground">({votingPopulation ?? alivePlayers} {votingPopulation === undefined ? t("alivePlayers") : getTranslation(language).ui.eligibleVoters})</p>
             {travellerCount > 0 && (
               <p className="mt-2 border-t border-border/30 pt-2 text-xs text-gold">
                 {format(getTranslation(language).ui.travellers.exileVotes, { n: Math.ceil(totalPlayers / 2) })}

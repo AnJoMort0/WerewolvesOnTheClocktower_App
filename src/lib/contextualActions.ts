@@ -1,3 +1,4 @@
+import { CHARGE_POWERS } from "@/lib/powerState";
 import type { GMGameState } from "./gmGameState";
 import { readPowerState } from "./powerUsage";
 import { isCopyableRole, WEREWOLF_ROLES, type RoleId } from "./roles";
@@ -8,6 +9,7 @@ import type { PhoneWorld } from "./phoneActions";
 import { currentApplications, sourceHasHistory, type EffectKind } from "./sourceEffects";
 import { hasFirstNightAction } from "./nightScript";
 import { pendingAngelTargetIds } from "./returnActions";
+import { resolveSantaReveal } from "./characterInformation";
 
 type ContextCategory = "kill" | "permanent" | "poison" | "protection" | "relationship" | "effect" | "copy" | "resurrect";
 export type ContextIntent = { id: string; category: ContextCategory; sourceId?: string; role?: RoleId; effect?: EffectKind;
@@ -26,7 +28,7 @@ export function contextualIntents(state: GMGameState, world: PhoneWorld, targetI
   if (!target.dead) {
     add("kill", "manual-kill"); add("permanent", "manual-permanent");
     if (chooseAttackProtection(state.playerEffects[targetId] ?? new Set(), "manual")
-      || hasIntrinsicProtection("manual", target.abilityRole, !!target.poisoned,
+      || !state.playerEffects[targetId]?.has("coal") && hasIntrinsicProtection("manual", target.abilityRole, !!target.poisoned,
         Object.fromEntries(world.players.flatMap(p => p.abilityRole ? [[p.id, p.abilityRole]] : [])), state.permanentlyDead)) {
       intents.push({ id: "manual-kill:override", category: "kill", operation: "manual-kill", override: true });
       intents.push({ id: "manual-permanent:override", category: "permanent", operation: "manual-permanent", override: true });
@@ -43,7 +45,7 @@ export function contextualIntents(state: GMGameState, world: PhoneWorld, targetI
     if (source.id === targetId && !source.dead && (choosesFaction && night && state.nightNumber >= 2 || role === "l03")) {
       for (const effect of ["evil_being", "villager_aligned"] as const) add("relationship", "alignment", source.id, role, undefined, effect);
     }
-    if (source.powerless || night && state.nightNumber === 1 && !hasFirstNightAction(role)) continue;
+    if (state.playerEffects[source.id]?.has("coal") || source.powerless || night && state.nightNumber === 1 && !hasFirstNightAction(role)) continue;
     const power = readPowerState(state, source.id), mime = source.mime;
     const dyingHunter = role === "v08" && state.lastNightDeadPlayerIds.some(id => id === source.id
       || state.gameplay.deaths.records.some(d => d.playerId === id && d.ability === "v08b" && d.finalized && !d.revoked));
@@ -53,11 +55,15 @@ export function contextualIntents(state: GMGameState, world: PhoneWorld, targetI
     const drag = (category: ContextCategory, action = `role-${role}`, effect?: EffectKind) => add(category, "drag", source.id, role, action, effect);
     const own = source.id === targetId;
     if (!target.dead) {
+      if (night && role === "x01" && (mime || power.santaCoalCharges < CHARGE_POWERS.x01.max)) {
+        const outcome = resolveSantaReveal(source.id, targetId, world);
+        if (outcome) drag(outcome.effect === "coal" ? "effect" : "protection", undefined, outcome.effect);
+      }
       if (night && role === "e02") drag("poison", "poison");
       if (night && role === "v24") drag("poison");
       if (night && role === "a06" && !source.actingPoisoned) drag("effect", "illusion", "illusion");
       if (night && dyingHunter) drag("kill");
-      if (!night && role === "v10" && !own && (mime || power.paranoidCharges < 2)) drag("kill");
+      if (!night && role === "v10" && !own && (mime || power.paranoidCharges < CHARGE_POWERS.v10.max)) drag("kill");
       if (night && role === "s02" && state.nightNumber % 3 === 0 && canWhiteWolfTarget(world.players.map(p => ({
         id: p.id, role: p.abilityRole, alive: !p.dead, werewolfTurned: p.werewolfTurned,
       })), source.id, targetId)) drag("kill");
@@ -69,8 +75,8 @@ export function contextualIntents(state: GMGameState, world: PhoneWorld, targetI
         if (i >= 0 && [seats[(i + 1) % seats.length]?.id, seats[(i - 1 + seats.length) % seats.length]?.id].includes(targetId)) drag("kill");
       }
       if (night && role === "v17" && power.saviourLastTarget !== targetId) drag("protection", undefined, "immunity_full");
-      if (night && role === "m01" && own && (mime || power.bigBadWolfCharges < 2)) add("protection", "wolf-protect", source.id, role, undefined, "immunity_full");
-      if (night && role === "s01" && target.lover && (mime || power.cupidCharges < 2) && !source.actingPoisoned)
+      if (night && role === "m01" && own && (mime || power.bigBadWolfCharges < CHARGE_POWERS.m01.max)) add("protection", "wolf-protect", source.id, role, undefined, "immunity_full");
+      if (night && role === "s01" && target.lover && (mime || power.cupidCharges < CHARGE_POWERS.s01.max) && !source.actingPoisoned)
         add("protection", "cupid-protect", source.id, role, undefined, "immunity_cupid");
       if (role === "m05" && (state.dogWolfStates[source.id]?.enemyPlayerIds.includes(targetId) || !state.dogWolfStates[source.id] && target.enemy))
         add("protection", "enemy-protect", source.id, role, undefined, "immunity_onetime");
@@ -94,7 +100,7 @@ export function contextualIntents(state: GMGameState, world: PhoneWorld, targetI
       if (!night && role === "v15") drag("effect", undefined, "acquitted");
       if (night && role === "a05" && target.redX && !own && !source.actingPoisoned) drag("copy", undefined, "dug_up");
       if (night && role === "m03" && target.huntVictim && target.redX && !source.actingPoisoned && (mime || !power.vampireWolfUsed)) drag("effect", undefined, "werewolf_turned");
-      if (night && role === "e03" && target.redX && (mime || power.shamanCharges < 2) && !source.actingPoisoned
+      if (night && role === "e03" && target.redX && (mime || power.shamanCharges < CHARGE_POWERS.e03.max) && !source.actingPoisoned
         && replayAttacks(state.gameplay.attacks).successful.some(a => a.targetId === targetId && a.attackKind !== "tetanus")) drag("resurrect", "shaman");
       if (night && role === "l06" && target.redX && !own && !source.actingPoisoned) drag("resurrect");
       if (night && role === "s01" && state.roleAssignments[source.id] === "s01" && !target.lover
@@ -113,7 +119,7 @@ export function contextualIntents(state: GMGameState, world: PhoneWorld, targetI
       if (night && role === "l02" && !own && !(state.dogWolfStates[source.id]?.adoptiveDadPlayerId
         ?? applications.find(a => a.source.playerId === source.id && a.effect === "adoptive_dad"))) drag("relationship", undefined, "adoptive_dad");
     } else {
-      if (!night && role === "v18" && (mime || power.angelCharges < 2)
+      if (!night && role === "v18" && (mime || power.angelCharges < CHARGE_POWERS.v18.max)
         && !pendingAngelTargetIds(state).includes(targetId)) drag("resurrect");
       if (!night && role === "t09" && (state.travellerUses[source.id] ?? 0) < 2) drag("resurrect");
       if (night && role === "t05" && !own && !state.usedTravellerPowerIds.has(source.id) && isCopyableRole(target.displayRole) && isCopyableRole(target.abilityRole)) drag("copy");

@@ -1,3 +1,4 @@
+import { parseScriptText } from "@/lib/scriptText";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, BookOpen, Copy, Images, RotateCcw, Shuffle, Wand2 } from "lucide-react";
@@ -428,7 +429,7 @@ export default function CharacterGeneratorPage() {
                             className="mt-0.5 h-5 w-5 border-destructive data-[state=checked]:border-destructive data-[state=checked]:bg-destructive"
                           />
                           <span className={lineDone ? "text-muted-foreground line-through" : ""}>
-                            {line.text[language]}
+                            {parseScriptText(line.text[language]).segments.map((segment, index) => segment.isRole ? <span key={index} className="text-blue-400">{segment.text}</span> : segment.text)}
                           </span>
                         </li>
                       );

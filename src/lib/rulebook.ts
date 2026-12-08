@@ -1,3 +1,4 @@
+import { parseScriptText } from "@/lib/scriptText";
 import { BEGINNER_ROLE_SET, isRoleId, isWerewolfRole } from "@/lib/roles";
 import { getRoleLabel, getTranslation, type Language } from "@/lib/i18n";
 import { getRoleGroup, getRoleTeam, ROLE_DISPLAY_ORDER, ROLE_TEAM_LABELS, type RoleGroup, type RoleTeam } from "@/lib/rolePresentation";
@@ -191,7 +192,7 @@ function renderNightScript(lang: Language, beginnerMode = false): string {
       <ul class="rulebook-night-script-list">
         ${RULEBOOK_NIGHT_SCRIPT[phase]
           .filter((line) => !beginnerMode || line.refs.some((ref) => ref === "general" || BEGINNER_ROLE_SET.has(ref)))
-          .map((line) => `<li id="${escapeAttribute(line.id)}">${renderInline(line.text[lang])}</li>`)
+          .map((line) => `<li id="${escapeAttribute(line.id)}">${parseScriptText(line.text[lang]).segments.map(segment => segment.isRole ? `<span class="rule-role">${renderInline(segment.text)}</span>` : renderInline(segment.text)).join("")}</li>`)
           .join("")}
       </ul>
     `).join("")}

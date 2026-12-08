@@ -1,3 +1,4 @@
+import { CHARGE_POWERS } from "@/lib/powerState";
 import { isRoleId } from "./roles";
 import type { GMGameState } from "./gmGameState";
 import type { AttackSource } from "./attackResolution";
@@ -94,7 +95,7 @@ export function protectCouple(game: GMGameState, sourceId: string, poisoned: boo
   const members = loverIds(game), power = readPowerState(game, sourceId);
   const mime = game.roleAssignments[sourceId] === "a03";
   if (poisoned || powerRoles(game)[sourceId] !== "s01" || game.permanentlyDead.has(sourceId)
-    || members.length !== 2 || !mime && power.cupidCharges >= 2 || game.gameCyclePhase !== "night") return game;
+    || members.length !== 2 || !mime && power.cupidCharges >= CHARGE_POWERS.s01.max || game.gameCyclePhase !== "night") return game;
   const actionId = createRandomId(), source = effectSource(game, sourceId, "s01");
   let next = mime ? game : writePowerState(game, sourceId, { cupidCharges: power.cupidCharges + 1 });
   const relationshipActionIds = game.relationships.actions.filter(a => !a.reverted && a.added.some(id => members.includes(id))).map(a => a.id);

@@ -29,6 +29,8 @@
     "test:gm-checkpoint-local": "node scripts/test-local-timer-rpc.mjs checkpoint",
     "test:watch": "vitest --config config/vitest.config.ts",
     "test:lan-browser": "node src/test/e2e/lan.smoke.mjs",
+    "test:characters-lan": "node src/test/e2e/character-expansion.smoke.mjs",
+    "test:characters-hosted-local": "node src/test/e2e/character-expansion.smoke.mjs --hosted",
     "test:hosted-timer-local": "node src/test/e2e/hosted-timer.smoke.mjs",
     "test:hosted-phase-local": "node src/test/e2e/hosted-phase.smoke.mjs",
     "test:touch-browser": "node src/test/e2e/touch-drag.smoke.mjs",

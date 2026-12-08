@@ -5,42 +5,6 @@ import { stripPlayerCharacterMetadata } from "@/lib/playerCharacter";
 const ACTOR_CHARACTER_PREFIX = "a04:";
 const ACTOR_DRUNKARD_CHARACTER_PREFIX = `${ACTOR_CHARACTER_PREFIX}a01:`;
 
-export type ActorPowerState = {
-  shamanCharges: number;
-  foxDisabled: boolean;
-  monkeyDisabled: boolean;
-  paranoidCharges: number;
-  angelCharges: number;
-  bigBadWolfCharges: number;
-  cupidCharges: number;
-  werewolfSeerUsed: boolean;
-  vampireWolfUsed: boolean;
-  judgeCharges: number;
-  accuserCharges: number;
-  spiderDayChangeUsed: boolean;
-  motherCurseChangeUsed: boolean;
-  saviourLastTarget: string | null;
-  villageElderLastTarget: string | null;
-};
-
-export const EMPTY_ACTOR_POWER_STATE: ActorPowerState = {
-  shamanCharges: 0,
-  foxDisabled: false,
-  monkeyDisabled: false,
-  paranoidCharges: 0,
-  angelCharges: 0,
-  bigBadWolfCharges: 0,
-  cupidCharges: 0,
-  werewolfSeerUsed: false,
-  vampireWolfUsed: false,
-  judgeCharges: 0,
-  accuserCharges: 0,
-  spiderDayChangeUsed: false,
-  motherCurseChangeUsed: false,
-  saviourLastTarget: null,
-  villageElderLastTarget: null,
-};
-
 export function getActorIdolUsesAfterSelection(
   currentIdolPlayerId: string | null,
   selectedPlayerId: string,
