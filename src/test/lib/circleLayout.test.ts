@@ -8,9 +8,18 @@ describe("responsive circle geometry", () => {
     const expanded = circleLayout(16, false, 358, size);
     expect(expanded.height).toBeGreaterThan(ordinary.height);
     expect(expanded.width).toBe(ordinary.width);
-    expect(expanded.radiusX).toBe(ordinary.radiusX);
+    expect(expanded.radiusX).toBeGreaterThan(ordinary.radiusX);
     expect(circleLayout(8, false, 1400, size)).toEqual(expect.objectContaining({ height: circleLayout(8, false, 1400).height }));
     expect(circleLayout(16, false, 1400, size).height).toBeGreaterThan(circleLayout(16, false, 1400).height);
+  });
+
+  it("keeps opposing GM blocks apart at the ends of a dense phone oval, including scrollbar space", () => {
+    const size = { width: 80, height: 144 };
+    const layout = circleLayout(20, false, 272, size);
+    const points = Array.from({ length: 20 }, (_, seat) => ({ x: layout.radiusX * Math.cos(layout.angle(seat)), y: layout.radiusY * Math.sin(layout.angle(seat)) }));
+    points.forEach((a, i) => points.slice(i + 1).forEach(b => {
+      expect(Math.abs(a.x - b.x) >= size.width || Math.abs(a.y - b.y) >= size.height).toBe(true);
+    }));
   });
   it("retains desktop dimensions and starts at the Narrator, progressing left", () => {
     const layout = circleLayout(8, true, 1200);

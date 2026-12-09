@@ -316,6 +316,7 @@ export const PlayerCircle = ({
   const getStatusClasses = (playerId: string) => {
     if (hideSensitiveInfo) return permanentlyDead.has(playerId) ? "grayscale opacity-50" : "";
     const isPDead = permanentlyDead.has(playerId);
+    if (isPDead && isGM && effectGlows[playerId]?.length) return "opacity-70";
     if (isPDead) return "grayscale opacity-50";
     return "";
   };
@@ -508,7 +509,7 @@ export const PlayerCircle = ({
             onDragStart={dragProps.onDragStart}
           >
             <div
-              className={`flex cursor-pointer flex-col items-center rounded-lg ${getStatusClasses(seated.id)} ${hasDrag ? "cursor-grab active:cursor-grabbing" : ""} ${selectedPlayerId === seated.id ? "outline outline-4 outline-primary/70 outline-offset-4" : ""}`}
+              className={`flex cursor-pointer flex-col items-center rounded-lg ${isGM && isPlaying && !hideSensitiveInfo ? "w-20" : ""} ${getStatusClasses(seated.id)} ${hasDrag ? "cursor-grab active:cursor-grabbing" : ""} ${selectedPlayerId === seated.id ? "outline outline-4 outline-primary/70 outline-offset-4" : ""}`}
             >
               {!hideSensitiveInfo && <PlayerEffectIcons baseRole={baseRole ?? role} effects={effects} poisoned={isThisPoisoned}
                 illusion={isThisIllusion} language={lang} compact label={effect => getStatusEffectLabel?.(seated.id, effect) ?? getEffectLabel(effect, lang)} />}
@@ -598,7 +599,7 @@ export const PlayerCircle = ({
                   {seated.name}
                 </span>
                 {(isGM || !!publicRole) && roleDef && (
-                  <span className={`text-[10px] font-display leading-tight ${accent.text}`}>
+                  <span className={`text-[10px] font-display leading-tight ${isGM && isPlaying ? "max-w-[80px] break-words text-center" : ""} ${accent.text}`}>
                     {role ? roleLabel(role) : ""}
                   </span>
                 )}

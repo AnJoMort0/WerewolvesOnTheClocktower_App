@@ -25,6 +25,16 @@ const baseProps = {
 
 const phoneModeSelector = (mode: string) => `[data-phone-mode="${mode}"]`;
 
+it.each(["en", "pt", "fr"] as const)("keeps the poison background visible with a concurrent curse in %s", language => {
+  const { container } = render(<LanguageContext.Provider value={language}><NightScript {...baseProps}
+    poisonedPlayerId="witch" poisonedPlayerIds={new Set(["witch"])} playerEffects={{ witch: new Set(["cursed"]) }} />
+  </LanguageContext.Provider>);
+  const poisoned = container.querySelector("[data-script-poisoned]");
+  expect(poisoned).toHaveClass("gm-script-poisoned");
+  expect(poisoned).not.toHaveClass("bg-fuchsia-950/35");
+  expect(container.querySelector("[data-effect-glow]")).toBeNull();
+});
+
 it.each(["x01", "v30"] as const)("leaves %s's use correction inside its owning command", role => {
   const update = vi.fn(), complete = vi.fn();
   const props = { ...baseProps, roleAssignments: { source: role }, activeRoles: new Set([role]),
@@ -792,7 +802,7 @@ describe("NightScript conditional behavior", () => {
     const line = container.querySelector('[draggable="true"]') as HTMLElement;
     expect(line).toBeTruthy();
     expect(line.querySelector('img[alt="Bêbado"]')).toBeTruthy();
-    expect(line.firstElementChild?.className).toContain("bg-green-900/30");
+    expect(line.firstElementChild?.className).toContain("gm-script-poisoned");
     fireEvent.dragStart(line, { dataTransfer });
     expect(dataTransfer.setData).toHaveBeenCalledWith("sourcePlayerId", "drunkard");
 
@@ -801,7 +811,7 @@ describe("NightScript conditional behavior", () => {
         <NightScript {...props} poisonedPlayerId="drunkard" />
       </LanguageContext.Provider>,
     );
-    expect(container.querySelector('[draggable="true"]')?.firstElementChild?.className).not.toContain("bg-green-900/30");
+    expect(container.querySelector('[draggable="true"]')?.firstElementChild?.className).not.toContain("gm-script-poisoned");
   });
 
   it("inverts Bear Tamer information for the Drunkard and restores truth when poisoned", () => {
@@ -996,7 +1006,7 @@ describe("NightScript Actor copy", () => {
     expect(line.textContent).toContain("Ator");
     expect(line.textContent).not.toContain("Sonâmbulo");
     expect(line.querySelector('img[alt="Bêbado"]')).toBeTruthy();
-    expect(line.firstElementChild?.className).toContain("bg-green-900/30");
+    expect(line.firstElementChild?.className).toContain("gm-script-poisoned");
     fireEvent.dragStart(line, { dataTransfer });
     expect(dataTransfer.setData).toHaveBeenCalledWith("sourcePlayerId", "actor");
 
@@ -1005,7 +1015,7 @@ describe("NightScript Actor copy", () => {
         <NightScript {...props} poisonedPlayerId="actor" />
       </LanguageContext.Provider>,
     );
-    expect(container.querySelector('[draggable="true"]')?.firstElementChild?.className).not.toContain("bg-green-900/30");
+    expect(container.querySelector('[draggable="true"]')?.firstElementChild?.className).not.toContain("gm-script-poisoned");
   });
 
   it("uses Actor's fresh Fox state when the copied Drunkard was the Fox Tamer", () => {
@@ -1177,6 +1187,7 @@ describe("NightScript Actor copy", () => {
   });
 
   it("keeps Actor's copied Hunter ghost action after Actor dies", () => {
+    const onScriptLinesChange = vi.fn();
     const { container } = render(
       <LanguageContext.Provider value="pt">
         <NightScript
@@ -1194,11 +1205,15 @@ describe("NightScript Actor copy", () => {
           actorCopiedRole="v08"
           conditionKeys={{ hunterDied: true }}
           deathTriggeredSourcePlayerIds={{ hunterDied: ["actor"] }}
+          onScriptLinesChange={onScriptLinesChange}
         />
       </LanguageContext.Provider>,
     );
 
     expect(container.textContent).toContain("Fantasma do Ator");
+    expect(onScriptLinesChange).toHaveBeenLastCalledWith(expect.arrayContaining([
+      expect.objectContaining({ participantIds: ["actor"], countsAsAction: true }),
+    ]));
   });
 
   it("calls a dead Actor as the copied role on the prophecy night", () => {
@@ -1372,8 +1387,8 @@ describe("NightScript Dog-Wolf copy", () => {
     );
 
     const draggableLines = Array.from(container.querySelectorAll('[draggable="true"]')) as HTMLElement[];
-    expect(draggableLines[0].firstElementChild?.className).not.toContain("bg-green-900/30");
-    expect(draggableLines[1].firstElementChild?.className).toContain("bg-green-900/30");
+    expect(draggableLines[0].firstElementChild?.className).not.toContain("gm-script-poisoned");
+    expect(draggableLines[1].firstElementChild?.className).toContain("gm-script-poisoned");
   });
 
   it("shows the Dog-Wolf choice line when the copied Dog-Wolf had no owner", () => {

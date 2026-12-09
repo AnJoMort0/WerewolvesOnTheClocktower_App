@@ -596,13 +596,18 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const santaDragRef = useRef<(sourceId: string, targetId: string) => void>(() => {});
   const monkeyDragRef = useRef<(sourcePlayerId: string, targetPlayerId: string) => void>(() => {});
   const scriptLinesRef = useRef<import("@/components/game/NightScript").ScriptActionLine[]>([]);
+  // Rendered script metadata is a presentation input, never another saved eligibility catalogue.
+  const [scriptActivity, setScriptActivity] = useState<{ night: number; playerIds: ReadonlySet<string> }>({ night: 0, playerIds: new Set() });
 
   const completeScriptLineRef = useRef<(key: string, completed: boolean, progressOrder: number | null, ids: string[], acted?: boolean) => void>(() => {});
   const handleScriptLinesChange = useCallback((lines: import("@/components/game/NightScript").ScriptActionLine[]) => {
     scriptLinesRef.current = lines;
+    const playerIds = new Set(lines.filter(line => line.countsAsAction).flatMap(line => line.participantIds));
+    setScriptActivity(previous => previous.night === nightNumber && previous.playerIds.size === playerIds.size
+      && [...playerIds].every(id => previous.playerIds.has(id)) ? previous : { night: nightNumber, playerIds });
     const keys = new Set(lines.filter((line) => line.countsAsAction).map((line) => line.key));
     setScriptActionLineKeys((previous) => [...keys].every((key) => previous.has(key)) ? previous : new Set([...previous, ...keys]));
-  }, [setScriptActionLineKeys]);
+  }, [nightNumber, setScriptActionLineKeys]);
   const [scriptAutoComplete, setScriptAutoComplete] = useState<{
     role: RoleId | null;
     sourcePlayerIds: string[];
@@ -697,8 +702,21 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     [illusionTargetsBySource],
   );
   const illusionPlayerId = illusionPlayerIds.values().next().value ?? null;
-  const playerEffectGlows = useMemo(() => gmEffectGlows(gmGameState, abilityRoleAssignments, poisonedPlayerIds, illusionPlayerIds),
-    [gmGameState, abilityRoleAssignments, poisonedPlayerIds, illusionPlayerIds]);
+  const activeDeadGlowPlayerIds = useMemo(() => {
+    const ids = new Set(prophecyPowerPlayerIds);
+    if (gameCyclePhase === "night" && scriptActivity.night === nightNumber) {
+      scriptActivity.playerIds.forEach(id => ids.add(id));
+    }
+    if (gameCyclePhase === "tribunal" || gameCyclePhase === "day" && dayPhase === "tribunal") {
+      tribunalEligibility(gmGameState, players).participants.forEach(id => ids.add(id));
+      for (const [id, role] of Object.entries(abilityRoleAssignments)) {
+        if (hasGhostDoubleVote(gmGameState, id, role)) ids.add(id);
+      }
+    }
+    return ids;
+  }, [prophecyPowerPlayerIds, gameCyclePhase, dayPhase, scriptActivity, nightNumber, gmGameState, players, abilityRoleAssignments]);
+  const playerEffectGlows = useMemo(() => gmEffectGlows(gmGameState, abilityRoleAssignments, poisonedPlayerIds, illusionPlayerIds, undefined, activeDeadGlowPlayerIds),
+    [gmGameState, abilityRoleAssignments, poisonedPlayerIds, illusionPlayerIds, activeDeadGlowPlayerIds]);
   const isPlayerPoisoned = useCallback(
     (playerId: string | null | undefined) => !!playerId && poisonedPlayerIds.has(playerId),
     [poisonedPlayerIds],
@@ -5519,7 +5537,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
                       const rowContent = (
                         <div
-                          className={`gm-roster-row grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-2 bg-card border rounded-lg p-2 ${borderClass} ${isPermanentDead ? "opacity-40 grayscale" : ""} ${listDragProps.draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
+                          className={`gm-roster-row grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-2 bg-card border rounded-lg p-2 ${borderClass} ${isPermanentDead ? playerEffectGlows[player.id]?.length ? "opacity-70" : "opacity-40 grayscale" : ""} ${listDragProps.draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
                           data-roster-player={player.id}
                           onDrop={(e) => handleListDrop(e, player.id)}
                           onDragEnter={handleListDragOver}

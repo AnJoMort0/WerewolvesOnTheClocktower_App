@@ -26,8 +26,11 @@ function applicableShield(state: GMGameState, id: string, abilities: Record<stri
 
 /** GM projection only. Unknown attacks show possible applicable categories, never spend/select a use. */
 export function gmEffectGlows(state: GMGameState, abilities: Record<string, RoleId>, poisoned: ReadonlySet<string>,
-  illusions: ReadonlySet<string>, attackKind?: AttackKind): Record<string, GMGlowCategory[]> {
+  illusions: ReadonlySet<string>, attackKind?: AttackKind,
+  activeDeadPlayerIds: ReadonlySet<string> = new Set()): Record<string, GMGlowCategory[]> {
   return Object.fromEntries(Object.keys(state.roleAssignments).map(id => {
+    // Callers supply current participants from the existing script/retained-power/Tribunal selectors.
+    if ((state.permanentlyDead.has(id) || state.playerStatuses[id] === "dead") && !activeDeadPlayerIds.has(id)) return [id, []];
     const effects = state.playerEffects[id] ?? new Set<StatusEffect>();
     const categories = new Set<GMGlowCategory>();
     if (poisoned.has(id)) categories.add("poison");
