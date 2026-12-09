@@ -5193,6 +5193,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                   playerStatuses={playerStatuses}
                   permanentlyDead={permanentlyDead}
                   isPlaying={isPlaying}
+                  developmentMode={development.enabled}
                   poisonedPlayerId={poisonedPlayerId}
                   poisonedPlayerIds={poisonedPlayerIds}
                   actingPoisonedPlayerIds={actingPoisonedPlayerIds}
@@ -5813,6 +5814,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
                       return (
                         <PlayerStatusPopover
+                          playerDeviceId={development.enabled ? player.id : undefined}
                           embeddedTrigger
                           actions={contextualActions(player.id)}
 

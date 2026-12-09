@@ -314,7 +314,7 @@ export interface CommonActionStrings {
 
 /** Static translatable UI strings. */
 export interface UIStrings {
-  gmControls: { room: string; presentation: string; victory: string; reference: string; pendingAssignments: string };
+  gmControls: { room: string; presentation: string; victory: string; reference: string; pendingAssignments: string; playerDevice: string };
   information: { confused: string; nonePoisoned: string };
   actions: CommonActionStrings;
   monkeyReveal: { noCard: string };

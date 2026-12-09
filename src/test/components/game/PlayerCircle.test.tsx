@@ -7,6 +7,20 @@ import { ROLES } from "@/lib/roles";
 import { resolveRoleImage, SKIN_PACK_ORDER } from "@/lib/skinPacks";
 
 describe("PlayerCircle drag and power controls", () => {
+  it("exposes the selected player's real route only in the visible development GM popover", () => {
+    const circle = (developmentMode: boolean, hideSensitiveInfo = false) => <LanguageContext.Provider value="en"><PlayerCircle
+      isGM isPlaying developmentMode={developmentMode} hideSensitiveInfo={hideSensitiveInfo} totalSlots={1}
+      players={[{ id: "alice", name: "Alice", seat_position: 0, character: "v01", is_alive: true }]}
+      roleAssignments={{ alice: "v01" }} contextualActions={() => []} onDropPlayer={vi.fn()} />
+    </LanguageContext.Provider>;
+    const { getByRole, queryByRole, rerender } = render(circle(true));
+    fireEvent.click(getByRole("button", { name: "Alice" }));
+    expect(getByRole("link", { name: "See Player's Device" })).toHaveAttribute("href", "/play/alice");
+    rerender(circle(false));
+    expect(queryByRole("link", { name: "See Player's Device" })).toBeNull();
+    rerender(circle(true, true));
+    expect(queryByRole("link", { name: "See Player's Device" })).toBeNull();
+  });
   it.each(["en", "pt", "fr"] as const)("labels empty seats and insertion gaps in %s", language => {
     const { getByLabelText } = render(<LanguageContext.Provider value={language}><PlayerCircle
       isGM totalSlots={6} allowSeatDrag onInsertPlayer={vi.fn()} onDropPlayer={vi.fn()}

@@ -2,9 +2,24 @@ import { useState } from "react";
 import { fireEvent, render, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { PlayerStatusPopover } from "@/components/game/PlayerStatusPopover";
-import { LanguageContext, t, getRoleLabel } from "@/lib/i18n";
+import { LanguageContext, t, getRoleLabel, getTranslation, type Language } from "@/lib/i18n";
 
 describe("PlayerStatusPopover", () => {
+  it.each<Language>(["en", "pt", "fr"])("offers the existing player route only with a development preview identity (%s)", language => {
+    const label = getTranslation(language).ui.gmControls.playerDevice;
+    const menu = (playerDeviceId?: string) => <LanguageContext.Provider value={language}><PlayerStatusPopover open actions={[]} playerDeviceId={playerDeviceId}>
+      <button type="button">Player</button>
+    </PlayerStatusPopover></LanguageContext.Provider>;
+    const { queryByRole, getByRole, rerender } = render(menu());
+    expect(queryByRole("link", { name: label })).toBeNull();
+    rerender(menu("selected-player"));
+    const link = getByRole("link", { name: label });
+    expect(link).toHaveAttribute("href", "/play/selected-player");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    rerender(menu());
+    expect(queryByRole("link", { name: label })).toBeNull();
+  });
   it("keeps Spied-on standalone beside related blockers, with original and acquired actions at one level", () => {
     const action = (id: string, effect: "spied_on" | "host" | "cursed", label: string, sourceId: string) => ({ id, label, category: "Effects",
       control: { id, category: "effect" as const, effect, sourceId }, onSelect: vi.fn() });
