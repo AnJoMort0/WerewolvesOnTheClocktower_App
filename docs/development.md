@@ -155,6 +155,14 @@ For example, `src/lib/colossus.ts` is tested by `src/test/lib/colossus.test.ts`.
 
 Run a single file with `npm test -- src/test/lib/colossus.test.ts`, or use `npm run test:watch` while making changes.
 
+### Development utilities
+
+In a GM room, press the Villager emblem beside the Narrator heading seven times within five seconds to enable development mode. The same native button works with mouse, touch, Enter or Space. The development-tools strip includes **Turn off** and, before assignments, **+8 Test Players**. Each activation adds eight new seated players using unused names and the first available seats; existing players and seats remain intact. Additions use the ordinary player table in either transport, with one insert per batch and no automatic retries after an uncertain response.
+
+Development mode belongs to the current browser tab and survives refresh and GM recovery in that tab. It is not part of the GM checkpoint or room configuration. New utilities should reuse `DevelopmentTools` and the GM's `useDevelopmentMode` state. No development UI is added to player or Shared Display routes.
+
+After `npm run lan:prepare`, `node src/test/e2e/development-mode.smoke.mjs` verifies the rendered tools and roster behavior. Add `--hosted` with `LOCAL_SUPABASE_WORKDIR` pointing to a disposable local stack to check the hosted transport; this refuses remote APIs through the existing local-only helper.
+
 ### Computer-only development
 
 ```sh

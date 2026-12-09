@@ -26,7 +26,8 @@ try {
     assert.equal(result.error, null);
     return result.data;
   };
-  await cdp.click(gm, "Dev: Add 8 test players");
+  for (let press = 0; press < 7; press++) await cdp.evaluate(gm, "document.querySelector('button[aria-label=\"Narrator emblem\"]').click()");
+  await cdp.click(gm, "+8 Test Players");
   await cdp.wait(gm, "document.body.innerText.includes('8 players in the room')");
   const sizes = [[320,740], [390,844], [768,1024], [844,390], [1440,1000]];
   async function checkLayouts(stage) {

@@ -61,7 +61,7 @@ import {
   TravellerRequestPanel,
 } from "@/components/game/TravellerControls";
 import { SkinPackSelectButton } from "@/components/game/SkinPackSelector";
-import { Copy, Check, Users, Send, AlertTriangle, X, Minus, Play, Pause, Settings, FlaskConical, BookOpen, RotateCcw, Trash2, Trophy, Eye, EyeOff, ScrollText, MonitorUp, Crosshair } from "lucide-react";
+import { Copy, Check, Users, Send, AlertTriangle, X, Minus, Play, Pause, Settings, BookOpen, RotateCcw, Trash2, Trophy, Eye, EyeOff, ScrollText, MonitorUp, Crosshair } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -150,6 +150,9 @@ import poisonedIcon from "@/assets/display/icons/poisoned.webp";
 import illusionIcon from "@/assets/display/icons/illusion.webp";
 import immunityIcon from "@/assets/display/icons/immunity_full.webp";
 import villagerIcon from "@/assets/display/icons/villager.webp";
+import { useDevelopmentMode } from "@/hooks/useDevelopmentMode";
+import { DevelopmentTools } from "@/components/game/DevelopmentTools";
+import { nextTestPlayers } from "@/lib/testPlayers";
 import { ROLE_DRAG_ACTIONS as SHARED_ROLE_DRAG_ACTIONS } from "@/lib/roleActions";
 import { pickTravellerAlignment, pickTravellerRole, type TravellerAlignment, type TravellerState } from "@/lib/travellers";
 import { acceptTimerRevision, formatTimerCountdown, parseTimerState, type TimerState } from "@/lib/timerState";
@@ -304,6 +307,9 @@ function GMRoom() {
 }
 
 function GMRoomSession({ roomId }: { roomId?: string }) {
+  const development = useDevelopmentMode();
+  const addingTestPlayers = useRef(false);
+  const [testPlayersPending, setTestPlayersPending] = useState(false);
   const { skinPackId } = useSkinPack();
   const [room, setRoom] = useState<Room | null>(null);
   const [roomLoadError, setRoomLoadError] = useState<"missing" | "connection" | null>(null);
@@ -2185,25 +2191,23 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   };
 
   const addTestPlayers = async () => {
-    if (!roomId) return;
-    const names = ["Teste1", "Teste2", "Teste3", "Teste4", "Teste5", "Teste6", "Teste7", "Teste8"];
-    const existing = players.map((p) => p.name.toLowerCase());
-    const toAdd = names.filter((n) => !existing.includes(n.toLowerCase()));
-
-    // Find available seat positions starting from current count
-    const usedSeats = new Set(players.filter(p => p.seat_position !== null).map(p => p.seat_position!));
-    let seatIdx = 0;
-    for (const name of toAdd) {
-      while (usedSeats.has(seatIdx)) seatIdx++;
-      await supabase.from("players").insert({
-        name,
-        room_id: roomId,
-        seat_position: seatIdx,
-      });
-      usedSeats.add(seatIdx);
-      seatIdx++;
+    if (!roomId || !development.enabled || rolesAssigned || room?.status !== "lobby" || addingTestPlayers.current) return;
+    addingTestPlayers.current = true;
+    setTestPlayersPending(true);
+    try {
+      // Read persistence so a second addition cannot reuse stale names or seats.
+      const { data: roster, error: readError } = await supabase.from("players").select("name, seat_position").eq("room_id", roomId);
+      if (readError || !roster) throw new Error("Roster unavailable");
+      const toAdd = nextTestPlayers(roster).map(player => ({ ...player, room_id: roomId }));
+      const { error } = await supabase.from("players").insert(toAdd);
+      if (error) throw error;
+      toast.success(`8 ${t("devTestPlayersAdded", (room?.language as Language) || "pt")}`);
+    } catch {
+      toast.error(getToast("errAddPlayer", (room?.language as Language) || "pt"));
+    } finally {
+      addingTestPlayers.current = false;
+      setTestPlayersPending(false);
     }
-    toast.success(`${toAdd.length} ${t("devTestPlayersAdded", (room?.language as Language) || "pt")}`);
   };
 
   const existingPlayerNames = useMemo(() => players.map((p) => p.name), [players]);
@@ -5100,7 +5104,10 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 max-w-7xl mx-auto">
           <div>
             <div className="flex items-center gap-2">
-              <img src={villagerIcon} alt="" className="h-6 w-6 opacity-60" />
+              <button type="button" onClick={development.pressToEnable} aria-label={tt("narratorEmblem")}
+                className="flex h-8 w-8 shrink-0 touch-manipulation items-center justify-center rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                <img src={villagerIcon} alt="" className="h-6 w-6 opacity-60" />
+              </button>
               <h1 className="font-display text-2xl md:text-3xl font-bold text-gradient-blood">
                 {tt("gameMaster")}
               </h1>
@@ -5234,6 +5241,17 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
               </div>
             ))}
           </div>
+        )}
+
+        {development.enabled && (
+          <DevelopmentTools language={lang} onDisable={development.disable}>
+            {room.status === "lobby" && !rolesAssigned && (
+              <Button type="button" variant="outline" size="sm" onClick={addTestPlayers}
+                disabled={testPlayersPending} className="text-xs">
+                <Users aria-hidden="true" />{tt("devTestPlayers")}
+              </Button>
+            )}
+          </DevelopmentTools>
         )}
 
         {/* Main content layout */}
@@ -5963,18 +5981,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
               <h2 className="font-display text-sm tracking-widest uppercase text-muted-foreground">{tt("playersHeader")}</h2>
 
               {!rolesAssigned && <AddPlayerForm onAdd={addManualPlayer} existingNames={existingPlayerNames} />}
-
-              {!rolesAssigned && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={addTestPlayers}
-                  className="w-full text-xs opacity-50 hover:opacity-100"
-                >
-                  <FlaskConical className="h-3 w-3 mr-1" />
-                  {tt("devTestPlayers")}
-                </Button>
-              )}
 
               <AnimatePresence>
                 {unseatedPlayers.map((player) => (
