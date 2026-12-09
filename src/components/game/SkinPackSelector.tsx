@@ -39,11 +39,13 @@ export function SkinPackSelectButton({
   className,
   contentAlign = "end",
   showLabel = false,
+  showSeasonalNotice = false,
 }: {
   language?: Language;
   className?: string;
   contentAlign?: "start" | "center" | "end";
   showLabel?: boolean;
+  showSeasonalNotice?: boolean;
 }) {
   const { skinPackId, setSkinPackId } = useSkinPack();
   const [preferredLanguage, setPreferredLanguage] = useState<Language>(() => getPreferredLanguage());
@@ -62,7 +64,7 @@ export function SkinPackSelectButton({
 
   return (
     <>
-      <SkinPackSeasonalNotice language={language} skinPackId={skinPackId} />
+      {showSeasonalNotice && <SkinPackSeasonalNotice language={language} skinPackId={skinPackId} />}
       <Select value={skinPackId} onValueChange={(value) => setSkinPackId(value as SkinPackId)}>
         <SelectTrigger
           className={cn(
@@ -90,7 +92,11 @@ export function SkinPackSelectButton({
   );
 }
 
-function SkinPackSeasonalNotice({ language, skinPackId }: { language: Language; skinPackId: SkinPackId }) {
+export function SkinPackSeasonalNotice({ language, skinPackId, variant = "floating" }: {
+  language: Language;
+  skinPackId: SkinPackId;
+  variant?: "floating" | "inline";
+}) {
   const location = useLocation();
   const activeSeasonalEvents = useMemo(() => getActiveSeasonalEvents(), []);
   const dismissKey = useMemo(
@@ -110,8 +116,9 @@ function SkinPackSeasonalNotice({ language, skinPackId }: { language: Language; 
   }
 
   const text = getTranslation(language).ui.skinPacks.notice;
-  return createPortal(
-    <div className="fixed left-1/2 top-4 z-40 w-[min(calc(100vw-2rem),34rem)] -translate-x-1/2 rounded-md border border-amber-400/70 bg-card/95 p-3 pr-10 text-sm shadow-xl backdrop-blur">
+  const notice = (
+    <div data-seasonal-skin-notice className={cn("rounded-md border border-amber-400/70 bg-card p-3 pr-10 text-sm text-left",
+      variant === "inline" ? "relative" : "fixed left-1/2 top-4 z-40 w-[min(calc(100vw-2rem),34rem)] -translate-x-1/2 shadow-xl")}>
       <div className="font-display text-sm text-amber-300">{text.title}</div>
       <p className="mt-1 leading-snug text-foreground">{text.body}</p>
       <button
@@ -126,6 +133,7 @@ function SkinPackSeasonalNotice({ language, skinPackId }: { language: Language; 
       >
         <X className="h-4 w-4" />
       </button>
-    </div>, document.body
+    </div>
   );
+  return variant === "inline" ? notice : createPortal(notice, document.body);
 }
