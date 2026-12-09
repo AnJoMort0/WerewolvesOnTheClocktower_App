@@ -97,9 +97,6 @@ export function visibleEffectIcons(baseRole: RoleId | undefined, effects: Readon
   });
 }
 
-/** Separate from the solid affiliation border, so both remain visible. */
-export const POISON_STATUS_CLASS = "outline outline-2 outline-dashed outline-lime-400 outline-offset-2";
-
 /** One visual source for effects shown in the circle, player list, popover, and log. */
 export const STATUS_EFFECT_ICONS: Record<StatusEffect, string> = {
   coal: coalIcon,

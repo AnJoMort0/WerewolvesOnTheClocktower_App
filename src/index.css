@@ -682,6 +682,22 @@
 }
 
 /* GM controls stay compact on phones; public/player controls retain their targets. */
+.gm-effect-glow {
+  position: absolute;
+  inset: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  pointer-events: none;
+  overflow: visible;
+}
+.gm-effect-glow rect { filter: drop-shadow(0 0 1px currentColor); }
+.gm-glow-poison { color: #a0d74b; }
+.gm-glow-illusion { color: #bb567e; }
+.gm-glow-blocker { color: #d89b50; }
+.gm-glow-full { color: #e2e1d9; }
+.gm-glow-cupid { color: #e7a8ba; }
+.gm-glow-execution { color: #d5c38e; }
+.gm-glow-werewolf { color: #bc8e89; }
 .gm-power-usage .power-usage-target { min-width: 1.5rem; min-height: 1.75rem; }
 .gm-power-usage > div { max-width: 100%; flex-wrap: wrap; }
 @media (max-width: 639px) {

@@ -96,7 +96,8 @@ import { WinConfirmModal, WinPickerModal } from "@/components/game/WinConfirmMod
 import { MAX_GAME_LOG_EVENTS, type GameLogEvent, type GameLogPhase, type GameLogPlayerSnapshot, type GameLogSnapshot } from "@/lib/gameLog";
 import { getRoomDisplayStorageKey, ROOM_DISPLAY_SNAPSHOT_VERSION, type RoomDisplaySnapshot } from "@/lib/roomDisplay";
 import { normalizeStatusEffectSet, type PlayerStatus, type StatusEffect } from "@/lib/effects";
-import { POISON_STATUS_CLASS } from "@/lib/effectPresentation";
+import { gmEffectGlows } from "@/lib/gmEffectGlows";
+import { GMEffectGlow } from "@/components/game/GMEffectGlow";
 import { PlayerEffectIcons } from "@/components/game/PlayerEffectIcons";
 import { WASHERWOMAN_CLOTHES, type ClothingEffect } from "@/lib/washerwoman";
 import { resolveGangsterTarget } from "@/lib/gangster";
@@ -696,6 +697,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     [illusionTargetsBySource],
   );
   const illusionPlayerId = illusionPlayerIds.values().next().value ?? null;
+  const playerEffectGlows = useMemo(() => gmEffectGlows(gmGameState, abilityRoleAssignments, poisonedPlayerIds, illusionPlayerIds),
+    [gmGameState, abilityRoleAssignments, poisonedPlayerIds, illusionPlayerIds]);
   const isPlayerPoisoned = useCallback(
     (playerId: string | null | undefined) => !!playerId && poisonedPlayerIds.has(playerId),
     [poisonedPlayerIds],
@@ -5195,6 +5198,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                   poisonedPlayerId={poisonedPlayerId}
                   poisonedPlayerIds={poisonedPlayerIds}
                   actingPoisonedPlayerIds={actingPoisonedPlayerIds}
+                  effectGlows={playerEffectGlows}
                   gameCyclePhase={gameCyclePhase}
                   illusionPlayerId={illusionPlayerId}
                   illusionPlayerIds={illusionPlayerIds}
@@ -5502,30 +5506,20 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                         handleIndependentPowerStateChange(player.id, powerState)
                       );
                       const effects = displayedPlayerEffects[player.id] || new Set<StatusEffect>();
-                      const isBurned = effects.has("burned");
-                      const isWerewolfTurned = effects.has("werewolf_turned");
-                      const isEvilBeing = effects.has("evil_being");
                       const objectiveRoleId = objectiveRoleAssignments[player.id] ?? mechanicalRoleId;
                       const alignmentOverride = alignmentOverrides[player.id]
                         ?? (dogState?.ownerPlayerId && !dogState.objectiveRoleOverride ? alignmentOverrides[dogState.ownerPlayerId] : undefined);
                       const accent = CHARACTER_ACCENT[getCharacterAffiliation(baseRoleId ?? roleId, objectiveRoleId, effects, nightNumber, alignmentOverride)];
-                      const defaultObjectiveEffects: StatusEffect[] = objectiveRoleId
-                        ? WEREWOLF_ROLES.includes(objectiveRoleId) ? ["werewolf_turned"] : EVIL_ROLES.includes(objectiveRoleId) ? ["evil_being"] : [] : [];
-                      const hasHostileObjectiveMarker = defaultObjectiveEffects.length > 0 || isWerewolfTurned || isEvilBeing;
 
                       const borderClass = isDuplicate
                         ? "border-yellow-500"
-                        : isBurned
-                        ? "border-orange-500"
-                        : isThisIllusion
-                        ? "border-purple-500"
                         : status === "dead-this-night"
                         ? "border-destructive"
                         : accent.border;
 
                       const rowContent = (
                         <div
-                          className={`gm-roster-row grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-2 bg-card border rounded-lg p-2 ${borderClass} ${isThisPoisoned ? POISON_STATUS_CLASS : ""} ${isPermanentDead ? "opacity-40 grayscale" : ""} ${hasHostileObjectiveMarker ? "shadow-[0_0_12px_hsl(var(--destructive)/0.45)]" : ""} ${listDragProps.draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
+                          className={`gm-roster-row grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-2 bg-card border rounded-lg p-2 ${borderClass} ${isPermanentDead ? "opacity-40 grayscale" : ""} ${listDragProps.draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
                           data-roster-player={player.id}
                           onDrop={(e) => handleListDrop(e, player.id)}
                           onDragEnter={handleListDragOver}
@@ -5730,7 +5724,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                           </div>
                           <div className="flex min-w-0 flex-wrap items-center gap-2">
                           {roleDef && roleId && (
-                            <div className="relative w-8 h-8 flex-shrink-0">
+                            <div className="relative m-1 w-8 h-8 flex-shrink-0">
+                              <GMEffectGlow categories={playerEffectGlows[player.id] ?? []} />
                               <img
                                 src={resolveRoleImage(roleId, {
                                   skinPackId,

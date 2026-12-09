@@ -21,14 +21,23 @@ export function ellipseSeatAngles(slots: number, radiusX: number, radiusY: numbe
 }
 
 /** Presentation geometry only. Seat identities and neighbour order never change. */
-export function circleLayout(slots: number, compact: boolean, availableWidth?: number) {
+export function circleLayout(slots: number, compact: boolean, availableWidth?: number, seatSize?: { width: number; height: number }) {
   const scale = compact ? 0.65 : 1;
   const base = Math.min(260, 80 + slots * 12);
   const naturalX = Math.min(520, base * 2) * scale;
   const width = Math.min(naturalX * 2 + 140, availableWidth ?? Infinity);
   const radiusX = Math.max(1, (width - 140) / 2);
   const narrow = width < 600 && radiusX < naturalX;
-  const radiusY = Math.max(Math.min(280, base * 0.95) * scale, narrow ? slots * 100 / 4 : 0);
+  const seatSpacing = seatSize ? Math.ceil(Math.hypot(seatSize.width, seatSize.height)) + 12 : 100;
+  let radiusY = Math.max(Math.min(280, base * 0.95) * scale, narrow ? slots * seatSpacing / 4 : 0);
+  if (!narrow && seatSize) {
+    for (let seat = 0; seat < slots; seat++) {
+      const a = seatAngle(seat, slots), b = seatAngle(seat + 1, slots);
+      if (radiusX * Math.abs(Math.cos(a) - Math.cos(b)) >= seatSize.width + 12) continue;
+      const dy = Math.abs(Math.sin(a) - Math.sin(b));
+      if (dy > 0.001) radiusY = Math.max(radiusY, (seatSize.height + 12) / dy);
+    }
+  }
   // Equal arc spacing on tall, narrow ellipses keeps the seats at their ends apart.
   const angle = narrow ? ellipseSeatAngles(slots, radiusX, radiusY) : (seat: number) => seatAngle(seat, slots);
   return { width, height: radiusY * 2 + 160, radiusX, radiusY, angle };

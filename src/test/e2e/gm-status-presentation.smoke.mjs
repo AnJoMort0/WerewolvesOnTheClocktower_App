@@ -4,11 +4,12 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import sharp from "sharp";
 import { createLanServer } from "../../../server/lan/server.mjs";
 import { closeBrowser, deliverFixtureRoles, openBrowser, readLanCheckpoint, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
 
 const temporary = await mkdtemp(resolve(tmpdir(), "wotct-gm-status-"));
-const output = resolve(".build/verification/gm-status-layout");
+const output = resolve(".build/verification/gm-effect-glows");
 const errors = [], externalRequests = [];
 let base, lan, browser, cdp;
 try {
@@ -27,7 +28,7 @@ try {
     const response = await fetch(`${base}/api/lan/query`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(r => r.json());
     assert.equal(response.error, null); return response.data;
   };
-  const roles = { Witch: "e02", Illusionist: "a06", Mother: "m07", Saviour: "v17", Cupid: "s01", Wolf: "m01", Target: "v02", Partner: "v01", Actor: "a04", Dog: "a02", Mime: "a03", Shepherd: "v30" };
+  const roles = { Witch: "e02", Illusionist: "a06", Mother: "m07", Saviour: "v17", Cupid: "s01", Wolf: "m01", Target: "v02", Partner: "v01", Actor: "a04", Dog: "a02", Mime: "a03", Shepherd: "v30", Hood: "v08b", Hunter: "v08", Advocate: "t04", Host: "v16" };
   await query({ table: "players", operation: "insert", values: Object.keys(roles).map((name, seat_position) => ({ room_id: roomId, name, seat_position })) });
   const players = await query({ table: "players", filters: [["room_id", roomId]], order: "seat_position" });
   const id = name => players.find(p => p.name === name).id;
@@ -58,14 +59,22 @@ try {
   await cdp.click(gm, "End Night 1"); await cdp.click(gm, "Start Tribunal"); await cdp.click(gm, "Next Night");
   await cdp.wait(gm, "document.body.innerText.includes('End Night 2')");
   await action("Wolf", `drag:role-a02:${id("Dog")}`);
-  for (const [source, actionName] of [["Saviour", "role-v17"], ["Witch", "poison"], ["Illusionist", "illusion"], ["Mother", "role-m07"]]) {
+  for (const [source, actionName] of [["Saviour", "role-v17"], ["Witch", "poison"], ["Illusionist", "illusion"], ["Mother", "role-m07"], ["Host", "role-v16"]]) {
     await action("Target", `drag:${actionName}:${id(source)}`);
   }
   await dismiss();
-  const expected = ["cursed", "poison", "illusion", "immunity_full", "lover"];
+  await action("Target", `cupid-protect:immunity_cupid:${id("Cupid")}`);
+  await action("Hood", `drag:role-t04:${id("Advocate")}`);
+  await dismiss();
+  const expected = ["cursed", "host", "poison", "illusion", "immunity_full", "immunity_cupid", "lover"];
   for (const representation of [row("Target"), seat("Target")]) {
     assert.deepEqual(await cdp.evaluate(gm, `[...${representation}.querySelectorAll('[data-status-icon]')].map(e=>e.dataset.statusIcon)`), expected);
+    assert.equal(await cdp.evaluate(gm, `${representation}.querySelector('[data-effect-glow]').dataset.effectGlow`), "poison illusion blocker full");
+    assert.equal(await cdp.evaluate(gm, `${representation}.querySelectorAll('[data-effect-glow] rect').length`), 4);
   }
+  assert.equal(await cdp.evaluate(gm, `${row("Partner")}.querySelector('[data-effect-glow]').dataset.effectGlow`), "cupid");
+  assert.equal(await cdp.evaluate(gm, `${row("Hood")}.querySelector('[data-effect-glow]').dataset.effectGlow`), "execution werewolf");
+  assert.equal(await cdp.evaluate(gm, `${seat("Witch")}.querySelector('[data-effect-glow]')===null`), true, "alignment alone has no glow");
   // The Dog's copied disguise and the original have independent usage. Both surfaces track corrections.
   const box = (representation, index = 0) => `${representation}.querySelectorAll('[data-player-power-usage] [role=checkbox]')[${index}]`;
   await cdp.evaluate(gm, `${box(row("Wolf"))}.click()`);
@@ -91,6 +100,10 @@ try {
   await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: " ", code: "Space", windowsVirtualKeyCode: 32 }, gm);
   await cdp.call("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space", windowsVirtualKeyCode: 32 }, gm);
   await cdp.wait(gm, `(${read}).then(r=>r.checkpoint.state.bigBadWolfCharges===0)`);
+  await action("Target", "manual-kill:override");
+  await dismiss();
+  assert.equal((await saved()).playerStatuses[id("Target")], "dead-this-night");
+  assert.equal(await cdp.evaluate(gm, `${seat("Target")}.querySelector('[data-effect-glow]').dataset.effectGlow`), "poison illusion blocker full");
   const before = await saved();
   for (const language of ["en", "pt", "fr"]) {
     await query({ table: "rooms", operation: "update", filters: [["id", roomId]], values: { language } });
@@ -98,6 +111,8 @@ try {
     for (const [width, height] of [[320, 740], [390, 844], [768, 1024], [844, 390], [1440, 1100]]) {
       await cdp.call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }, gm);
       await cdp.wait(gm, "document.documentElement.scrollWidth<=innerWidth");
+      await delay(300);
+      assert.deepEqual(await cdp.evaluate(gm, `(()=>{const nodes=[...document.querySelectorAll('[data-player-circle] [data-seated-player]')];return nodes.flatMap((node,i)=>{const a=node.getBoundingClientRect();return nodes.slice(i+1).filter(other=>{const b=other.getBoundingClientRect();return Math.min(a.right,b.right)-Math.max(a.left,b.left)>1 && Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;}).map(other=>[node.dataset.seatedPlayer,other.dataset.seatedPlayer]);});})()`), [], `circle conditions/labels overlap at ${width} ${language}`);
       assert.deepEqual(await cdp.evaluate(gm, `([...document.querySelectorAll('.gm-roster-row')].flatMap(row=>{
         const usage=row.querySelector('[data-player-power-usage]').getBoundingClientRect();
         const next=row.lastElementChild.getBoundingClientRect();
@@ -113,6 +128,27 @@ try {
         await delay(250);
         const circleScreenshot = await cdp.call("Page.captureScreenshot", { format: "png" }, gm);
         await writeFile(resolve(output, `${language}-${width}-circle.png`), Buffer.from(circleScreenshot.data, "base64"));
+        if (language === "en") {
+          // Verify actual painted segment colours, not only the SVG's declared paths.
+          await cdp.evaluate(gm, `${seat("Target")}.scrollIntoView({block:'center',behavior:'instant'})`);
+          await delay(350);
+          const ring = await cdp.evaluate(gm, `(()=>{const svg=${seat("Target")}.querySelector('[data-effect-glow]');const r=svg.getBoundingClientRect();return {x:r.x-2,y:r.y-2,width:r.width+4,height:r.height+4,colors:[...svg.children].map(path=>getComputedStyle(path).color.match(/\\d+/g).map(Number))};})()`);
+          const { colors, ...clip } = ring;
+          const capture = await cdp.call("Page.captureScreenshot", { format: "png", captureBeyondViewport: false }, gm);
+          const bytes = Buffer.from(capture.data, "base64");
+          await writeFile(resolve(output, `segments-${width}.png`), bytes);
+          const { data, info } = await sharp(bytes).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+          for (const color of colors) {
+            let pixels = 0;
+            for (let y = Math.max(0, Math.floor(clip.y)); y < Math.min(info.height, Math.ceil(clip.y + clip.height)); y++) {
+              for (let x = Math.max(0, Math.floor(clip.x)); x < Math.min(info.width, Math.ceil(clip.x + clip.width)); x++) {
+                const offset = (y * info.width + x) * info.channels;
+                if (color.every((channel, i) => Math.abs(data[offset + i] - channel) < 10)) pixels++;
+              }
+            }
+            assert.ok(pixels > 12, `missing painted segment ${color} at ${width}: ${pixels} pixels`);
+          }
+        }
       }
     }
   }
@@ -121,7 +157,7 @@ try {
   await cdp.wait(gm, `!!${row("Target")}?.querySelector('[data-status-icon=poison]')`);
   assert.deepEqual(await saved(), before, "refresh must retain current gameplay");
   assert.deepEqual(errors, []); assert.deepEqual(externalRequests, []);
-  console.log("PASS: simultaneous ordered statuses, separate usage, original/Dog charge ownership, contextual correction, real touch, EN/PT/FR 320–1440px, refresh, unchanged mechanics, offline requests.");
+  console.log("PASS: ordered statuses, seven glow categories and deduplicated blockers, applicable protection precedence, pending death, original/Dog charges, correction, touch/keyboard, EN/PT/FR 320–1440px, refresh, unchanged mechanics, offline requests.");
 } finally {
   await closeBrowser(cdp, browser); if (lan) await lan.close();
   await removeBrowserRunDirectory(temporary, "wotct-gm-status-");
