@@ -698,6 +698,7 @@
 .gm-glow-cupid { color: #e7a8ba; }
 .gm-glow-execution { color: #d5c38e; }
 .gm-glow-werewolf { color: #bc8e89; }
+[data-script-line].gm-script-poisoned { background-color: #254021; }
 .gm-power-usage .power-usage-target { min-width: 1.5rem; min-height: 1.75rem; }
 .gm-power-usage > div { max-width: 100%; flex-wrap: wrap; }
 @media (max-width: 639px) {

@@ -9,7 +9,7 @@ import { createLanServer } from "../../../server/lan/server.mjs";
 import { closeBrowser, deliverFixtureRoles, openBrowser, readLanCheckpoint, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
 
 const temporary = await mkdtemp(resolve(tmpdir(), "wotct-gm-status-"));
-const output = resolve(".build/verification/gm-effect-glows");
+const output = resolve(".build/verification/gm-effect-script-integration");
 const errors = [], externalRequests = [];
 let base, lan, browser, cdp;
 try {
@@ -28,7 +28,7 @@ try {
     const response = await fetch(`${base}/api/lan/query`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(r => r.json());
     assert.equal(response.error, null); return response.data;
   };
-  const roles = { Witch: "e02", Illusionist: "a06", Mother: "m07", Saviour: "v17", Cupid: "s01", Wolf: "m01", Target: "v02", Partner: "v01", Actor: "a04", Dog: "a02", Mime: "a03", Shepherd: "v30", Hood: "v08b", Hunter: "v08", Advocate: "t04", Host: "v16" };
+  const roles = { Witch: "e02", Illusionist: "a06", Mother: "m07", Saviour: "v17", Cupid: "s01", Wolf: "m01", Target: "v02", Partner: "v01", Actor: "a04", Dog: "a02", Mime: "a03", Shepherd: "v30", Hood: "v08b", Hunter: "v08", Advocate: "t04", Host: "v16", Soldier: "v09", Prophet: "v19", Ankou: "m04", Vintner: "v24" };
   await query({ table: "players", operation: "insert", values: Object.keys(roles).map((name, seat_position) => ({ room_id: roomId, name, seat_position })) });
   const players = await query({ table: "players", filters: [["room_id", roomId]], order: "seat_position" });
   const id = name => players.find(p => p.name === name).id;
@@ -55,6 +55,7 @@ try {
   };
   await action("Target", `drag:role-s01:${id("Cupid")}`);
   await action("Partner", `drag:role-s01:${id("Cupid")}`);
+  await action("Hunter", `drag:role-a04:${id("Actor")}`);
   await dismiss();
   await cdp.click(gm, "End Night 1"); await cdp.click(gm, "Start Tribunal"); await cdp.click(gm, "Next Night");
   await cdp.wait(gm, "document.body.innerText.includes('End Night 2')");
@@ -111,8 +112,10 @@ try {
     for (const [width, height] of [[320, 740], [390, 844], [768, 1024], [844, 390], [1440, 1100]]) {
       await cdp.call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }, gm);
       await cdp.wait(gm, "document.documentElement.scrollWidth<=innerWidth");
+      assert.equal(await cdp.evaluate(gm, "getComputedStyle(document.querySelector('[data-script-poisoned]')).backgroundColor"), "rgb(37, 64, 33)");
+      assert.equal(await cdp.evaluate(gm, "!!document.querySelector('[data-script-line] [data-effect-glow],.gm-roster-row.gm-script-poisoned,[data-player-circle].gm-script-poisoned')"), false);
       await delay(300);
-      assert.deepEqual(await cdp.evaluate(gm, `(()=>{const nodes=[...document.querySelectorAll('[data-player-circle] [data-seated-player]')];return nodes.flatMap((node,i)=>{const a=node.getBoundingClientRect();return nodes.slice(i+1).filter(other=>{const b=other.getBoundingClientRect();return Math.min(a.right,b.right)-Math.max(a.left,b.left)>1 && Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;}).map(other=>[node.dataset.seatedPlayer,other.dataset.seatedPlayer]);});})()`), [], `circle conditions/labels overlap at ${width} ${language}`);
+      assert.deepEqual(await cdp.evaluate(gm, `(()=>{const nodes=[...document.querySelectorAll('[data-player-circle] [data-seated-player]')];return nodes.flatMap((node,i)=>{const a=node.getBoundingClientRect();return nodes.slice(i+1).filter(other=>{const b=other.getBoundingClientRect();return Math.min(a.right,b.right)-Math.max(a.left,b.left)>1 && Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;}).map(other=>({first:node.textContent,second:other.textContent,a:{x:a.x,y:a.y,w:a.width,h:a.height},b:(()=>{const b=other.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height};})()}));});})()`), [], `circle conditions/labels overlap at ${width} ${language}`);
       assert.deepEqual(await cdp.evaluate(gm, `([...document.querySelectorAll('.gm-roster-row')].flatMap(row=>{
         const usage=row.querySelector('[data-player-power-usage]').getBoundingClientRect();
         const next=row.lastElementChild.getBoundingClientRect();
@@ -156,8 +159,71 @@ try {
   await cdp.call("Page.reload", {}, gm);
   await cdp.wait(gm, `!!${row("Target")}?.querySelector('[data-status-icon=poison]')`);
   assert.deepEqual(await saved(), before, "refresh must retain current gameplay");
+  await query({ table: "rooms", operation: "update", filters: [["id", roomId]], values: { language: "en" } });
+  await cdp.wait(gm, "document.body.innerText.includes('End Night 2')");
+  const glow = name => cdp.evaluate(gm, `${row(name)}.querySelector('[data-effect-glow]')?.dataset.effectGlow ?? null`);
+  const waitState = expression => cdp.wait(gm, `(${read}).then(r=>${expression})`);
+  // Correct the actual pending attack, then distinguish permanent death and legitimate return.
+  const pending = (await saved()).gameplay.attacks.events.find(e => e.kind === "attack" && e.targetId === id("Target") && !e.reverted);
+  await action("Target", `revert:${pending.id}`);
+  await waitState(`r.checkpoint.state.playerStatuses[${JSON.stringify(id("Target"))}]==='alive'`);
+  assert.equal(await glow("Target"), "poison illusion blocker full");
+  await action("Target", "manual-permanent:override");
+  await waitState(`r.checkpoint.state.permanentlyDead.includes(${JSON.stringify(id("Target"))})`);
+  await cdp.wait(gm, `${row("Target")}.querySelector('[data-effect-glow]')===null`);
+  assert.ok((await saved()).playerEffects[id("Target")].includes("cursed"), "suppressing a glow retains its effect");
+  await action("Target", "manual-resurrect::manual");
+  await waitState(`!r.checkpoint.state.permanentlyDead.includes(${JSON.stringify(id("Target"))})`);
+  assert.ok((await glow("Target"))?.includes("blocker"));
+  // Actual source-owned effects prepare retained power and original/copied dead-acting windows.
+  await action("Hunter", `drag:role-v24:${id("Vintner")}`);
+  await action("Hunter", `drag:role-v09:${id("Soldier")}`);
+  await action("Hunter", `drag:poison:${id("Witch")}`);
+  await action("Actor", `drag:illusion:${id("Illusionist")}`);
+  await action("Target", "manual-kill:override");
+  await action("Target", `drag:role-v19:${id("Prophet")}`);
+  await action("Hunter", "manual-kill:override");
+  await dismiss(); await cdp.click(gm, "End Night 2");
+  await cdp.wait(gm, "document.body.innerText.includes('Start Tribunal')");
+  assert.ok((await saved()).permanentlyDead.includes(id("Hunter")));
+  assert.equal((await saved()).actorCopiedRole, "v08");
+  assert.equal((await saved()).prophecyDeadAtNight[id("Target")], 2);
+  assert.equal(await glow("Hunter"), null, "ordinary death has no daytime retaliation glow");
+  assert.ok((await glow("Target"))?.includes("blocker"), "Prophet-retained dead power keeps its current conditions");
+  await action("Actor", "manual-permanent::manual");
+  assert.equal(await glow("Actor"), null);
+  await dismiss(); await cdp.click(gm, "Start Tribunal");
+  await action("Ankou", "execute");
+  await waitState(`r.checkpoint.state.killSources[${JSON.stringify(id("Ankou"))}]==='executado'`);
+  await dismiss(); await cdp.click(gm, "Next Night");
+  await cdp.wait(gm, "document.body.innerText.includes('End Night 3')");
+  await cdp.wait(gm, `${row("Hunter")}.querySelector('[data-effect-glow]')?.dataset.effectGlow.includes('poison')`);
+  await cdp.wait(gm, `${row("Actor")}.querySelector('[data-effect-glow]')?.dataset.effectGlow.includes('illusion')`);
+  assert.equal(await glow("Ankou"), null, "a dead Ghost voter is not a night actor");
+  assert.ok(Object.values((await saved()).poisonTargetsBySource).includes(id("Hunter")), "Witch poison survives the Vintner's established night-boundary expiry");
+  assert.equal(await cdp.evaluate(gm, `${seat("Actor")}.querySelector('[data-effect-glow]').closest('.grayscale')===null`), true);
+  for (const [width, height] of [[390, 844], [1440, 1100]]) {
+    await cdp.call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }, gm);
+    await cdp.evaluate(gm, `${row("Hunter")}.scrollIntoView({block:'center',behavior:'instant'})`); await delay(350);
+    const capture = await cdp.call("Page.captureScreenshot", { format: "png" }, gm);
+    await writeFile(resolve(output, `night3-dead-actors-${width}.png`), Buffer.from(capture.data, "base64"));
+  }
+  const display = await cdp.page(`${base}/display/${roomId}`, gm);
+  const phone = await cdp.page(`${base}/play/${id("Hunter")}`);
+  for (const publicView of [display, phone]) {
+    assert.equal(await cdp.evaluate(publicView, "!!document.querySelector('[data-effect-glow],.gm-script-poisoned')"), false);
+  }
+  await cdp.call("Page.reload", {}, gm);
+  await cdp.wait(gm, `${row("Actor")}?.querySelector('[data-effect-glow]')?.dataset.effectGlow.includes('illusion')`);
+  await dismiss(); await cdp.click(gm, "End Night 3");
+  await cdp.wait(gm, "document.body.innerText.includes('Start Tribunal')");
+  assert.equal(await glow("Target"), null, "the Prophet window expires at the actual day boundary");
+  assert.ok((await saved()).playerEffects[id("Target")].includes("cursed"));
+  await action("Target", "manual-resurrect::manual");
+  await waitState(`!r.checkpoint.state.permanentlyDead.includes(${JSON.stringify(id("Target"))})`);
+  assert.ok((await glow("Target"))?.includes("blocker"), "legitimate return restores the current effect presentation");
   assert.deepEqual(errors, []); assert.deepEqual(externalRequests, []);
-  console.log("PASS: ordered statuses, seven glow categories and deduplicated blockers, applicable protection precedence, pending death, original/Dog charges, correction, touch/keyboard, EN/PT/FR 320–1440px, refresh, unchanged mechanics, offline requests.");
+  console.log("PASS: ordered statuses, painted glow segments, EN/PT/FR 320–1440px, poison script tint, usage/correction, pending/permanent death, original Hunter/Soldier and copied Actor actions, Prophet retention/expiry, execution, resurrection, refresh, GM-only presentation, unchanged layout mechanics and offline requests.");
 } finally {
   await closeBrowser(cdp, browser); if (lan) await lan.close();
   await removeBrowserRunDirectory(temporary, "wotct-gm-status-");

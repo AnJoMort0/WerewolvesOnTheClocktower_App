@@ -455,11 +455,12 @@ function ScriptLineDisplay({
         initial={{ opacity: 0, x: -10 }}
         animate={{ opacity: 1, x: 0 }}
         data-script-line
+        data-script-poisoned={isPoisonedLine || undefined}
         className={`grid grid-cols-1 gap-2 rounded-lg px-3 py-2 sm:grid-cols-[minmax(0,1fr)_auto] text-sm font-body leading-relaxed ${
-          actingCursed
+          isPoisonedLine
+            ? "gm-script-poisoned border border-lime-500/50 text-lime-100"
+            : actingCursed
             ? "bg-fuchsia-950/35 border border-fuchsia-500/50 text-fuchsia-200"
-            : isPoisonedLine
-            ? "bg-green-900/30 border border-green-500/40 text-green-300"
             : "bg-card/50 border border-border/30"
         } ${dragAction ? "cursor-grab active:cursor-grabbing hover:border-primary/50" : ""}`}
       >

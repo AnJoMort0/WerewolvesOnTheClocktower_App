@@ -25,8 +25,9 @@ export function circleLayout(slots: number, compact: boolean, availableWidth?: n
   const scale = compact ? 0.65 : 1;
   const base = Math.min(260, 80 + slots * 12);
   const naturalX = Math.min(520, base * 2) * scale;
-  const width = Math.min(naturalX * 2 + 140, availableWidth ?? Infinity);
-  const radiusX = Math.max(1, (width - 140) / 2);
+  const edgeSpace = seatSize ? Math.max(96, seatSize.width + 16) : 140;
+  const width = Math.min(naturalX * 2 + edgeSpace, availableWidth ?? Infinity);
+  const radiusX = Math.max(1, (width - edgeSpace) / 2);
   const narrow = width < 600 && radiusX < naturalX;
   const seatSpacing = seatSize ? Math.ceil(Math.hypot(seatSize.width, seatSize.height)) + 12 : 100;
   let radiusY = Math.max(Math.min(280, base * 0.95) * scale, narrow ? slots * seatSpacing / 4 : 0);

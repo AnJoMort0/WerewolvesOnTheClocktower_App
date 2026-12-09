@@ -7,6 +7,14 @@ import { ROLES } from "@/lib/roles";
 import { resolveRoleImage, SKIN_PACK_ORDER } from "@/lib/skinPacks";
 
 describe("PlayerCircle drag and power controls", () => {
+  it("keeps eligible dead-actor glow colours outside the portrait's death grayscale", () => {
+    const { container, getByAltText } = render(<PlayerCircle isGM isPlaying totalSlots={1} onDropPlayer={vi.fn()}
+      players={[{ id: "actor", name: "Actor", seat_position: 0, character: "a04", is_alive: false }]}
+      roleAssignments={{ actor: "v08" }} permanentlyDead={new Set(["actor"])}
+      effectGlows={{ actor: ["poison"] }} poisonedPlayerIds={new Set(["actor"])} />);
+    expect(container.querySelector("[data-effect-glow]")?.closest(".grayscale")).toBeNull();
+    expect(getByAltText(getRoleLabel("v08", "pt"))).toHaveClass("grayscale");
+  });
   it("keeps ordered simultaneous statuses separate from copied power controls and hides them on public views", () => {
     const props = { isGM: true, isPlaying: true, totalSlots: 1, onDropPlayer: vi.fn(),
       players: [{ id: "alice", name: "Alice", seat_position: 0, character: "a04", is_alive: true }],
