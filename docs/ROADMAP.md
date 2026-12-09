@@ -319,7 +319,7 @@ Slice progress (2026-12-09, `visual/development-mode`, based on merged PR #7 / `
 
 ### GM Controls
 
-* [ ] Reorganise and restyle the GM control buttons into consistent, logically grouped categories.
+* [x] Reorganise and restyle the GM control buttons into consistent, logically grouped categories.
   * Use the following category order:
     * Stop / Reset / Delete Old Rooms
     * Display / Hide / Log
@@ -332,13 +332,15 @@ Slice progress (2026-12-09, `visual/development-mode`, based on merged PR #7 / `
 
 ### GM Gameplay Screen
 
-* [ ] Improve the presentation of pending character assignment changes.
+* [x] Improve the presentation of pending character assignment changes.
   * Remove the unnecessary persistent explanatory box and text currently displayed during gameplay, such as “Partie en Cours — Modifie les rôles ci-dessus et confirme pour envoyer”.
   * Only display the character assignment confirmation button when unconfirmed changes exist.
   * Add a small, clearly recognisable warning indicator near the player list when character assignment changes remain unconfirmed.
   * Ensure that the GM can easily recognise that changes have not yet been sent before performing another gameplay action.
   * Preserve the existing confirmation and assignment mechanisms.
   * Do not introduce additional gameplay restrictions unless required by the existing rules.
+
+Slice progress (2026-12-09, `visual/gm-controls`, based on merged PR #8 / `f5b4dcd`): compact wrapping groups follow Stop/Reset/Delete Old Rooms, Display/Hide/Log, Manual Victory, Rulebook/Skins. Room actions have destructive styling, presentation actions retain secondary styling, and victory has a restrained gold outline. Existing lifecycle handlers are unchanged. Removed the persistent gameplay explanation and its unused translations; the existing pending checkpoint flag drives a small localized warning beside Players and the compact confirmation button. Assignment, revision, correction and recovery logic is unchanged. Three localized callback tests, typechecks, browser/Node lint and production/offline builds pass. Prepared-LAN and disposable local hosted Chromium checks cover waiting/pending/confirmed states, unchanged phone assignment before confirmation, persisted warning through refresh, successful confirmation and fresh GM recovery, opening/dismissing Log/Victory/Rulebook, touch Hide, and EN/PT-PT/FR at 320/390/768/844/1440px. Phone/desktop renders were inspected; the existing responsive/touch seating regression passes. Physical devices and Safari/iOS were not tested. Unchanged mechanics and backend transaction suites were not rerun. The broader GM responsive and effect/status overhaul entries remain unchecked.
 
 * [ ] Establish a consistent presentation order for player status icons.
   * Analyse the complete implemented gameplay effect system and determine a meaningful order based on the importance of each condition to the GM during gameplay.

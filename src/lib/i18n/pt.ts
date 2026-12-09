@@ -30,6 +30,7 @@ export const pt: Translation = {
   },
 
   ui: {
+    gmControls: { room: "Gestão da sala", presentation: "Apresentação", victory: "Conclusão do jogo", reference: "Consulta", pendingAssignments: "As alterações de personagens ainda não foram enviadas aos jogadores" },
     information: { nonePoisoned: "Nenhum jogador envenenado", confused: "Informação confusa" },
     actions,
     travellers: {
@@ -207,8 +208,6 @@ export const pt: Translation = {
     playersInRoom: "jogadores na sala",
     playersHeader: "Jogadores",
     rolesAssignmentHeader: "Atribuição de Papéis",
-    gameInProgress: "Jogo em Curso",
-    gameInProgressDesc: "Altera papéis acima e confirma para enviar",
     confirmAndAssign: "Confirmar & Atribuir Papéis",
     sendRolesToPlayers: "Enviar Papéis aos Jogadores",
     confirmChanges: "Confirmar Alterações",
