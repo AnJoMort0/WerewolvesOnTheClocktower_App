@@ -30,7 +30,7 @@ export const pt: Translation = {
   },
 
   ui: {
-    gmControls: { room: "Gestão da sala", presentation: "Apresentação", victory: "Conclusão do jogo", reference: "Consulta", pendingAssignments: "As alterações de personagens ainda não foram enviadas aos jogadores" },
+    gmControls: { room: "Gestão da sala", presentation: "Apresentação", victory: "Conclusão do jogo", reference: "Consulta", pendingAssignments: "As alterações de personagens ainda não foram enviadas aos jogadores", playerDevice: "Ver dispositivo do jogador" },
     information: { nonePoisoned: "Nenhum jogador envenenado", confused: "Informação confusa" },
     actions,
     travellers: {

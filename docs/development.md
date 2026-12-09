@@ -161,7 +161,11 @@ In a GM room, press the Villager emblem beside the Narrator heading seven times 
 
 Development mode belongs to the current browser tab and survives refresh and GM recovery in that tab. It is not part of the GM checkpoint or room configuration. New utilities should reuse `DevelopmentTools` and the GM's `useDevelopmentMode` state. No development UI is added to player or Shared Display routes.
 
+During gameplay, development mode adds **See Player's Device** to the circle and roster player popovers. This opens the existing `/play/:playerId` interface in a separate tab, including for a test player without a device. It uses the ordinary presence heartbeat, targeted phone sessions, action submissions and GM approval/correction. Actions are real. Opening a preview does not join again, rotate a player token or change seating; closing it does not disconnect another view. The real player's saved URL and same-name rejoin remain valid. Turning development mode off hides the option; an already opened tab remains an ordinary player view until closed.
+
 After `npm run lan:prepare`, `node src/test/e2e/development-mode.smoke.mjs` verifies the rendered tools and roster behavior. Add `--hosted` with `LOCAL_SUPABASE_WORKDIR` pointing to a disposable local stack to check the hosted transport; this refuses remote APIs through the existing local-only helper.
+
+`node src/test/e2e/player-device-preview.smoke.mjs` verifies actual preview tabs, concurrent real/preview submissions, night/day actions and corrections, unchanged player identity/seating/recovery, refresh/rejoin and GM recovery. It also checks LAN server restart; `--hosted` runs the matching hosted flow against the disposable local stack.
 
 ### Computer-only development
 

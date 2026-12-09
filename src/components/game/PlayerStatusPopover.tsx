@@ -1,10 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ChevronRight, Copy, Heart, Shield, Sparkles, Undo2, Vote } from "lucide-react";
+import { ChevronRight, Copy, Heart, Shield, Smartphone, Sparkles, Undo2, Vote } from "lucide-react";
 import { contextActionPresentation } from "@/lib/actionPresentation";
 import { contextGroup, placeContextSlots, type ContextControl } from "@/lib/contextualControls";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
-import { useT, useLanguage, getRoleLabel } from "@/lib/i18n";
+import { useT, useLanguage, getRoleLabel, getTranslation } from "@/lib/i18n";
 import type { AlignmentObjective } from "@/lib/alignment";
 import type { RoleId } from "@/lib/roles";
 
@@ -21,6 +21,7 @@ interface PlayerStatusPopoverProps {
   alignmentSupportTarget?: string;
   alignmentOverride?: RoleId;
   onSetAlignment?: (objective: AlignmentObjective | null, supportedPlayerId?: string) => void;
+  playerDeviceId?: string;
 }
 
 /** Portalled button groups retain ordinary Tab access, without claiming ARIA menu semantics. */
@@ -132,7 +133,7 @@ function ActionButton({ action }: { action: ContextAction }) {
 }
 
 export function PlayerStatusPopover({ children, embeddedTrigger = false, actions, open, onOpenChange,
-  alignmentOptions = [], alignmentOverride, alignmentSupportTarget, onSetAlignment }: PlayerStatusPopoverProps) {
+  alignmentOptions = [], alignmentOverride, alignmentSupportTarget, onSetAlignment, playerDeviceId }: PlayerStatusPopoverProps) {
   const t = useT(), lang = useLanguage();
   const trigger = useRef<HTMLButtonElement>(null);
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
@@ -179,6 +180,11 @@ export function PlayerStatusPopover({ children, embeddedTrigger = false, actions
       {[...groups].map(([key, entries]) => <ActionCategory key={key} label={key in groupLabels ? groupLabels[key as keyof typeof groupLabels]
         : entries[0].control ? contextActionPresentation(entries[0].control, lang).name : entries[0].category} actions={entries}
         expanded={expandedCategory === key} onExpandedChange={next => setExpandedCategory(previous => next ? key : previous === key ? null : previous)} />)}
+      {playerDeviceId && <Button asChild variant="ghost" size="sm" className="mt-1 justify-start border-t border-border text-left text-muted-foreground">
+        <a href={`/play/${encodeURIComponent(playerDeviceId)}`} target="_blank" rel="noopener noreferrer" data-player-device={playerDeviceId}>
+          <Smartphone aria-hidden="true" />{getTranslation(lang).ui.gmControls.playerDevice}
+        </a>
+      </Button>}
     </PopoverContent>
   </Popover>;
 }

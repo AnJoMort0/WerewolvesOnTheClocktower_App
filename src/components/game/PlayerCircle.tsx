@@ -54,6 +54,7 @@ interface PlayerCircleProps {
   totalSlots: number;
   onDropPlayer: (playerId: string, position: number | null) => void;
   isGM?: boolean;
+  developmentMode?: boolean;
   roleAssignments?: Record<string, RoleId>;
   publicRoleAssignments?: Record<string, RoleId>;
   abilityRoleAssignments?: Record<string, RoleId>;
@@ -138,6 +139,7 @@ export const PlayerCircle = ({
   totalSlots,
   onDropPlayer,
   isGM,
+  developmentMode = false,
   roleAssignments,
   publicRoleAssignments = {},
   abilityRoleAssignments,
@@ -504,6 +506,7 @@ export const PlayerCircle = ({
         const showStatusPopover = seated && !onPlayerClick && !hideSensitiveInfo && isGM && isPlaying && contextualActions;
         const wrapStatusControl = (control: React.ReactNode) => seated && showStatusPopover ? (
           <PlayerStatusPopover
+            playerDeviceId={developmentMode ? seated.id : undefined}
             actions={contextualActions?.(seated.id) ?? []}
             open={openPopoverId === seated.id}
             onOpenChange={(open) => setOpenPopoverId(open ? seated.id : null)}
