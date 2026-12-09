@@ -60,14 +60,14 @@ import {
   TravellerPlacementToken,
   TravellerRequestPanel,
 } from "@/components/game/TravellerControls";
-import { SkinPackSelectButton } from "@/components/game/SkinPackSelector";
-import { Copy, Check, Users, Send, AlertTriangle, X, Minus, Play, Pause, Settings, BookOpen, RotateCcw, Trash2, Trophy, Eye, EyeOff, ScrollText, MonitorUp, Crosshair } from "lucide-react";
+import { GMControls } from "@/components/game/GMControls";
+import { Copy, Check, Users, Send, AlertTriangle, X, Minus, Play, Pause, Settings, RotateCcw, Eye, Crosshair } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { assignRoles, ESSENTIAL_ROLES, EVIL_ROLES, ROLES, MIME_COPY_ROLES, TRAVELLER_ROLES, WEREWOLF_ROLES, WEB_IMMUNE_ROLES, getExpectedWerewolfCount, hasSpyInformationPool, isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
-import { LanguageContext, coerceLanguage, getEffectLabel, getRoleLabel, getTranslation, t, getToast, getValidation, getGameOver, format, type Language, type WinKind } from "@/lib/i18n";
+import { LanguageContext, coerceLanguage, getEffectLabel, getRoleLabel, getTranslation, t, getToast, getValidation, format, type Language, type WinKind } from "@/lib/i18n";
 import { getActiveSeasonalRoleIds, resolveRoleImage } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
 import { getScriptOrderIndex } from "@/lib/nightScript";
@@ -4819,8 +4819,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const roleLabel = useCallback((id: RoleId) => getRoleLabel(id, lang), [lang]);
   const tt = useCallback((key: Parameters<typeof t>[0]) => t(key, lang), [lang]);
   const gmRoomCopy = getTranslation(lang).ui.gmRoom;
-  const gameLogLabel = gmRoomCopy.gameLog;
-  const roomDisplayLabel = gmRoomCopy.roomDisplay;
   const pendingPlayerActionRequest = useMemo(() => {
     if (hideScreenMode || room?.status !== "playing") return null;
     return pruneResolvedPlayerActionState(playerActionState).requests[0] ?? null;
@@ -5127,93 +5125,9 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           </div>
 
           <div className="flex w-full flex-wrap items-center gap-2 md:w-auto md:justify-end">
-            <div className="flex max-w-full flex-wrap items-center gap-1 rounded-md border border-border bg-card/40 p-1">
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon"
-                onClick={resetRoom}
-                title={tt("resetRoom")}
-                aria-label={tt("resetRoom")}
-              >
-                <RotateCcw className="h-4 w-4" />
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon"
-                onClick={cleanupOldRooms}
-                title={tt("cleanupOldRooms")}
-                aria-label={tt("cleanupOldRooms")}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon"
-                onClick={openRoomDisplay}
-                title={roomDisplayLabel}
-                aria-label={roomDisplayLabel}
-              >
-                <MonitorUp className="h-4 w-4" />
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon"
-                className="text-destructive hover:text-destructive"
-                onClick={endRoom}
-                title={tt("endRoom")}
-                aria-label={tt("endRoom")}
-              >
-                <X className="h-4 w-4" />
-              </Button>
-              <div className="mx-1 h-6 w-px bg-border" aria-hidden="true" />
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon"
-                onClick={() => setWinPickerOpen(true)}
-                title={getGameOver("manualGameOver", lang)}
-                aria-label={getGameOver("manualGameOver", lang)}
-              >
-                <Trophy className="h-4 w-4" />
-              </Button>
-              <div className="mx-1 h-6 w-px bg-border" aria-hidden="true" />
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon"
-                onClick={() => setGameLogOpen(true)}
-                title={gameLogLabel}
-                aria-label={gameLogLabel}
-              >
-                <ScrollText className="h-4 w-4" />
-              </Button>
-              <SkinPackSelectButton language={lang} />
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon"
-                onClick={() => openRulebook()}
-                title={tt("rulebook")}
-                aria-label={tt("rulebook")}
-              >
-                <BookOpen className="h-4 w-4" />
-              </Button>
-              <div className="mx-1 h-6 w-px bg-border" aria-hidden="true" />
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon"
-                onClick={() => setHideScreenMode((value) => !value)}
-                title={hideScreenMode ? tt("showSensitiveScreen") : tt("hideScreen")}
-                aria-label={hideScreenMode ? tt("showSensitiveScreen") : tt("hideScreen")}
-              >
-                {hideScreenMode ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-              </Button>
-            </div>
+            <GMControls language={lang} hidden={hideScreenMode} onStop={endRoom} onReset={resetRoom}
+              onCleanup={cleanupOldRooms} onDisplay={openRoomDisplay} onHide={() => setHideScreenMode(value => !value)}
+              onLog={() => setGameLogOpen(true)} onVictory={() => setWinPickerOpen(true)} onRulebook={() => openRulebook()} />
             <button
               onClick={copyCode}
               className="flex items-center gap-2 bg-secondary px-4 py-2 rounded-lg border border-border hover:border-primary/50 transition-colors"
@@ -5551,7 +5465,15 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
               {/* Player list (right) */}
               <div className="space-y-4">
-                <h2 className="font-display text-sm tracking-widest uppercase text-muted-foreground">{tt("playersHeader")}</h2>
+                <h2 className="flex items-center gap-2 font-display text-sm tracking-widest uppercase text-muted-foreground">
+                  {tt("playersHeader")}
+                  {pendingChanges && (
+                    <span role="status" data-pending-assignments title={getTranslation(lang).ui.gmControls.pendingAssignments} className="inline-flex text-amber-400">
+                      <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+                      <span className="sr-only">{getTranslation(lang).ui.gmControls.pendingAssignments}</span>
+                    </span>
+                  )}
+                </h2>
 
                 <div className="space-y-2">
                   <h3 className="font-display text-xs tracking-widest uppercase text-muted-foreground">{tt("rolesAssignmentHeader")}</h3>
@@ -5929,19 +5851,14 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                 {pendingChanges && (
                   <Button
                     onClick={confirmPendingChanges}
-                    className="w-full h-12 font-display tracking-wider bg-yellow-600 hover:bg-yellow-700 text-white mt-4 animate-pulse"
+                    variant="outline"
+                    className="w-full min-h-9 border-amber-400/60 font-display text-amber-300 hover:text-amber-200"
                   >
                     <Send className="h-4 w-4 mr-2" />
                     {tt("confirmChanges")}
                   </Button>
                 )}
 
-                {!pendingChanges && (
-                  <div className="bg-card border border-primary/30 rounded-lg p-4 text-center">
-                    <p className="font-display text-primary">{tt("gameInProgress")}</p>
-                    <p className="text-muted-foreground text-sm mt-1">{tt("gameInProgressDesc")}</p>
-                  </div>
-                )}
               </div>
             </div>
           </>
