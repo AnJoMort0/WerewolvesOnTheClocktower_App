@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import PlayerView from "@/pages/PlayerView";
-import { getRoleLabel, t } from "@/lib/i18n";
+import { getRoleLabel, getTranslation, t } from "@/lib/i18n";
+import { SkinPackContext } from "@/lib/skinPackContext";
 import { encodePlayerCharacterMetadata } from "@/lib/playerCharacter";
 
 const backend = vi.hoisted(() => {
@@ -87,6 +88,27 @@ const showPlayer = () => render(<MemoryRouter initialEntries={["/play/player"]}>
 </MemoryRouter>);
 const loaded = () => waitFor(() => expect(screen.getAllByText("Human").length).toBeGreaterThan(0));
 
+it.each([false, true])("shows the seasonal receipt warning only on the private character screen (hidden=%s)", async hidden => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-08T12:00:00Z"));
+  sessionStorage.clear();
+  localStorage.setItem("wotct_hidden_player", hidden ? "1" : "0");
+  render(<MemoryRouter initialEntries={["/play/player"]}>
+    <SkinPackContext.Provider value={{ skinPackId: "seasonal", setSkinPackId: vi.fn(), isDeviceChoiceSaved: true }}>
+      <Routes><Route path="/play/:playerId" element={<PlayerView />} /></Routes>
+    </SkinPackContext.Provider>
+  </MemoryRouter>);
+  await loaded();
+  const copy = getTranslation("en").ui.skinPacks.notice;
+  if (hidden) expect(screen.queryByText(copy.body)).not.toBeInTheDocument();
+  else {
+    expect(await screen.findByText(copy.body)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Hide Role" }));
+    expect(screen.queryByText(copy.body)).not.toBeInTheDocument();
+  }
+  vi.useRealTimers();
+});
+
 beforeEach(() => {
   window.localStorage.clear();
   Object.assign(backend.state, {
@@ -95,7 +117,7 @@ beforeEach(() => {
     phaseOverride: undefined, timerOverride: undefined,
   });
 });
-afterEach(() => { cleanup(); backend.channels.clear(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); backend.channels.clear(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
 describe("player recovery and room isolation", () => {
   it("keeps private sessions, information and Traveller alignment off a restored hidden screen without acknowledging them", async () => {

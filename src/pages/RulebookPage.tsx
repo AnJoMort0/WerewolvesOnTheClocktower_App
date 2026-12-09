@@ -123,7 +123,7 @@ export default function RulebookPage({ standalone = false }: { standalone?: bool
             <Baby aria-hidden="true" />
             {beginnerMode ? getTranslation(language).ui.completeRulebook : getTranslation(language).ui.beginnerMode}
           </Button>
-          <SkinPackSelectButton language={language} className="h-11 w-11" />
+          <SkinPackSelectButton language={language} className="h-11 w-11" showSeasonalNotice />
         </div>
       </nav>
       <article
