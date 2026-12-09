@@ -74,7 +74,7 @@ const DEFAULT_GM_SKIN_PACK: SkinPackId = "default";
 const DEFAULT_PLAYER_SKIN_PACK: SkinPackId = "seasonal";
 
 const SKIN_PACK_IMAGE_MODULES = import.meta.glob<string>(
-  "/src/assets/display/roles/skin_packs/**/*.webp",
+  "../assets/display/roles/skin_packs/**/*.webp",
   { eager: true, import: "default" },
 );
 

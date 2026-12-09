@@ -73,6 +73,18 @@ try {
   const beginnerPage = await cdp.page(`${base}${prefix}?lang=en&mode=beginner`);
   await cdp.wait(beginnerPage, "!!document.querySelector('article[lang=en]') && !!document.getElementById('v03')");
   assert.equal(await cdp.evaluate(beginnerPage, "document.getElementById('t01') === null && document.getElementById('v28') === null && !!document.getElementById('character-type-lover')"), true);
+  // Both build roots must resolve the checked-in skin packs, including the notice's seasonal condition.
+  const skinsPage = await cdp.page(`${base}${prefix}?lang=en`);
+  await cdp.call("Page.addScriptToEvaluateOnNewDocument", { source: "const CalendarDate = Date; globalThis.Date = class extends CalendarDate { constructor(...args) { super(...(args.length ? args : [2026,11,8,12])); } };" }, skinsPage);
+  await cdp.evaluate(skinsPage, "localStorage.setItem('preferred_skin_pack','seasonal');sessionStorage.clear()");
+  await cdp.call("Page.reload", {}, skinsPage);
+  await cdp.wait(skinsPage, "!!document.querySelector('[data-seasonal-skin-notice]')");
+  assert.ok(await cdp.evaluate(skinsPage, "(()=>{const image=document.querySelector('[data-rulebook-role-image=v25]'),option=document.querySelector('#v25 option[value=\"seasonal:advent\"]');return !!option && image?.getAttribute('src')===option.dataset.previewImage})()"), "standalone seasonal artwork follows the active variant (identical files may share a built URL)");
+  await cdp.evaluate(skinsPage, "document.querySelector('[data-seasonal-skin-notice] button').click()");
+  await cdp.evaluate(skinsPage, "localStorage.setItem('preferred_skin_pack','thiercelieux')");
+  await cdp.call("Page.reload", {}, skinsPage);
+  await cdp.wait(skinsPage, "[...document.images].some(img=>img.src.includes('e04_thiercelieux'))");
+  assert.equal(await cdp.evaluate(skinsPage, "!!document.querySelector('[data-seasonal-skin-notice]')"), false);
   await cdp.click(beginnerPage, "Français");
   await cdp.wait(beginnerPage, "!!document.querySelector('article[lang=fr]')");
   assert.equal(await cdp.evaluate(beginnerPage, "new URLSearchParams(location.search).get('mode')"), "beginner");
