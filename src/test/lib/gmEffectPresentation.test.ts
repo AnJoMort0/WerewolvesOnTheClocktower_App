@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createGMGameState, decodeGMCheckpoint, encodeGMCheckpoint, type GMGameState } from "@/lib/gmGameState";
 import { gmDisplayEffects } from "@/lib/gmEffectPresentation";
-import { visibleEffectIcons } from "@/lib/effectPresentation";
+import { orderStatusIndicators, visibleEffectIcons, visiblePlayerIndicators } from "@/lib/effectPresentation";
+import type { StatusEffect } from "@/lib/effects";
 import { resolveObjectives } from "@/lib/objectives";
 import { observedActors } from "@/lib/observations";
 import { applyAttack, makeAttackObservations, revertAttackEvent, saveAttacks } from "@/lib/attackState";
@@ -22,6 +23,15 @@ function game() {
 }
 
 describe("GM projections and protection usage", () => {
+  it("orders conditions by GM reading significance independently of insertion and resolution order", () => {
+    const effects: StatusEffect[] = ["will_immunity_full", "clothes_bloodied", "accused", "enemy_dog", "enemy", "lover", "immunity_onetime", "immunity_full", "cursed", "burned", "evil_being"];
+    const expected = ["evil_being", "burned", "cursed", "poison", "illusion", "immunity_full", "immunity_onetime", "lover", "enemy", "enemy_dog", "accused", "clothes_bloodied", "will_immunity_full"];
+    expect(visiblePlayerIndicators("v01", new Set(effects), true, true)).toEqual(expected);
+    expect(visiblePlayerIndicators("v01", new Set([...effects].reverse()), true, true)).toEqual(expected);
+    expect(orderStatusIndicators(["poison", "permanent_death", "pending_death", "cursed", "evil_being"])).toEqual(["evil_being", "cursed", "pending_death", "permanent_death", "poison"]);
+    expect(effects[0]).toBe("will_immunity_full");
+  });
+
   it("shows changed or flexible alignments without redundant printed faction icons", () => {
     expect(visibleEffectIcons("e01", new Set(["evil_being"]))).toEqual([]);
     expect(visibleEffectIcons("v01", new Set(["villager_aligned"]))).toEqual([]);

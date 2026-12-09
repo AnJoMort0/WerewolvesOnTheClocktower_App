@@ -12,11 +12,8 @@ import { resolveRoleImage } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
 import { PlayerStatusPopover, type ContextAction } from "./PlayerStatusPopover";
 import type { PlayerStatus, StatusEffect } from "@/lib/effects";
-import { isPendingEffect, PENDING_EFFECT_CLASS, POISON_STATUS_CLASS, STATUS_EFFECT_ICONS, visibleEffectIcons } from "@/lib/effectPresentation";
-import poisonedIcon from "@/assets/display/icons/poisoned.webp";
-import illusionIcon from "@/assets/display/icons/illusion.webp";
-import immunityIcon from "@/assets/display/icons/immunity_full.webp";
-import immunityWerewolfIcon from "@/assets/display/icons/immunity_werewolf.webp";
+import { POISON_STATUS_CLASS } from "@/lib/effectPresentation";
+import { PlayerEffectIcons } from "./PlayerEffectIcons";
 import ghostExiledIcon from "@/assets/display/icons/ghost_exiled.webp";
 import { toast } from "sonner";
 import type { PowerState } from "@/lib/powerState";
@@ -489,7 +486,6 @@ export const PlayerCircle = ({
         const hasDrag = !!dragProps.draggable;
         const isThisIllusion = seated && !hideSensitiveInfo ? illusionPlayerIds.has(seated.id) : false;
         const isThisPoisoned = seated && !hideSensitiveInfo ? poisonedPlayerIds.has(seated.id) : false;
-        const isThisWitchPoisoned = seated ? (mechanicalRole === "e02" && isThisPoisoned) : false;
         const isShaman = mechanicalRole === SHAMAN_ROLE;
         const isFox = mechanicalRole === ("v04" as RoleId);
         const independentPowerState = seated ? independentPowerStates[seated.id] : undefined;
@@ -501,7 +497,6 @@ export const PlayerCircle = ({
         };
         const effects = seated && !hideSensitiveInfo ? (_playerEffects[seated.id] || new Set<StatusEffect>()) : new Set<StatusEffect>();
         const accent = seated ? getAccent(seated.id) : CHARACTER_ACCENT.unknown;
-        const effectsList = hideSensitiveInfo ? [] : visibleEffectIcons(baseRole ?? role, effects);
 
         const showStatusPopover = seated && !onPlayerClick && !hideSensitiveInfo && isGM && isPlaying && contextualActions;
         const wrapStatusControl = (control: React.ReactNode) => seated && showStatusPopover ? (
@@ -531,14 +526,8 @@ export const PlayerCircle = ({
             <div
               className={`flex cursor-pointer flex-col items-center rounded-lg ${getStatusClasses(seated.id)} ${hasDrag ? "cursor-grab active:cursor-grabbing" : ""} ${selectedPlayerId === seated.id ? "outline outline-4 outline-primary/70 outline-offset-4" : ""}`}
             >
-              {/* Status effect icons above player image */}
-              {effectsList.length > 0 && (
-                <div className="flex gap-0.5 mb-0.5 flex-wrap justify-center max-w-[80px]">
-                  {effectsList.map(eff => STATUS_EFFECT_ICONS[eff] ? (
-                    <img key={eff} src={STATUS_EFFECT_ICONS[eff]} alt={getStatusEffectLabel?.(seated.id, eff) ?? getEffectLabel(eff, lang)} title={getStatusEffectLabel?.(seated.id, eff) ?? getEffectLabel(eff, lang)} className={`h-3.5 w-3.5 ${isPendingEffect(eff) ? PENDING_EFFECT_CLASS : ""}`} />
-                  ) : null)}
-                </div>
-              )}
+              {!hideSensitiveInfo && <PlayerEffectIcons baseRole={baseRole ?? role} effects={effects} poisoned={isThisPoisoned}
+                illusion={isThisIllusion} language={lang} compact label={effect => getStatusEffectLabel?.(seated.id, effect) ?? getEffectLabel(effect, lang)} />}
               {wrapStatusControl(<SeatControl data-drag-handle type={SeatControl === "button" ? "button" : undefined}
                 aria-label={SeatControl === "button" ? seated.name : undefined}
                 onClick={onPlayerClick ? () => onPlayerClick(seated.id) : canUnseat ? () => handleUnseat(seated.id) : undefined}
@@ -577,25 +566,6 @@ export const PlayerCircle = ({
                       className="pointer-events-none absolute inset-0 h-full w-full p-1 text-destructive drop-shadow-[0_0_3px_rgba(0,0,0,0.9)]"
                       strokeWidth={2.5}
                     />
-                  )}
-                  {/* Illusion icon */}
-                  {isThisIllusion && (
-                    <img src={illusionIcon} alt="ilusão" className="absolute -top-1 -right-1 w-5 h-5" />
-                  )}
-                  {/* Poison icon */}
-                  {isThisPoisoned && !isThisWitchPoisoned && (
-                    <img src={poisonedIcon} alt="envenenado" className="absolute -bottom-1 -right-1 w-5 h-5" />
-                  )}
-                  {/* Witch immunity icon when poisoned */}
-                  {isThisWitchPoisoned && (
-                    <>
-                      <img src={immunityIcon} alt="imunidade" className="absolute -top-1 -left-1 w-5 h-5" />
-                      <img src={poisonedIcon} alt="envenenado" className="absolute -bottom-1 -right-1 w-5 h-5" />
-                    </>
-                  )}
-                  {/* RedHood werewolf immunity icon */}
-                  {effects.has("immunity_werewolf") && (
-                    <img src={immunityWerewolfIcon} alt="imunidade lobisomens" className="absolute -top-1 -left-1 w-5 h-5" />
                   )}
                   {isActor && role !== "a04" && (
                     <img
@@ -649,6 +619,7 @@ export const PlayerCircle = ({
                   </span>
                 )}
               </SeatControl>)}
+              <div data-player-power-usage className="gm-power-usage flex max-w-[80px] flex-wrap justify-center gap-1 empty:hidden">
               {isGM && !isPermanentlyDead && (mechanicalRole === "v10" || mechanicalRole === "v18") && (
                 <div className="flex gap-1 mt-0.5" onClick={event => event.stopPropagation()}>
                   <LimitedPowerUses
@@ -691,7 +662,7 @@ export const PlayerCircle = ({
               )}
               {/* Tamer power exhaustion checkbox */}
               {isGM && !isPermanentlyDead && showFoxCheckbox && ((isFox && onFoxDisabledToggle) || (mechanicalRole === "v26" && onMonkeyDisabledToggle)) && (
-                <div className="flex items-center gap-1 mt-0.5" onClick={(e) => e.stopPropagation()}>
+                <label className="power-usage-target flex items-center gap-1 mt-0.5" onClick={(e) => e.stopPropagation()}>
                   <Checkbox
                     checked={mechanicalRole === "v26" ? independentPowerState?.monkeyDisabled ?? monkeyDisabled : independentPowerState?.foxDisabled ?? foxDisabled}
                     title={t("powerExhausted")} aria-label={t("powerExhausted")}
@@ -706,17 +677,17 @@ export const PlayerCircle = ({
                     }}
                     className="h-4 w-4 rounded-none border-2 border-blue-400 data-[state=checked]:bg-blue-500 data-[state=checked]:border-blue-500"
                   />
-                </div>
+                </label>
               )}
               {isGM && !isPermanentlyDead && (mechanicalRole === "t01" || mechanicalRole === "t03" || isBoneCollector) && onTravellerPowerUsedToggle && (
-                <div className="flex items-center gap-1 mt-0.5" onClick={(event) => event.stopPropagation()}>
+                <label className="power-usage-target flex items-center gap-1 mt-0.5" onClick={(event) => event.stopPropagation()}>
                   <Checkbox
                     checked={usedTravellerPowerIds.has(seated.id)}
                     title={t("powerUsed")} aria-label={t("powerUsed")}
                     onCheckedChange={() => onTravellerPowerUsedToggle(seated.id)}
                     className="h-4 w-4 rounded-none border-2 border-blue-400 data-[state=checked]:bg-blue-500 data-[state=checked]:border-blue-500"
                   />
-                </div>
+                </label>
               )}
               {isGM && !isPermanentlyDead && mechanicalRole === "t06" && onBureaucratUseToggle && (
                 <div className="flex items-center gap-1 mt-0.5" onClick={(event) => event.stopPropagation()}>
@@ -746,7 +717,7 @@ export const PlayerCircle = ({
               )}
               {/* Domador da Aranha (v23) daytime web-change checkbox */}
               {isGM && mechanicalRole === ("v23" as RoleId) && !isPermanentlyDead && onSpiderDayChangeToggle && (
-                <div className="flex gap-1 mt-0.5" onClick={(e) => e.stopPropagation()}>
+                <label className="power-usage-target flex gap-1 mt-0.5" onClick={(e) => e.stopPropagation()}>
                   <Checkbox
                     checked={independentPowerState?.spiderDayChangeUsed ?? spiderDayChangeUsed}
                     title={t("powerUsed")} aria-label={t("powerUsed")}
@@ -756,10 +727,10 @@ export const PlayerCircle = ({
                     }}
                     className="h-4 w-4 border-primary data-[state=checked]:bg-primary"
                   />
-                </div>
+                </label>
               )}
               {isGM && mechanicalRole === ("m07" as RoleId) && !isPermanentlyDead && onMotherCurseChangeToggle && (
-                <div className="mt-0.5 flex gap-1" onClick={(e) => e.stopPropagation()}>
+                <label className="power-usage-target mt-0.5 flex gap-1" onClick={(e) => e.stopPropagation()}>
                   <Checkbox
                     checked={independentPowerState?.motherCurseChangeUsed ?? motherCurseChangeUsed}
                     title={t("powerUsed")} aria-label={t("powerUsed")}
@@ -769,7 +740,7 @@ export const PlayerCircle = ({
                     }}
                     className="h-4 w-4 border-fuchsia-400 data-[state=checked]:bg-fuchsia-500"
                   />
-                </div>
+                </label>
               )}
               {/* Judge (v13) checkboxes */}
               {isGM && mechanicalRole === ("v13" as RoleId) && !isPermanentlyDead && (!tribunalParticipationPlayerIds || tribunalParticipationPlayerIds.has(seated.id)) && onJudgeChargeToggle && (
@@ -793,7 +764,7 @@ export const PlayerCircle = ({
               )}
               {/* Vampire Wolf (m03) used checkbox */}
               {isGM && mechanicalRole === ("m03" as RoleId) && !isPermanentlyDead && onVampireWolfToggle && (
-                <div className="flex gap-1 mt-0.5" onClick={(e) => e.stopPropagation()}>
+                <label className="power-usage-target flex gap-1 mt-0.5" onClick={(e) => e.stopPropagation()}>
                   <Checkbox
                     checked={independentPowerState?.vampireWolfUsed ?? vampireWolfUsed}
                     title={t("powerUsed")} aria-label={t("powerUsed")}
@@ -803,7 +774,7 @@ export const PlayerCircle = ({
                     }}
                     className="h-4 w-4 border-primary data-[state=checked]:bg-primary"
                   />
-                </div>
+                </label>
               )}
               {/* Vampire victim keeps-power checkbox (square blue) */}
               {isGM && vampireRetentions[seated.id] !== undefined && !isPermanentlyDead && onVampireVictimToggle && (
@@ -817,6 +788,7 @@ export const PlayerCircle = ({
                   />
                 </label>
               )}
+              </div>
             </div>
           </div>
         ) : (

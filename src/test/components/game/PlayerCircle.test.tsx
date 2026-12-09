@@ -7,6 +7,20 @@ import { ROLES } from "@/lib/roles";
 import { resolveRoleImage, SKIN_PACK_ORDER } from "@/lib/skinPacks";
 
 describe("PlayerCircle drag and power controls", () => {
+  it("keeps ordered simultaneous statuses separate from copied power controls and hides them on public views", () => {
+    const props = { isGM: true, isPlaying: true, totalSlots: 1, onDropPlayer: vi.fn(),
+      players: [{ id: "alice", name: "Alice", seat_position: 0, character: "a04", is_alive: true }],
+      roleAssignments: { alice: "v10" as const }, baseRoleAssignments: { alice: "a04" as const },
+      abilityRoleAssignments: { alice: "v10" as const }, independentPowerStates: { alice: { ...EMPTY_POWER_STATE, paranoidCharges: 1 } },
+      onIndependentPowerStateChange: vi.fn(), onParanoidChargeToggle: vi.fn(),
+      playerEffects: { alice: new Set(["lover", "immunity_full", "cursed"] as const) },
+      poisonedPlayerIds: new Set(["alice"]), illusionPlayerIds: new Set(["alice"]) };
+    const { container, getAllByRole, rerender } = render(<PlayerCircle {...props} />);
+    expect([...container.querySelectorAll("[data-status-icon]")].map(e => e.getAttribute("data-status-icon"))).toEqual(["cursed", "poison", "illusion", "immunity_full", "lover"]);
+    expect(getAllByRole("checkbox").every(box => box.closest("[data-player-power-usage]") && !box.closest("[data-player-status-icons]"))).toBe(true);
+    rerender(<PlayerCircle {...props} hideSensitiveInfo />);
+    expect(container.querySelector("[data-player-status-icons]")).toBeNull();
+  });
   it("exposes the selected player's real route only in the visible development GM popover", () => {
     const circle = (developmentMode: boolean, hideSensitiveInfo = false) => <LanguageContext.Provider value="en"><PlayerCircle
       isGM isPlaying developmentMode={developmentMode} hideSensitiveInfo={hideSensitiveInfo} totalSlots={1}

@@ -96,7 +96,8 @@ import { WinConfirmModal, WinPickerModal } from "@/components/game/WinConfirmMod
 import { MAX_GAME_LOG_EVENTS, type GameLogEvent, type GameLogPhase, type GameLogPlayerSnapshot, type GameLogSnapshot } from "@/lib/gameLog";
 import { getRoomDisplayStorageKey, ROOM_DISPLAY_SNAPSHOT_VERSION, type RoomDisplaySnapshot } from "@/lib/roomDisplay";
 import { normalizeStatusEffectSet, type PlayerStatus, type StatusEffect } from "@/lib/effects";
-import { isPendingEffect, PENDING_EFFECT_CLASS, POISON_STATUS_CLASS, STATUS_EFFECT_ICONS, visibleEffectIcons as selectVisibleEffectIcons } from "@/lib/effectPresentation";
+import { POISON_STATUS_CLASS } from "@/lib/effectPresentation";
+import { PlayerEffectIcons } from "@/components/game/PlayerEffectIcons";
 import { WASHERWOMAN_CLOTHES, type ClothingEffect } from "@/lib/washerwoman";
 import { resolveGangsterTarget } from "@/lib/gangster";
 import { hasIntrinsicProtection } from "@/lib/immunity";
@@ -146,9 +147,6 @@ import {
 } from "@/lib/playerActions";
 import { submitRoomPlayerAction } from "@/lib/playerActionClient";
 import { getDuplicateUniqueRoles } from "@/lib/roleValidation";
-import poisonedIcon from "@/assets/display/icons/poisoned.webp";
-import illusionIcon from "@/assets/display/icons/illusion.webp";
-import immunityIcon from "@/assets/display/icons/immunity_full.webp";
 import villagerIcon from "@/assets/display/icons/villager.webp";
 import { useDevelopmentMode } from "@/hooks/useDevelopmentMode";
 import { DevelopmentTools } from "@/components/game/DevelopmentTools";
@@ -5497,10 +5495,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                       const listDragProps = getListDragProps(player.id);
                       const isThisIllusion = illusionPlayerIds.has(player.id);
                       const isThisPoisoned = isPlayerPoisoned(player.id);
-                      const isThisWitchPoisoned = mechanicalRoleId === "e02" && isThisPoisoned;
                       const isShaman = mechanicalRoleId === SHAMAN_ROLE;
                       const isFox = mechanicalRoleId === ("v04" as RoleId);
-                      const isShamanPoisoned = mechanicalRoleId === SHAMAN_ROLE && isPlayerActingPoisoned(player.id);
                       const independentPowerState = independentPowerStates[player.id];
                       const updateIndependentPowerState = (powerState: PowerState) => (
                         handleIndependentPowerStateChange(player.id, powerState)
@@ -5515,7 +5511,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                       const accent = CHARACTER_ACCENT[getCharacterAffiliation(baseRoleId ?? roleId, objectiveRoleId, effects, nightNumber, alignmentOverride)];
                       const defaultObjectiveEffects: StatusEffect[] = objectiveRoleId
                         ? WEREWOLF_ROLES.includes(objectiveRoleId) ? ["werewolf_turned"] : EVIL_ROLES.includes(objectiveRoleId) ? ["evil_being"] : [] : [];
-                      const visibleEffectIcons = selectVisibleEffectIcons(baseRoleId, effects);
                       const hasHostileObjectiveMarker = defaultObjectiveEffects.length > 0 || isWerewolfTurned || isEvilBeing;
 
                       const borderClass = isDuplicate
@@ -5530,76 +5525,15 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
                       const rowContent = (
                         <div
-                          className={`gm-roster-row flex flex-wrap items-center gap-2 bg-card border rounded-lg p-2 ${borderClass} ${isThisPoisoned ? POISON_STATUS_CLASS : ""} ${isPermanentDead ? "opacity-40 grayscale" : ""} ${hasHostileObjectiveMarker ? "shadow-[0_0_12px_hsl(var(--destructive)/0.45)]" : ""} ${listDragProps.draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
+                          className={`gm-roster-row grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-2 bg-card border rounded-lg p-2 ${borderClass} ${isThisPoisoned ? POISON_STATUS_CLASS : ""} ${isPermanentDead ? "opacity-40 grayscale" : ""} ${hasHostileObjectiveMarker ? "shadow-[0_0_12px_hsl(var(--destructive)/0.45)]" : ""} ${listDragProps.draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
+                          data-roster-player={player.id}
                           onDrop={(e) => handleListDrop(e, player.id)}
                           onDragEnter={handleListDragOver}
                           onDragOver={handleListDragOver}
                           onClick={() => setListPopoverId(previous => previous === player.id ? null : player.id)}
                           {...listDragProps}
                         >
-                          {roleDef && roleId && (
-                            <div className="relative w-8 h-8 flex-shrink-0">
-                              <img
-                                src={resolveRoleImage(roleId, {
-                                  skinPackId,
-                                  flexible: {
-                                    objectiveRoleId,
-                                    effects,
-                                    nightNumber,
-                                  },
-                                }).src}
-                                alt={roleLabel(roleId)}
-                                className={`w-8 h-8 rounded ${isPermanentDead ? "grayscale" : ""}`}
-                              />
-                              {(status === "dead-this-night" || isPermanentDead) && (
-                                <X className={`absolute inset-0 m-auto w-6 h-6 ${isPermanentDead ? "text-muted-foreground" : "text-destructive"}`} strokeWidth={3} />
-                              )}
-                              {effects.has("devil_advocate_execution") && (
-                                <Crosshair
-                                  aria-label={getEffectLabel("devil_advocate_execution", lang)}
-                                  className="pointer-events-none absolute inset-0 h-full w-full p-0.5 text-destructive drop-shadow-[0_0_2px_rgba(0,0,0,0.9)]"
-                                  strokeWidth={2.5}
-                                />
-                              )}
-                              {isThisIllusion && (
-                                <img src={illusionIcon} alt="ilusão" className="absolute -top-1 -right-1 w-4 h-4" />
-                              )}
-                              {isThisPoisoned && !isThisWitchPoisoned && (
-                                <img src={poisonedIcon} alt="envenenado" className="absolute -bottom-1 -right-1 w-4 h-4" />
-                              )}
-                               {isThisWitchPoisoned && (
-                                 <img src={immunityIcon} alt="imunidade" className="absolute -top-1 -left-1 w-4 h-4" />
-                               )}
-                               {isActor && roleId !== "a04" && (
-                                 <img src={resolveRoleImage("a04", { skinPackId }).src} alt={roleLabel("a04")} className="absolute -bottom-1 -left-1 h-4 w-4 rounded-sm border border-primary object-cover" />
-                               )}
-                               {isActor && effectiveActorCopiedRole === "a01" && roleId !== "a01" && (
-                                 <img src={resolveRoleImage("a01", { skinPackId }).src} alt={roleLabel("a01")} className="absolute -left-1 -top-1 h-4 w-4 rounded-sm border border-green-400 object-cover" />
-                               )}
-                               {isDrunkard && roleId !== "a01" && (
-                                 <img src={resolveRoleImage("a01", { skinPackId }).src} alt={roleLabel("a01")} className="absolute -bottom-1 -left-1 h-4 w-4 rounded-sm border border-green-400 object-cover" />
-                               )}
-                               {isMime && roleId !== "a03" && (
-                                 <img src={resolveRoleImage("a03", { skinPackId }).src} alt={roleLabel("a03")} className="absolute -bottom-1 -left-1 h-4 w-4 rounded-sm border border-cyan-300 object-cover" />
-                               )}
-                               {isBoneCollector && roleId !== "t05" && (
-                                 <img src={resolveRoleImage("t05", { skinPackId }).src} alt={roleLabel("t05")} className="absolute -bottom-1 -left-1 h-4 w-4 rounded-sm border border-amber-300 object-cover" />
-                               )}
-                               {dogWolfOwnerRoles[player.id] && (
-                                 <img src={resolveRoleImage(dogWolfOwnerRoles[player.id], { skinPackId }).src} alt={roleLabel(dogWolfOwnerRoles[player.id])} className="absolute -bottom-1 -right-1 h-4 w-4 rounded-sm border border-amber-400 object-cover" />
-                               )}
-                            </div>
-                          )}
-                          <span className="font-body text-sm min-w-[6rem] flex-1 break-words text-foreground">{player.name}</span>
-                          {/* Status effect icons */}
-                          {visibleEffectIcons.length > 0 && (
-                            <div className="flex gap-0.5 flex-shrink-0">
-                              {visibleEffectIcons.map(eff => STATUS_EFFECT_ICONS[eff] ? (
-                                <img key={eff} src={STATUS_EFFECT_ICONS[eff]} alt={gmEffectLabel(gmGameState, player.id, eff, lang)} className={`h-4 w-4 ${isPendingEffect(eff) ? PENDING_EFFECT_CLASS : ""}`} title={gmEffectLabel(gmGameState, player.id, eff, lang)} />
-                              ) : null)}
-                            </div>
-                          )}
-                          {isDuplicate && <AlertTriangle className="h-4 w-4 text-yellow-500 flex-shrink-0" />}
+                          <div data-player-power-usage className="gm-power-usage flex min-w-0 flex-wrap items-center gap-1" onClick={event => event.stopPropagation()}>
                           {isShaman && !isPermanentDead && (
                             <div className="flex gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
                               <LimitedPowerUses consumedUses={(independentPowerState?.shamanCharges ?? shamanCharges)} maxUses={CHARGE_POWERS.e03.max}
@@ -5608,13 +5542,10 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                     else handleShamanChargeToggle(idx);
                                     setNightRoleUse("e03", player.id, (independentPowerState?.shamanCharges ?? shamanCharges) <= idx, idx);
                                   }} checkboxClassName="h-4 w-4 border-primary data-[state=checked]:bg-primary" />
-                              {isShamanPoisoned && (
-                                <img src={poisonedIcon} alt="" className="h-4 w-4" />
-                              )}
                             </div>
                           )}
                           {(isFox || mechanicalRoleId === "v26") && nightNumber > 1 && !isPermanentDead && (
-                            <div className="flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+                            <label className="power-usage-target flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
                               <Checkbox
                                 checked={mechanicalRoleId === "v26" ? independentPowerState?.monkeyDisabled ?? monkeyDisabled : independentPowerState?.foxDisabled ?? foxDisabled}
                                 title={tt("powerExhausted")} aria-label={tt("powerExhausted")}
@@ -5631,17 +5562,17 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                 }}
                                 className="h-4 w-4 rounded-none border-2 border-blue-400 data-[state=checked]:bg-blue-500 data-[state=checked]:border-blue-500"
                               />
-                            </div>
+                            </label>
                           )}
                           {(mechanicalRoleId === "t01" || mechanicalRoleId === "t03" || isBoneCollector) && !isPermanentDead && (
-                            <div className="flex items-center gap-1 flex-shrink-0" onClick={(event) => event.stopPropagation()}>
+                            <label className="power-usage-target flex items-center gap-1 flex-shrink-0" onClick={(event) => event.stopPropagation()}>
                               <Checkbox
                                 checked={usedTravellerPowerIds.has(player.id)}
                                 title={tt("powerUsed")} aria-label={tt("powerUsed")}
                                 onCheckedChange={() => toggleTravellerPowerUsed(player.id)}
                                 className="h-4 w-4 rounded-none border-2 border-blue-400 data-[state=checked]:bg-blue-500 data-[state=checked]:border-blue-500"
                               />
-                            </div>
+                            </label>
                           )}
                           {mechanicalRoleId === "t06" && !isPermanentDead && (
                             <div className="flex gap-1 flex-shrink-0" onClick={(event) => event.stopPropagation()}>
@@ -5687,7 +5618,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                           )}
                           {/* Domador da Aranha daytime web-change */}
                           {mechanicalRoleId === "v23" && (!isPermanentDead || prophecyPowerPlayerIds.has(player.id)) && (
-                            <div className="flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+                            <label className="power-usage-target flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
                               <Checkbox
                                 checked={independentPowerState?.spiderDayChangeUsed ?? spiderDayChangeUsed}
                                 title={tt("powerUsed")} aria-label={tt("powerUsed")}
@@ -5698,10 +5629,10 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                 }}
                                 className="h-4 w-4 border-primary data-[state=checked]:bg-primary"
                               />
-                            </div>
+                            </label>
                           )}
                           {mechanicalRoleId === "m07" && (!isPermanentDead || prophecyPowerPlayerIds.has(player.id)) && (
-                            <div className="flex flex-shrink-0 gap-1" onClick={(e) => e.stopPropagation()}>
+                            <label className="power-usage-target flex flex-shrink-0 gap-1" onClick={(e) => e.stopPropagation()}>
                               <Checkbox
                                 checked={independentPowerState?.motherCurseChangeUsed ?? motherCurseChangeUsed}
                                 onCheckedChange={() => {
@@ -5712,7 +5643,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                 title={tt("powerUsed")} aria-label={tt("powerUsed")}
                                 className="h-4 w-4 border-fuchsia-400 data-[state=checked]:bg-fuchsia-500"
                               />
-                            </div>
+                            </label>
                           )}
                           {/* Werewolf Seer: no checkbox (unlimited uses) */}
                           {/* Cupid charges */}
@@ -5731,14 +5662,14 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           </div>}
           {/* Vampiro used: ticking auto-applies werewolf_turned to werewolf victim */}
           {mechanicalRoleId === "m03" && !isPermanentDead && (
-            <div className="flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+            <label className="power-usage-target flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
               <Checkbox
                 checked={independentPowerState?.vampireWolfUsed ?? vampireWolfUsed}
                 title={tt("powerUsed")} aria-label={tt("powerUsed")}
                 onCheckedChange={() => toggleVampireChoice(player.id)}
                 className="h-4 w-4 border-primary data-[state=checked]:bg-primary"
               />
-            </div>
+            </label>
           )}
           {/* Vampire victim: distinct square blue checkbox = keeps power */}
           {conversionFor(gmGameState, player.id) && !isPermanentDead && (
@@ -5796,6 +5727,56 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                   }} checkboxClassName="h-4 w-4 border-primary data-[state=checked]:bg-primary" />
                             </div>
                           )}
+                          </div>
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
+                          {roleDef && roleId && (
+                            <div className="relative w-8 h-8 flex-shrink-0">
+                              <img
+                                src={resolveRoleImage(roleId, {
+                                  skinPackId,
+                                  flexible: {
+                                    objectiveRoleId,
+                                    effects,
+                                    nightNumber,
+                                  },
+                                }).src}
+                                alt={roleLabel(roleId)}
+                                className={`w-8 h-8 rounded ${isPermanentDead ? "grayscale" : ""}`}
+                              />
+                              {(status === "dead-this-night" || isPermanentDead) && (
+                                <X className={`absolute inset-0 m-auto w-6 h-6 ${isPermanentDead ? "text-muted-foreground" : "text-destructive"}`} strokeWidth={3} />
+                              )}
+                              {effects.has("devil_advocate_execution") && (
+                                <Crosshair
+                                  aria-label={getEffectLabel("devil_advocate_execution", lang)}
+                                  className="pointer-events-none absolute inset-0 h-full w-full p-0.5 text-destructive drop-shadow-[0_0_2px_rgba(0,0,0,0.9)]"
+                                  strokeWidth={2.5}
+                                />
+                              )}
+                               {isActor && roleId !== "a04" && (
+                                 <img src={resolveRoleImage("a04", { skinPackId }).src} alt={roleLabel("a04")} className="absolute -bottom-1 -left-1 h-4 w-4 rounded-sm border border-primary object-cover" />
+                               )}
+                               {isActor && effectiveActorCopiedRole === "a01" && roleId !== "a01" && (
+                                 <img src={resolveRoleImage("a01", { skinPackId }).src} alt={roleLabel("a01")} className="absolute -left-1 -top-1 h-4 w-4 rounded-sm border border-green-400 object-cover" />
+                               )}
+                               {isDrunkard && roleId !== "a01" && (
+                                 <img src={resolveRoleImage("a01", { skinPackId }).src} alt={roleLabel("a01")} className="absolute -bottom-1 -left-1 h-4 w-4 rounded-sm border border-green-400 object-cover" />
+                               )}
+                               {isMime && roleId !== "a03" && (
+                                 <img src={resolveRoleImage("a03", { skinPackId }).src} alt={roleLabel("a03")} className="absolute -bottom-1 -left-1 h-4 w-4 rounded-sm border border-cyan-300 object-cover" />
+                               )}
+                               {isBoneCollector && roleId !== "t05" && (
+                                 <img src={resolveRoleImage("t05", { skinPackId }).src} alt={roleLabel("t05")} className="absolute -bottom-1 -left-1 h-4 w-4 rounded-sm border border-amber-300 object-cover" />
+                               )}
+                               {dogWolfOwnerRoles[player.id] && (
+                                 <img src={resolveRoleImage(dogWolfOwnerRoles[player.id], { skinPackId }).src} alt={roleLabel(dogWolfOwnerRoles[player.id])} className="absolute -bottom-1 -right-1 h-4 w-4 rounded-sm border border-amber-400 object-cover" />
+                               )}
+                            </div>
+                          )}
+                          <span className="font-body text-sm min-w-[6rem] flex-1 break-words text-foreground">{player.name}</span>
+                          <PlayerEffectIcons baseRole={baseRoleId} effects={effects} poisoned={isThisPoisoned} illusion={isThisIllusion}
+                            language={lang} label={effect => gmEffectLabel(gmGameState, player.id, effect, lang)} />
+                          {isDuplicate && <AlertTriangle className="h-4 w-4 text-yellow-500 flex-shrink-0" />}
                           <PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" data-status-trigger
                             className="min-h-11 min-w-11" aria-label={`${tt("contextActions")} · ${player.name}`}
                             onClick={event => event.stopPropagation()}>
@@ -5809,6 +5790,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                             accentTextClass={accent.text}
                             travellerOnly={player.is_traveller}
                           />
+                          </div>
                         </div>
                       );
 
