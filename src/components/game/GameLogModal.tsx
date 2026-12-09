@@ -9,7 +9,7 @@ import { useSkinPack } from "@/lib/skinPackContext";
 import type { GameLogEvent, GameLogPlayerSnapshot, GameLogSnapshotPlayer } from "@/lib/gameLog";
 import type { PlayerStatus, StatusEffect } from "@/lib/effects";
 import { logActionPresentation } from "@/lib/actionPresentation";
-import { STATUS_EFFECT_ICONS } from "@/lib/effectPresentation";
+import { orderStatusIndicators, STATUS_EFFECT_ICONS, type PlayerStatusIndicator } from "@/lib/effectPresentation";
 import { PlayerCircle } from "@/components/game/PlayerCircle";
 import { formatGameRuntime } from "@/lib/gameRuntime";
 import poisonedIcon from "@/assets/display/icons/poisoned.webp";
@@ -120,15 +120,16 @@ function ParticipantCell({
 
 function StatusBadges({ player, language, compact = false, inline = false }: { player: GameLogPlayerSnapshot; language: Language; compact?: boolean; inline?: boolean }) {
   const copy = getTranslation(language).ui.gameLog;
-  const badges: Array<{ key: string; icon: string; label: string; tone?: string }> = [];
-  if (player.permanentlyDead) badges.push({ key: "perma", icon: ghostIcon, label: copy.permanentDeath, tone: "opacity-60" });
-  else if (player.status === "dead-this-night") badges.push({ key: "redx", icon: ghostIcon, label: copy.actionLabels.kill });
+  const badges: Array<{ key: PlayerStatusIndicator; icon: string; label: string; tone?: string }> = [];
+  if (player.permanentlyDead) badges.push({ key: "permanent_death", icon: ghostIcon, label: copy.permanentDeath, tone: "opacity-60" });
+  else if (player.status === "dead-this-night") badges.push({ key: "pending_death", icon: ghostIcon, label: copy.actionLabels.kill });
   if (player.poisoned) badges.push({ key: "poison", icon: poisonedIcon, label: copy.actionLabels.poison });
   if (player.illusion) badges.push({ key: "illusion", icon: illusionIcon, label: copy.actionLabels.illusion });
   player.effects.forEach((effect) => badges.push({ key: effect, icon: STATUS_EFFECT_ICONS[effect], label: getEffectLabel(effect, language) }));
 
   if (badges.length === 0) return null;
-  const visible = compact ? badges.slice(0, 5) : badges;
+  const ordered = orderStatusIndicators(badges.map(badge => badge.key)).map(key => badges.find(badge => badge.key === key)!);
+  const visible = compact ? ordered.slice(0, 5) : ordered;
   return (
     <div className={inline ? "flex shrink-0 items-center gap-0.5" : `mt-1 flex flex-wrap justify-center gap-1 ${compact ? "min-h-4" : ""}`}>
       {visible.map((badge) => (

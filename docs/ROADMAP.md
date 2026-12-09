@@ -344,7 +344,7 @@ Slice progress (2026-12-09, `visual/player-device-preview`, based on merged PR #
 
 Slice progress (2026-12-09, `visual/gm-controls`, based on merged PR #8 / `f5b4dcd`): compact wrapping groups follow Stop/Reset/Delete Old Rooms, Display/Hide/Log, Manual Victory, Rulebook/Skins. Room actions have destructive styling, presentation actions retain secondary styling, and victory has a restrained gold outline. Existing lifecycle handlers are unchanged. Removed the persistent gameplay explanation and its unused translations; the existing pending checkpoint flag drives a small localized warning beside Players and the compact confirmation button. Assignment, revision, correction and recovery logic is unchanged. Three localized callback tests, typechecks, browser/Node lint and production/offline builds pass. Prepared-LAN and disposable local hosted Chromium checks cover waiting/pending/confirmed states, unchanged phone assignment before confirmation, persisted warning through refresh, successful confirmation and fresh GM recovery, opening/dismissing Log/Victory/Rulebook, touch Hide, and EN/PT-PT/FR at 320/390/768/844/1440px. Phone/desktop renders were inspected; the existing responsive/touch seating regression passes. Physical devices and Safari/iOS were not tested. Unchanged mechanics and backend transaction suites were not rerun. The broader GM responsive and effect/status overhaul entries remain unchecked.
 
-* [ ] Establish a consistent presentation order for player status icons.
+* [x] Establish a consistent presentation order for player status icons.
   * Analyse the complete implemented gameplay effect system and determine a meaningful order based on the importance of each condition to the GM during gameplay.
   * Consider alignment and objectives, inability to act, curses, sleep, burned powers, illusions, poison, immunities, relationships and other relevant mechanical conditions.
   * Do not simply adopt an arbitrary order based on the sequence in which effects were implemented.
@@ -353,11 +353,13 @@ Slice progress (2026-12-09, `visual/gm-controls`, based on merged PR #8 / `f5b4d
   * Establish a shared presentation mechanism rather than maintaining independent effect orders throughout the application.
   * Keep visual presentation priority separate from actual gameplay resolution priority.
 
-* [ ] Separate power consumption controls from player status indicators.
+* [x] Separate power consumption controls from player status indicators.
   * Consider aligning power usage checkboxes to the left of the player list.
   * Reserve a consistent separate area for status and effect icons.
   * Preserve the authoritative usage state and contextual gameplay operations established during the gameplay overhaul.
   * Ensure that characters with different numbers of limited powers do not create unnecessarily inconsistent layouts.
+
+Slice progress (2026-12-09, `visual/gm-status-layout`, based on merged PR #12 / `cebaf45`): the shared presentation catalogue orders changed alignment/objective, blockers, death/delayed danger, poison/illusion, protection, relationships/acquired powers, Tribunal conditions, observations and queued changes. Copied variants remain adjacent. The roster and circle share the ordered condition strip; death Xs stay on portraits and historical log badges use the same reading order. Usage controls have a reserved left roster column and a separate circle area, with compact labelled touch/keyboard targets and unchanged authoritative callbacks. All 78 focused status/circle/log/contextual regressions, strict typechecks, browser/Node lint, production/offline builds and the 251-image inventory pass. Prepared-LAN Chromium verifies concurrent curse/poison/illusion/immunity/Lovers, independent original/Dog charges, contextual Revert, touch and keyboard usage, refresh, unchanged saved gameplay and EN/PT-PT/FR at 320/390/768/844/1440px; the existing responsive/24-seat/touch regression also passes. Phone/desktop roster and circle screenshots were inspected in `.build/verification/gm-status-layout`. Original/Actor/Dog/Mime protection corrections retain their existing focused coverage. No gameplay, persistence, transport, player projection, dependencies or artwork changes. Hosted transaction suites were not rerun because those contracts are unchanged; physical devices and Safari/iOS were not tested. Effect glows and script/death integration remain separate unchecked slices.
 
 ### Gameplay Effect Presentation
 
