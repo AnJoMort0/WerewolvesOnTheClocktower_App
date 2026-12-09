@@ -5,14 +5,15 @@ import { circleLayout } from "@/lib/circleLayout";
 import { useSeatingMotion } from "@/hooks/useSeatingMotion";
 import { Crosshair, X } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
-import { EVIL_ROLES, ROLES, WEREWOLF_ROLES, type RoleId } from "@/lib/roles";
+import { ROLES, type RoleId } from "@/lib/roles";
 import { CHARACTER_ACCENT, getCharacterAffiliation } from "@/lib/characterAccent";
 import { useRoleLabel, useT, useLanguage, getEffectLabel, getToast } from "@/lib/i18n";
 import { resolveRoleImage } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
 import { PlayerStatusPopover, type ContextAction } from "./PlayerStatusPopover";
 import type { PlayerStatus, StatusEffect } from "@/lib/effects";
-import { POISON_STATUS_CLASS } from "@/lib/effectPresentation";
+import type { GMGlowCategory } from "@/lib/gmEffectGlows";
+import { GMEffectGlow } from "./GMEffectGlow";
 import { PlayerEffectIcons } from "./PlayerEffectIcons";
 import ghostExiledIcon from "@/assets/display/icons/ghost_exiled.webp";
 import { toast } from "sonner";
@@ -82,6 +83,7 @@ interface PlayerCircleProps {
   onFoxDisabledToggle?: () => void;
   monkeyDisabled?: boolean;
   onMonkeyDisabledToggle?: () => void;
+  effectGlows?: Record<string, readonly GMGlowCategory[]>;
   showFoxCheckbox?: boolean;
   tribunalParticipationPlayerIds?: ReadonlySet<string>;
   judgeCharges?: number;
@@ -167,6 +169,7 @@ export const PlayerCircle = ({
   onFoxDisabledToggle,
   monkeyDisabled = false,
   onMonkeyDisabledToggle,
+  effectGlows = {},
   showFoxCheckbox = true,
   tribunalParticipationPlayerIds,
   judgeCharges = 0,
@@ -250,16 +253,25 @@ export const PlayerCircle = ({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [availableWidth, setAvailableWidth] = useState<number>();
+  const [seatSize, setSeatSize] = useState<{ width: number; height: number }>();
   useEffect(() => {
     const container = containerRef.current;
     if (!container || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) setAvailableWidth(entry.contentRect.width);
-    });
+    const seats = Array.from(seatsRef.current?.querySelectorAll<HTMLElement>("[data-seated-player]") ?? []);
+    const measure = () => {
+      setAvailableWidth(container.getBoundingClientRect().width);
+      const size = isGM && isPlaying && !hideSensitiveInfo && seats.length
+        ? { width: Math.max(...seats.map(seat => seat.offsetWidth)), height: Math.max(...seats.map(seat => seat.offsetHeight)) }
+        : undefined;
+      setSeatSize(previous => previous?.width === size?.width && previous?.height === size?.height ? previous : size);
+    };
+    const observer = new ResizeObserver(measure);
     observer.observe(container);
+    seats.forEach(seat => observer.observe(seat));
+    measure();
     return () => observer.disconnect();
-  }, []);
-  const layout = useMemo(() => circleLayout(totalSlots, compact, availableWidth), [totalSlots, compact, availableWidth]);
+  }, [players, isGM, isPlaying, hideSensitiveInfo]);
+  const layout = useMemo(() => circleLayout(totalSlots, compact, availableWidth, seatSize), [totalSlots, compact, availableWidth, seatSize]);
   const { radiusX, radiusY } = layout;
 
   const handleDrop = (e: React.DragEvent, position: number) => {
@@ -304,21 +316,13 @@ export const PlayerCircle = ({
   const getStatusClasses = (playerId: string) => {
     if (hideSensitiveInfo) return permanentlyDead.has(playerId) ? "grayscale opacity-50" : "";
     const isPDead = permanentlyDead.has(playerId);
-    const effects = _playerEffects[playerId] || new Set<StatusEffect>();
     if (isPDead) return "grayscale opacity-50";
-    if (getDefaultObjectiveEffects(playerId).length > 0) return ""; // handled by glow
-    if (effects.has("werewolf_turned")) return ""; // handled by glow
-    if (effects.has("evil_being")) return ""; // handled by glow
-    if (illusionPlayerIds.has(playerId)) return "ring-2 ring-purple-500";
     return "";
   };
 
   const getBorderClass = (playerId: string) => {
     if (hideSensitiveInfo) return CHARACTER_ACCENT.unknown.border;
     const status = playerStatuses[playerId];
-    const effects = _playerEffects[playerId] || new Set<StatusEffect>();
-    if (effects.has("burned")) return "border-orange-500";
-    if (illusionPlayerIds.has(playerId)) return "border-purple-500";
     if (status === "dead-this-night") return "border-destructive";
     return getAccent(playerId).border;
   };
@@ -332,26 +336,6 @@ export const PlayerCircle = ({
       ?? (dog?.ownerPlayerId && !dog.objectiveRoleOverride ? alignmentOverrides?.[dog.ownerPlayerId] : undefined);
     return CHARACTER_ACCENT[getCharacterAffiliation(baseRoleId, objectiveRoleId,
       _playerEffects[playerId] ?? new Set<StatusEffect>(), nightNumber, alignmentOverride)];
-  };
-
-  const getGlowStyle = (playerId: string): React.CSSProperties => {
-    if (hideSensitiveInfo) return {};
-    const effects = _playerEffects[playerId] || new Set<StatusEffect>();
-    if (getDefaultObjectiveEffects(playerId).length > 0 || effects.has("werewolf_turned") || effects.has("evil_being")) {
-      return { boxShadow: "0 0 12px 3px rgba(239,68,68,0.5)" };
-    }
-    return {};
-  };
-
-  const getDefaultObjectiveEffects = (playerId: string): StatusEffect[] => {
-    if (hideSensitiveInfo) return [];
-    const objectiveRole = objectiveRoleAssignments?.[playerId]
-      ?? baseRoleAssignments?.[playerId]
-      ?? roleAssignments?.[playerId];
-    if (!objectiveRole) return [];
-    if (WEREWOLF_ROLES.includes(objectiveRole)) return ["werewolf_turned"];
-    if (EVIL_ROLES.includes(objectiveRole)) return ["evil_being"];
-    return [];
   };
 
   const getRoleImage = (roleId: RoleId, playerId?: string): string => resolveRoleImage(roleId, {
@@ -532,11 +516,11 @@ export const PlayerCircle = ({
                 aria-label={SeatControl === "button" ? seated.name : undefined}
                 onClick={onPlayerClick ? () => onPlayerClick(seated.id) : canUnseat ? () => handleUnseat(seated.id) : undefined}
                 className="flex flex-col items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-                <span className="relative block">
+                <span className="relative m-1 block">
+                  {isGM && !hideSensitiveInfo && <GMEffectGlow categories={effectGlows[seated.id] ?? []} />}
                   {roleDef && role ? (
                     <span
-                      className={`block h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg border-2 shadow-md ${getBorderClass(seated.id)} ${isThisPoisoned ? POISON_STATUS_CLASS : ""}`}
-                      style={getGlowStyle(seated.id)}
+                      className={`block h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg border-2 shadow-md ${getBorderClass(seated.id)}`}
                     >
                       <img
                         src={getRoleImage(role, seated.id)}
@@ -545,7 +529,7 @@ export const PlayerCircle = ({
                       />
                     </span>
                   ) : (
-                    <span className={`w-12 h-12 rounded-full bg-card border-2 ${getBorderClass(seated.id)} ${isThisPoisoned ? POISON_STATUS_CLASS : ""} flex items-center justify-center paper-texture flex-shrink-0`}>
+                    <span className={`w-12 h-12 rounded-full bg-card border-2 ${getBorderClass(seated.id)} flex items-center justify-center paper-texture flex-shrink-0`}>
                       <span className="font-display text-sm font-bold">
                         {seated.name.charAt(0).toUpperCase()}
                       </span>
@@ -619,7 +603,7 @@ export const PlayerCircle = ({
                   </span>
                 )}
               </SeatControl>)}
-              <div data-player-power-usage className="gm-power-usage flex max-w-[80px] flex-wrap justify-center gap-1 empty:hidden">
+              <div data-player-power-usage className="gm-power-usage flex w-20 max-w-full flex-wrap justify-center gap-1 empty:hidden">
               {isGM && !isPermanentlyDead && (mechanicalRole === "v10" || mechanicalRole === "v18") && (
                 <div className="flex gap-1 mt-0.5" onClick={event => event.stopPropagation()}>
                   <LimitedPowerUses

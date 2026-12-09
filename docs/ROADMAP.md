@@ -363,7 +363,7 @@ Slice progress (2026-12-09, `visual/gm-status-layout`, based on merged PR #12 / 
 
 ### Gameplay Effect Presentation
 
-* [ ] Establish a consistent visual language for impactful gameplay effects within the GM interface.
+* [x] Establish a consistent visual language for impactful gameplay effects within the GM interface.
   * Retain the existing alignment and objective overlines as the primary visual indicators of alignment.
   * Remove the existing red glow from Evil Beings.
   * Reserve character glows for meaningful active gameplay effects rather than duplicating alignment information.
@@ -379,7 +379,7 @@ Slice progress (2026-12-09, `visual/gm-status-layout`, based on merged PR #12 / 
   * Preserve individual effect icons so that conditions sharing a glow colour remain distinguishable.
   * Ensure that colours remain visually distinct within the existing application aesthetic.
 
-* [ ] Support the simultaneous presentation of multiple gameplay effect glows.
+* [x] Support the simultaneous presentation of multiple gameplay effect glows.
   * Where several different glow categories apply to the same character, divide the perimeter of the character representation into appropriately sized coloured glow segments.
   * For example, a poisoned and immune character could have half green and half white glow; a poisoned, immune and illusion-affected character could have three corresponding segments.
   * Avoid simply layering multiple glows into an indistinguishable blended colour.
@@ -390,6 +390,8 @@ Slice progress (2026-12-09, `visual/gm-status-layout`, based on merged PR #12 / 
   * Use the existing authoritative immunity priority rather than establishing an independent mechanical priority in the presentation layer.
   * Account for situational immunity applicability where the relevant attack type is not yet known.
   * Ensure that the glow remains recognisable and does not interfere with neighbouring characters, status icons, overlines or interaction controls.
+
+Slice progress (2026-12-09, `visual/gm-effect-glows`, based on merged PR #13 / `d748154`): GM portraits share equal, subtly separated SVG perimeter segments in stable poison-green, illusion-magenta, blocker-amber, full/one-time-white, Cupid-pink, execution-beige and werewolf-muted-red categories. Repeated categories deduplicate; individual condition/protection icons and affiliation borders remain. Removed the redundant Evil glow and superseded poison outline/illusion ring. Protection projection reuses actual applicability selectors and the attack replay's intrinsic-before-one-time behavior; unknown attack scope displays possible highest applicable categories without selecting or consuming a use. Measured GM character blocks reserve sufficient circle spacing when needed, including long translations and multi-use controls; public/ordinary geometry is unchanged. All 111 focused status/protection/source/copy/log/geometry regressions pass (updated geometry/circle cases repeated after the rendering adjustment), with strict typechecks, browser/Node lint, production/offline builds and the 251-image inventory. Prepared-LAN Chromium verifies simultaneous poison/illusion/curse/sleep/immunity/Lovers, deduplicated blockers, continuing-protection precedence, situational execution/werewolf categories, red-X glows, original/Dog charges, correction, touch/keyboard, refresh and unchanged saved mechanics. EN/PT-PT/FR pass at 320/390/768/844/1440px; actual pixel checks prove each segment is painted and geometry checks prevent overlapping character blocks. Phone/desktop screenshots were inspected under `.build/verification/gm-effect-glows`; the existing 24-seat responsive/touch regression passes. No gameplay, storage, transport, dependencies or artwork changes. Physical devices and Safari/iOS were not tested; unchanged hosted transaction suites were not rerun. Poisoned script tint and permanent-death/activity suppression remain unchecked for Slice 3.
 
 * [ ] Improve poisoned character presentation within the night script.
   * Use a clearly visible green background tint for poisoned script lines.

@@ -105,13 +105,18 @@ describe("PlayerCircle drag and power controls", () => {
     const { getByAltText, rerender, container } = render(<PlayerCircle {...props} />);
     const card = () => getByAltText(getRoleLabel("v02", "pt")).parentElement;
     expect(card()).toHaveClass("border-green-500/80");
-    expect(card()).not.toHaveClass("outline-dashed");
-    rerender(<PlayerCircle {...props} poisonedPlayerIds={new Set(["bear"])} />);
-    expect(card()).toHaveClass("border-green-500/80", "outline-dashed", "outline-2", "outline-offset-2");
-    rerender(<PlayerCircle {...props} objectiveRoleAssignments={{ bear: "e02" }} poisonedPlayerIds={new Set(["bear"])} />);
-    expect(card()).toHaveClass("border-rose-500/90", "outline-dashed");
-    rerender(<PlayerCircle {...props} poisonedPlayerIds={new Set(["bear"])} hideSensitiveInfo />);
-    expect(container.querySelector(".outline-dashed")).toBeNull();
+    expect(container.querySelector("[data-effect-glow]")).toBeNull();
+    const poison = { poisonedPlayerIds: new Set(["bear"]), effectGlows: { bear: ["poison" as const] } };
+    rerender(<PlayerCircle {...props} {...poison} />);
+    expect(card()).toHaveClass("border-green-500/80");
+    expect(container.querySelector("[data-effect-glow]")).toHaveAttribute("data-effect-glow", "poison");
+    rerender(<PlayerCircle {...props} {...poison} objectiveRoleAssignments={{ bear: "e02" }} />);
+    expect(card()).toHaveClass("border-rose-500/90");
+    expect(container.querySelector("[data-effect-glow]")).toHaveAttribute("aria-hidden", "true");
+    rerender(<PlayerCircle {...props} {...poison} hideSensitiveInfo />);
+    expect(container.querySelector("[data-effect-glow]")).toBeNull();
+    rerender(<PlayerCircle {...props} {...poison} isGM={false} />);
+    expect(container.querySelector("[data-effect-glow]")).toBeNull();
   });
   it("shows two public Bureaucrat uses only on the GM circle", () => {
     const onBureaucratUseToggle = vi.fn();

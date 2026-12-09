@@ -2,6 +2,16 @@ import { describe, expect, it } from "vitest";
 import { circleLayout, ellipseSeatAngles, seatAngle } from "@/lib/circleLayout";
 
 describe("responsive circle geometry", () => {
+  it("reserves measured GM condition/control height and preserves desktop spacing where it fits", () => {
+    const ordinary = circleLayout(16, false, 358);
+    const size = { width: 80, height: 160 };
+    const expanded = circleLayout(16, false, 358, size);
+    expect(expanded.height).toBeGreaterThan(ordinary.height);
+    expect(expanded.width).toBe(ordinary.width);
+    expect(expanded.radiusX).toBe(ordinary.radiusX);
+    expect(circleLayout(8, false, 1400, size)).toEqual(expect.objectContaining({ height: circleLayout(8, false, 1400).height }));
+    expect(circleLayout(16, false, 1400, size).height).toBeGreaterThan(circleLayout(16, false, 1400).height);
+  });
   it("retains desktop dimensions and starts at the Narrator, progressing left", () => {
     const layout = circleLayout(8, true, 1200);
     expect(layout.width).toBeCloseTo(597.6);
