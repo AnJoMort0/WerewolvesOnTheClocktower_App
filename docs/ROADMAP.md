@@ -291,7 +291,7 @@ Slice progress (2026-12-09, `visual/seating-improvements`, based on `9a89e17`, a
   * An unavailable contextual action exposed for inspection must remain unable to authorize an invalid operation.
   * If the architecture cannot support this proportionately, leave it unimplemented and document why. Phase 8C adds this requirement only; it does not implement the diagnostic option or begin the visual overhaul.
 
-* [ ] Introduce a discreet development mode for development and gameplay testing utilities.
+* [x] Introduce a discreet development mode for development and gameplay testing utilities.
   * Provide an activation mechanism that works on both keyboard-equipped and touchscreen-only devices.
   * Consider a hidden interaction involving repeated presses on an existing application icon, such as the Villager icon.
   * A keyboard shortcut may additionally be supported, but must not be the only activation mechanism.
@@ -299,12 +299,14 @@ Slice progress (2026-12-09, `visual/seating-improvements`, based on `9a89e17`, a
   * Make development mode easy to deactivate.
   * Establish a simple reusable location or mechanism for additional development utilities that may be introduced in the future.
   * Do not introduce unnecessary authentication or a separate development administration system.
-* [ ] Move the existing test-player generation control behind development mode.
+* [x] Move the existing test-player generation control behind development mode.
   * Rename or present it as **+8 Test Players**.
   * Each activation should add eight additional test players rather than replacing the existing roster or limiting the room to eight players.
   * Repeated activation should allow convenient testing of larger rooms.
   * Reuse the existing test-player generation and seating behaviour where appropriate.
   * Keep the control visually discreet while clearly indicating its purpose.
+
+Slice progress (2026-12-09, `visual/development-mode`, based on merged PR #7 / `b6e156f`): seven presses within five seconds on the GM Villager emblem enable a tab-local development-tools strip; native keyboard and touch activation, refresh persistence and a visible off control are verified. The localized +8 Test Players control is hidden during ordinary play and after assignment. Each activation reads the saved roster, preserves existing identities/seats, fills free seats with eight unused Teste names and performs one ordinary batch insert; duplicate activation is guarded and failed writes report an error. Prepared-LAN and disposable local hosted Chromium checks pass for repeated additions to 26 players, sparse seats, duplicate clicks, failed insert/retry, mode changes, refresh and fresh GM recovery, with EN/PT-PT/FR layouts at 320/390/768/844/1440px. Phone/desktop screenshots were inspected. All 28 focused mode/generation/LAN/client regressions, typechecks, lint, production/offline builds and the 251-image inventory pass. The existing responsive/touch seating browser regression also passes. Physical devices and Safari/iOS were not tested; unrelated gameplay and hosted timer/transaction suites were not rerun because their contracts are unchanged. Player-device preview and optional diagnostic statuses remain unchecked and separate.
 
 * [ ] Add a **See Player's Device** option to the GM player popover when development mode is enabled.
   * Open a separate window or tab displaying the selected player's actual responsive interface, including for test players without a connected device.

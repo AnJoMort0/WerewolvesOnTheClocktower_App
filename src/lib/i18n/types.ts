@@ -474,6 +474,9 @@ export interface UIStrings {
   beginnerMode: string;
   completeRulebook: string;
   devTestPlayers: string;
+  developmentMode: string;
+  disableDevelopmentMode: string;
+  narratorEmblem: string;
   waitingForPlayers: string;
   devTestPlayersAdded: string;
   rulebook: string;
