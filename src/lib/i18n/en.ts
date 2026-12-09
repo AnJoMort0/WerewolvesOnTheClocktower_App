@@ -228,6 +228,8 @@ export const en: Translation = {
     spiderConfused: "The {Spider} is confused.",
     shareCodeOrAdd: "Share the code or add players manually",
     allSeated: "All players seated",
+    emptySeat: "Empty seat {seat}",
+    insertAfterSeat: "Insert after seat {seat}",
     showQR: "Show QR code",
     roomLabel: "Room",
     yourName: "Your name",

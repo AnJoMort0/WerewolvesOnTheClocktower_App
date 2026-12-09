@@ -159,10 +159,15 @@ try {
   await cdp.evaluate(gm, `(() => {
     const source = [...document.querySelectorAll('[draggable=true]')]
       .find(element => element.title?.startsWith('Late Traveller'));
-    const target = document.querySelector('[aria-label="Insert after seat 3"]');
-    if (!source || !target) throw new Error('Traveller placement controls are missing');
+    if (!source) throw new Error('Traveller placement source is missing');
     const dataTransfer = new DataTransfer();
     source.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer }));
+    window.travellerPlacementTransfer = dataTransfer;
+  })()`);
+  await cdp.wait(gm, "!!document.querySelector('[data-seat-insertion=\"2\"]')");
+  await cdp.evaluate(gm, `(() => {
+    const target = document.querySelector('[data-seat-insertion="2"]');
+    const dataTransfer = window.travellerPlacementTransfer;
     target.dispatchEvent(new DragEvent('dragenter', { bubbles: true, dataTransfer }));
     target.dispatchEvent(new DragEvent('dragover', { bubbles: true, dataTransfer }));
     target.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer }));

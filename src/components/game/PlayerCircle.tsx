@@ -2,7 +2,7 @@ import { CHARGE_POWERS } from "@/lib/powerState";
 import { LimitedPowerUses } from "./LimitedPowerUses";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { circleLayout } from "@/lib/circleLayout";
-import { motion } from "framer-motion";
+import { useSeatingMotion } from "@/hooks/useSeatingMotion";
 import { Crosshair, X } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { EVIL_ROLES, ROLES, WEREWOLF_ROLES, type RoleId } from "@/lib/roles";
@@ -222,6 +222,32 @@ export const PlayerCircle = ({
   const lang = useLanguage();
   const { skinPackId } = useSkinPack();
   const seatedPlayers = players.filter((p) => p.seat_position !== null);
+  const seatsRef = useRef<HTMLDivElement>(null);
+  const [draggedPlayerId, setDraggedPlayerId] = useState<string | null>(null);
+  const cancelSeatMotion = useSeatingMotion(seatsRef, !!draggedPlayerId);
+  // Listen after sources populate dataTransfer, including roster and Traveller sources
+  // outside this circle. No pointer-move state or reads from protected dragover data.
+  useEffect(() => {
+    const start = (event: DragEvent) => {
+      // Snap to authoritative coordinates before the browser captures its drag image.
+      cancelSeatMotion();
+      setDraggedPlayerId(event.defaultPrevented ? null : event.dataTransfer?.getData("playerId") || null);
+    };
+    const finish = () => setDraggedPlayerId(null);
+    document.addEventListener("dragstart", start);
+    document.addEventListener("dragend", finish);
+    document.addEventListener("drop", finish, true);
+    window.addEventListener("blur", finish);
+    return () => {
+      document.removeEventListener("dragstart", start);
+      document.removeEventListener("dragend", finish);
+      document.removeEventListener("drop", finish, true);
+      window.removeEventListener("blur", finish);
+    };
+  }, [cancelSeatMotion]);
+  const showInsertionPoints = !hideSensitiveInfo && !!onInsertPlayer && !!draggedPlayerId
+    && players.some(player => player.id === draggedPlayerId)
+    && (insertionPlayerId ? draggedPlayerId === insertionPlayerId : allowSeatDrag);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [availableWidth, setAvailableWidth] = useState<number>();
@@ -262,6 +288,7 @@ export const PlayerCircle = ({
 
   const handleInsertionDrop = (event: React.DragEvent, afterPosition: number) => {
     event.preventDefault();
+    event.stopPropagation();
     const playerId = event.dataTransfer.getData("playerId");
     if (playerId && (!insertionPlayerId || playerId === insertionPlayerId)) {
       onInsertPlayer?.(playerId, afterPosition);
@@ -426,7 +453,7 @@ export const PlayerCircle = ({
 
   return (
     <div ref={containerRef} className="w-full min-w-0">
-    <div data-player-circle className="relative mx-auto" style={{ width: containerW, height: containerH }}>
+    <div ref={seatsRef} data-player-circle className="relative mx-auto" style={{ width: containerW, height: containerH }}>
       <div className="absolute inset-0 flex items-center justify-center">
         <div className="w-16 h-16 rounded-full border border-border/50 flex items-center justify-center">
           <span className="text-muted-foreground/40 font-display text-xs tracking-wider">
@@ -498,10 +525,7 @@ export const PlayerCircle = ({
             draggable={hasDrag}
             onDragStart={dragProps.onDragStart}
           >
-            <motion.div
-              layout
-              initial={{ scale: 0.5, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
+            <div
               className={`flex cursor-pointer flex-col items-center rounded-lg ${getStatusClasses(seated.id)} ${hasDrag ? "cursor-grab active:cursor-grabbing" : ""} ${selectedPlayerId === seated.id ? "outline outline-4 outline-primary/70 outline-offset-4" : ""}`}
             >
               {/* Status effect icons above player image */}
@@ -790,24 +814,24 @@ export const PlayerCircle = ({
                   />
                 </label>
               )}
-            </motion.div>
+            </div>
           </div>
         ) : (
-          <motion.div
-            initial={{ scale: 0.8, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ delay: i * 0.05 }}
-            className="w-12 h-12 rounded-full border-2 border-dashed border-border/50 flex items-center justify-center"
+          <div
+            aria-label={t("emptySeat").replace("{seat}", String(i + 1))}
+            className="w-12 h-12 rounded-full border-2 border-dashed border-muted-foreground bg-secondary flex items-center justify-center"
           >
-            <span className="text-muted-foreground/30 text-xs">{i + 1}</span>
-          </motion.div>
+            <span className="text-foreground font-display text-sm">{i + 1}</span>
+          </div>
         );
 
         return (
           <div
-            key={i}
+            key={seated ? seated.id : `empty-${i}`}
+            data-seat-position={i}
+            data-seated-player={seated?.id}
             className="absolute -translate-x-1/2 -translate-y-1/2"
-            style={{ left: x, top: y }}
+            style={{ left: x, top: y, translate: "0px 0px" }}
             onDrop={(e) => handleDrop(e, i)}
             onDragEnter={handleDragOver}
             onDragOver={handleDragOver}
@@ -820,25 +844,26 @@ export const PlayerCircle = ({
         );
       })}
 
-      {(insertionPlayerId || (allowSeatDrag && onInsertPlayer)) && totalSlots > 0 && seatedPlayers
+      {showInsertionPoints && totalSlots > 1 && seatedPlayers
         .map((player) => player.seat_position)
         .filter((position): position is number => position !== null)
         .sort((left, right) => left - right)
-        .map((position, index, positions) => {
-        const nextPosition = positions[(index + 1) % positions.length] + (index === positions.length - 1 ? totalSlots : 0);
-        const midpoint = (position + (nextPosition - position) / 2) % totalSlots;
+        .filter(position => seatedPlayers.some(player => player.seat_position === (position + 1) % totalSlots))
+        .map((position) => {
+        const midpoint = position + 0.5;
         const angle = layout.angle(midpoint);
         const x = radiusX * Math.cos(angle) + containerW / 2;
         const y = radiusY * Math.sin(angle) + containerH / 2;
         return <div
           key={`insert-${position}`}
-          aria-label={`Insert after seat ${position + 1}`}
-          className="absolute flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-dashed border-gold bg-background/90 text-lg font-bold text-gold shadow-lg"
+          aria-label={t("insertAfterSeat").replace("{seat}", String(position + 1))}
+          data-seat-insertion={position}
+          className="absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center"
           style={{ left: x, top: y }}
           onDrop={(event) => handleInsertionDrop(event, position)}
           onDragEnter={handleDragOver}
           onDragOver={handleDragOver}
-        >+</div>;
+        ><span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full border border-dashed border-gold bg-background text-gold">+</span></div>;
       })}
     </div>
     </div>

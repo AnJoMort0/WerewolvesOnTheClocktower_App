@@ -228,6 +228,8 @@ export const pt: Translation = {
     spiderConfused: "A {Aranha} está confusa.",
     shareCodeOrAdd: "Partilha o código ou adiciona jogadores manualmente",
     allSeated: "Todos os jogadores sentados",
+    emptySeat: "Lugar {seat} vazio",
+    insertAfterSeat: "Inserir depois do lugar {seat}",
     showQR: "Mostrar código QR",
     roomLabel: "Sala",
     yourName: "O teu nome",

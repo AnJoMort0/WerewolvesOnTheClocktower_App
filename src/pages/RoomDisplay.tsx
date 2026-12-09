@@ -67,7 +67,8 @@ function RoomDisplaySession({ roomId }: { roomId: string }) {
     Object.entries(liveLog?.playerEffects ?? {}).map(([playerId, effects]) => [playerId, normalizeStatusEffectSet(effects)]),
   ) as Record<string, Set<StatusEffect>>, [liveLog]);
   useEffect(() => { if (!liveLog) setGameLogOpen(false); }, [liveLog]);
-  const totalSlots = Math.max(snapshot?.players.filter((player) => player.seat_position !== null).length ?? 0, 1);
+  const totalSlots = Math.max(1, snapshot?.status === "lobby" ? snapshot.players.length : 0,
+    ...(snapshot?.players.map(player => (player.seat_position ?? -1) + 1) ?? []));
   const visibleTimer = useProjectedRoomTimer(parseTimerState(snapshot?.timerState),
     snapshot ? { phase: snapshot.phase, number: snapshot.phaseNumber } : null);
 
@@ -126,7 +127,7 @@ function RoomDisplaySession({ roomId }: { roomId: string }) {
         </div>
 
         <main className="min-h-0 flex-1 overflow-auto px-3 py-4">
-          <section className="mx-auto flex w-max min-w-full flex-col items-center">
+          <section className="mx-auto flex w-full min-w-0 flex-col items-center">
             <div className="flex items-center gap-2 text-muted-foreground">
               {snapshot.phase === "night" ? <Moon className="h-5 w-5 text-moon" /> : snapshot.phase === "day" ? <Sun className="h-5 w-5 text-yellow-400" /> : <Scale className="h-5 w-5 text-yellow-400" />}
               <p className="font-display text-xl tracking-widest text-foreground">{phaseLabel} {snapshot.phaseNumber}</p>

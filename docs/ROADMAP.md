@@ -188,7 +188,7 @@ Slice progress (2026-12-08): ordinary entry scrolls to the document top with nav
 
 Slice progress (2026-12-08, `visual/waiting-room-mode-selector`, based on `6ffa4a2`): replaced the waiting-room toggles with a vertical Beginner Mode / Normal / Advanced Characters selector below the player roster. The ball uses solid primary-theme red, following the owner's visual correction, and the visible instructional hint has been removed; local Motion values provide volume-preserving stretch, arrival squash, overshoot, rebound and coordinated highlighting without new dependencies. Native radios support keyboard selection; a captured mouse/touch drag commits only on release, cancellation restores the selected setting, and reduced motion updates live. Existing role-assignment restrictions and checkpoint/phase persistence remain authoritative. A narrow response guard prevents an older lobby phase save from overwriting a newer mode choice. Focused configuration/checkpoint tests, strict typechecks, lint, production/LAN builds and the 251-image inventory pass. Rendered EN/PT-PT/FR checks at 320/390/768/844/1440px pass on prepared LAN and isolated local hosted storage, including write counts, rapid choices, delayed phase responses, refresh and GM recovery; LAN restart recovery also passes. Existing responsive/touch seating, local timer RPC and hosted timer/phase suites pass. Screenshots and GIFs are in `.build/verification/waiting-room-mode-selector` (hosted captures in `hosted/`). Owner approved the visual result with softer bounce, less overshoot and slower travel; those spring parameters were adjusted and the rendered selector verification repeated. The selector entry is complete; authorized delivery proceeds after verification. The permanent between-games convention is documented in AGENTS.md and development guidance. No production SQL, protocol changes or new gameplay mechanics. Physical devices and Safari/iOS were not tested. Seating orientation, empty seats, temporary insertion points and rearrangement animations remain the next slice; their checkboxes and other deferred features remain unchanged.
 
-* [ ] Preserve the existing quick seating interaction for unseated players in the GM waiting room.
+* [x] Preserve the existing quick seating interaction for unseated players in the GM waiting room.
 
   * Double-clicking or double-tapping an unseated player's name should automatically place that player in the next available numbered seat.
   * Fill available seats in ascending numerical order, starting with seat 1.
@@ -200,7 +200,7 @@ Slice progress (2026-12-08, `visual/waiting-room-mode-selector`, based on `6ffa4
   * Reuse the existing seating assignment, persistence and visual feedback mechanisms rather than introducing a separate seating implementation.
   * Support this interaction on both desktop and touchscreen devices, with particular emphasis on simplifying room preparation when using a mobile phone.
 
-* [ ] Reorient the seating circle to reflect the physical perspective of the Narrator.
+* [x] Reorient the seating circle to reflect the physical perspective of the Narrator.
 
   * Position seat 1 at the bottom centre of the seating circle, corresponding to the Narrator's position at the edge of the physical player circle.
   * Arrange subsequent seats in ascending numerical order from the bottom centre towards the left side of the displayed circle around the circle.
@@ -212,18 +212,20 @@ Slice progress (2026-12-08, `visual/waiting-room-mode-selector`, based on `6ffa4
   * Treat this as a change to seating orientation and presentation, not a change to the underlying gameplay rules.
   * Verify the resulting arrangement with both odd and even player counts, empty seats and Travellers joining during gameplay.
 
-* [ ] Improve the visual distinction between occupied seats, empty seats and temporary insertion points.
+* [x] Improve the visual distinction between occupied seats, empty seats and temporary insertion points.
   * Empty seats should be clearly visible and recognisable as legitimate seats.
   * Temporary insertion points should only appear between adjacent occupied seats.
   * Insertion points must never replace or obscure legitimate empty seats.
   * Only display the temporary insertion points while a player is being moved.
   * Keep the seating arrangement visually clean during normal use.
-* [ ] Add clear visual feedback when rearranging seated players.
+* [x] Add clear visual feedback when rearranging seated players.
   * Introduce a short, smooth animation showing seats and players shifting into their new positions.
   * Make it apparent that the requested movement has successfully occurred.
   * Preserve responsive and precise drag-and-drop behaviour on desktop and touchscreen devices.
   * This same feedback animation should be used during gameplay when a traveller is added to the player circle.
   * Avoid animations that delay further interactions or make seating changes feel sluggish.
+
+Slice progress (2026-12-09, `visual/seating-improvements`, based on `9a89e17`, after merged PR #6): completed the four seating entries above. Shared seat-angle and ellipse geometry puts seat 1 at the bottom and ascending seats towards the displayed left across the waiting room, GM gameplay, Shared Display and hidden phone; action/Traveller reveal circles reuse the same orientation. Sparse circles retain actual numbered positions. The hidden phone circle grows vertically for larger rosters, with rendered assertions keeping player names from overlapping. Empty seats have stronger numbered outlines; smaller insertion markers with touch-sized drop areas exist only during a player drag between consecutive occupied numbered seats, including wraparound, and disappear on drop/cancel. Retained player nodes use the same interruptible 200ms independent-translate animation for rearrangement and Traveller joins; drag start cancels motion before hit testing, and reduced motion skips movement. Quick seating remains double-click/double-tap, single activation remains inert, and earlier vacancies are filled first. Existing seat writes, Traveller placement and neighbour mechanics are unchanged. All 111 focused regressions, strict typechecks, lint, production/offline builds and the 251-image inventory pass on pinned Node 26.13.1/npm 11.20.0. Prepared-LAN Chromium seating and existing responsive suites pass: 7/8 and 24/25 seats, sparse/full circles, empty gameplay seats, all four consumers, EN/PT-PT/FR at 320/390/768/844/1440px, real mouse rearrangement, single/double touch seating, precise 390px touch insertion, touch Traveller insertion, retained identity, actual animation frames and reduced motion; zero external requests. Screenshots are in `.build/verification/seating-improvements`. Modern Web Guidance informed independent transforms/reduced motion; React guidance informed stable identity and ref-based animation bookkeeping without pointer-move renders. Physical multi-device and Safari/iOS playtests were not performed. Hosted persistence suites and the unrelated full gameplay campaign were not rerun because no transport, persistence or mechanics changed; the adjusted general LAN smoke script was syntax-checked and Traveller placement was exercised by the focused browser suite. No production SQL, migration reconciliation, new dependencies or artwork changes. The existing owner skin-warning note is preserved (already committed on latest main); individual Beginner Players, preferences, room lifecycle and broader gameplay presentation remain deferred.
 
 ### Individual Beginner Players and Character Assignment
 

@@ -59,11 +59,14 @@ try {
   await cdp.wait(gm,"document.body.innerText.includes('24 players in the room')");
   await checkLayouts("24-player lobby");
   const dragged = (await query({table:"players",filters:[["room_id",roomId]]})).find(p=>p.seat_position===0);
-  const drag = await cdp.evaluate(gm, `(()=>{const source=document.querySelector('[draggable=true]').getBoundingClientRect(),target=document.querySelector('[aria-label="Insert after seat 3"]').getBoundingClientRect();return {source:{x:source.x+24,y:source.y+20},target:{x:target.x+16,y:target.y+16}};})()`);
+  const source = await cdp.evaluate(gm, `(()=>{const r=document.querySelector('[data-seat-position="0"] [draggable=true]').getBoundingClientRect();return {x:r.x+24,y:r.y+20};})()`);
   const touch = (type,point) => cdp.call("Input.dispatchTouchEvent",{type,touchPoints:type==="touchEnd"?[]:[{...point,id:1,radiusX:2,radiusY:2,force:1}]},gm);
-  await touch("touchStart",drag.source);await delay(350);
-  await touch("touchMove",{x:(drag.source.x+drag.target.x)/2,y:(drag.source.y+drag.target.y)/2});await delay(150);
-  await touch("touchMove",drag.target);await delay(250);await touch("touchEnd",drag.target);await delay(400);
+  assert.equal(await cdp.evaluate(gm, "document.querySelector('[data-seat-insertion]') === null"), true);
+  await touch("touchStart",source);await delay(350);
+  await touch("touchMove",{x:source.x-20,y:source.y-20});
+  await cdp.wait(gm, "!!document.querySelector('[data-seat-insertion=\"2\"]')");
+  const target = await cdp.evaluate(gm, `(()=>{const r=document.querySelector('[data-seat-insertion="2"]').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
+  await touch("touchMove",target);await delay(250);await touch("touchEnd",target);await delay(400);
   assert.equal((await query({table:"players",filters:[["id",dragged.id]]}))[0].seat_position,2,"real touch rearrangement");
   await cdp.click(gm,"Confirm & Assign Roles"); await cdp.click(gm,"Send Roles to Players");
   await cdp.wait(gm,"document.body.innerText.includes('End Night 1')");

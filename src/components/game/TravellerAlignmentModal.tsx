@@ -1,3 +1,4 @@
+import { seatAngle } from "@/lib/circleLayout";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GameModal } from "@/components/game/GameModal";
@@ -76,7 +77,7 @@ export function TravellerAlignmentModal({
         <p className="font-display text-sm text-destructive">{copy.revealWerewolves}</p>
         <div className="relative mx-auto aspect-square w-full max-w-[300px] overflow-hidden">
           {players.map((player, index) => {
-            const angle = (2 * Math.PI * index) / total - Math.PI / 2;
+            const angle = seatAngle(index, total);
             const x = 34 * Math.cos(angle) + 50;
             const y = 34 * Math.sin(angle) + 50;
             return <div key={player.id} className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center" style={{ left: `${x}%`, top: `${y}%` }}>
