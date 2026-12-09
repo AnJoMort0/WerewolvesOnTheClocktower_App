@@ -2,11 +2,57 @@ import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { PlayerCircle } from "@/components/game/PlayerCircle";
 import { EMPTY_POWER_STATE } from "@/lib/powerState";
-import { getEffectLabel, getRoleLabel } from "@/lib/i18n";
+import { getEffectLabel, getRoleLabel, getTranslation, LanguageContext } from "@/lib/i18n";
 import { ROLES } from "@/lib/roles";
 import { resolveRoleImage, SKIN_PACK_ORDER } from "@/lib/skinPacks";
 
 describe("PlayerCircle drag and power controls", () => {
+  it.each(["en", "pt", "fr"] as const)("labels empty seats and insertion gaps in %s", language => {
+    const { getByLabelText } = render(<LanguageContext.Provider value={language}><PlayerCircle
+      isGM totalSlots={6} allowSeatDrag onInsertPlayer={vi.fn()} onDropPlayer={vi.fn()}
+      players={[0, 1, 5].map(seat_position => ({ id: String(seat_position), name: String(seat_position), seat_position, character: null, is_alive: true }))}
+    /></LanguageContext.Provider>);
+    const labels = getTranslation(language).ui;
+    expect(getByLabelText(labels.emptySeat.replace("{seat}", "3"))).toBeVisible();
+    fireEvent.dragStart(document.body, { dataTransfer: { getData: (key: string) => key === "playerId" ? "0" : "" } });
+    expect(getByLabelText(labels.insertAfterSeat.replace("{seat}", "1"))).toBeVisible();
+  });
+
+  it("retains player nodes across rearrangement and Traveller insertion", () => {
+    const players = ["alice", "bob", "charlie"].map((id, seat_position) => ({
+      id, name: id, seat_position, character: null, is_alive: true,
+    }));
+    const props = { isGM: true, onDropPlayer: vi.fn(), allowSeatDrag: true };
+    const { container, rerender } = render(<PlayerCircle {...props} players={players} totalSlots={3} />);
+    const alice = container.querySelector('[data-seated-player="alice"]');
+    rerender(<PlayerCircle {...props} players={players.map(p => ({ ...p, seat_position: (p.seat_position + 1) % 3 }))} totalSlots={3} />);
+    expect(container.querySelector('[data-seated-player="alice"]')).toBe(alice);
+    expect(alice).toHaveAttribute("data-seat-position", "1");
+    rerender(<PlayerCircle {...props} players={[...players, { id: "traveller", name: "Traveller", seat_position: 3, character: "t01", is_alive: true }]} totalSlots={4} />);
+    expect(container.querySelector('[data-seated-player="alice"]')).toBe(alice);
+    expect(container.querySelectorAll('[data-seated-player]')).toHaveLength(4);
+  });
+
+  it("only offers adjacent occupied numbered gaps, including wraparound, during player drags", () => {
+    const props = { isGM: true, totalSlots: 7, onDropPlayer: vi.fn(), allowSeatDrag: true, onInsertPlayer: vi.fn(),
+      players: [0, 1, 3, 6].map(seat_position => ({ id: String(seat_position), name: String(seat_position), seat_position, character: null, is_alive: true })) };
+    const { container, rerender } = render(<PlayerCircle {...props} />);
+    const transfer = (playerId: string) => ({ getData: (key: string) => key === "playerId" ? playerId : "" });
+    expect(container.querySelectorAll('[data-seat-insertion]')).toHaveLength(0);
+    fireEvent.dragStart(document.body, { dataTransfer: transfer("0") });
+    expect([...container.querySelectorAll('[data-seat-insertion]')].map(e => e.getAttribute("data-seat-insertion"))).toEqual(["0", "6"]);
+    expect(container.querySelectorAll('[aria-label$="vazio"]')).toHaveLength(3);
+    fireEvent.dragEnd(document.body);
+    expect(container.querySelector('[data-seat-insertion]')).toBeNull();
+    fireEvent.dragStart(document.body, { dataTransfer: transfer("") }); // role/action drag
+    expect(container.querySelector('[data-seat-insertion]')).toBeNull();
+    fireEvent.dragStart(document.body, { dataTransfer: transfer("unrelated-player") });
+    expect(container.querySelector('[data-seat-insertion]')).toBeNull();
+    rerender(<PlayerCircle {...props} insertionPlayerId="traveller" isPlaying />);
+    fireEvent.dragStart(document.body, { dataTransfer: transfer("0") });
+    expect(container.querySelector('[data-seat-insertion]')).toBeNull();
+  });
+
   it("exposes the same Paranoid and Angel usage counts and independent copy edits on the circle", () => {
     const original = vi.fn(), copied = vi.fn();
     const players = ["paranoid", "angel"].map((id, seat_position) => ({ id, name: id, seat_position, character: null, is_alive: true }));
@@ -90,7 +136,7 @@ describe("PlayerCircle drag and power controls", () => {
     const sources = Array.from(container.querySelectorAll('[draggable="true"]'));
     expect(sources).toHaveLength(2);
     sources.forEach((node, index) => {
-      const dataTransfer = { setData: vi.fn(), effectAllowed: "" };
+      const dataTransfer = { setData: vi.fn(), getData: () => "", effectAllowed: "" };
       fireEvent.dragStart(node, { dataTransfer });
       expect(dataTransfer.setData).toHaveBeenCalledWith("sourcePlayerId", ["colossus", "actor"][index]);
       expect(dataTransfer.setData).toHaveBeenCalledWith("action", "role-v27");
@@ -133,7 +179,7 @@ describe("PlayerCircle drag and power controls", () => {
     const { container, rerender } = render(<PlayerCircle {...props}
       motherCurseActionSourcePlayerIds={new Set(["mother"])} />);
     const draggable = container.querySelector<HTMLElement>('[draggable="true"]')!;
-    const dataTransfer = { setData: vi.fn(), effectAllowed: "" };
+    const dataTransfer = { setData: vi.fn(), getData: () => "", effectAllowed: "" };
     fireEvent.dragStart(draggable, { dataTransfer });
     expect(dataTransfer.setData).toHaveBeenCalledWith("action", "role-m07");
     expect(dataTransfer.setData).toHaveBeenCalledWith("sourcePlayerId", "mother");
@@ -152,6 +198,7 @@ describe("PlayerCircle drag and power controls", () => {
       onInsertPlayer={onInsertPlayer}
       onDropPlayer={vi.fn()}
       players={[
+        { id: "traveller", name: "Traveller", seat_position: null, character: "t01", is_alive: true },
         { id: "alice", name: "Alice", seat_position: 0, character: null, is_alive: true },
         { id: "bob", name: "Bob", seat_position: 1, character: null, is_alive: true },
       ]}
@@ -159,13 +206,16 @@ describe("PlayerCircle drag and power controls", () => {
 
     expect(container.querySelectorAll('[draggable="true"]')).toHaveLength(2);
     const dataTransfer = { getData: (key: string) => key === "playerId" ? "traveller" : "", setData: vi.fn(), effectAllowed: "" };
-    fireEvent.drop(getByLabelText("Insert after seat 1"), { dataTransfer });
+    expect(container.querySelector('[data-seat-insertion]')).toBeNull();
+    fireEvent.dragStart(document.body, { dataTransfer });
+    fireEvent.drop(getByLabelText("Inserir depois do lugar 1"), { dataTransfer });
+    expect(container.querySelector('[data-seat-insertion]')).toBeNull();
     expect(onInsertPlayer).toHaveBeenCalledWith("traveller", 0);
   });
 
   it("lets any lobby player be dropped between occupied seats", () => {
     const onInsertPlayer = vi.fn();
-    const { getByLabelText } = render(<PlayerCircle
+    const { container, getByLabelText } = render(<PlayerCircle
       isGM
       totalSlots={3}
       allowSeatDrag
@@ -178,7 +228,11 @@ describe("PlayerCircle drag and power controls", () => {
       ]}
     />);
     const dataTransfer = { getData: (key: string) => key === "playerId" ? "charlie" : "", setData: vi.fn(), effectAllowed: "" };
-    fireEvent.drop(getByLabelText("Insert after seat 1"), { dataTransfer });
+    expect(container.querySelector('[data-seat-insertion]')).toBeNull();
+    fireEvent.dragStart(document.body, { dataTransfer });
+    expect(container.querySelectorAll('[data-seat-insertion]')).toHaveLength(1);
+    expect(getByLabelText("Lugar 3 vazio")).toBeVisible();
+    fireEvent.drop(getByLabelText("Inserir depois do lugar 1"), { dataTransfer });
     expect(onInsertPlayer).toHaveBeenCalledWith("charlie", 0);
   });
 
@@ -189,7 +243,7 @@ describe("PlayerCircle drag and power controls", () => {
       onTravellerPowerUsedToggle: vi.fn() };
     const { container, getByRole, rerender } = render(<PlayerCircle {...props} usedTravellerPowerIds={new Set()} />);
     const draggable = container.querySelector<HTMLElement>('[draggable="true"]')!;
-    const dataTransfer = { setData: vi.fn(), effectAllowed: "" };
+    const dataTransfer = { setData: vi.fn(), getData: () => "", effectAllowed: "" };
     fireEvent.dragStart(draggable, { dataTransfer });
     expect(dataTransfer.setData).toHaveBeenCalledWith("action", "role-t03");
     expect(getByRole("checkbox", { name: "Poder usado" })).not.toBeChecked();
@@ -205,7 +259,7 @@ describe("PlayerCircle drag and power controls", () => {
       roleAssignments={{ advocate: "t04" }} abilityRoleAssignments={{ advocate: "t04" }}
       playerEffects={{ advocate: new Set(["devil_advocate_execution"]) }} />);
     const draggable = container.querySelector<HTMLElement>('[draggable="true"]')!;
-    const dataTransfer = { setData: vi.fn(), effectAllowed: "" };
+    const dataTransfer = { setData: vi.fn(), getData: () => "", effectAllowed: "" };
     fireEvent.dragStart(draggable, { dataTransfer });
 
     expect(dataTransfer.setData).toHaveBeenCalledWith("action", "role-t04");

@@ -483,6 +483,8 @@ export interface UIStrings {
   spiderConfused: string;       // "A {Aranha} está confusa." / "L'{Araignée} est confuse."
   shareCodeOrAdd: string;
   allSeated: string;
+  emptySeat: string;
+  insertAfterSeat: string;
   showQR: string;
   roomLabel: string;
   yourName: string;

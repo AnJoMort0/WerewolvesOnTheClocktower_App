@@ -1,3 +1,4 @@
+import { ellipseSeatAngles, seatAngle } from "@/lib/circleLayout";
 import { presentInformationCard } from "@/lib/informationPresentation";
 import { RoleSelector } from "@/components/game/RoleSelector";
 import { isSoloObjective } from "@/lib/alignment";
@@ -936,7 +937,10 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
 
   const isDead = playerIsDead;
   const seatedPlayers = roomPlayers.filter((p) => p.seat_position !== null).sort((a, b) => (a.seat_position ?? 0) - (b.seat_position ?? 0));
-  const totalSlots = seatedPlayers.length || roomPlayers.length;
+  const totalSlots = Math.max(roomStatus === "lobby" ? roomPlayers.length : seatedPlayers.length, ...seatedPlayers.map(p => p.seat_position! + 1), 1);
+  const publicCircleRadiusY = Math.max(120, totalSlots * 72 / 4);
+  const publicCircleHeight = publicCircleRadiusY * 2 + 60;
+  const publicSeatAngle = ellipseSeatAngles(totalSlots, 110, publicCircleRadiusY);
   const actionMode: PlayerDeviceActionMode | null = assassinationMode ? "v10" : resurrectionMode ? "v18" : webMode ? "v23" : null;
   const actionPlayers = seatedPlayers.length > 0 ? seatedPlayers : roomPlayers;
   const actionTotalSlots = actionPlayers.length || 1;
@@ -1142,7 +1146,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
                   transition={{ duration: 0.5 }}
                   className="space-y-4"
                 >
-                  <div className="relative mx-auto" style={{ width: 280, height: 280 }}>
+                  <div data-hidden-player-circle className="relative mx-auto max-w-full" style={{ width: 280, height: publicCircleHeight }}>
                     <div className="absolute inset-0 flex items-center justify-center">
                       {isDead ? (
                         <img src={ghostImg} alt="" className="w-16 h-16 opacity-30" />
@@ -1150,11 +1154,10 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
                         <div className="w-10 h-10 rounded-full border border-border/30" />
                       )}
                     </div>
-                    {seatedPlayers.map((p, i) => {
-                      const angle = (2 * Math.PI * i) / totalSlots - Math.PI / 2;
-                      const r = 120;
-                      const cx = r * Math.cos(angle) + 140;
-                      const cy = r * Math.sin(angle) + 140;
+                    {seatedPlayers.map((p) => {
+                      const angle = publicSeatAngle(p.seat_position!);
+                      const cx = 50 + (110 / 280 * 100) * Math.cos(angle);
+                      const cy = publicCircleRadiusY * Math.sin(angle) + publicCircleHeight / 2;
                       const isMe = p.id === playerId;
                       const pDead = !p.is_alive;
                       const publicTravellerRole = p.is_traveller && p.traveller_role && ROLES[p.traveller_role as RoleId]
@@ -1163,8 +1166,10 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
                       return (
                         <div
                           key={p.id}
+                          data-public-player={p.id}
+                          data-seat-position={p.seat_position}
                           className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center"
-                          style={{ left: cx, top: cy }}
+                          style={{ left: `${cx}%`, top: cy }}
                         >
                           <button
                             type="button"
@@ -1254,7 +1259,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
                       <div className={`h-12 w-12 rounded-full border ${actionCenterClass}`} />
                     </div>
                     {actionPlayers.map((p, i) => {
-                      const angle = (2 * Math.PI * i) / actionTotalSlots - Math.PI / 2;
+                      const angle = seatAngle(i, actionTotalSlots);
                       const r = 120;
                       const cx = r * Math.cos(angle) + 140;
                       const cy = r * Math.sin(angle) + 140;

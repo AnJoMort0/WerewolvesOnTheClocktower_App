@@ -1,3 +1,4 @@
+import { seatAngle } from "@/lib/circleLayout";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, Dices, Route, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -118,7 +119,7 @@ export function GamblerGuessModal({ session, language, pending = false, connecte
     <div data-testid="gambler-player-circle" className="relative mx-auto aspect-square w-full max-w-[300px]">
       <Dices className="absolute left-1/2 top-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 text-violet-300/50" />
       {players.map((player, index) => {
-        const angle = (2 * Math.PI * index) / Math.max(players.length, 1) - Math.PI / 2;
+        const angle = seatAngle(index, players.length);
         const isSelected = selectedPlayerSet.has(player.id);
         const isEndpoint = endpointSet.has(player.id);
         return <button key={player.id} type="button" aria-label={player.name} aria-pressed={isSelected}

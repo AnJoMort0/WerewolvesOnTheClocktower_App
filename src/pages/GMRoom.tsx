@@ -5246,7 +5246,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                 <PlayerCircle
                   getStatusEffectLabel={(id, effect) => gmEffectLabel(gmGameState, id, effect, lang)}
                   players={players}
-                  totalSlots={seatedPlayersCount}
+                  totalSlots={Math.max(seatedPlayersCount, ...players.map(player => (player.seat_position ?? -1) + 1))}
                   onDropPlayer={updateSeatPosition}
                   isGM
                   roleAssignments={rolesAssigned ? displayRoleAssignments : undefined}

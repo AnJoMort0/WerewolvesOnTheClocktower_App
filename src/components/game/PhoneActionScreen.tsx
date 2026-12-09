@@ -1,3 +1,4 @@
+import { ellipseSeatAngles } from "@/lib/circleLayout";
 import { STATUS_EFFECT_ICONS } from "@/lib/effectPresentation";
 import { getEffectLabel } from "@/lib/i18n";
 import { Check, Crosshair, X, type LucideIcon } from "lucide-react";
@@ -20,31 +21,6 @@ const MAP_MIN_HEIGHT = 264;
 const MAP_HORIZONTAL_RADIUS = 0.38;
 const PLAYER_EDGE_SPACE = 38;
 const PLAYER_ARC_SPACE = 34;
-
-function getEllipseAngles(count: number, radiusX: number, radiusY: number): number[] {
-  if (count <= 0) return [];
-  const sampleCount = Math.max(360, count * 24);
-  const startAngle = -Math.PI / 2;
-  const samples = [{ angle: startAngle, distance: 0 }];
-  let previousX = radiusX * Math.cos(startAngle);
-  let previousY = radiusY * Math.sin(startAngle);
-
-  for (let index = 1; index <= sampleCount; index += 1) {
-    const angle = startAngle + (2 * Math.PI * index) / sampleCount;
-    const x = radiusX * Math.cos(angle);
-    const y = radiusY * Math.sin(angle);
-    samples.push({ angle, distance: samples[index - 1].distance + Math.hypot(x - previousX, y - previousY) });
-    previousX = x;
-    previousY = y;
-  }
-
-  const perimeter = samples[samples.length - 1].distance;
-  return Array.from({ length: count }, (_, index) => {
-    const target = (perimeter * index) / count;
-    const sample = samples.find((candidate) => candidate.distance >= target) ?? samples[samples.length - 1];
-    return sample.angle;
-  });
-}
 
 export function PhoneActionScreen({ session, playerId, language, pending, connected, onSend, onSelectionChange, onRoleClick, readOnly = false, selectedPlayerId, showHeader = true, showSelectionStatus = true, unframed = false, gmControlled = false, appearance, draftSelection }: {
   session: PhoneView;
@@ -97,7 +73,7 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
     : []);
   const mapHeight = Math.max(MAP_MIN_HEIGHT, players.length * PLAYER_ARC_SPACE);
   const verticalRadius = mapHeight / 2 - PLAYER_EDGE_SPACE;
-  const angles = getEllipseAngles(players.length, MAP_MAX_WIDTH * MAP_HORIZONTAL_RADIUS, verticalRadius);
+  const angleForSeat = ellipseSeatAngles(players.length, MAP_MAX_WIDTH * MAP_HORIZONTAL_RADIUS, verticalRadius);
   const presentation = PHONE_ACTION_PRESENTATION[session.mode];
   const Icon = appearance?.icon ?? presentation.icon;
   const viewingCurseNotice = session.mode === PHONE_MODE.MOTHER_OF_WEREWOLVES_CURSE
@@ -192,7 +168,7 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
         >
           <Icon className="absolute left-1/2 top-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2 opacity-50" />
           {players.map((player, index) => {
-            const angle = angles[index];
+            const angle = angleForSeat(index);
             const voters = Object.entries(session.votes).filter(([, id]) => id === player.id)
               .map(([id]) => session.players.find((p) => p.id === id)?.name ?? "");
             return (
