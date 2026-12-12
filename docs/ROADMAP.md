@@ -437,6 +437,8 @@ Slice progress (2026-12-08, `visual/hidden-screen-privacy`, based on `c4d0d9e`):
 
 ### Dynamic Phase Atmosphere
 
+Slice A progress (2026-12-12, `visual/phase-atmosphere-foundation`, based on PR #15 / `cc92152`): added the reusable `PhaseAtmosphere` shell and scoped Night/Day/Tribunal CSS vocabulary. Callers provide their existing public phase; no new state, subscriptions, gameplay or storage behavior. Decorative layers crossfade for 320ms, are hidden from assistive technology and ignore pointer input; reduced motion switches instantly. Existing card, modal, effect and status tokens remain stable. The focused component test, strict typechecks, browser/Node lint and production build pass. Actual Chromium renders pass at 320/768/1440px for all phases, including stable functional cards, no horizontal overflow, reduced motion and zero external requests; phone and desktop captures were inspected under `.build/verification/phase-atmosphere/foundation`. Builds/typechecks use pinned Node 26.13.1; the browser harness uses system Node 22 after the pinned runner timed out creating Chromium tabs. Screen integration and recovery checks follow in B/C, so the full mechanism and atmosphere requirements remain unchecked. Physical devices and Safari/iOS were not tested. No dependencies, artwork, SQL or production data changes.
+
 * [ ] Introduce phase-dependent atmospheric presentation for the player interfaces and Shared Display.
   * Preserve the application's existing dark fantasy aesthetic throughout the game.
   * Avoid switching to a conventional bright white light theme during the day.

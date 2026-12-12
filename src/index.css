@@ -11,6 +11,68 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Scoped public-phase vocabulary. Never override card, dialog or gameplay effect tokens. */
+[data-phase="night"] {
+  --phase-accent: 216 40% 78%;
+  --phase-wash: 218 30% 17%;
+}
+[data-phase="day"] {
+  --phase-accent: 38 65% 74%;
+  --phase-wash: 32 28% 22%;
+}
+[data-phase="tribunal"] {
+  --phase-accent: 17 48% 73%;
+  --phase-wash: 345 24% 19%;
+}
+.phase-atmosphere {
+  position: relative;
+  isolation: isolate;
+  background-color: hsl(var(--background));
+}
+.phase-atmosphere__sky {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.phase-atmosphere__sky > span {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse at 80% 0%, hsl(var(--sky-light) / .22), transparent 65%),
+    linear-gradient(175deg, hsl(var(--sky-top)), hsl(var(--sky-bottom)));
+}
+[data-phase-layer="night"] {
+  --sky-light: 215 50% 60%;
+  --sky-top: 222 24% 12%;
+  --sky-bottom: 230 14% 8%;
+}
+[data-phase-layer="day"] {
+  --sky-light: 38 70% 65%;
+  --sky-top: 30 22% 20%;
+  --sky-bottom: 32 15% 12%;
+}
+[data-phase-layer="tribunal"] {
+  --sky-light: 12 52% 53%;
+  --sky-top: 270 20% 13%;
+  --sky-bottom: 340 19% 10%;
+}
+[data-phase="night"] > .phase-atmosphere__sky > [data-phase-layer="night"],
+[data-phase="day"] > .phase-atmosphere__sky > [data-phase-layer="day"],
+[data-phase="tribunal"] > .phase-atmosphere__sky > [data-phase-layer="tribunal"] { opacity: 1; }
+.phase-indicator {
+  color: hsl(var(--phase-accent, var(--foreground)));
+  background-color: hsl(var(--phase-wash, var(--card)));
+  border-color: hsl(var(--phase-accent, var(--border)) / .28);
+}
+.phase-accent { color: hsl(var(--phase-accent, var(--foreground))); }
+@media (prefers-reduced-motion: no-preference) {
+  .phase-atmosphere__sky > span { transition: opacity 320ms ease-out; }
+  .phase-indicator { transition: color 240ms ease-out, background-color 240ms ease-out, border-color 240ms ease-out; }
+}
+
 .player-selection-target { border-radius: .5rem; }
 .player-selection-target:enabled:hover { background: hsl(var(--primary) / .12); }
 .player-selection-target:enabled:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 3px; }

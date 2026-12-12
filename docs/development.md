@@ -461,6 +461,8 @@ Keep original and display artwork byte-identical unless the owner changes art. F
 
 ### Responsive game presentation
 
+`PhaseAtmosphere` supplies the shared Night/Day/Tribunal presentation shell. Supply only the screen's existing public phase projection; an absent phase keeps the ordinary background. Scoped `--phase-accent`/`--phase-wash` tokens style phase indicators without overriding gameplay, card or dialog tokens. Decorative layers fade using opacity for 320ms and switch immediately for reduced motion; there is no animation loop, listener or transport. Run `node src/test/e2e/phase-atmosphere-foundation.smoke.mjs` for isolated real-browser palette, sizing and motion checks. Captures are saved under `.build/verification/phase-atmosphere/foundation`.
+
 Use the existing theme tokens, Button variants and GameModal/GamePanel shells. Action labels may wrap; shared dialogs stay within the dynamic viewport and scroll vertically. Keep private reveal backdrops opaque and browser zoom enabled.
 
 PlayerCircle measures its container and uses a taller, evenly spaced oval on narrow screens; full-width desktop geometry and authoritative seat order are unchanged. GM roster rows wrap controls and preserve names. Script actions occupy their own grid cells rather than overlapping prose. Compact power targets are scoped to the GM layout.
