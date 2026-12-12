@@ -437,11 +437,13 @@ Slice progress (2026-12-08, `visual/hidden-screen-privacy`, based on `c4d0d9e`):
 
 ### Dynamic Phase Atmosphere
 
+Slice C completion (2026-12-12, `visual/public-phase-atmosphere`, based on merged PR #17 / `acd1fad`): Shared Display and hidden phones now share static moonlight/stars, a warm horizon and dusk scenery; phone decoration is softer. Atmosphere reads only the existing public phase projections. GM backgrounds, roster, effect colours and script tints remain stable; existing phase indicators/timers consume the shared accents. Forced colours remove scenery and use system colours; reduced motion switches instantly. All 111 focused player/script/timer-panel/glow tests, strict typechecks, final lint, production/prepared-LAN builds and the 251-image inventory pass. Actual Chromium matrices pass independently on prepared LAN and isolated current-baseline local Supabase: all phases, EN/PT-PT/FR, two private cards, public/hidden screens at 320/390/768/1440px plus 1920px TV, live transitions, refresh, missed-event reconnect, stable GM palette, private-action boundaries and opaque controls. Final LAN checks cover measured label contrast, forced colours, reduced motion and server restart. Existing GM status/script and comprehensive hidden-screen browser regressions pass, including painted glow colours, poison tint, corrections, death/return, private information, interrupted holds, sync and zero phone gameplay commands on disclosure. Public/phone and visible GM indicator captures were inspected under `.build/verification/phase-atmosphere`. A/B were independently merged and verified on both Cloudflare sites before their successor branches. The four base Dynamic Phase Atmosphere requirements and the shared ambient-presentation requirement are now checked; the broader Shared Display composition, Village Chronicle, timer redesign and player-context overhaul remain unchecked. Physical devices, physical TVs and Safari/iOS need owner validation. Unchanged SQL/transaction suites and the full gameplay campaign were not rerun. No new transport, persistence, dependencies, artwork or production SQL; the pre-existing Supabase integration migration-history failure was compared with PR #15 and left untouched.
+
 Slice B progress (2026-12-12, `visual/player-phase-atmosphere`, based on merged PR #16 / `4d18051`): the private character page now uses its recovered public room phase for the surrounding background and phase panel. Character artwork/card colours remain stable; direct, shared embedded and phone action panels are fully opaque. Existing recovery tests now assert atmosphere after rejoin, stale events and lobby reset. All 62 focused component/player tests pass (including 32 phone-action checks rerun after its opacity change), with final typechecks, lint and production/prepared-LAN builds. Full real Chromium matrices pass independently on prepared offline LAN and isolated current-baseline local Supabase: live phase changes, retained card DOM/palette, two cards, EN/PT-PT/FR at 320/390/768/1440px, refresh, missed-event reconnect, usable target selection, opaque action panels, immediate hiding and interrupted/completed 1.8s holds. Settled phone/desktop/action captures were inspected under `.build/verification/phase-atmosphere/{lan,hosted}`. The harness first checks an interrupted press before a completed hold because its initial raster frame can exceed the existing 250ms cancellation threshold; no disclosure logic changed. Public-screen atmosphere remains pending C; broader overhaul requirements remain unchecked. Physical devices/Safari were not tested. No gameplay, database, synchronization, dependencies or artwork changes.
 
 Slice A progress (2026-12-12, `visual/phase-atmosphere-foundation`, based on PR #15 / `cc92152`): added the reusable `PhaseAtmosphere` shell and scoped Night/Day/Tribunal CSS vocabulary. Callers provide their existing public phase; no new state, subscriptions, gameplay or storage behavior. Decorative layers crossfade for 320ms, are hidden from assistive technology and ignore pointer input; reduced motion switches instantly. Existing card, modal, effect and status tokens remain stable. The focused component test, strict typechecks, browser/Node lint and production build pass. Actual Chromium renders pass at 320/768/1440px for all phases, including stable functional cards, no horizontal overflow, reduced motion and zero external requests; phone and desktop captures were inspected under `.build/verification/phase-atmosphere/foundation`. Builds/typechecks use pinned Node 26.13.1; the browser harness uses system Node 22 after the pinned runner timed out creating Chromium tabs. Screen integration and recovery checks follow in B/C, so the full mechanism and atmosphere requirements remain unchecked. Physical devices and Safari/iOS were not tested. No dependencies, artwork, SQL or production data changes.
 
-* [ ] Introduce phase-dependent atmospheric presentation for the player interfaces and Shared Display.
+* [x] Introduce phase-dependent atmospheric presentation for the player interfaces and Shared Display.
   * Preserve the application's existing dark fantasy aesthetic throughout the game.
   * Avoid switching to a conventional bright white light theme during the day.
   * Establish visually distinct atmospheres for the main gameplay phases:
@@ -454,18 +456,18 @@ Slice A progress (2026-12-12, `visual/phase-atmosphere-foundation`, based on PR 
   * Apply the atmosphere primarily to the character page background, with stable functional action modals.
   * Give the hidden screen most of the immersive features of the Shared Display, adapted to mobile layout and performance.
 
-* [ ] Keep the GM interface primarily stable and practical throughout the different phases.
+* [x] Keep the GM interface primarily stable and practical throughout the different phases.
   * Allow the existing phase indicator and timer to reflect the full atmospheric variations.
   * Avoid changing the entire GM gameplay interface according to the current atmosphere.
   * Preserve consistent gameplay effect colours and status presentation regardless of the current phase.
 
-* [ ] Introduce smooth atmospheric transitions where technically appropriate.
+* [x] Introduce smooth atmospheric transitions where technically appropriate.
   * Prefer short, natural colour fades rather than abrupt changes where they improve the experience.
   * Avoid distracting, sluggish or visibly awkward transitions.
   * Ensure that transitions do not interfere with gameplay controls, timer accuracy or phase changes.
   * Prefer a clean instantaneous transition over a poorly implemented animation.
 
-* [ ] Establish a simple, extensible atmospheric presentation mechanism.
+* [x] Establish a simple, extensible atmospheric presentation mechanism.
   * Allow future public gameplay events to modify the atmosphere without requiring a redesign of the phase theme system.
   * Keep atmosphere separate from authoritative gameplay mechanics.
   * Do not introduce unnecessary weather simulation or a complex visual effects engine.
@@ -517,7 +519,7 @@ Slice A progress (2026-12-12, `visual/phase-atmosphere-foundation`, based on PR 
   * Preserve the existing separate GM-controlled shared game log functionality.
   * Make the same curated public chronicle available on the player hidden screen, with a mobile-friendly layout.
 
-* [ ] Give the Shared Display the strongest atmospheric presentation, with most of its whimsical features also available on the player hidden screen and restrained styling on the character page.
+* [x] Give the Shared Display the strongest atmospheric presentation, with most of its whimsical features also available on the player hidden screen and restrained styling on the character page.
   * Explore tasteful ambient visual elements appropriate to each phase, such as:
     * Twinkling stars or moonlit elements during the night.
     * A rising sun, warmer light or brighter accents during the day.

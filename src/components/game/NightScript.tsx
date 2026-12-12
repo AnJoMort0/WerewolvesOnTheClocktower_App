@@ -1305,9 +1305,9 @@ export const NightScript = ({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <Moon className="h-5 w-5 text-moon" />
-        <h2 className="font-display text-sm tracking-widest uppercase text-muted-foreground">
+      <div className="phase-indicator flex items-center gap-2 rounded-lg border px-3 py-2">
+        <Moon className="h-5 w-5" />
+        <h2 className="font-display text-sm tracking-widest uppercase">
           {t("scriptOfNight", lang)} {nightNumber}
         </h2>
       </div>

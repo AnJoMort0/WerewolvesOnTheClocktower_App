@@ -4986,7 +4986,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   return (
     <LanguageContext.Provider value={lang}>
     <OpaqueModalBackdropContext.Provider value={true}>
-    <div className="min-h-screen p-4" aria-busy={checkpointBusy}
+    <div className="min-h-screen p-4" aria-busy={checkpointBusy} data-phase={room?.phase_state?.phase}
       onClickCapture={event => {
         if (checkpointExecuting.current) { event.preventDefault(); event.stopPropagation(); }
       }}
@@ -5323,7 +5323,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
             {/* Below circle: Script left, Player list right */}
             {hideScreenMode && (
-              <div className="max-w-sm mx-auto rounded-lg border border-border/30 bg-card/50 p-4 text-center">
+              <div className="phase-indicator max-w-sm mx-auto rounded-lg border p-4 text-center">
                 <p className="font-display text-2xl tracking-widest">
                   {effectiveGMPhase === "night"
                     ? `${tt("night")} ${nightNumber}`
@@ -5333,7 +5333,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                 </p>
                 {visibleTimerState && (
                   <>
-                    <p className={`font-display text-5xl tracking-wider mt-3 ${visibleTimerState.timeLeft <= 30 ? "text-destructive" : "text-foreground"}`}>
+                    <p className={`font-display text-5xl tracking-wider mt-3 ${visibleTimerState.timeLeft <= 30 ? "text-destructive" : "phase-accent"}`}>
                       {formatTimerCountdown(visibleTimerState.timeLeft)}
                     </p>
                     <div className="mt-3 flex items-center justify-center gap-2 flex-wrap">

@@ -1030,7 +1030,9 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
 
   return (
     <LanguageContext.Provider value={language}>
-    <PhaseAtmosphere phase={!hidden && roomStatus === "playing" ? phaseInfo?.phase : null} className="flex min-h-screen items-center justify-center p-4">
+    <PhaseAtmosphere phase={roomStatus === "playing" ? phaseInfo?.phase : null}
+      emphasis={hidden ? "public" : "character"}
+      className={`flex min-h-screen items-center justify-center p-4 ${hidden ? "phase-atmosphere--phone" : ""}`}>
       {!hidden && player.is_traveller && player.traveller_state === "revealing" && travellerRoleId && player.traveller_alignment && (
         <TravellerAlignmentModal
           open

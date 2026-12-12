@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { BookOpen, Maximize, Minimize, Moon, Scale, ScrollText, Sun, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PlayerCircle } from "@/components/game/PlayerCircle";
+import { PhaseAtmosphere } from "@/components/game/PhaseAtmosphere";
 import { GameLogModal } from "@/components/game/GameLogModal";
 import { GameOverModal } from "@/components/game/GameOverModal";
 import { RulebookModal } from "@/components/game/RulebookModal";
@@ -92,7 +93,7 @@ function RoomDisplaySession({ roomId }: { roomId: string }) {
 
   return (
     <LanguageContext.Provider value={language}>
-      <div className="flex h-screen flex-col overflow-hidden bg-background">
+      <PhaseAtmosphere phase={snapshot.status === "playing" ? snapshot.phase : null} emphasis="public" className="flex h-screen flex-col overflow-hidden">
         <div className="relative z-10 flex min-h-24 shrink-0 flex-wrap items-center justify-end gap-3 px-3 py-2 sm:px-5">
           <div className="flex flex-wrap items-center justify-end gap-3">
             <div className="flex items-center gap-1 rounded-md border border-border bg-card/40 p-1">
@@ -128,12 +129,12 @@ function RoomDisplaySession({ roomId }: { roomId: string }) {
 
         <main className="min-h-0 flex-1 overflow-auto px-3 py-4">
           <section className="mx-auto flex w-full min-w-0 flex-col items-center">
-            <div className="flex items-center gap-2 text-muted-foreground">
-              {snapshot.phase === "night" ? <Moon className="h-5 w-5 text-moon" /> : snapshot.phase === "day" ? <Sun className="h-5 w-5 text-yellow-400" /> : <Scale className="h-5 w-5 text-yellow-400" />}
-              <p className="font-display text-xl tracking-widest text-foreground">{phaseLabel} {snapshot.phaseNumber}</p>
+            <div className="phase-indicator flex items-center gap-2 rounded-lg border px-4 py-2">
+              {snapshot.phase === "night" ? <Moon className="h-5 w-5" /> : snapshot.phase === "day" ? <Sun className="h-5 w-5" /> : <Scale className="h-5 w-5" />}
+              <p className="font-display text-xl tracking-widest">{phaseLabel} {snapshot.phaseNumber}</p>
             </div>
             {visibleTimer && (
-              <p className={`mt-1 font-display text-4xl tracking-wider ${visibleTimer.timeLeft <= 30 ? "text-destructive" : "text-foreground"}`}>
+              <p className={`mt-1 font-display text-4xl tracking-wider ${visibleTimer.timeLeft <= 30 ? "text-destructive" : "phase-accent"}`}>
                 {formatTimerCountdown(visibleTimer.timeLeft)}
               </p>
             )}
@@ -209,7 +210,7 @@ function RoomDisplaySession({ roomId }: { roomId: string }) {
             </motion.div>
           )}
         </AnimatePresence>
-      </div>
+      </PhaseAtmosphere>
     </LanguageContext.Provider>
   );
 }
