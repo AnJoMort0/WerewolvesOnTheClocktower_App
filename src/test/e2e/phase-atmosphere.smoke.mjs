@@ -10,10 +10,18 @@ import { closeBrowser, openBrowser, removeBrowserRunDirectory, requireBrowser } 
 import { localHostedEnvironment } from "./helpers/localSupabase.mjs";
 
 const hosted = process.argv.includes("--hosted");
+const publicScreens = process.argv.includes("--public");
 const temporary = await mkdtemp(resolve(tmpdir(), "wotct-phase-screens-"));
 const output = resolve(".build/verification/phase-atmosphere", hosted ? "hosted" : "lan");
 const errors = [], externalRequests = [];
 let base, lan, vite, environment, roomId, browser, cdp;
+function contrastRatio(foreground, background) {
+  const luminance = value => value.match(/[\d.]+/g).slice(0, 3).map(Number)
+    .map(channel => channel / 255).map(channel => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4)
+    .reduce((sum, channel, index) => sum + channel * [.2126, .7152, .0722][index], 0);
+  const a = luminance(foreground), b = luminance(background);
+  return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+}
 try {
   await mkdir(output, { recursive: true });
   if (hosted) {
@@ -60,6 +68,15 @@ try {
   const phones = await Promise.all([ids.Witch, ids.Villager].map(id => cdp.page(`${base}/play/${id}`)));
   const phone = phones[0];
   for (const page of phones) await cdp.call("Network.enable", {}, page);
+  const publicPages = [];
+  if (publicScreens) {
+    const display = await cdp.page(`${base}/display/${roomId}`, gm);
+    const hidden = await cdp.page(`${base}/play/${ids.Witch}`);
+    await cdp.evaluate(hidden, `localStorage.setItem('wotct_hidden_${ids.Witch}','1')`);
+    await cdp.call("Page.reload", {}, hidden);
+    await cdp.call("Network.enable", {}, hidden);
+    publicPages.push(["display", display], ["hidden", hidden]);
+  }
   async function setLanguage(language) {
     const values = { language };
     if (hosted) await environment.rest(`rooms?id=eq.${roomId}`, { method: "PATCH", body: JSON.stringify(values) });
@@ -69,6 +86,16 @@ try {
   const cardStyle = page => cdp.evaluate(page, "(()=>{const s=getComputedStyle(document.querySelector('[data-character-card]'));return [s.backgroundColor,s.color,s.borderColor]})()");
   await cdp.wait(phone, "!!document.querySelector('[data-character-card]')");
   const originalCard = await cardStyle(phone);
+  const gmPalette = () => cdp.evaluate(gm, "[getComputedStyle(document.body).backgroundColor,getComputedStyle(document.querySelector('[data-roster-player]')).backgroundColor]");
+  const originalGM = publicScreens ? await gmPalette() : null;
+  const publicOnly = async page => {
+    await cdp.call("Page.bringToFront", {}, page);
+    await cdp.wait(page, "!document.querySelector('main') || document.querySelector('main').scrollWidth<=document.querySelector('main').clientWidth");
+    assert.equal(await cdp.evaluate(page, "!!document.querySelector('[data-character-card],[data-phone-action],[data-game-body],[role=dialog],[data-effect-glow]')"), false, "private content on a public screen");
+    assert.equal(await cdp.evaluate(page, "document.querySelector('.phase-atmosphere')?.dataset.atmosphere"), "public");
+    const palette = await cdp.evaluate(page, "(()=>{const s=getComputedStyle(document.querySelector('.phase-indicator'));return [s.color,s.backgroundColor]})()");
+    assert.ok(contrastRatio(...palette) >= 4.5, `phase label contrast: ${palette}`);
+  };
   for (const phase of ["night", "day", "tribunal"]) {
     await cdp.evaluate(phone, "window.phaseCard=document.querySelector('[data-character-card]');void 0");
     if (phase === "day") await cdp.click(gm, "End Night 1");
@@ -77,6 +104,15 @@ try {
     // Phase changes must retain the card DOM, selection affordances and focus.
     assert.equal(await cdp.evaluate(phone, "document.querySelector('[data-character-card]')===window.phaseCard"), true);
     assert.deepEqual(await cardStyle(phone), originalCard);
+    if (publicScreens) {
+      await cdp.wait(gm, `document.querySelector('[data-phase]')?.dataset.phase==='${phase}'`);
+      assert.deepEqual(await gmPalette(), originalGM, "GM background/roster changed with phase");
+      assert.equal(await cdp.evaluate(gm, "!!document.querySelector('.phase-atmosphere')"), false);
+      for (const [, page] of publicPages) {
+        await cdp.wait(page, `document.querySelector('.phase-atmosphere')?.dataset.phase==='${phase}'`);
+        await publicOnly(page);
+      }
+    }
     for (const language of process.argv.includes("--interactions-only") ? [] : ["en", "pt", "fr"]) {
       await setLanguage(language);
       for (let i = 0; i < phones.length; i++) {
@@ -94,24 +130,62 @@ try {
           if (i === 0 && [390, 1440].includes(width)) await writeFile(resolve(output, `character-${phase}-${language}-${width}.png`), Buffer.from((await cdp.call("Page.captureScreenshot", {}, page)).data, "base64"));
         }
       }
+      for (const [name, page] of publicPages) {
+        await cdp.call("Page.reload", {}, page);
+        const label = { en: { night: "Night", day: "Day", tribunal: "Tribunal" }, pt: { night: "Noite", day: "Dia", tribunal: "Tribunal" }, fr: { night: "Nuit", day: "Jour", tribunal: "Tribunal" } }[language][phase];
+        await cdp.wait(page, `document.querySelector('.phase-atmosphere')?.dataset.phase==='${phase}' && document.querySelector('.phase-indicator')?.textContent.includes('${label}')`);
+        if (name === "hidden") await cdp.wait(page, "getComputedStyle(document.querySelector('[data-hidden-player-circle]').parentElement).opacity==='1' && document.querySelector('[data-hidden-player-circle]').parentElement.style.transform==='none'");
+        for (const width of [320, 390, 768, 1440, ...(name === "display" ? [1920] : [])]) {
+          await cdp.call("Page.bringToFront", {}, page);
+          await cdp.call("Emulation.setDeviceMetricsOverride", { width, height: 1080, deviceScaleFactor: 1, mobile: width < 500 }, page);
+          // Allow the existing ResizeObserver and 200ms seating motion to settle.
+          await delay(250);
+          await cdp.wait(page, "document.documentElement.scrollWidth<=innerWidth");
+          await cdp.wait(page, `getComputedStyle(document.querySelector('[data-phase-layer=${phase}]')).opacity==='1'`);
+          await publicOnly(page);
+          assert.equal(await cdp.evaluate(page, "getComputedStyle(document.querySelector('.phase-atmosphere__sky')).pointerEvents"), "none");
+          if (language === "en" && [390, 1440, 1920].includes(width)) await writeFile(resolve(output, `${name}-${phase}-${language}-${width}.png`), Buffer.from((await cdp.call("Page.captureScreenshot", {}, page)).data, "base64"));
+        }
+      }
     }
     await setLanguage("en");
     await cdp.call("Page.reload", {}, gm);
     await cdp.wait(gm, "!document.querySelector('[aria-busy=true]') && !!document.querySelector('[data-roster-player]')");
+    if (publicScreens) {
+      await cdp.call("Page.bringToFront", {}, gm);
+      await cdp.evaluate(gm, "document.querySelector('.phase-indicator').scrollIntoView({block:'center',behavior:'instant'})");
+      const palette = await cdp.evaluate(gm, "(()=>{const s=getComputedStyle(document.querySelector('.phase-indicator'));return [s.color,s.backgroundColor]})()");
+      assert.ok(contrastRatio(...palette) >= 4.5, `GM phase label contrast: ${palette}`);
+      await writeFile(resolve(output, `gm-${phase}.png`), Buffer.from((await cdp.call("Page.captureScreenshot", {}, gm)).data, "base64"));
+    }
+    console.log(`PASS ${phase}: ${publicScreens ? "character/public/GM" : "character"} ${process.argv.includes("--interactions-only") ? "phase interactions" : "language/width matrix and refresh"}`);
   }
   await cdp.click(gm, "Next Night");
   await cdp.wait(phone, "document.querySelector('.phase-atmosphere')?.dataset.phase==='night'");
   // A missed public phase event recovers through the existing explicit online sync.
   await cdp.call("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, phone);
+  for (const [name, page] of publicPages) if (name === "hidden") await cdp.call("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, page);
   await cdp.click(gm, "End Night 2");
   await cdp.call("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, phone);
   await cdp.evaluate(phone, "window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('focus'))");
   await cdp.wait(phone, "document.querySelector('.phase-atmosphere')?.dataset.phase==='day'");
+  for (const [name, page] of publicPages) {
+    if (name === "hidden") {
+      await cdp.call("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, page);
+      await cdp.evaluate(page, "window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('focus'))");
+    }
+    await cdp.wait(page, "document.querySelector('.phase-atmosphere')?.dataset.phase==='day'");
+    await publicOnly(page);
+  }
   await cdp.click(gm, "Start Tribunal"); await cdp.click(gm, "Next Night");
   await cdp.wait(phone, "document.querySelector('.phase-atmosphere')?.dataset.phase==='night'");
   await cdp.wait(gm, "!!document.querySelector('[data-phone-mode=evil-witch-poison]') && !document.querySelector('[aria-busy=true]')");
   await cdp.evaluate(gm, "document.querySelector('[data-phone-mode=evil-witch-poison]').click()");
   await cdp.wait(phone, "!!document.querySelector('[data-phone-action]')");
+  for (const [, page] of publicPages) {
+    await cdp.wait(page, "document.querySelector('.phase-atmosphere')?.dataset.phase==='night'");
+    await publicOnly(page); // A newly opened private action must never alter public scenery or content.
+  }
   const actionStyle = await cdp.evaluate(phone, "getComputedStyle(document.querySelector('[data-phone-action]')).backgroundColor");
   assert.ok(/^rgb\(/.test(actionStyle), "private action surface must be fully opaque");
   await cdp.evaluate(phone, "document.querySelector('[data-phone-action] button[aria-label=Villager]').click()");
@@ -143,8 +217,26 @@ try {
   await cdp.evaluate(gm, "document.querySelector('[role=dialog] button[aria-label=Close]').click()");
   await cdp.wait(phone, "!!document.querySelector('[data-character-card]')");
   assert.equal(await phaseOf(phone), "night");
+  if (publicScreens && !hosted) {
+    const port = lan.server.address().port;
+    await lan.close();
+    lan = createLanServer({ distDir: resolve(".build/app"), dataDir: resolve(temporary, "data"), joinBaseUrl: () => base });
+    await new Promise(done => lan.server.listen(port, "127.0.0.1", done));
+    for (const [, page] of publicPages) {
+      await cdp.call("Page.reload", {}, page);
+      await cdp.wait(page, "document.querySelector('.phase-atmosphere')?.dataset.phase==='night'");
+      await publicOnly(page);
+    }
+  }
+  for (const [, page] of publicPages) {
+    await cdp.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] }, page);
+    assert.equal(await cdp.evaluate(page, "getComputedStyle(document.querySelector('[data-phase-layer=night]')).transitionDuration"), "0s");
+    await cdp.call("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] }, page);
+    assert.equal(await cdp.evaluate(page, "getComputedStyle(document.querySelector('.phase-atmosphere__sky')).display"), "none");
+    await publicOnly(page);
+  }
   assert.deepEqual(errors, []); assert.deepEqual(externalRequests, []);
-  console.log(`PASS ${hosted ? "hosted local" : "prepared offline LAN"}: live Night/Day/Tribunal, refresh, missed-event reconnect, ${process.argv.includes("--interactions-only") ? "interaction-only run" : "two character cards, EN/PT/FR at 320/390/768/1440px"}, opaque action, immediate hide and interrupted/completed 1.8s reveal.`);
+  console.log(`PASS ${hosted ? "hosted local" : "prepared offline LAN"}: live Night/Day/Tribunal, refresh, missed-event reconnect, ${process.argv.includes("--interactions-only") ? "interaction-only run" : "two character cards, EN/PT/FR at 320/390/768/1440px"}, opaque action, immediate hide and interrupted/completed 1.8s reveal.${publicScreens ? ` Shared Display/hidden screen public boundaries, GM palette, contrast, reduced motion and forced colours passed${process.argv.includes("--interactions-only") ? "" : ", including 1920px TV layouts"}${hosted ? "." : "; LAN restart passed."}` : ""}`);
 } catch (error) {
   console.log("Browser diagnostics", errors, externalRequests.map(u => new URL(u).origin)); throw error;
 } finally {

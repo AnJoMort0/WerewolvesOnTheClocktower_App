@@ -142,6 +142,8 @@ describe("player recovery and room isolation", () => {
     act(() => outcome.handler({ payload: { kind: "lovers", perPlayer: { player: "victory" } } }));
     expect(document.body.textContent).not.toContain("Lovers");
     expect(screen.getByRole("button", { name: t("holdToShowRole", "en") })).toBeInTheDocument();
+    expect(document.querySelector(".phase-atmosphere")).toHaveAttribute("data-atmosphere", "public");
+    expect(document.querySelector(".phase-atmosphere")).toHaveAttribute("data-phase", "night");
     // Closing/correcting a session while hidden does not change the public control.
     act(() => receive.handler({ payload: { revision: 2, session: null, information: [] } }));
     expect(screen.getByRole("button", { name: t("holdToShowRole", "en") })).toBeInTheDocument();

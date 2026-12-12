@@ -101,13 +101,13 @@ export const DayTribunalPanel = forwardRef<DayTribunalPanelHandle, DayTribunalPa
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
+      <div className="phase-indicator flex items-center gap-2 rounded-lg border px-3 py-2">
         {gamePhase === "day" ? (
-          <Sun className="h-5 w-5 text-yellow-400" />
+          <Sun className="h-5 w-5" />
         ) : (
-          <Scale className="h-5 w-5 text-yellow-400" />
+          <Scale className="h-5 w-5" />
         )}
-        <h2 className="font-display text-sm tracking-widest uppercase text-muted-foreground">
+        <h2 className="font-display text-sm tracking-widest uppercase">
           {gamePhase === "day" ? `${t("day")} ${nightNumber}` : `${t("tribunal")} — ${t("day")} ${nightNumber}`}
         </h2>
       </div>
@@ -125,8 +125,8 @@ export const DayTribunalPanel = forwardRef<DayTribunalPanelHandle, DayTribunalPa
       )}
 
       {/* Timer */}
-      <div className="bg-card/50 border border-border/30 rounded-lg p-4 text-center space-y-3">
-        <div className={`font-display text-5xl tracking-wider ${timeLeft <= 30 ? "text-destructive animate-pulse" : "text-foreground"}`}>
+      <div className="phase-indicator border rounded-lg p-4 text-center space-y-3">
+        <div className={`font-display text-5xl tracking-wider ${timeLeft <= 30 ? "text-destructive animate-pulse" : "phase-accent"}`}>
           {formatTimerCountdown(timeLeft)}
         </div>
 

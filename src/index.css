@@ -68,9 +68,69 @@
   border-color: hsl(var(--phase-accent, var(--border)) / .28);
 }
 .phase-accent { color: hsl(var(--phase-accent, var(--foreground))); }
+
+/* Static public scenery shares the same phase layers; no continuous animation. */
+[data-atmosphere="public"] { --phase-scenery-opacity: 1; }
+.phase-atmosphere--phone { --phase-scenery-opacity: .55; }
+[data-atmosphere="public"] > .phase-atmosphere__sky > span::before,
+[data-atmosphere="public"] > .phase-atmosphere__sky > span::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  opacity: var(--phase-scenery-opacity);
+}
+[data-atmosphere="public"] [data-phase-layer="night"]::before {
+  inset: 0;
+  background:
+    radial-gradient(circle at 8% 12%, #becce0 0 1px, transparent 1.5px),
+    radial-gradient(circle at 22% 26%, #becce080 0 1px, transparent 1.5px),
+    radial-gradient(circle at 38% 7%, #becce060 0 1px, transparent 1.5px),
+    radial-gradient(circle at 61% 15%, #becce080 0 1px, transparent 1.5px),
+    radial-gradient(circle at 79% 32%, #becce060 0 1px, transparent 1.5px),
+    radial-gradient(circle at 91% 9%, #becce080 0 1px, transparent 1.5px),
+    radial-gradient(circle at 15% 58%, #becce060 0 1px, transparent 1.5px),
+    radial-gradient(circle at 86% 66%, #becce060 0 1px, transparent 1.5px);
+}
+[data-atmosphere="public"] [data-phase-layer="night"]::after {
+  top: clamp(8rem, 18vh, 14rem);
+  left: clamp(1.5rem, 7vw, 8rem);
+  width: clamp(3rem, 8vw, 7rem);
+  height: clamp(3rem, 8vw, 7rem);
+  border-radius: 50%;
+  box-shadow: inset .65rem .15rem 0 .02rem hsl(216 50% 78% / .18);
+  transform: rotate(-18deg);
+}
+[data-atmosphere="public"] [data-phase-layer="day"]::before {
+  inset: 25% 0 0;
+  background: radial-gradient(ellipse at 12% 100%, hsl(36 65% 55% / .18), transparent 70%);
+}
+[data-atmosphere="public"] [data-phase-layer="day"]::after,
+[data-atmosphere="public"] [data-phase-layer="tribunal"]::after {
+  left: 6%;
+  bottom: 18%;
+  width: clamp(5rem, 14vw, 14rem);
+  height: clamp(5rem, 14vw, 14rem);
+  border: 1px solid hsl(38 60% 70% / .1);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 80%, hsl(38 60% 65% / .15), hsl(38 60% 65% / .025) 70%);
+}
+[data-atmosphere="public"] [data-phase-layer="tribunal"]::before {
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 0%, transparent 20%, hsl(265 30% 5% / .45));
+}
+[data-atmosphere="public"] [data-phase-layer="tribunal"]::after {
+  bottom: 8%;
+  border-color: hsl(15 50% 60% / .12);
+  background: linear-gradient(180deg, hsl(15 50% 55% / .17), transparent 80%);
+}
 @media (prefers-reduced-motion: no-preference) {
   .phase-atmosphere__sky > span { transition: opacity 320ms ease-out; }
   .phase-indicator { transition: color 240ms ease-out, background-color 240ms ease-out, border-color 240ms ease-out; }
+}
+@media (forced-colors: active) {
+  .phase-atmosphere__sky { display: none; }
+  .phase-indicator { color: CanvasText; background-color: Canvas; border-color: CanvasText; }
+  .phase-accent { color: CanvasText; }
 }
 
 .player-selection-target { border-radius: .5rem; }
