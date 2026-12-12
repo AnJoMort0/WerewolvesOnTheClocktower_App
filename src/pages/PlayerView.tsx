@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { motion, AnimatePresence } from "framer-motion";
 import { Clock, Crosshair, Eye, EyeOff, X, Moon, Sun, Scale, BookOpen, RotateCcw, ScrollText, Waypoints, Bone } from "lucide-react";
 import { HoldToRevealButton } from "@/components/game/HoldToRevealButton";
+import { PhaseAtmosphere } from "@/components/game/PhaseAtmosphere";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { EVIL_ROLES, isRoleId, ROLES, WEREWOLF_ROLES, type RoleId } from "@/lib/roles";
@@ -1029,7 +1030,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
 
   return (
     <LanguageContext.Provider value={language}>
-    <div className="flex min-h-screen items-center justify-center p-4">
+    <PhaseAtmosphere phase={!hidden && roomStatus === "playing" ? phaseInfo?.phase : null} className="flex min-h-screen items-center justify-center p-4">
       {!hidden && player.is_traveller && player.traveller_state === "revealing" && travellerRoleId && player.traveller_alignment && (
         <TravellerAlignmentModal
           open
@@ -1104,13 +1105,13 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
         ) : (
           <div className="space-y-4">
             {phaseInfo && (
-              <div className="bg-card/50 border border-border/30 rounded-lg p-4 text-center flex flex-col items-center gap-2">
+              <div className="phase-indicator border rounded-lg p-4 text-center flex flex-col items-center gap-2">
                 {phaseInfo.phase === "night" ? (
-                  <Moon className="h-6 w-6 text-blue-400" />
+                  <Moon className="h-6 w-6 phase-accent" />
                 ) : phaseInfo.phase === "day" ? (
-                  <Sun className="h-6 w-6 text-yellow-400" />
+                  <Sun className="h-6 w-6 phase-accent" />
                 ) : (
-                  <Scale className="h-6 w-6 text-yellow-400" />
+                  <Scale className="h-6 w-6 phase-accent" />
                 )}
                 <p className="font-display text-2xl tracking-widest">
                   {phaseInfo.phase === "night"
@@ -1239,7 +1240,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.95 }}
                   transition={{ duration: 0.25 }}
-                  className={`space-y-4 rounded-lg border bg-card/90 p-4 shadow-md paper-texture ${actionBorderClass}`}
+                  className={`space-y-4 rounded-lg border bg-card p-4 shadow-md paper-texture ${actionBorderClass}`}
                 >
                   <div className="space-y-1">
                     <ActionIcon className={`mx-auto h-8 w-8 ${actionAccentClass}`} />
@@ -1325,7 +1326,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
                   transition={{ duration: 0.8, ease: "easeOut" }}
                   className="space-y-4"
                 >
-                  <div className={`space-y-4 rounded-lg border border-border bg-card p-6 shadow-md paper-texture ${isDead ? "grayscale opacity-60" : ""}`}>
+                  <div data-character-card className={`space-y-4 rounded-lg border border-border bg-card p-6 shadow-md paper-texture ${isDead ? "grayscale opacity-60" : ""}`}>
                     {roleDef && displayRole ? (
                       <button
                         type="button"
@@ -1604,7 +1605,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
           illusionPlayerIds={new Set(gameLogSnapshot.illusionPlayerIds)}
         />
       )}
-    </div>
+    </PhaseAtmosphere>
     </LanguageContext.Provider>
   );
 };

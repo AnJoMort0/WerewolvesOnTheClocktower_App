@@ -259,7 +259,8 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
   return (
     <section
       aria-label={title}
-      className={`space-y-4 overflow-hidden rounded-xl border bg-card/95 p-4 shadow-lg ring-1 ring-inset paper-texture ${theme.border}`}
+      data-phone-action
+      className={`space-y-4 overflow-hidden rounded-xl border bg-card p-4 shadow-lg ring-1 ring-inset paper-texture ${theme.border}`}
     >
       {content}
     </section>

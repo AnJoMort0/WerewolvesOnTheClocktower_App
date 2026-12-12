@@ -1,0 +1,154 @@
+// Public phase presentation on actual routes; disposable LAN or loopback-only Supabase.
+import assert from "node:assert/strict";
+import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { build, preview } from "vite";
+import { createLanServer } from "../../../server/lan/server.mjs";
+import { closeBrowser, openBrowser, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
+import { localHostedEnvironment } from "./helpers/localSupabase.mjs";
+
+const hosted = process.argv.includes("--hosted");
+const temporary = await mkdtemp(resolve(tmpdir(), "wotct-phase-screens-"));
+const output = resolve(".build/verification/phase-atmosphere", hosted ? "hosted" : "lan");
+const errors = [], externalRequests = [];
+let base, lan, vite, environment, roomId, browser, cdp;
+try {
+  await mkdir(output, { recursive: true });
+  if (hosted) {
+    environment = localHostedEnvironment(resolve("."), 4198);
+    base = environment.base;
+    const apiKey = await import("node:child_process").then(({ execFileSync }) => JSON.parse(execFileSync(process.execPath,
+      ["node_modules/supabase/dist/supabase.js", "status", "-o", "json", ...(process.env.LOCAL_SUPABASE_WORKDIR ? ["--workdir", process.env.LOCAL_SUPABASE_WORKDIR] : [])],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })));
+    process.env.VITE_SUPABASE_URL = environment.api;
+    process.env.VITE_SUPABASE_PUBLISHABLE_KEY = apiKey.ANON_KEY || apiKey.PUBLISHABLE_KEY;
+    process.env.VITE_PUBLIC_APP_URL = base;
+    await build({ configFile: "config/vite.config.ts", build: { outDir: resolve(".build/phase-hosted-app") }, logLevel: "error" });
+    vite = await preview({ configFile: "config/vite.config.ts", build: { outDir: resolve(".build/phase-hosted-app") }, preview: { host: "127.0.0.1", port: 4198, strictPort: true } });
+  } else {
+    lan = createLanServer({ distDir: resolve(".build/app"), dataDir: resolve(temporary, "data"), joinBaseUrl: () => base });
+    await new Promise(done => lan.server.listen(0, "127.0.0.1", done));
+    base = `http://127.0.0.1:${lan.server.address().port}`;
+  }
+  ({ browser, cdp } = await openBrowser(requireBrowser(), temporary, { base, allowedOrigins: hosted ? [environment.api] : [], errors, externalRequests }));
+  const gm = await cdp.page(base);
+  await cdp.evaluate(gm, "localStorage.setItem('preferred_language','en');localStorage.setItem('preferred_skin_pack','default')");
+  await cdp.call("Page.reload", {}, gm);
+  await cdp.click(gm, hosted ? "Create Room" : "Start LAN game");
+  await cdp.wait(gm, "!!document.querySelector('input[data-game-mode=normal]')");
+  roomId = await cdp.evaluate(gm, "location.pathname.split('/').pop()");
+  async function query(body) {
+    const result = await fetch(`${base}/api/lan/query`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(r => r.json());
+    assert.equal(result.error, null); return result.data;
+  }
+  const roles = { Witch: "e02", Villager: "v01", Wolf: "m01", Seer: "v02", Hunter: "v08", Cupid: "s01", Elder: "v15", Other: "v03" };
+  const values = Object.keys(roles).map((name, seat_position) => ({ room_id: roomId, name, seat_position }));
+  const players = hosted ? await environment.rest("players", { method: "POST", body: JSON.stringify(values) }) : await query({ table: "players", operation: "insert", values });
+  const ids = Object.fromEntries(players.map(p => [p.name, p.id]));
+  await cdp.click(gm, "Confirm & Assign Roles");
+  await cdp.wait(gm, "document.body.innerText.includes('Send Roles to Players')");
+  for (const [name, role] of Object.entries(roles)) {
+    await cdp.evaluate(gm, `[...document.querySelectorAll('div.bg-card.border.rounded-lg.p-2')].find(r=>r.querySelector('span.font-body.text-sm.flex-1')?.textContent.trim().startsWith('${name}')).querySelector('[role=combobox]').click()`);
+    await cdp.wait(gm, `!![...document.querySelectorAll('[role=option]')].find(e=>e.textContent.trim().startsWith('${role}.'))`);
+    await cdp.evaluate(gm, `[...document.querySelectorAll('[role=option]')].find(e=>e.textContent.trim().startsWith('${role}.')).click()`);
+    await delay(150);
+  }
+  await cdp.click(gm, "Send Roles to Players");
+  await cdp.wait(gm, "document.body.innerText.includes('End Night 1') && !document.querySelector('[aria-busy=true]')");
+  const phones = await Promise.all([ids.Witch, ids.Villager].map(id => cdp.page(`${base}/play/${id}`)));
+  const phone = phones[0];
+  for (const page of phones) await cdp.call("Network.enable", {}, page);
+  async function setLanguage(language) {
+    const values = { language };
+    if (hosted) await environment.rest(`rooms?id=eq.${roomId}`, { method: "PATCH", body: JSON.stringify(values) });
+    else await query({ table: "rooms", operation: "update", filters: [["id", roomId]], values });
+  }
+  const phaseOf = page => cdp.evaluate(page, "document.querySelector('.phase-atmosphere')?.dataset.phase");
+  const cardStyle = page => cdp.evaluate(page, "(()=>{const s=getComputedStyle(document.querySelector('[data-character-card]'));return [s.backgroundColor,s.color,s.borderColor]})()");
+  await cdp.wait(phone, "!!document.querySelector('[data-character-card]')");
+  const originalCard = await cardStyle(phone);
+  for (const phase of ["night", "day", "tribunal"]) {
+    await cdp.evaluate(phone, "window.phaseCard=document.querySelector('[data-character-card]');void 0");
+    if (phase === "day") await cdp.click(gm, "End Night 1");
+    if (phase === "tribunal") await cdp.click(gm, "Start Tribunal");
+    for (const page of phones) await cdp.wait(page, `document.querySelector('.phase-atmosphere')?.dataset.phase==='${phase}'`);
+    // Phase changes must retain the card DOM, selection affordances and focus.
+    assert.equal(await cdp.evaluate(phone, "document.querySelector('[data-character-card]')===window.phaseCard"), true);
+    assert.deepEqual(await cardStyle(phone), originalCard);
+    for (const language of process.argv.includes("--interactions-only") ? [] : ["en", "pt", "fr"]) {
+      await setLanguage(language);
+      for (let i = 0; i < phones.length; i++) {
+        const page = phones[i];
+        await cdp.call("Page.reload", {}, page);
+        await cdp.wait(page, `document.querySelector('.phase-atmosphere')?.dataset.phase==='${phase}' && !!document.querySelector('[data-character-card] img')`);
+        await cdp.wait(page, "getComputedStyle(document.querySelector('[data-character-card]').parentElement).opacity==='1' && document.querySelector('[data-character-card]').parentElement.style.transform==='none'");
+        for (const width of [320, 390, 768, 1440]) {
+          await cdp.call("Page.bringToFront", {}, page);
+          await cdp.call("Emulation.setDeviceMetricsOverride", { width, height: 1000, deviceScaleFactor: 1, mobile: width < 500 }, page);
+          await cdp.evaluate(page, "document.fonts.ready");
+          await cdp.wait(page, "document.documentElement.scrollWidth<=innerWidth");
+          assert.deepEqual(await cardStyle(page), originalCard, `${phase}/${language}/${width} card changed`);
+          assert.equal(await cdp.evaluate(page, "[...document.querySelectorAll('[data-character-card] img')].every(i=>i.complete&&i.naturalWidth>0)"), true);
+          if (i === 0 && [390, 1440].includes(width)) await writeFile(resolve(output, `character-${phase}-${language}-${width}.png`), Buffer.from((await cdp.call("Page.captureScreenshot", {}, page)).data, "base64"));
+        }
+      }
+    }
+    await setLanguage("en");
+    await cdp.call("Page.reload", {}, gm);
+    await cdp.wait(gm, "!document.querySelector('[aria-busy=true]') && !!document.querySelector('[data-roster-player]')");
+  }
+  await cdp.click(gm, "Next Night");
+  await cdp.wait(phone, "document.querySelector('.phase-atmosphere')?.dataset.phase==='night'");
+  // A missed public phase event recovers through the existing explicit online sync.
+  await cdp.call("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, phone);
+  await cdp.click(gm, "End Night 2");
+  await cdp.call("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, phone);
+  await cdp.evaluate(phone, "window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('focus'))");
+  await cdp.wait(phone, "document.querySelector('.phase-atmosphere')?.dataset.phase==='day'");
+  await cdp.click(gm, "Start Tribunal"); await cdp.click(gm, "Next Night");
+  await cdp.wait(phone, "document.querySelector('.phase-atmosphere')?.dataset.phase==='night'");
+  await cdp.wait(gm, "!!document.querySelector('[data-phone-mode=evil-witch-poison]') && !document.querySelector('[aria-busy=true]')");
+  await cdp.evaluate(gm, "document.querySelector('[data-phone-mode=evil-witch-poison]').click()");
+  await cdp.wait(phone, "!!document.querySelector('[data-phone-action]')");
+  const actionStyle = await cdp.evaluate(phone, "getComputedStyle(document.querySelector('[data-phone-action]')).backgroundColor");
+  assert.ok(/^rgb\(/.test(actionStyle), "private action surface must be fully opaque");
+  await cdp.evaluate(phone, "document.querySelector('[data-phone-action] button[aria-label=Villager]').click()");
+  await cdp.wait(phone, "[...document.querySelectorAll('[data-phone-action] button')].some(b=>b.textContent.trim()==='Confirm'&&!b.disabled)");
+  await writeFile(resolve(output, "private-action.png"), Buffer.from((await cdp.call("Page.captureScreenshot", {}, phone)).data, "base64"));
+  await cdp.click(phone, "Hide Role");
+  assert.equal(await cdp.evaluate(phone, "!!document.querySelector('[data-phone-action],[data-character-card],[role=dialog]')"), false, "private content lingered on hide");
+  await cdp.wait(phone, "!!document.querySelector('[data-hold-reveal]')");
+  await cdp.call("Page.bringToFront", {}, phone);
+  await delay(650);
+  const reveal = "document.querySelector('[data-hold-reveal]')";
+  await cdp.evaluate(phone, `${reveal}.focus()`);
+  await delay(100);
+  // An interrupted first press also warms the browser's first scale/raster frame.
+  // The control deliberately cancels a hold after any frame gap above 250ms.
+  await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, phone);
+  await delay(100);
+  await cdp.call("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, phone);
+  await delay(650);
+  assert.equal(await cdp.evaluate(phone, "!!document.querySelector('[data-phone-action]')"), false);
+  await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, phone);
+  await delay(700);
+  assert.equal(await cdp.evaluate(phone, "document.querySelector('[data-hold-reveal]')?.dataset.holding"), "true");
+  assert.equal(await cdp.evaluate(phone, "!!document.querySelector('[data-phone-action]')"), false);
+  await delay(1250);
+  await cdp.call("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, phone);
+  await cdp.wait(phone, "!!document.querySelector('[data-phone-action]')");
+  assert.equal(await cdp.evaluate(phone, "getComputedStyle(document.querySelector('[data-phone-action]')).backgroundColor"), actionStyle);
+  await cdp.evaluate(gm, "document.querySelector('[role=dialog] button[aria-label=Close]').click()");
+  await cdp.wait(phone, "!!document.querySelector('[data-character-card]')");
+  assert.equal(await phaseOf(phone), "night");
+  assert.deepEqual(errors, []); assert.deepEqual(externalRequests, []);
+  console.log(`PASS ${hosted ? "hosted local" : "prepared offline LAN"}: live Night/Day/Tribunal, refresh, missed-event reconnect, ${process.argv.includes("--interactions-only") ? "interaction-only run" : "two character cards, EN/PT/FR at 320/390/768/1440px"}, opaque action, immediate hide and interrupted/completed 1.8s reveal.`);
+} catch (error) {
+  console.log("Browser diagnostics", errors, externalRequests.map(u => new URL(u).origin)); throw error;
+} finally {
+  await closeBrowser(cdp, browser); await lan?.close(); if (vite) await new Promise(done => vite.httpServer.close(done));
+  if (environment && roomId) await environment.rest(`rooms?id=eq.${roomId}`, { method: "DELETE" });
+  await removeBrowserRunDirectory(temporary, "wotct-phase-screens-");
+}

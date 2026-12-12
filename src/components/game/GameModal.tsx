@@ -26,7 +26,7 @@ export function GamePanel({ title, subtitle, children, footer, className, bodyRe
   bodyRef?: Ref<HTMLDivElement>;
 }) {
   return <section aria-label={title} className={cn(
-    "flex min-w-0 flex-col gap-4 rounded-xl border border-gold/25 bg-card/95 p-4 shadow-lg ring-1 ring-inset ring-gold/10 paper-texture",
+    "flex min-w-0 flex-col gap-4 rounded-xl border border-gold/25 bg-card p-4 shadow-lg ring-1 ring-inset ring-gold/10 paper-texture",
     className,
   )}>
     <GameHeader title={title} subtitle={subtitle} />

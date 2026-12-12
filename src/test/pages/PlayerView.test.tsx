@@ -262,6 +262,7 @@ describe("player recovery and room isolation", () => {
     const ownChannel = Array.from(backend.channels).find((channel) => channel.topic === "player-player")!;
     act(() => ownChannel.subscriber?.("SUBSCRIBED"));
     await waitFor(() => expect(screen.getByText("Night 2")).toBeInTheDocument());
+    expect(document.querySelector(".phase-atmosphere")).toHaveAttribute("data-phase", "night");
   });
 
   it("ignores an older room event so its phase cannot expose the previous timer", async () => {
@@ -277,6 +278,7 @@ describe("player recovery and room isolation", () => {
         status: "paused", remainingMs: 300000, deadlineAt: null, lastMutationId: "old" },
     } }));
     expect(screen.getByText("Night 2")).toBeInTheDocument();
+    expect(document.querySelector(".phase-atmosphere")).toHaveAttribute("data-phase", "night");
     expect(screen.queryByText("05:00")).toBeNull();
   });
 
@@ -301,6 +303,7 @@ describe("player recovery and room isolation", () => {
     act(() => updated.handler({ new: { status: "lobby", phase_state: null, timer_state: null } }));
     expect(screen.queryByText("Day 1")).toBeNull();
     expect(screen.queryByText("05:00")).toBeNull();
+    expect(document.querySelector(".phase-atmosphere")).not.toHaveAttribute("data-phase");
   });
 
   it("ignores another player's deletion but handles its own deletion", async () => {
