@@ -1,3 +1,5 @@
+import { announcementChoices, reconcileChronicle } from "@/lib/chronicle";
+import { ChronicleControls } from "@/components/game/VillageChronicle";
 import { PreferredRoles } from "@/components/game/PreferredRoles";
 import { GameOverModal } from "@/components/game/GameOverModal";
 import { conclusion } from "@/lib/conclusion";
@@ -583,8 +585,11 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     }));
     broadcastPlayerSync(patches.map(patch => patch.id));
   }, [broadcastPlayerSync]);
+  const announceChronicle = useCallback((revision: number) => {
+    if (roomId) void broadcastNotification(`player-sync-${roomId}`, "chronicle", { revision });
+  }, [roomId]);
   const { loaded: gmSnapshotLoaded, problem: checkpointProblem, busy: checkpointBusy,
-    execute: executeCheckpoint, executing: checkpointExecuting } = useGMCheckpoint(roomId, room?.status, gmGameState, getState, replaceState, projectPlayers, publishPlayers);
+    execute: executeCheckpoint, executing: checkpointExecuting } = useGMCheckpoint(roomId, room?.status, gmGameState, getState, replaceState, projectPlayers, publishPlayers, announceChronicle);
 
   const gameRuntime = useGameRuntime(roomId, room?.status, gmSnapshotLoaded);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -1288,6 +1293,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       phaseNumber: nightNumber,
       timerState: syncedTimerState,
       permanentlyDead: [...permanentlyDead],
+      chronicle: gmGameState.chronicle,
       liveLog: {
         players: players.map(({ id, name, seat_position, character, is_alive }) => ({ id, name, seat_position, character, is_alive })),
         events: gameLogEvents,
@@ -1328,6 +1334,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     illusionPlayerId,
     illusionPlayerIds,
     gameLogEvents,
+    gmGameState.chronicle,
   ]);
 
 
@@ -1397,7 +1404,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           role => getRoleLabel(role, coerceLanguage(room?.language)));
         const sealed = sealDeathCommand(before, sealAttackCommand(before, returns, snapshot), snapshot,
           id => isRoleId(id) ? getRoleLabel(id, coerceLanguage(room?.language)) : id);
-        const next = sealPhoneActions(before, sealInformationActions(before, sealed));
+        const next = reconcileChronicle(sealPhoneActions(before, sealInformationActions(before, sealed)), players);
         changes.actionSync = planPlayerActionSync(next, playerActionState);
         replaceState(next);
         for (const conversion of next.sourceEffects.conversions ?? []) {
@@ -1820,6 +1827,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     setWerewolfDeathFlags({});
     setScriptAutoComplete({ role: null, sourcePlayerIds: [], version: 0 });
     setGameLogOpen(false);
+    gmSet.chronicle([]);
     setGameLogEvents([]);
     setMonkeyDisabled(false);
     suppressedPoisonLogAddsRef.current.clear();
@@ -2182,7 +2190,11 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     await Promise.all(shiftedPlayers.map((player) => (
       supabase.from("players").update({ seat_position: player.seat_position! + 1 }).eq("id", player.id)
     )));
-    await supabase.from("players").update({ seat_position: insertPosition, traveller_state: "placed" }).eq("id", playerId);
+    const placement = await supabase.from("players").update({ seat_position: insertPosition, traveller_state: "placed" }).eq("id", playerId).select("id").maybeSingle();
+    if (placement.error || !placement.data) {
+      toast.error(getToast("errRoomAction", coerceLanguage(room?.language)));
+      return;
+    }
     setPlayers((current) => current.map((player) => {
       if (player.id === playerId) return { ...player, seat_position: insertPosition, traveller_state: "placed" };
       if (player.seat_position !== null && player.seat_position >= insertPosition) {
@@ -2201,7 +2213,10 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       target: { ...gmLogSnapshot(getState(), traveller, players), role },
       participants: [playerId],
     };
-    setGameLogEvents((previous) => [...previous, joinEvent].slice(-MAX_GAME_LOG_EVENTS));
+    await runGameCommand(() => {
+      gmSet.chronicle(entries => [...entries, { id: joinEvent.id, cycle: nightNumber, kind: "arrival", name: traveller.name }]);
+      setGameLogEvents((previous) => [...previous, joinEvent].slice(-MAX_GAME_LOG_EVENTS));
+    });
     broadcastPlayerSync();
   };
 
@@ -2570,13 +2585,14 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     if (!traveller) return;
     void runGameCommand(() => {
       applyPlayerStatusChange(playerId, "dead", "exile");
+      gmSet.chronicle(entries => [...entries, { id: createRandomId(), cycle: getState().nightNumber, kind: "departure", name: traveller.name }]);
       writeRoster([{ id: playerId, traveller_state: "exiled" }]);
       afterCommit(() => {
         toast.info(format(getTranslation(coerceLanguage(room?.language)).ui.travellers.infoExiled, { name: traveller.name }));
         setListPopoverId(null);
       });
     });
-  }, [applyPlayerStatusChange, players, room?.language, runGameCommand, writeRoster, afterCommit]);
+  }, [applyPlayerStatusChange, players, room?.language, runGameCommand, writeRoster, afterCommit, gmSet, getState]);
 
   const handleSetIllusion = useCallback((playerId: string, sourcePlayerId?: string | null) => {
     const operation = () => replaceState(sourcePlayerId
@@ -5485,26 +5501,37 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                     sourceEffects={gmGameState.sourceEffects}
                   />
                 ) : (
-                  <DayTribunalPanel
-                    ref={dayPanelRef}
-                    nightNumber={nightNumber}
-                    alivePlayers={players.filter((p) => !permanentlyDead.has(p.id) && playerStatuses[p.id] !== "dead-this-night").length}
-                    votingPopulation={tribunalEligibility(gmGameState, players).active ? tribunalEligibility(gmGameState, players).voterCount : undefined}
-                    travellerCount={players.filter((player) => player.is_traveller && player.seat_position !== null).length}
-                    totalPlayers={seatedPlayersCount}
-                    onStartNight={startNextNight}
-                    onStartTribunal={startTribunal}
-                    gamePhase={dayPhase}
-                    tribunalLines={tribunalLines}
-                    dayDeadNames={dayDeadNames}
-                    dayDefaultSeconds={timerDefaults.day}
-                    tribunalDefaultSeconds={timerDefaults.tribunal}
-                    timer={projectedTimer}
-                    timerPending={timerPending || timerUncertain}
-                    onTimerAction={handleTimerAction}
-                    completedLineKeys={completedScriptLineKeys}
-                    onLineCompletedChange={(key, completed) => handleScriptLineCompleted(key, completed, null)}
-                  />
+                  <>
+                    <DayTribunalPanel
+                      ref={dayPanelRef}
+                      nightNumber={nightNumber}
+                      alivePlayers={players.filter((p) => !permanentlyDead.has(p.id) && playerStatuses[p.id] !== "dead-this-night").length}
+                      votingPopulation={tribunalEligibility(gmGameState, players).active ? tribunalEligibility(gmGameState, players).voterCount : undefined}
+                      travellerCount={players.filter((player) => player.is_traveller && player.seat_position !== null).length}
+                      totalPlayers={seatedPlayersCount}
+                      onStartNight={startNextNight}
+                      onStartTribunal={startTribunal}
+                      gamePhase={dayPhase}
+                      tribunalLines={tribunalLines}
+                      dayDeadNames={dayDeadNames}
+                      dayDefaultSeconds={timerDefaults.day}
+                      tribunalDefaultSeconds={timerDefaults.tribunal}
+                      timer={projectedTimer}
+                      timerPending={timerPending || timerUncertain}
+                      onTimerAction={handleTimerAction}
+                      completedLineKeys={completedScriptLineKeys}
+                      onLineCompletedChange={(key, completed) => handleScriptLineCompleted(key, completed, null)}
+                    />
+                    <ChronicleControls language={lang} busy={checkpointBusy}
+                      choices={announcementChoices(gmGameState, players)} published={gmGameState.chronicle}
+                      onToggle={async choice => {
+                        const result = await executeCheckpoint(() => planChanges(() => {
+                          gmSet.chronicle(entries => entries.some(entry => entry.id === choice.id)
+                            ? entries.filter(entry => entry.id !== choice.id) : [...entries, choice]);
+                        }), {}, "chronicle:" + choice.id);
+                        if (!result) toast.error(getToast("errRoomAction", lang));
+                      }} />
+                  </>
                 )}
               </div>
 

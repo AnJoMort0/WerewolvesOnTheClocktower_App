@@ -188,6 +188,7 @@ try {
   await delay(300);
   assert.equal((await roster()).find(p => p.id === traveller.id).traveller_state, "placed");
   assert.ok(await cdp.evaluate(gm, "window.seatingAnimations.some(a=>a.options.duration===200) && window.seatingFrames.some(t=>t!=='0px 0px' && t!=='none')"), "Traveller uses rearrangement feedback");
+  await cdp.wait(phone, "document.querySelector('[data-chronicle] li')?.textContent.includes('Late Traveller')");
   await layouts(consumers, "9-player gameplay after real touch Traveller insertion");
   await size(phone, 390, 844); await screenshot(phone, "hidden-phone-traveller");
   await size(display, 390, 844); await screenshot(display, "shared-display-phone");

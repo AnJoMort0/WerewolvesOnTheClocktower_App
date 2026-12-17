@@ -251,10 +251,38 @@ try {
     await delay(100);
   }
   await reload(gm, `${fraudCheck}?.getAttribute('aria-checked') === 'true'`);
+  const display = await cdp.page(base + "/display/" + roomId, gm);
+  const hidden = phones.Villager;
+  await cdp.evaluate(hidden, `localStorage.setItem('wotct_hidden_${id("Villager")}','1')`);
+  const emptyBoard = "!!document.querySelector('[data-chronicle]') && !document.querySelector('[data-chronicle] li')";
+  const published = "document.querySelector('[data-chronicle] li')?.textContent.includes('There is a Fraud')";
+  await reload(hidden, emptyBoard);
+  await wait(display, emptyBoard);
+  const publish = async label => {
+    await cdp.evaluate(gm, `document.querySelector('[data-chronicle-controls] button[aria-label^="${label} · There is a Fraud"]').click()`);
+  };
+  await publish("Publish");
+  await wait(display, published);
+  await wait(hidden, published);
+  await reload(hidden, published);
+  const network = offline => cdp.call("Network.emulateNetworkConditions", { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, hidden);
+  await cdp.call("Network.enable", {}, hidden);
+  await network(true);
+  await publish("Retract");
+  await wait(display, emptyBoard);
+  await network(false);
+  await cdp.evaluate(hidden, "window.dispatchEvent(new Event('online'))");
+  await wait(hidden, emptyBoard);
+  await publish("Publish");
+  await wait(hidden, published);
+  await cdp.call("Page.bringToFront", {}, gm);
   const fraudPoison = state.sourceEffects.applications.find(a => a.effect === "poison" && a.targetId === id("Fraud"));
   assert.ok(fraudPoison);
   await row("Fraud"); await cdp.contextAction(gm, `revert:${fraudPoison.id}`);
   await wait(gm, "!document.body.innerText.includes('There is a Fraud in the village.')");
+  await wait(display, emptyBoard);
+  await wait(hidden, emptyBoard);
+  await reload(gm, "document.body.innerText.includes('only Ghosts')");
   assert.equal(await cdp.evaluate(gm, `${tribunalCheck("only Ghosts")}?.getAttribute('aria-checked')`), "false");
   await row("Villager"); await cdp.contextAction(gm, "manual-permanent::manual");
   await wait(gm, "document.body.innerText.includes('2 eligible voters')");

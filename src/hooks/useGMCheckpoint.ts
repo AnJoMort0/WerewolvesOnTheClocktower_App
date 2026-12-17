@@ -16,12 +16,14 @@ export function useGMCheckpoint(
   replaceState: (state: GMGameState) => void,
   projectPlayers: (state: GMGameState, changes: CommandChanges) => NonNullable<CheckpointCommand["players"]>,
   publishPlayers: (patches: NonNullable<CheckpointCommand["players"]>) => void,
+  onChronicleSaved?: (revision: number) => void,
 ) {
   const [loaded, setLoaded] = useState(false);
   const [problem, setProblem] = useState<CheckpointProblem | null>(null);
   const [busy, setBusy] = useState(false);
   const revision = useRef(0);
   const saved = useRef("");
+  const published = useRef(state.chronicle);
   const loading = useRef(false);
   const blocked = useRef(false);
   const executing = useRef(false);
@@ -40,7 +42,7 @@ export function useGMCheckpoint(
         setProblem("incompatible");
         return;
       }
-      if (restored) replaceState(restored);
+      if (restored) { replaceState(restored); published.current = restored.chronicle; }
       revision.current = result.revision;
       saved.current = JSON.stringify(encodeGMCheckpoint(restored ?? getState()));
       setLoaded(true);
@@ -65,6 +67,10 @@ export function useGMCheckpoint(
       revision.current = result.result.revision;
       saved.current = signature;
       publishPlayers(players);
+      if (published.current !== next.chronicle) {
+        published.current = next.chronicle;
+        onChronicleSaved?.(revision.current);
+      }
       return result.result;
     }
     if (result.kind === "stale" || result.kind === "uncertain" || ordinary) {
@@ -72,7 +78,7 @@ export function useGMCheckpoint(
       setProblem(result.kind === "stale" ? "stale" : "connection");
     }
     return null;
-  }, [roomId, projectPlayers, publishPlayers]);
+  }, [roomId, projectPlayers, publishPlayers, onChronicleSaved]);
 
   const execute = useCallback(async (plan: () => Transaction, changes: CommandChanges = {}, intentId?: string) => {
     if (!loaded || blocked.current || executing.current) return null;
