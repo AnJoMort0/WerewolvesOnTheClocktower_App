@@ -502,3 +502,7 @@ Analog setup reuses the GM mode selector and preference picker. Card titles open
 ### GM observation diagnostics
 
 Development mode can show retained observations even without their usual observer roles. Only the GM roster and circle icon strips consume the diagnostic variant of `gmDisplayEffects`. The toggle starts off and clears when development mode is disabled. Keep action construction, ordinary logs, post-game snapshots and public views independent of this local option. The GM status browser check compares the saved state and display log across the toggle.
+
+### Stop closure candidate
+
+The isolated Stop implementation records `{ closed: true }` in the existing terminal result field through `commit_gm_checkpoint`. The status, marker and checkpoint share the existing atomic boundary and retry identity. Room and player records remain for cleanup under the eventual owner-approved retention policy. Player refresh/Realtime, Join and GM entry check closure before presenting gameplay. This candidate requires independent local hosted verification before merging. Prepared LAN verification is `node src/test/e2e/stop-room.smoke.mjs` after `npm run lan:prepare`.

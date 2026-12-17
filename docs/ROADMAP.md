@@ -65,6 +65,8 @@ Codex maintains implementation progress during development: tick an implementati
   * Verify these operations through actual room creation, gameplay, reset, closure, reconnection and storage inspection.
   * Treat these as functional lifecycle changes rather than merely restyling the existing buttons.
 
+Stop progress (2026-12-17) — isolated branch `functional/stop-room` uses an atomic terminal marker, returns the GM home, and blocks ordinary phone/join/GM recovery. Prepared LAN retry, sleep/reconnect and restart checks pass. Hosted closure verification is pending because no disposable local Supabase stack is available. Do not deploy this slice until that independent check passes. Reset and cleanup remain open.
+
 ### Shared Visual Language
 
 * [ ] Establish a consistent visual hierarchy and presentation system throughout the application.

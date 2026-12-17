@@ -1,3 +1,4 @@
+import { isRoomClosed } from "@/lib/roomClosure";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -94,9 +95,10 @@ const Index = () => {
     if (loading || (lan && !lanHost) || !validCode) return;
     setLoading(true);
     try {
-      const { data, error } = await supabase.from("rooms").select("id").eq("code", joinCode.trim().toUpperCase()).maybeSingle();
+      const { data, error } = await supabase.from("rooms").select("id, game_over_state").eq("code", joinCode.trim().toUpperCase()).maybeSingle();
       if (error) throw error;
-      if (data) navigate(`/gm/${data.id}`);
+      if (data && isRoomClosed(data.game_over_state)) toast.error(t("roomClosed", language));
+      else if (data) navigate(`/gm/${data.id}`);
       else toast.error(t("roomNotFound", language));
     } catch {
       toast.error(t("roomLoadError", language));

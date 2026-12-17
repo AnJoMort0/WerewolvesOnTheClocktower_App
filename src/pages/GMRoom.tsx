@@ -1,3 +1,4 @@
+import { isRoomClosed, ROOM_CLOSURE } from "@/lib/roomClosure";
 import { PreferredRoles } from "@/components/game/PreferredRoles";
 import { GameOverModal } from "@/components/game/GameOverModal";
 import { conclusion } from "@/lib/conclusion";
@@ -28,9 +29,8 @@ import { getAlignmentOptions, type AlignmentObjective } from "@/lib/alignment";
 import { chooseArchangelGhost } from "@/lib/archangel";
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { broadcastNotification } from "@/lib/realtimeBroadcast";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import type { TablesUpdate } from "@/integrations/supabase/types";
 import { QRCodeSVG } from "qrcode.react";
 import { motion, AnimatePresence } from "framer-motion";
 import { PlayerCircle } from "@/components/game/PlayerCircle";
@@ -205,6 +205,7 @@ type Room = {
   phase_state?: { phase: "night" | "day" | "tribunal"; number: number; beginnerMode?: boolean } | null;
   timer_state?: TimerState | null;
   timer_defaults?: TimerDefaults | null;
+  game_over_state?: unknown;
 };
 
 type TimerDefaults = {
@@ -309,6 +310,7 @@ function GMRoom() {
 }
 
 function GMRoomSession({ roomId }: { roomId?: string }) {
+  const navigate = useNavigate();
   const development = useDevelopmentMode();
   const [inspectObservations, setInspectObservations] = useState(false);
   const addingTestPlayers = useRef(false);
@@ -1255,6 +1257,10 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     if (hasAdvancedRole) setAdvancedEnabled(true);
   }, [roleAssignments, setAdvancedEnabled]);
 
+  useEffect(() => {
+    if (isRoomClosed(room?.game_over_state)) navigate("/", { replace: true });
+  }, [room?.game_over_state, navigate]);
+
   const [dismissedConclusion, setDismissedConclusion] = useState<string | null>(null);
   const publicConclusion = useMemo(() => {
     if (room?.status !== "finished") return null;
@@ -1265,6 +1271,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
   useEffect(() => {
     if (typeof window === "undefined" || !roomId || !room || !gmSnapshotLoaded) return;
+    if (isRoomClosed(room.game_over_state)) { window.localStorage.removeItem(getRoomDisplayStorageKey(roomId)); return; }
     const effectivePhase = gameCyclePhase === "day" ? dayPhase : gameCyclePhase;
     const displaySnapshot: RoomDisplaySnapshot = {
       version: ROOM_DISPLAY_SNAPSHOT_VERSION,
@@ -1478,9 +1485,10 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const recoverTimer = useCallback(async (preserveLocalPhase = false) => {
     if (!roomId) return false;
     const { data, error } = await supabase.from("rooms")
-      .select("status, phase_state, timer_state, timer_defaults").eq("id", roomId).single();
+      .select("status, phase_state, timer_state, timer_defaults, game_over_state").eq("id", roomId).single();
     if (error || !data) return false;
-    const durable = data as unknown as Pick<Room, "status" | "phase_state" | "timer_state" | "timer_defaults">;
+    const durable = data as unknown as Pick<Room, "status" | "phase_state" | "timer_state" | "timer_defaults" | "game_over_state">;
+    if (isRoomClosed(durable.game_over_state)) { setRoom(current => current ? { ...current, game_over_state: durable.game_over_state } : current); return false; }
     const incoming = parseTimerState(durable.timer_state);
     if (incoming && syncedTimerRef.current && incoming.revision < syncedTimerRef.current.revision) return false;
     durablePhaseRef.current = durable.phase_state;
@@ -1587,7 +1595,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     const fetchRoom = async () => {
       const { data, error } = await supabase
         .from("rooms")
-        .select("id, code, status, language, player_action_state, phase_state, timer_state, timer_defaults")
+        .select("id, code, status, language, player_action_state, phase_state, timer_state, timer_defaults, game_over_state")
         .eq("id", roomId)
         .maybeSingle();
       if (!active) return;
@@ -1651,6 +1659,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         player_action_state: "player_action_state" in nextRoom ? nextRoom.player_action_state ?? null : current.player_action_state,
         phase_state: nextRoom.phase_state ?? current.phase_state,
         timer_defaults: nextRoom.timer_defaults ?? current.timer_defaults,
+        ...("game_over_state" in nextRoom && { game_over_state: nextRoom.game_over_state }),
       } : current);
     };
     const channel = supabase
@@ -1855,16 +1864,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     setPlayerActionState(normalizePlayerActionState(null));
   }, [setAccuserCharges, setActorCopiedRole, setActorCopyNoticeNight, setActorIdolUses, setActorPowerState, setAlignmentOverrides, setAngelCharges, setAstronomerBlocksWerewolvesTonight, setBigBadWolfCharges, setBureaucratUsesByPlayer, setClothesBaselineKey, setClothesPersistentCharredPlayerIds, setColossusNightSeed, setColossusUsedPlayerIds, setCompletedScriptLineActors, setCompletedScriptLineKeys, setCubSecondHunt, setCupidCharges, setDayKilledPlayerIds, setDayPhase, setDeclinedAutomaticVictory, setDogWolfStates, setDrunkardPowerState, setDrunkardReplacementRole, setFoxDisabled, setGameCyclePhase, setGameLogEvents, setIllusionTargetsBySource, setJudgeCharges, setKillSourcePlayerIds, setKillSources, setLastNightDeadPlayerIds, setMimeCopiedRole, setMimeCornerRole, setMimeMechanicalRole, setMimePowerState, setMonkeyDisabled, setMotherCurseChangeUsed, setNightNumber, setNightTargetedPlayerIds, setPackHuntTargets, setParanoidCharges, setPendingChanges, setPermanentlyDead, setPlayerEffects, setPlayerStatuses, setPoisonTargetsBySource, setProphecyDeadAtNight, setRoleAssignments, setRolesAssigned, setRustedKnightLinkedDeath, setSavedLoverSuicideIds, setSaviourLastTarget, setScriptActionLineKeys, setShamanCharges, setSourcedEffectTargets, setSpiderCaughtBySource, setSpiderDayChangeUsed, setTetanusSourcePlayerIds, setTrackedActedTonightPlayerIds, setTrackedAlertPlayerIds, setTravellerUses, setUsedNightPowerKeys, setUsedTravellerPowerIds, setVampireWolfUsed, setVillageElderLastTarget, setWerewolfDeathFlags, setWerewolfSeerUsed, setWitchDeathNight, gmSet]);
 
-  const persistRoomStatus = async (changes: TablesUpdate<"rooms">) => {
-    if (!roomId) return false;
-    try {
-      const { data, error } = await supabase.from("rooms").update(changes).eq("id", roomId).select("id").maybeSingle();
-      return !error && !!data;
-    } catch {
-      return false;
-    }
-  };
-
   const cannotChangeRoomLifecycle = () => roomLifecycleInFlight.current || roleWriteInFlight.current
     || gameOverWriteInFlight.current || checkpointExecuting.current
     || characterWritesInFlight.current.size > 0 || playerActionResolutionsInFlight.current.size > 0
@@ -1905,26 +1904,12 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     if (!window.confirm(t("endRoomConfirm", lang))) return;
     roomLifecycleInFlight.current = true;
     try {
-      if (!await persistRoomStatus({ status: "finished", player_action_state: null })) {
-        toast.error(getToast("errRoomAction", lang));
-        return;
-      }
-      const { error } = await supabase.from("players").delete().eq("room_id", roomId);
-      if (error) {
-        toast.error(getToast("errRoomAction", lang));
-        return;
-      }
-    } catch {
-      toast.error(getToast("errRoomAction", lang));
-      return;
+      if (!await runGameCommand(() => undefined, { roomStatus: "finished", gameOver: ROOM_CLOSURE })) return;
     } finally {
       roomLifecycleInFlight.current = false;
     }
-    phone.reset();
-    clearLocalGameState();
     clearDisplaySnapshot();
-    setRoom((prev) => (prev ? { ...prev, status: "finished", player_action_state: null } : prev));
-    setPlayers([]);
+    navigate("/", { replace: true });
     toast.success(getToast("okRoomEnded", lang));
   };
 
@@ -4944,6 +4929,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     }
     setAutomaticWinKind(detectedWinKind);
   }, [rolesConfirmed, detectedWinKind, declinedAutomaticVictory, victoryStateSignature, setDeclinedAutomaticVictory]);
+
+  if (isRoomClosed(room?.game_over_state)) return null;
 
   if (!room || !gmSnapshotLoaded || checkpointProblem) {
     const problem = checkpointProblem === "incompatible" ? gmRoomCopy.checkpointIncompatible
