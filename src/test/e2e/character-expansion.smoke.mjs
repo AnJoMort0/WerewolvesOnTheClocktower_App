@@ -254,10 +254,11 @@ try {
   const display = await cdp.page(base + "/display/" + roomId, gm);
   const hidden = phones.Villager;
   await cdp.evaluate(hidden, `localStorage.setItem('wotct_hidden_${id("Villager")}','1')`);
-  const emptyBoard = "!!document.querySelector('[data-chronicle]') && !document.querySelector('[data-chronicle] li')";
+  const emptyBoard = "document.querySelectorAll('[data-chronicle] li').length===1 && document.querySelector('[data-chronicle] li').textContent.includes('Arrived · Medium')";
   const published = "document.querySelector('[data-chronicle] li')?.textContent.includes('There is a Fraud')";
   await reload(hidden, emptyBoard);
   await wait(display, emptyBoard);
+  assert.equal((await read()).checkpoint.state.chronicle.filter(n => n.kind === "arrival").length, 1);
   const publish = async label => {
     await cdp.evaluate(gm, `document.querySelector('[data-chronicle-controls] button[aria-label^="${label} · There is a Fraud"]').click()`);
   };

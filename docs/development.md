@@ -505,6 +505,6 @@ Development mode can show retained observations even without their usual observe
 
 ### Village Chronicle
 
-The Narrator publishes or withdraws a public headline independently of the Tribunal checklist. Reconciliation may withdraw an invalid headline but cannot publish a newly eligible one. Traveller arrival follows confirmed placement, and exile is recorded in its GM command. A placement and its subsequent checkpoint are separate writes. Recovery of an interruption between them remains pending.
+The Narrator publishes or withdraws a public headline independently of the Tribunal checklist. Reconciliation may withdraw an invalid headline but cannot publish a newly eligible one. Traveller arrival follows confirmed placement, and exile is recorded in its GM command. A placement and its subsequent checkpoint are separate writes. After reload the GM reconciles seated, placed Travellers against their stable arrival IDs and saves any missing public arrival and log entry together.
 
 The version 14 checkpoint retains the public records independently from the shared log. Phones request only revision and the chronicle JSON path on the existing checkpoint table. The LAN query adapter accepts only this narrow read for a joined room. A post-commit notice on the player sync channel prompts a fresh read. Subscription, wake, reconnect and hidden phase changes also recover the projection. Run the character expansion browser suite on LAN and disposable hosted storage to test publication and withdrawal.

@@ -2202,23 +2202,37 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       }
       return player;
     }));
-    const createdAt = Date.now();
-    const role = roleAssignments[playerId] ?? (traveller.traveller_role as RoleId | null);
-    const joinEvent: GameLogEvent = {
-      id: `${createdAt}-${Math.random().toString(36).slice(2, 9)}`,
-      createdAt,
-      phase: gameCyclePhase === "day" ? dayPhase : gameCyclePhase,
-      phaseNumber: nightNumber,
-      action: "traveller_join",
-      target: { ...gmLogSnapshot(getState(), traveller, players), role },
-      participants: [playerId],
-    };
-    await runGameCommand(() => {
-      gmSet.chronicle(entries => [...entries, { id: joinEvent.id, cycle: nightNumber, kind: "arrival", name: traveller.name }]);
-      setGameLogEvents((previous) => [...previous, joinEvent].slice(-MAX_GAME_LOG_EVENTS));
-    });
     broadcastPlayerSync();
   };
+
+  // Placement is a durable, public roster transition. A reload between that
+  // write and the checkpoint must recover the announcement exactly once.
+  const attemptedArrival = useRef<string | null>(null);
+  useEffect(() => {
+    if (!gmSnapshotLoaded || room?.status !== "playing" || checkpointBusy || checkpointProblem) return;
+    const traveller = players.find(p => p.is_traveller && p.traveller_state === "placed" && p.seat_position !== null
+      && !gmGameState.chronicle.some(entry => entry.id === "arrival:" + p.id));
+    if (!traveller) { attemptedArrival.current = null; return; }
+    const id = "arrival:" + traveller.id;
+    if (attemptedArrival.current === id) return;
+    attemptedArrival.current = id;
+    void executeCheckpoint(() => planChanges(() => {
+      const state = getState();
+      const role = state.roleAssignments[traveller.id] ?? (isRoleId(traveller.traveller_role) ? traveller.traveller_role : null);
+      const joinEvent: GameLogEvent = {
+        id, createdAt: Date.now(),
+        phase: state.gameCyclePhase === "day" ? state.dayPhase : state.gameCyclePhase,
+        phaseNumber: state.nightNumber, action: "traveller_join",
+        target: { ...gmLogSnapshot(state, traveller, players), role },
+        participants: [traveller.id],
+      };
+      gmSet.chronicle(entries => [...entries, { id, cycle: state.nightNumber, kind: "arrival", name: traveller.name }]);
+      setGameLogEvents(previous => [...previous, joinEvent].slice(-MAX_GAME_LOG_EVENTS));
+    })).then(saved => {
+      if (!saved) toast.error(getToast("errRoomAction", coerceLanguage(room.language)));
+    });
+  }, [gmSnapshotLoaded, room?.status, room?.language, checkpointBusy, checkpointProblem, players,
+    gmGameState.chronicle, executeCheckpoint, planChanges, getState, gmSet, setGameLogEvents]);
 
   const addManualPlayer = async (name: string) => {
     if (!roomId) return;
