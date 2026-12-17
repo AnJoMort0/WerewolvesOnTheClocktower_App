@@ -48,6 +48,14 @@ describe("GM projections and protection usage", () => {
     expect(s.playerEffects.hood.has("clothes_damaged")).toBe(true);
     expect(display(s).hood.has("clothes_damaged")).toBe(false);
     expect(display(s).hood.has("alert")).toBe(false);
+    const before = encodeGMCheckpoint(s);
+    const inspected = gmDisplayEffects(s, powerRoles(s), resolveObjectives(s), new Set(), [], "diagnostic");
+    expect(inspected.hood.has("clothes_damaged")).toBe(true);
+    expect(inspected.hood.has("clothes_bloodied")).toBe(false);
+    expect(inspected.hood.has("alert")).toBe(true);
+    expect(inspected.wolf.has("acted_tonight")).toBe(true);
+    expect(display(s).wolf.has("acted_tonight")).toBe(false);
+    expect(encodeGMCheckpoint(s)).toEqual(before);
     s.actorCopiedRole = "a07"; s.mimeMechanicalRole = "v05";
     s.dogWolfStates.dog = { ...createDogWolfState(), independentRole: "v29" };
     let shown = display(recover(s));

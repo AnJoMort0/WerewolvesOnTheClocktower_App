@@ -498,3 +498,7 @@ The existing finish command saves the GM’s game-over event and the room outcom
 Both setup screens use `PreferredRoles` and the same `assignRoles` draw. Combine the current selection with the skin pack’s seasonal preferences. The generator deduplicates these IDs and weights only eligible candidates. It never reserves a slot or promotes a fallback role. Travellers cannot enter the starting draw. Preferences are local setup inputs until generation. The resolved digital assignments follow the normal GM checkpoint and explicit send flow.
 
 Analog setup reuses the GM mode selector and preference picker. Card titles open the role selector. Message previews and copy operations use the same payloads. Its night list stays sourced from the localized analogue instructions and selected roles. A check clears with Clear checks, a lock persists until unlocked or a new deal is generated. Run `node src/test/e2e/preferences.smoke.mjs` on a prepared LAN build for setup, editing, test clipboard payloads, phase navigation, checks and locks.
+
+### GM observation diagnostics
+
+Development mode can show retained observations even without their usual observer roles. Only the GM roster and circle icon strips consume the diagnostic variant of `gmDisplayEffects`. The toggle starts off and clears when development mode is disabled. Keep action construction, ordinary logs, post-game snapshots and public views independent of this local option. The GM status browser check compares the saved state and display log across the toggle.

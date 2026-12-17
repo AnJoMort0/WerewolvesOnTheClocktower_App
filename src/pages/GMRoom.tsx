@@ -310,6 +310,7 @@ function GMRoom() {
 
 function GMRoomSession({ roomId }: { roomId?: string }) {
   const development = useDevelopmentMode();
+  const [inspectObservations, setInspectObservations] = useState(false);
   const addingTestPlayers = useRef(false);
   const [testPlayersPending, setTestPlayersPending] = useState(false);
   const { skinPackId } = useSkinPack();
@@ -967,6 +968,13 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const displayedPlayerEffects = useMemo(() => gmDisplayEffects(gmGameState, abilityRoleAssignments,
     effectiveObjectives, poisonedPlayerIds, activeDogOwnerPlayerIds),
   [gmGameState, abilityRoleAssignments, effectiveObjectives, poisonedPlayerIds, activeDogOwnerPlayerIds]);
+
+  // Keep diagnostics out of commands, saved outcomes, logs and public projections.
+  const showObservations = development.enabled && inspectObservations && room?.status === "playing";
+  const indicatorEffects = useMemo(() => showObservations
+    ? gmDisplayEffects(gmGameState, abilityRoleAssignments, effectiveObjectives, poisonedPlayerIds, activeDogOwnerPlayerIds, "diagnostic")
+    : displayedPlayerEffects,
+  [showObservations, gmGameState, abilityRoleAssignments, effectiveObjectives, poisonedPlayerIds, activeDogOwnerPlayerIds, displayedPlayerEffects]);
 
   const setDogWolfOwner = useCallback((dogPlayerId: string, ownerPlayerId: string | null) => {
     if (!dogWolfPlayerIds.includes(dogPlayerId)) return;
@@ -5186,7 +5194,13 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         )}
 
         {development.enabled && (
-          <DevelopmentTools language={lang} onDisable={development.disable}>
+          <DevelopmentTools language={lang} onDisable={() => { setInspectObservations(false); development.disable(); }}>
+            {room.status === "playing" && (
+              <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm text-foreground">
+                <Checkbox checked={showObservations} onCheckedChange={checked => setInspectObservations(checked === true)} />
+                {tt("inspectObservations")}
+              </label>
+            )}
             {room.status === "lobby" && !rolesAssigned && (
               <Button type="button" variant="outline" size="sm" onClick={addTestPlayers}
                 disabled={testPlayersPending} className="text-xs">
@@ -5242,6 +5256,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                   showFoxCheckbox={nightNumber > 1}
                   nightNumber={nightNumber}
                   playerEffects={displayedPlayerEffects}
+                  indicatorEffects={indicatorEffects}
                   contextualActions={contextualActions}
                   alignmentOptions={alignmentOptions}
                   alignmentOverrides={alignmentOverrides}
@@ -5796,7 +5811,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                             </div>
                           )}
                           <span className="font-body text-sm min-w-[6rem] flex-1 break-words text-foreground">{player.name}</span>
-                          <PlayerEffectIcons baseRole={baseRoleId} effects={effects} poisoned={isThisPoisoned} illusion={isThisIllusion}
+                          <PlayerEffectIcons baseRole={baseRoleId} effects={indicatorEffects[player.id] ?? effects} poisoned={isThisPoisoned} illusion={isThisIllusion}
                             language={lang} label={effect => gmEffectLabel(gmGameState, player.id, effect, lang)} />
                           {isDuplicate && <AlertTriangle className="h-4 w-4 text-yellow-500 flex-shrink-0" />}
                           <PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" data-status-trigger

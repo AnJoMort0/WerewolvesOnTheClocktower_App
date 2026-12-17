@@ -293,6 +293,8 @@ Preference progress (2026-12-17) — GM and analog generation now share a remova
   * An unavailable contextual action exposed for inspection must remain unable to authorize an invalid operation.
   * If the architecture cannot support this proportionately, leave it unimplemented and document why. Phase 8C adds this requirement only; it does not implement the diagnostic option or begin the visual overhaul.
 
+Diagnostics (2026-12-17) — optional GM-only inspection reveals retained clothing, alerts and night activity in roster and circle. Prepared LAN checks confirmed unchanged checkpoint and display log. Context menus build only the actions available under gameplay rules. No separate inventory of unavailable actions is retained, so that portion remains deferred.
+
 * [x] Introduce a discreet development mode for development and gameplay testing utilities.
   * Provide an activation mechanism that works on both keyboard-equipped and touchscreen-only devices.
   * Consider a hidden interaction involving repeated presses on an existing application icon, such as the Villager icon.
