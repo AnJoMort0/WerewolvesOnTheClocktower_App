@@ -47,6 +47,7 @@ export type GameLogEvent = {
   detail?: string;
   participants?: string[];
   winKind?: WinKind;
+  tieWinnerGroups?: Exclude<WinKind, "tie">[];
 };
 
 export type GameLogSnapshotPlayer = {

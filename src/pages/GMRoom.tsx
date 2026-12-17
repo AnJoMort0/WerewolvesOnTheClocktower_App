@@ -1,3 +1,5 @@
+import { GameOverModal } from "@/components/game/GameOverModal";
+import { conclusion } from "@/lib/conclusion";
 import { CHARGE_POWERS } from "@/lib/powerState";
 import { tribunalEligibility, mediumTribunalInstruction, hasGhostDoubleVote } from "@/lib/tribunal";
 import { RULEBOOK_TRIBUNAL_ANNOUNCEMENTS } from "@/lib/i18n/rulebookContent";
@@ -1243,11 +1245,16 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     if (hasAdvancedRole) setAdvancedEnabled(true);
   }, [roleAssignments, setAdvancedEnabled]);
 
+  const [dismissedConclusion, setDismissedConclusion] = useState<string | null>(null);
+  const publicConclusion = useMemo(() => {
+    if (room?.status !== "finished") return null;
+    const event = [...gameLogEvents].reverse().find(entry => entry.action === "game_over");
+    const result = conclusion(event?.winKind, event?.tieWinnerGroups);
+    return event && result ? { id: event.id, ...result } : null;
+  }, [room?.status, gameLogEvents]);
+
   useEffect(() => {
     if (typeof window === "undefined" || !roomId || !room || !gmSnapshotLoaded) return;
-    const latestGameOverEvent = [...gameLogEvents]
-      .reverse()
-      .find((event) => event.action === "game_over" && !!event.winKind);
     const effectivePhase = gameCyclePhase === "day" ? dayPhase : gameCyclePhase;
     const displaySnapshot: RoomDisplaySnapshot = {
       version: ROOM_DISPLAY_SNAPSHOT_VERSION,
@@ -1283,9 +1290,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         illusionPlayerId,
         illusionPlayerIds: [...illusionPlayerIds],
       },
-      gameOver: latestGameOverEvent?.winKind
-        ? { id: latestGameOverEvent.id, kind: latestGameOverEvent.winKind }
-        : null,
+      gameOver: publicConclusion,
     };
     try {
       window.localStorage.setItem(getRoomDisplayStorageKey(roomId), JSON.stringify(displaySnapshot));
@@ -1296,6 +1301,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     roomId,
     room,
     joinUrl,
+    publicConclusion,
     gmSnapshotLoaded,
     players,
     beginnerMode,
@@ -1944,6 +1950,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       phaseNumber: nightNumber,
       action: "game_over",
       winKind: kind,
+      ...(kind === "tie" ? { tieWinnerGroups: Array.from(tieWinnerGroups) } : {}),
     };
     const finalizedEvents = [...gameLogEvents, gameOverEvent].slice(-MAX_GAME_LOG_EVENTS);
     const runtimeMs = gameRuntime.elapsedAt(gameOverEvent.createdAt);
@@ -1970,7 +1977,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       kind,
       perPlayer,
       gameLog,
-      ...(kind === "tie" ? { tieWinnerGroups: Array.from(tieWinnerGroups) } : {}),
+      ...(kind === "tie" ? { tieWinnerGroups: gameOverEvent.tieWinnerGroups } : {}),
     };
     try {
       if (!await runGameCommand(() => setGameLogEvents(finalizedEvents), { roomStatus: "finished", gameOver: gameOverState })) return;
@@ -5990,7 +5997,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                 </Button>
               )}
 
-              {rolesAssigned && room.status !== "playing" && (
+              {rolesAssigned && room.status === "lobby" && (
                 <Button
                   onClick={sendRolesToPlayers}
                   className="w-full h-12 font-display tracking-wider bg-primary hover:bg-blood-glow glow-blood mt-4"
@@ -6032,6 +6039,11 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         poisonedPlayerIds={poisonedPlayerIds}
         illusionPlayerId={illusionPlayerId}
         illusionPlayerIds={illusionPlayerIds}
+      />
+
+      <GameOverModal
+        result={publicConclusion?.id !== dismissedConclusion ? publicConclusion : null}
+        onDismiss={() => setDismissedConclusion(publicConclusion?.id ?? null)}
       />
 
       <WinPickerModal

@@ -139,6 +139,9 @@
 .player-selection-target:disabled { cursor: default; opacity: .55; }
 .player-selection-target[data-selection-state="unavailable"] { opacity: .55; }
 
+/* Keep transient feedback behind the result, including its Close button in landscape. */
+body:has([data-conclusion]) [data-sonner-toaster].toaster-stack { z-index: 49; }
+
 /* Keep Sonner's timers, announcements and dismissal; use flow layout for a bounded stack. */
 [data-sonner-toaster].toaster-stack {
   display: flex;

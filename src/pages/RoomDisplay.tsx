@@ -169,9 +169,7 @@ function RoomDisplaySession({ roomId }: { roomId: string }) {
         />}
         <RulebookModal open={rulebookOpen} onOpenChange={setRulebookOpen} language={language} beginnerMode={snapshot.beginnerMode ?? false} />
         <GameOverModal
-          open={!!snapshot.gameOver && snapshot.gameOver.id !== dismissedGameOverId}
-          kind={snapshot.gameOver?.kind ?? null}
-          outcome="victory"
+          result={snapshot.gameOver?.id !== dismissedGameOverId ? snapshot.gameOver : null}
           onDismiss={() => setDismissedGameOverId(snapshot.gameOver?.id ?? null)}
         />
         <AnimatePresence>

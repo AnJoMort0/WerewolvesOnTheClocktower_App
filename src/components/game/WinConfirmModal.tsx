@@ -5,8 +5,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useLanguage, getGameOver, getTranslation, getWinLabel, format, type WinKind } from "@/lib/i18n";
 import type { AutomaticWinKind } from "@/lib/victory";
 import { useModalBackdrop } from "@/lib/modalBackdrop";
-
-const TIE_WINNER_GROUPS: AutomaticWinKind[] = ["village", "werewolves", "lovers", "whiteWolf", "secretLover"];
+import { WIN_GROUPS, WIN_KINDS } from "@/lib/conclusion";
 
 interface WinConfirmModalProps {
   open: boolean;
@@ -41,7 +40,7 @@ export const WinConfirmModal = ({
             initial={{ scale: 0.85, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.85, opacity: 0 }}
-            className="w-full max-w-md space-y-4 rounded-lg border border-border bg-card p-6 shadow-xl paper-texture"
+            className="max-h-[90dvh] overflow-y-auto w-full max-w-md space-y-4 rounded-lg border border-border bg-card p-6 shadow-xl paper-texture"
           >
             <div className="flex items-center gap-3">
               <Trophy className="h-6 w-6 text-yellow-400" />
@@ -54,7 +53,7 @@ export const WinConfirmModal = ({
               <div className="space-y-3">
                 <p className="text-sm text-muted-foreground">{getGameOver("selectTieWinners", lang)}</p>
                 <div className="space-y-2">
-                  {TIE_WINNER_GROUPS.map((group) => (
+                  {WIN_GROUPS.map((group) => (
                     <label key={group} className="flex items-center gap-3 text-sm font-body cursor-pointer">
                       <Checkbox
                         checked={tieWinnerGroups.has(group)}
@@ -66,7 +65,7 @@ export const WinConfirmModal = ({
                 </div>
               </div>
             )}
-            <div className="flex gap-2 justify-end">
+            <div className="flex flex-wrap gap-2 justify-end">
               <Button variant="ghost" onClick={onDecline}>{getGameOver("decline", lang)}</Button>
               <Button onClick={onAccept} className="bg-primary hover:bg-blood-glow">{getGameOver("accept", lang)}</Button>
             </div>
@@ -82,8 +81,6 @@ interface WinPickerModalProps {
   onPick: (kind: WinKind) => void;
   onClose: () => void;
 }
-
-const ALL_KINDS: WinKind[] = ["village", "werewolves", "lovers", "whiteWolf", "secretLover", "tie"];
 
 export const WinPickerModal = ({ open, onPick, onClose }: WinPickerModalProps) => {
   const lang = useLanguage();
@@ -103,7 +100,7 @@ export const WinPickerModal = ({ open, onPick, onClose }: WinPickerModalProps) =
             initial={{ scale: 0.85, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.85, opacity: 0 }}
-            className="w-full max-w-md space-y-4 rounded-lg border border-border bg-card p-6 shadow-xl paper-texture"
+            className="max-h-[90dvh] overflow-y-auto w-full max-w-md space-y-4 rounded-lg border border-border bg-card p-6 shadow-xl paper-texture"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -114,7 +111,7 @@ export const WinPickerModal = ({ open, onPick, onClose }: WinPickerModalProps) =
             </div>
             <p className="text-sm text-muted-foreground">{getGameOver("selectWinCondition", lang)}</p>
             <div className="flex flex-col gap-2">
-              {ALL_KINDS.map((k) => (
+              {WIN_KINDS.map((k) => (
                 <Button key={k} variant="secondary" className="justify-start font-display" onClick={() => onPick(k)}>
                   {getWinLabel(k, lang)}
                 </Button>
