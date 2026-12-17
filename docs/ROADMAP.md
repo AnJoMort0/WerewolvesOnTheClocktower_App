@@ -608,6 +608,8 @@ Analog presentation (2026-12-17) — shared mode selector and preferences, edita
 
 ### Overall Visual and Usability Verification
 
+Integrated LAN check (2026-12-17) — The end-to-end campaign now verifies that an already-hidden phone keeps its personal outcome private through an interrupted hold and shows it after a deliberate reveal. The prepared LAN run passed, including independent phones, Traveller placement, private actions, restart, timers, failed approval retry and death corrections. Physical checks remain open.
+
 * [ ] Perform an overall visual review of the complete application after the individual improvements have been implemented.
   * Review the home screen, room creation, waiting room, GM gameplay interface, player interfaces, Shared Display, rulebook and game conclusion screens.
   * Identify awkward alignments, overlaps, inconsistent spacing, visual hierarchy problems, unclear interactions and other noticeable presentation issues.
