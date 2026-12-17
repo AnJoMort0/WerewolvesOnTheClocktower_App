@@ -490,7 +490,7 @@ Slice A progress (2026-12-12, `visual/phase-atmosphere-foundation`, based on PR 
   * Adapt the same public presentation to the player hidden screen, using vertical scrolling and responsive layout where appropriate.
   * Share public event projection, timer presentation and atmospheric mechanisms between the two interfaces rather than maintaining divergent implementations.
 
-* [ ] Improve the visual presentation of the Shared Display timer.
+* [x] Improve the visual presentation of the Shared Display timer.
   * Make the timer a prominent and atmospheric element of the display.
   * Explore a village clock or clocktower-inspired presentation rather than treating the timer exclusively as a numerical countdown.
   * Consider gradients, progress indicators and changing accents as the remaining time decreases.
@@ -499,6 +499,8 @@ Slice A progress (2026-12-12, `visual/phase-atmosphere-foundation`, based on PR 
   * Ensure that the remaining time remains immediately understandable.
   * Preserve the existing authoritative timer behaviour, synchronisation, pause and recovery mechanisms.
   * Visual effects must not introduce timer drift or additional unnecessary network traffic.
+
+Clock (2026-12-17) — Shared Display and hidden phones share the final-minute dial. Focused projection and player tests and prepared LAN browser checks passed in EN/PT/FR from 320 to 1920px, including reconnect and restart. No timer transport changes. The full village composition and Chronicle remain open.
 
 * [ ] Introduce a public village news board or chronicle alongside the player circle.
   * Consider a newspaper, parchment, town noticeboard or similar thematic presentation.

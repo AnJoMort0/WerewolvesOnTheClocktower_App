@@ -1,3 +1,4 @@
+import { VillageClock } from "@/components/game/VillageClock";
 import { ellipseSeatAngles, seatAngle } from "@/lib/circleLayout";
 import { presentInformationCard } from "@/lib/informationPresentation";
 import { RoleSelector } from "@/components/game/RoleSelector";
@@ -1125,7 +1126,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
                 {phaseInfo.phase === "night" && (
                   <p className="text-xs text-muted-foreground italic">{t("nightFalls", language)}</p>
                 )}
-                {projectedTimer && (
+                {projectedTimer && (hidden ? <VillageClock timer={projectedTimer} /> : (
                   <>
                     <div className={`font-display text-4xl tracking-wider mt-1 ${projectedTimer.timeLeft <= 30 ? "text-destructive animate-pulse" : "text-foreground"}`}>
                       {formatTimerCountdown(projectedTimer.timeLeft)}
@@ -1136,7 +1137,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
                       </p>
                     )}
                   </>
-                )}
+                ))}
               </div>
             )}
             {/* Remount on privacy changes so private exit animations cannot linger. */}

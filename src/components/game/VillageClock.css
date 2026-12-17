@@ -1,0 +1,62 @@
+.village-clock {
+  --dial: var(--phase-accent, var(--foreground));
+  --diameter: clamp(12rem, min(26vw, 43vh), 26rem);
+  color: hsl(var(--dial));
+  text-align: center;
+  max-width: 100%;
+}
+
+[data-phase="tribunal"] .village-clock {
+  --diameter: clamp(13rem, min(30vw, 49vh), 30rem);
+  --dial: 18 95% 72%;
+}
+
+.phase-atmosphere--phone .village-clock { --diameter: 10rem; }
+.phase-atmosphere--phone[data-phase="tribunal"] .village-clock { --diameter: 11rem; }
+.village-clock[data-urgency] { --dial: 3 100% 73%; }
+
+.village-clock__face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--diameter);
+  max-width: 100%;
+  aspect-ratio: 1;
+  margin-inline: auto;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  background: radial-gradient(circle, hsl(220 25% 7%) 25%, hsl(var(--phase-wash, var(--card))) 68%);
+  font-size: calc(var(--diameter) * .217);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.village-clock__face::before, .village-clock__face::after {
+  content: "";
+  position: absolute;
+  border-radius: inherit;
+}
+.village-clock__face::before {
+  inset: 2%;
+  background: conic-gradient(currentColor var(--minute), hsl(var(--dial) / .16) 0);
+  mask-image: radial-gradient(closest-side, transparent 94%, black 95%);
+}
+.village-clock__face::after {
+  inset: 6%;
+  background: repeating-conic-gradient(from -1deg, currentColor 0 2deg, transparent 2deg 30deg),
+    repeating-conic-gradient(currentColor 0 .45deg, transparent .45deg 6deg);
+  mask-image: radial-gradient(closest-side, transparent 90%, black 91%);
+  opacity: .7;
+}
+.village-clock__hour, .village-clock__status { position: absolute; }
+.village-clock__hour { top: 15%; font-size: .36em; }
+.village-clock__status { bottom: 16%; width: .52em; height: .52em; }
+.village-clock p { margin-top: .6rem; font-size: 1rem; }
+
+@media (forced-colors: active) {
+  .village-clock__face::before {
+    forced-color-adjust: none;
+    background: conic-gradient(CanvasText var(--minute), Canvas 0);
+  }
+}

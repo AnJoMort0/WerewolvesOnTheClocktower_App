@@ -1,3 +1,4 @@
+import { VillageClock } from "@/components/game/VillageClock";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
@@ -15,7 +16,7 @@ import { getRoomDisplayStorageKey, readRoomDisplaySnapshot, type RoomDisplaySnap
 import { normalizeStatusEffectSet } from "@/lib/effects";
 import type { StatusEffect } from "@/lib/effects";
 import { isRoleId } from "@/lib/roles";
-import { formatTimerCountdown, parseTimerState } from "@/lib/timerState";
+import { parseTimerState } from "@/lib/timerState";
 import { useProjectedRoomTimer } from "@/hooks/useProjectedRoomTimer";
 import { getLanConfig } from "@/lib/lanMode";
 import { buildJoinUrl, getDefaultJoinBaseUrl } from "@/lib/joinUrl";
@@ -128,16 +129,14 @@ function RoomDisplaySession({ roomId }: { roomId: string }) {
         </div>
 
         <main className="min-h-0 flex-1 overflow-auto px-3 py-4">
-          <section className="mx-auto flex w-full min-w-0 flex-col items-center">
-            <div className="phase-indicator flex items-center gap-2 rounded-lg border px-4 py-2">
-              {snapshot.phase === "night" ? <Moon className="h-5 w-5" /> : snapshot.phase === "day" ? <Sun className="h-5 w-5" /> : <Scale className="h-5 w-5" />}
-              <p className="font-display text-xl tracking-widest">{phaseLabel} {snapshot.phaseNumber}</p>
+          <section className={`mx-auto flex min-h-full w-full max-w-[108rem] flex-col items-center justify-center gap-4 ${visibleTimer ? "lg:flex-row" : ""}`}>
+            <div className="flex max-w-full shrink-0 flex-col items-center gap-4">
+              <div className="phase-indicator flex items-center gap-2 rounded-lg border px-4 py-2">
+                {snapshot.phase === "night" ? <Moon className="h-5 w-5" /> : snapshot.phase === "day" ? <Sun className="h-5 w-5" /> : <Scale className="h-5 w-5" />}
+                <p className="font-display text-xl tracking-widest">{phaseLabel} {snapshot.phaseNumber}</p>
+              </div>
+              {visibleTimer && <VillageClock timer={visibleTimer} />}
             </div>
-            {visibleTimer && (
-              <p className={`mt-1 font-display text-4xl tracking-wider ${visibleTimer.timeLeft <= 30 ? "text-destructive" : "phase-accent"}`}>
-                {formatTimerCountdown(visibleTimer.timeLeft)}
-              </p>
-            )}
             <PlayerCircle
               players={snapshot.players}
               totalSlots={totalSlots}
