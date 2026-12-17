@@ -243,10 +243,19 @@ try {
   await cdp.click(gm, "Start Tribunal");
   await wait(gm, "document.body.innerText.includes('Today, only Ghosts and the Medium may participate in the Tribunal.') && document.body.innerText.includes('1 eligible voters')");
   await wait(gm, "document.body.innerText.includes('There is a Fraud in the village.')");
+  const tribunalCheck = text => `[...document.querySelectorAll('[data-testid=tribunal-script] > div')].find(row => row.textContent.includes(${JSON.stringify(text)}))?.querySelector('[role=checkbox]')`;
+  const fraudCheck = tribunalCheck("There is a Fraud");
+  await cdp.evaluate(gm, `${fraudCheck}.click()`);
+  for (let attempt = 0; attempt < 60; attempt++) {
+    if ((await read()).checkpoint.state.completedScriptLineKeys.includes("2:tribunal:fraud")) break;
+    await delay(100);
+  }
+  await reload(gm, `${fraudCheck}?.getAttribute('aria-checked') === 'true'`);
   const fraudPoison = state.sourceEffects.applications.find(a => a.effect === "poison" && a.targetId === id("Fraud"));
   assert.ok(fraudPoison);
   await row("Fraud"); await cdp.contextAction(gm, `revert:${fraudPoison.id}`);
   await wait(gm, "!document.body.innerText.includes('There is a Fraud in the village.')");
+  assert.equal(await cdp.evaluate(gm, `${tribunalCheck("only Ghosts")}?.getAttribute('aria-checked')`), "false");
   await row("Villager"); await cdp.contextAction(gm, "manual-permanent::manual");
   await wait(gm, "document.body.innerText.includes('2 eligible voters')");
   await row("Medium"); await cdp.contextAction(gm, "manual-permanent::manual");
