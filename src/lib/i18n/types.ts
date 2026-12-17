@@ -440,6 +440,7 @@ export interface UIStrings {
   tribunalTimerEnded: string;
   timeUp: string;
   startTimer: string;
+  timerPaused: string;
   pauseTimer: string;
   resetTimer: string;
   addMinute: string;
