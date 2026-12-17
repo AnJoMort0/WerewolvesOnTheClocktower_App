@@ -236,7 +236,7 @@ Slice progress (2026-12-09, `visual/seating-improvements`, based on `9a89e17`, a
   * Preserve the setting through seating changes, reconnection, GM recovery and room resets with the same players.
   * Apply the restriction to automatic character assignment, not to legitimate character changes during gameplay.
   * Allow the GM to manually assign a character outside the eligible list, with a discreet warning.
-* [ ] Establish a centrally maintained, owner-editable Beginner Player eligibility array with the following initial character identifiers (map to canonical repository identifiers where necessary):
+* [x] Establish a centrally maintained, owner-editable Beginner Player eligibility array with the following initial character identifiers (map to canonical repository identifiers where necessary):
 
   ```text
   [
@@ -256,6 +256,8 @@ Slice progress (2026-12-09, `visual/seating-improvements`, based on `9a89e17`, a
 
   * The owner maintains eligibility arrays for Beginner Players, room-wide Beginner Mode, Mime-copyable characters and similar character categories. Implementations must automatically respect edits to the relevant arrays without requiring changes to assignment logic or duplicated lists.
   * Do not infer eligibility from character names, difficulty or newly added characters independently of the owner-maintained arrays.
+Eligibility (2026-12-17) — All 50 identifiers map to canonical roles in `src/lib/beginnerPlayers.ts`. Matching and Traveller selection read that array. Focused tests cover insufficient manual rosters, repeated cards and Traveller exhaustion. GM integration and persistence remain open.
+
 * [ ] Integrate individual beginner eligibility into balanced roster generation and automatic assignment.
   * Treat beginner eligibility as a hard constraint for marked players while preserving existing balance, compatibility and room configuration rules.
   * Generate enough eligible characters for the marked players and ensure that the resulting roster can actually be assigned under all applicable constraints.

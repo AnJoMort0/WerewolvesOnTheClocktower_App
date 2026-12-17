@@ -1,13 +1,24 @@
+import { beginnerEligible } from "./beginnerPlayers";
 import { TRAVELLER_ROLES, type RoleId } from "@/lib/roles";
 
 export type TravellerAlignment = "villager" | "evil";
 export type TravellerState = "requested" | "assigning" | "revealing" | "ready" | "placed" | "denied" | "exiled";
 
 export function pickTravellerRole(usedRoles: Iterable<RoleId>, random = Math.random): RoleId {
+  return drawTraveller(TRAVELLER_ROLES, usedRoles, random);
+}
+
+export function beginnerTraveller(current: RoleId, usedRoles: Iterable<RoleId>, random = Math.random): RoleId | null {
+  const eligible = TRAVELLER_ROLES.filter(beginnerEligible);
+  if (eligible.includes(current)) return current;
+  return eligible.length ? drawTraveller(eligible, usedRoles, random) : null;
+}
+
+function drawTraveller(available: readonly RoleId[], usedRoles: Iterable<RoleId>, random: () => number): RoleId {
   const used = new Set(usedRoles);
-  const unused = TRAVELLER_ROLES.filter((roleId) => !used.has(roleId));
-  const pool = unused.length > 0 ? unused : TRAVELLER_ROLES;
-  return pool[Math.floor(random() * pool.length)] ?? TRAVELLER_ROLES[0];
+  const unused = available.filter((roleId) => !used.has(roleId));
+  const pool = unused.length > 0 ? unused : available;
+  return pool[Math.floor(random() * pool.length)] ?? available[0];
 }
 
 export function pickTravellerAlignment(random = Math.random): TravellerAlignment {
