@@ -213,6 +213,8 @@ export const fr: Translation = {
     sendRolesToPlayers: "Envoyer les Rôles aux Joueurs",
     confirmChanges: "Confirmer les Modifications",
     advancedCharacters: "Personnages Avancés",
+    addPreferredRole: "Ajouter un personnage préféré",
+    preferredRoleHint: "Les personnages préférés admissibles ont plus de chances d’être tirés, sans garantie.",
     normalMode: "Normal",
     gameMode: "Mode de jeu",
     gameModeDragHint: "Faites glisser ou utilisez les flèches pour choisir une option.",

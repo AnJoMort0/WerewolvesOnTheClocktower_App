@@ -468,6 +468,8 @@ export interface UIStrings {
   sendRolesToPlayers: string;
   confirmChanges: string;
   advancedCharacters: string;
+  addPreferredRole: string;
+  preferredRoleHint: string;
   normalMode: string;
   gameMode: string;
   gameModeDragHint: string;

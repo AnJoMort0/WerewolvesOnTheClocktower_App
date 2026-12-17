@@ -275,6 +275,8 @@ Slice progress (2026-12-09, `visual/seating-improvements`, based on `9a89e17`, a
   * Attempt to include preferred characters in randomly generated balanced rosters where compatible with existing rules, room configuration and individual beginner restrictions.
   * Treat preferences as optional, never as forced inclusions or exceptions to balance and eligibility rules.
   * Preserve randomness among valid alternatives and avoid unnecessary generation failures merely because a preference cannot be satisfied.
+Preference progress (2026-12-17) — GM and analog generation now share a removable multi-role picker and the generator’s existing eligible-only weighting. Prepared LAN and analog browser checks covered multiple selections, duplicates, removal and an incompatible preference. Individual beginner integration and hosted checks remain open. Reroll still needs an owner decision on redrawing the roster, the mapping, or both, especially for manual choices.
+
 * [ ] Add a **Reroll** control after automatic character assignment and before assignments are sent to players.
   * Allow the GM to generate another result if dissatisfied with the current assignment.
   * Respect the current room configuration, beginner restrictions, preferred characters and existing generation rules.

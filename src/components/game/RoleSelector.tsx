@@ -1,5 +1,5 @@
 import { BEGINNER_ROLE_SET, ROLES, ALL_ROLE_IDS, TRAVELLER_ROLES, isRoleId, type RoleId } from "@/lib/roles";
-import { useRoleLabel } from "@/lib/i18n";
+import { useRoleLabel, useT } from "@/lib/i18n";
 import { ROLE_DISPLAY_ORDER } from "@/lib/rolePresentation";
 import { resolveRoleImage } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
@@ -16,8 +16,13 @@ const RULEBOOK_ORDERED_ROLE_IDS = [
   ...ALL_ROLE_IDS.filter((id) => !ROLE_DISPLAY_ORDER.includes(id)),
 ];
 
-interface RoleSelectorProps {
+type RoleSelectorProps = ({
   value: RoleId;
+  preferences?: never;
+} | {
+  value: "";
+  preferences: readonly RoleId[];
+}) & {
   onChange: (role: RoleId) => void;
   advancedEnabled?: boolean;
   travellerOnly?: boolean;
@@ -26,10 +31,11 @@ interface RoleSelectorProps {
   disabled?: boolean;
 }
 
-export const RoleSelector = ({ value, onChange, advancedEnabled = true, travellerOnly = false, beginnerMode = false, accentTextClass, disabled = false }: RoleSelectorProps) => {
+export const RoleSelector = ({ value, preferences, onChange, advancedEnabled = true, travellerOnly = false, beginnerMode = false, accentTextClass, disabled = false }: RoleSelectorProps) => {
   const roleLabel = useRoleLabel();
+  const t = useT();
   const { skinPackId } = useSkinPack();
-  const filteredIds = travellerOnly
+  const filteredIds = preferences ? RULEBOOK_ORDERED_ROLE_IDS : travellerOnly
     ? RULEBOOK_ORDERED_ROLE_IDS.filter((id) => TRAVELLER_ROLES.includes(id))
     : RULEBOOK_ORDERED_ROLE_IDS.filter((id) => (
       (!TRAVELLER_ROLES.includes(id) || id === value)
@@ -39,14 +45,15 @@ export const RoleSelector = ({ value, onChange, advancedEnabled = true, travelle
 
   return (
     <Select value={value} disabled={disabled} onValueChange={(roleId) => { if (isRoleId(roleId)) onChange(roleId); }}>
-      <SelectTrigger className={`w-[190px] max-w-full min-w-0 h-auto min-h-8 text-xs font-display ${accentTextClass ?? ""}`}>
-        <SelectValue />
+      <SelectTrigger aria-label={preferences ? t("addPreferredRole") : undefined} className={`${preferences ? "w-full" : "w-[190px]"} max-w-full min-w-0 h-auto min-h-8 text-xs font-display ${accentTextClass ?? ""}`}>
+        <SelectValue placeholder={preferences ? t("addPreferredRole") : undefined} />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent className={preferences ? "max-h-[min(24rem,var(--radix-select-content-available-height))] max-w-[calc(100vw-1rem)]" : undefined}>
         {filteredIds.map((id) => (
-          <SelectItem key={id} value={id} className="text-xs font-display">
+          <SelectItem key={id} value={id} disabled={preferences && (preferences.includes(id) || TRAVELLER_ROLES.includes(id))}
+            className="text-xs font-display">
             <div className="flex min-w-0 items-center gap-2 text-left">
-              <img src={resolveRoleImage(id, { skinPackId }).src} alt={roleLabel(id)} className="w-5 h-5 shrink-0 rounded" />
+              <img src={resolveRoleImage(id, { skinPackId }).src} alt="" className="w-5 h-5 shrink-0 rounded" />
               <span className="whitespace-normal break-words">{id}. {roleLabel(id)}</span>
             </div>
           </SelectItem>
