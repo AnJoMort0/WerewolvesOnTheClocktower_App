@@ -582,7 +582,7 @@ Functional conclusions (2026-12-17) — GM and display now show the objective, p
 
 ### Analog Mode Visual Overhaul
 
-* [ ] Visually overhaul the analog character generation mode once the main application visual language and relevant shared presentation mechanisms have been established.
+* [x] Visually overhaul the analog character generation mode once the main application visual language and relevant shared presentation mechanisms have been established.
   * Treat analog mode as a legitimate alternative way of playing the game rather than an incidental character generation utility.
   * Preserve its purpose of assisting games played without connected player devices or the application's digital gameplay management.
   * Bring its visual presentation into alignment with the redesigned application and its existing dark fantasy aesthetic.
@@ -597,6 +597,8 @@ Functional conclusions (2026-12-17) — GM and display now show the objective, p
   * Perform the visual overhaul towards the end of the initiative, once most relevant shared components and visual conventions have been implemented.
   * Verify the complete analog workflow through actual browser interaction in English, European Portuguese and French.
   * Avoid introducing a separate visual system or duplicating functionality that already exists elsewhere in the application.
+
+Analog presentation (2026-12-17) — shared mode selector and preferences, editable cards with message previews, direct script navigation and distinct completion/lock controls. Prepared LAN browser checks covered EN/PT/FR at phone, tablet, landscape and desktop sizes, all three nights, manual editing, copy payloads and regeneration. Analog keeps its existing Generate again flow. Digital assignment Reroll remains undecided.
 
 ### Overall Visual and Usability Verification
 

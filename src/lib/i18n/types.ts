@@ -131,7 +131,9 @@ interface CharacterGeneratorStrings {
   title: string;
   subtitle: string;
   players: string;
-  advanced: string;
+  previewMessage: string;
+  backToCards: string;
+  lockHint: string;
   generate: string;
   regenerate: string;
   autoFix: string;

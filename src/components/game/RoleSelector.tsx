@@ -19,9 +19,11 @@ const RULEBOOK_ORDERED_ROLE_IDS = [
 type RoleSelectorProps = ({
   value: RoleId;
   preferences?: never;
+  cardTitle?: boolean;
 } | {
   value: "";
   preferences: readonly RoleId[];
+  cardTitle?: never;
 }) & {
   onChange: (role: RoleId) => void;
   advancedEnabled?: boolean;
@@ -31,7 +33,7 @@ type RoleSelectorProps = ({
   disabled?: boolean;
 }
 
-export const RoleSelector = ({ value, preferences, onChange, advancedEnabled = true, travellerOnly = false, beginnerMode = false, accentTextClass, disabled = false }: RoleSelectorProps) => {
+export const RoleSelector = ({ value, preferences, cardTitle, onChange, advancedEnabled = true, travellerOnly = false, beginnerMode = false, accentTextClass, disabled = false }: RoleSelectorProps) => {
   const roleLabel = useRoleLabel();
   const t = useT();
   const { skinPackId } = useSkinPack();
@@ -45,10 +47,12 @@ export const RoleSelector = ({ value, preferences, onChange, advancedEnabled = t
 
   return (
     <Select value={value} disabled={disabled} onValueChange={(roleId) => { if (isRoleId(roleId)) onChange(roleId); }}>
-      <SelectTrigger aria-label={preferences ? t("addPreferredRole") : undefined} className={`${preferences ? "w-full" : "w-[190px]"} max-w-full min-w-0 h-auto min-h-8 text-xs font-display ${accentTextClass ?? ""}`}>
-        <SelectValue placeholder={preferences ? t("addPreferredRole") : undefined} />
+      <SelectTrigger aria-label={preferences ? t("addPreferredRole") : undefined}
+        className={`max-w-full min-w-0 h-auto min-h-8 font-display ${cardTitle ? "w-full gap-2 text-left text-base [&>span]:line-clamp-none [overflow-wrap:anywhere]" : preferences ? "w-full text-xs" : "w-[190px] text-xs"} ${accentTextClass ?? ""}`}>
+        {cardTitle ? <SelectValue>{value}. {roleLabel(value)}</SelectValue>
+          : <SelectValue placeholder={preferences ? t("addPreferredRole") : undefined} />}
       </SelectTrigger>
-      <SelectContent className={preferences ? "max-h-[min(24rem,var(--radix-select-content-available-height))] max-w-[calc(100vw-1rem)]" : undefined}>
+      <SelectContent className={preferences || cardTitle ? "max-h-[min(24rem,var(--radix-select-content-available-height))] max-w-[calc(100vw-1rem)]" : undefined}>
         {filteredIds.map((id) => (
           <SelectItem key={id} value={id} disabled={preferences && (preferences.includes(id) || TRAVELLER_ROLES.includes(id))}
             className="text-xs font-display">

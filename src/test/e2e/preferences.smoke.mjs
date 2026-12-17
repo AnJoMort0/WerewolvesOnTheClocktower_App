@@ -32,7 +32,10 @@ try {
   const choices = control + ".querySelectorAll('li')";
   async function exercise(page, name, width, height) {
     await cdp.call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 500 }, page);
+    await cdp.call("Page.bringToFront", {}, page);
     await cdp.wait(page, control + " !== null");
+    await cdp.evaluate(page, "document.fonts.ready");
+    await cdp.evaluate(page, control + ".scrollIntoView({block:'center',behavior:'instant'})");
     for (const id of ["v30", "a01"]) {
       await cdp.evaluate(page, control + ".querySelector('[role=combobox]').click()");
       const option = role => `[...document.querySelectorAll('[role=option]')].find(o=>o.textContent.startsWith('${role}.'))`;
@@ -58,13 +61,52 @@ try {
   const assignments = await cdp.evaluate(gm, `(${read}).then(r=>Object.values(r.checkpoint.state.roleAssignments))`);
   assert.equal(assignments.length, 8);
   assert.ok(!assignments.includes("a01"), "Normal mode must exclude the preferred Drunkard");
-  for (const [lang, width, height] of [["en", 1440, 900], ["fr", 320, 568], ["pt", 844, 390]]) {
+  for (const [lang, width, height] of [["en", 1440, 900], ["fr", 320, 568], ["pt", 844, 390], ["fr", 768, 1024]]) {
     const page = await cdp.page(base + "/characters?lang=" + lang + "&mode=beginner");
     await exercise(page, lang, width, height);
     await cdp.evaluate(page, "document.querySelector('form button[type=submit]').click()");
     await cdp.wait(page, "document.querySelectorAll('article [role=combobox]').length===10");
     assert.equal(await cdp.evaluate(page, "[...document.querySelectorAll('article [role=combobox]')].some(e=>e.textContent.startsWith('a01.'))"), false);
     assert.equal(await cdp.evaluate(page, choices + ".length"), 1);
+    const click = selector => cdp.evaluate(page, `document.querySelector(${JSON.stringify(selector)}).click()`);
+    const capture = async (section, selector) => {
+      await cdp.evaluate(page, `document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block:'start',behavior:'instant'})`);
+      await cdp.wait(page, "document.documentElement.scrollWidth<=innerWidth");
+      await writeFile(resolve(output, lang + "-" + width + "-" + section + ".png"), Buffer.from((await cdp.call("Page.captureScreenshot", {}, page)).data, "base64"));
+    };
+    await click("article summary");
+    await cdp.wait(page, "document.querySelector('article details[open] p').textContent.includes('/rulebook/')");
+    await capture("deal", "#deal");
+    // Exercise both copying paths without touching the operating system clipboard.
+    await cdp.evaluate(page, "Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.plain=text},write:async items=>{window.rich=await (await items[0].getType('text/html')).text()}}});void 0");
+    await click("article button:has(.lucide-copy)");
+    await cdp.wait(page, "window.plain===document.querySelector('article details p').textContent");
+    await click("article button:has(.lucide-images)");
+    await cdp.wait(page, "window.rich?.includes('<img') && window.rich.includes('/rulebook/')");
+    await click("article [role=combobox]");
+    await cdp.wait(page, "[...document.querySelectorAll('[role=option]')].some(o=>o.textContent.startsWith('v02.'))");
+    await cdp.evaluate(page, "[...document.querySelectorAll('[role=option]')].find(o=>o.textContent.startsWith('v02.')).click()");
+    await cdp.wait(page, "document.querySelector('article [role=combobox]').textContent.startsWith('v02.')");
+    await click("a[href='#night-script']");
+    await cdp.wait(page, "location.hash==='#night-script'");
+    for (let phase = 0; phase < 3; phase++) {
+      await cdp.evaluate(page, `document.querySelectorAll('#night-script div button[aria-pressed]')[${phase}].click()`);
+      await cdp.wait(page, `document.querySelectorAll('#night-script div button[aria-pressed]')[${phase}].getAttribute('aria-pressed')==='true'`);
+      await cdp.wait(page, "!!document.querySelector('#night-script li [role=checkbox]')");
+    }
+    await click("#night-script li [role=checkbox]");
+    await click("#night-script li button[aria-pressed]");
+    await cdp.wait(page, "!!document.querySelector('#night-script li [aria-checked=true]')");
+    await click("#night-script button:has(.lucide-rotate-ccw)");
+    await cdp.wait(page, "!document.querySelector('#night-script li [aria-checked=true]') && !!document.querySelector('#night-script li [aria-pressed=true]')");
+    await capture("script", "#night-script");
+    await click("a[href='#deal']");
+    await cdp.wait(page, "location.hash==='#deal'");
+    await click("input[data-game-mode=advanced]");
+    await cdp.wait(page, "!document.querySelector('article') && document.querySelector('input[data-game-mode=advanced]').checked");
+    await click("form button[type=submit]");
+    await cdp.wait(page, "document.querySelectorAll('article').length===10 && !document.querySelector('#night-script li [aria-pressed=true]')");
+    await capture("new", "#deal");
   }
   assert.deepEqual(errors, []);
   assert.deepEqual(externalRequests, []);
