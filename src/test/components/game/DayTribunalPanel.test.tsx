@@ -18,6 +18,25 @@ const commonProps = {
   tribunalDefaultSeconds: 180,
 };
 
+it("keeps Tribunal checks on the same announcement after corrections, localization and cycle changes", () => {
+  const change = vi.fn();
+  const panel = (night: number, lines: { id: string; text: string }[]) => (
+    <DayTribunalPanel {...commonProps} gamePhase="tribunal" timer={null} nightNumber={night}
+      tribunalLines={lines} completedLineKeys={new Set(["2:tribunal:fraud"])} onLineCompletedChange={change} />
+  );
+  const fraud = { id: "fraud", text: "There is a Fraud in the village." };
+  const vote = { id: "double-vote:p", text: "Pat votes twice." };
+  const { rerender, getAllByRole, getByRole } = render(panel(2, [fraud, vote]));
+  expect(getAllByRole("checkbox")[0]).toBeChecked();
+  rerender(panel(2, [vote]));
+  expect(getByRole("checkbox")).not.toBeChecked();
+  rerender(panel(2, [vote, { ...fraud, text: "Há um Vigarista na aldeia." }]));
+  fireEvent.click(getAllByRole("checkbox")[1]);
+  expect(change).toHaveBeenCalledWith("2:tribunal:fraud", false);
+  rerender(panel(3, [fraud]));
+  expect(getByRole("checkbox")).not.toBeChecked();
+});
+
 describe("DayTribunalPanel timer controls", () => {
   it("keeps the Traveller exile threshold", () => {
     const { getByText } = render(<LanguageContext.Provider value="en">

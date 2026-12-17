@@ -9,6 +9,8 @@ import { parseScriptText } from "@/lib/nightScript";
 import { format, getTranslation, useLanguage, useT } from "@/lib/i18n";
 import type { TimerProjection } from "@/lib/timerState";
 
+export type TribunalLine = { id: string; text: string };
+
 interface DayTribunalPanelProps {
   nightNumber: number;
   alivePlayers: number;
@@ -18,7 +20,7 @@ interface DayTribunalPanelProps {
   onStartNight: () => void;
   onStartTribunal: () => void;
   gamePhase: "day" | "tribunal";
-  tribunalLines?: string[];
+  tribunalLines?: TribunalLine[];
   dayDeadNames?: string[];
   dayDefaultSeconds?: number;
   tribunalDefaultSeconds?: number;
@@ -192,9 +194,9 @@ export const DayTribunalPanel = forwardRef<DayTribunalPanelHandle, DayTribunalPa
           {/* Tribunal script lines */}
           {tribunalLines.length > 0 && (
             <div className="space-y-1" data-testid="tribunal-script">
-              {tribunalLines.map((line, i) => {
-                const { segments } = parseScriptText(line);
-                const lineKey = `${nightNumber}:tribunal:${i}`;
+              {tribunalLines.map((line) => {
+                const { segments } = parseScriptText(line.text);
+                const lineKey = `${nightNumber}:tribunal:${line.id}`;
                 const completed = completedLineKeys.has(lineKey);
                 return (
                   <div key={lineKey} className="flex items-start gap-3 bg-card/50 border border-border/30 rounded-lg py-2 px-3 text-sm font-body">
