@@ -2056,9 +2056,12 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     )));
   };
 
+  const travellerSetupRole = (player: Player) => player.traveller_state === "assigning"
+    ? gmGameState.pendingTravellerRoles[player.id] ?? player.traveller_role : player.traveller_role;
+
   const acceptTraveller = async (playerId: string) => {
     const usedTravellerRoles = players
-      .map((player) => player.traveller_role as RoleId | null)
+      .map(player => travellerSetupRole(player) as RoleId | null)
       .filter((roleId): roleId is RoleId => !!roleId && TRAVELLER_ROLES.includes(roleId));
     const travellerRole = pickTravellerRole(usedTravellerRoles);
     const travellerAlignment = pickTravellerAlignment();
@@ -2092,33 +2095,43 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     if (busy) travellerSetupInFlight.current.add(playerId); else travellerSetupInFlight.current.delete(playerId);
     setTravellerSetupPending(new Set(travellerSetupInFlight.current));
   };
-  const updateTravellerSetup = async (playerId: string, patch: { traveller_role?: RoleId; traveller_alignment?: TravellerAlignment }) => {
-    const traveller = players.find(p => p.id === playerId && p.is_traveller && p.traveller_state === "assigning" && !p.character);
-    if (!traveller || travellerSetupInFlight.current.has(playerId) || patch.traveller_role && !TRAVELLER_ROLES.includes(patch.traveller_role)) return;
-    if (patch.traveller_role && !hasSpyInformationPool(Object.values({ ...roleAssignments, [playerId]: patch.traveller_role }))) {
+  const stageTravellerRole = (id: string, role: RoleId) => {
+    gmSet.pendingTravellerRoles(previous => ({ ...previous, [id]: role }));
+    setBureaucratUsesByPlayer(previous => {
+      const next = { ...previous }; delete next[id]; return next;
+    });
+  };
+
+  const changeTravellerRole = async (playerId: string, role: RoleId) => {
+    if (!TRAVELLER_ROLES.includes(role) || travellerSetupInFlight.current.has(playerId)
+      || !players.some(p => p.id === playerId && p.traveller_state === "assigning" && !p.character)) return;
+    if (!hasSpyInformationPool(Object.values({ ...roleAssignments, [playerId]: role }))) {
       toast.warning(getValidation("spyNeedsAbsentRole", coerceLanguage(room?.language))); return;
     }
+    const saved = await executeCheckpoint(() => planChanges(() => stageTravellerRole(playerId, role)), {},
+      "traveller-role:" + playerId + ":" + role);
+    if (!saved) toast.error(getToast("errRoomAction", coerceLanguage(room?.language)));
+  };
+
+  const changeTravellerAlignment = async (playerId: string, alignment: TravellerAlignment) => {
+    if (travellerSetupInFlight.current.has(playerId)
+      || !players.some(p => p.id === playerId && p.traveller_state === "assigning" && !p.character)) return;
     setTravellerSetupBusy(playerId, true);
     try {
-      const { data, error } = await supabase.from("players").update(patch).eq("id", playerId).eq("traveller_state", "assigning").select("id").maybeSingle();
+      const { data, error } = await supabase.from("players").update({ traveller_alignment: alignment })
+        .eq("id", playerId).eq("traveller_state", "assigning").select("id").maybeSingle();
       if (error || !data) { toast.error(getToast("errRoomAction", coerceLanguage(room?.language))); return; }
-      if (patch.traveller_role) setBureaucratUsesByPlayer(previous => {
-        const next = { ...previous }; delete next[playerId]; return next;
-      });
-      setPlayers(current => current.map(player => player.id === playerId ? { ...player, ...patch } : player));
-      return true;
+      setPlayers(current => current.map(player => player.id === playerId ? { ...player, traveller_alignment: alignment } : player));
     } catch { toast.error(getToast("errRoomAction", coerceLanguage(room?.language))); }
     finally { setTravellerSetupBusy(playerId, false); }
   };
-  const changeTravellerRole = (playerId: string, roleId: RoleId) => updateTravellerSetup(playerId, { traveller_role: roleId });
-  const changeTravellerAlignment = (playerId: string, alignment: TravellerAlignment) => updateTravellerSetup(playerId, { traveller_alignment: alignment });
 
   const confirmTraveller = async (playerId: string) => {
     const traveller = players.find((player) => player.id === playerId);
-    const roleId = traveller?.traveller_role as RoleId | null;
+    const roleId = traveller && travellerSetupRole(traveller);
     const alignment = traveller?.traveller_alignment;
     if (!traveller || traveller.traveller_state !== "assigning" || traveller.character || travellerSetupInFlight.current.has(playerId)
-      || !roleId || !TRAVELLER_ROLES.includes(roleId) || !alignment) return;
+      || !isRoleId(roleId) || !TRAVELLER_ROLES.includes(roleId) || !alignment) return;
     if (!hasSpyInformationPool(Object.values({ ...roleAssignments, [playerId]: roleId }))) {
       toast.warning(getValidation("spyNeedsAbsentRole", coerceLanguage(room?.language))); return;
     }
@@ -2133,11 +2146,12 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       const objectiveEffects: ObjectiveEffectId[] = alignment === "evil" ? ["evil_being"] : [];
       const character = encodePlayerCharacterMetadata(roleId, { objectiveEffects, knownWerewolfPlayerIds });
 
-      const { data, error } = await supabase.from("players").update({ character, traveller_state: "revealing" }).eq("id", playerId).eq("traveller_state", "assigning").select("id").maybeSingle();
+      const { data, error } = await supabase.from("players").update({ character, traveller_role: roleId, traveller_state: "revealing" }).eq("id", playerId).eq("traveller_state", "assigning").select("id").maybeSingle();
       if (error || !data) {
         toast.error(getToast("errRoomAction", (room?.language as Language) || "pt"));
         return;
       }
+      gmSet.pendingTravellerRoles(previous => { const next = { ...previous }; delete next[playerId]; return next; });
       setRoleAssignments((current) => ({ ...current, [playerId]: roleId }));
       setPlayerEffects((current) => {
         const effects = new Set(current[playerId] || []);
@@ -2147,6 +2161,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       setPlayers((current) => current.map((player) => player.id === playerId ? {
         ...player,
         character,
+        traveller_role: roleId,
         traveller_state: "revealing",
       } : player));
       broadcastPlayerSync([playerId]);
@@ -2265,14 +2280,18 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     return <BeginnerToggle language={coerceLanguage(room?.language)} name={player.name} active={active}
       role={role} disabled={checkpointBusy || travellerSetupPending.has(player.id)}
       onToggle={async () => {
+        let replacement: RoleId | null = null;
         if (!active && player.is_traveller && role) {
-          const used = players.flatMap(p => p.id !== player.id && p.traveller_state !== "exiled"
-            && p.traveller_state !== "denied" && isRoleId(p.traveller_role) ? [p.traveller_role] : []);
-          const replacement = beginnerTraveller(role, used);
+          const used = players.filter(p => p.id !== player.id && p.traveller_state !== "exiled"
+            && p.traveller_state !== "denied").map(travellerSetupRole).filter(isRoleId);
+          replacement = beginnerTraveller(role, used);
           if (!replacement) { toast.error(getTranslation(coerceLanguage(room?.language)).ui.beginnerPlayer.conflict); return; }
-          if (replacement !== role && !await updateTravellerSetup(player.id, { traveller_role: replacement })) return;
+          if (replacement !== role && !hasSpyInformationPool(Object.values({ ...roleAssignments, [player.id]: replacement }))) {
+            toast.warning(getValidation("spyNeedsAbsentRole", coerceLanguage(room?.language))); return;
+          }
         }
         const saved = await executeCheckpoint(() => planChanges(() => {
+          if (replacement && replacement !== role) stageTravellerRole(player.id, replacement);
           gmSet.beginnerPlayerIds(previous => {
             const ids = new Set(previous);
             if (active) ids.delete(player.id); else ids.add(player.id);
@@ -5891,11 +5910,11 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                   <TravellerAssignmentCard
                     key={traveller.id}
                     player={traveller}
-                    roleId={traveller.traveller_role as RoleId}
+                    roleId={travellerSetupRole(traveller) as RoleId}
                     alignment={traveller.traveller_alignment}
                     language={lang}
-                    beginnerControl={beginnerControl(traveller, traveller.traveller_role as RoleId)}
-                    pending={travellerSetupPending.has(traveller.id)}
+                    beginnerControl={beginnerControl(traveller, travellerSetupRole(traveller) as RoleId)}
+                    pending={checkpointBusy || travellerSetupPending.has(traveller.id)}
                     onAlignmentChange={(alignment) => void changeTravellerAlignment(traveller.id, alignment)}
                     onRoleChange={(roleId) => void changeTravellerRole(traveller.id, roleId)}
                     onConfirm={() => void confirmTraveller(traveller.id)}

@@ -3,7 +3,7 @@ import { isCollectorCopies, type CollectorCopy } from "@/lib/collector";
 import { EMPTY_POWER_STATE, isPowerState } from "@/lib/powerState";
 import type { DogWolfStates } from "@/lib/dogWolf";
 import { normalizeStatusEffect, type PlayerStatus, type StatusEffect } from "@/lib/effects";
-import { hasSpyInformationPool, isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
+import { TRAVELLER_ROLES, hasSpyInformationPool, isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
 import { normalizeGameLogEvents, type GameLogEvent } from "@/lib/gameLog";
 import type { AutomaticWinKind } from "@/lib/victory";
 import type { Json } from "@/integrations/supabase/types";
@@ -35,6 +35,7 @@ export function createGMGameState() {
     advancedEnabled: false,
     beginnerMode: false,
     beginnerPlayerIds: new Set<string>(),
+    pendingTravellerRoles: {} as Record<string, RoleId>,
     nightNumber: 1,
     playerStatuses: ({}) as Record<string, PlayerStatus>,
     permanentlyDead: new Set<string>(),
@@ -137,6 +138,7 @@ export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
   const wire = checkpoint.state;
   if (!isPowerState(wire)) return null;
   if (!isInformationResults(wire.informationResults) || !isSavedPhoneSessions(wire.phoneSessions) || !isClothingCleanings(wire.clothingCleanings)) return null;
+  if (!isRecord(wire.pendingTravellerRoles) || Object.values(wire.pendingTravellerRoles).some(role => !isRoleId(role) || !TRAVELLER_ROLES.includes(role))) return null;
   if (!isRelationships(wire.relationships)) return null;
   const relationships = wire.relationships;
   if (!isObjectiveActions(wire.objectiveActions) || !isRecord(wire.objectiveSupportTargets)

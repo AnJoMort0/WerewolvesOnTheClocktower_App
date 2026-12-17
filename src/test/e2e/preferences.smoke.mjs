@@ -99,6 +99,19 @@ try {
   await cdp.call("Page.reload", {}, gm);
   await cdp.wait(gm, traveller + "?.getAttribute('aria-pressed')==='true'");
   assert.equal(await cdp.evaluate(gm, assigned), replacement);
+  const readLate = () => fetch(base + "/api/lan/query", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ table: "players", filters: [["room_id", roomId]] }) }).then(r => r.json()).then(r => r.data.find(p => p.name === "Late"));
+  const pending = await readLate();
+  assert.equal(pending.traveller_role, "t02");
+  assert.equal(pending.character, null);
+  const saved = await cdp.evaluate(gm, `(${read}).then(r => r.checkpoint.state)`);
+  assert.equal(saved.pendingTravellerRoles[pending.id], replacement.slice(0, 3));
+  assert.ok(saved.beginnerPlayerIds.includes(pending.id));
+  await cdp.evaluate(gm, "[..." + traveller + ".closest('section').querySelectorAll('button')].find(b=>b.textContent.trim()==='Confirm').click()");
+  await cdp.wait(gm, "!" + traveller);
+  const confirmed = await readLate();
+  assert.equal(confirmed.traveller_role, replacement.slice(0, 3));
+  assert.ok(confirmed.character.startsWith(confirmed.traveller_role));
   for (const [lang, width, height] of [["en", 1440, 900], ["fr", 320, 568], ["pt", 844, 390], ["fr", 768, 1024]]) {
     const page = await cdp.page(base + "/characters?lang=" + lang + "&mode=beginner");
     await exercise(page, lang, width, height);
