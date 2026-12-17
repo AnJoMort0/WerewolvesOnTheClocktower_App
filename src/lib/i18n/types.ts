@@ -477,6 +477,7 @@ export interface UIStrings {
   gameModeDragHint: string;
   beginnerMode: string;
   completeRulebook: string;
+  inspectObservations: string;
   devTestPlayers: string;
   developmentMode: string;
   disableDevelopmentMode: string;

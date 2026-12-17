@@ -220,6 +220,7 @@ export const fr: Translation = {
     gameModeDragHint: "Faites glisser ou utilisez les flèches pour choisir une option.",
     beginnerMode: "Mode Débutant",
     completeRulebook: "Règles complètes",
+    inspectObservations: "Afficher les observations masquées",
     devTestPlayers: "+8 Joueurs de Test",
     developmentMode: "Mode développement",
     disableDevelopmentMode: "Désactiver",

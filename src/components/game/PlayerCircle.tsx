@@ -104,6 +104,7 @@ interface PlayerCircleProps {
   onVampireWolfToggle?: () => void;
   vampireRetentions?: Record<string, boolean>;
   onVampireVictimToggle?: (playerId: string) => void;
+  indicatorEffects?: Record<string, Set<StatusEffect>>;
   playerEffects?: Record<string, Set<StatusEffect>>;
   getStatusEffectLabel?: (playerId: string, effect: StatusEffect) => string;
   alignmentOptions?: readonly { objective: AlignmentObjective; playerId?: string; playerName?: string }[];
@@ -191,6 +192,7 @@ export const PlayerCircle = ({
   vampireRetentions = {},
   onVampireVictimToggle,
   playerEffects: _playerEffects = {},
+  indicatorEffects,
   getStatusEffectLabel,
   alignmentOptions,
   alignmentSupportTargets,
@@ -511,7 +513,7 @@ export const PlayerCircle = ({
             <div
               className={`flex cursor-pointer flex-col items-center rounded-lg ${isGM && isPlaying && !hideSensitiveInfo ? "w-20" : ""} ${getStatusClasses(seated.id)} ${hasDrag ? "cursor-grab active:cursor-grabbing" : ""} ${selectedPlayerId === seated.id ? "outline outline-4 outline-primary/70 outline-offset-4" : ""}`}
             >
-              {!hideSensitiveInfo && <PlayerEffectIcons baseRole={baseRole ?? role} effects={effects} poisoned={isThisPoisoned}
+              {!hideSensitiveInfo && <PlayerEffectIcons baseRole={baseRole ?? role} effects={indicatorEffects?.[seated.id] ?? effects} poisoned={isThisPoisoned}
                 illusion={isThisIllusion} language={lang} compact label={effect => getStatusEffectLabel?.(seated.id, effect) ?? getEffectLabel(effect, lang)} />}
               {wrapStatusControl(<SeatControl data-drag-handle type={SeatControl === "button" ? "button" : undefined}
                 aria-label={SeatControl === "button" ? seated.name : undefined}

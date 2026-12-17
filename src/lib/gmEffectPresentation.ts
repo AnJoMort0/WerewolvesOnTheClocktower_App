@@ -30,10 +30,12 @@ export function gmEffectLabel(state: GMGameState, targetId: string, effect: Stat
 
 /** GM-only view. Keep observer visibility and intrinsic shields out of saved mechanics. */
 export function gmDisplayEffects(state: GMGameState, abilities: Record<string, RoleId>,
-  objectives: Record<string, EffectiveObjective>, poisoned: ReadonlySet<string>, owners: Iterable<string> = []): Record<string, Set<StatusEffect>> {
+  objectives: Record<string, EffectiveObjective>, poisoned: ReadonlySet<string>, owners: Iterable<string> = [],
+  visibility: "ordinary" | "diagnostic" = "ordinary"): Record<string, Set<StatusEffect>> {
   const roles = Object.values(abilities);
-  const clothes = roles.includes("a07"), alert = roles.includes("v05");
-  const activity = roles.includes("v29") || roles.includes("v27");
+  const diagnostic = visibility === "diagnostic";
+  const clothes = diagnostic || roles.includes("a07"), alert = diagnostic || roles.includes("v05");
+  const activity = diagnostic || roles.includes("v29") || roles.includes("v27");
   const actors = observedActors(state), returning = new Set(pendingAngelTargetIds(state)), ownerIds = new Set(owners);
   return Object.fromEntries(Object.keys(state.roleAssignments).map(id => {
     const effects = new Set(state.playerEffects[id]);

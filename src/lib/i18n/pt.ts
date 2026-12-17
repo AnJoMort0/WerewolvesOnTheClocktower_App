@@ -220,6 +220,7 @@ export const pt: Translation = {
     gameModeDragHint: "Arrasta ou usa as setas para escolher uma opção.",
     beginnerMode: "Modo para Iniciantes",
     completeRulebook: "Regras completas",
+    inspectObservations: "Mostrar observações ocultas",
     devTestPlayers: "+8 Jogadores de Teste",
     developmentMode: "Modo de desenvolvimento",
     disableDevelopmentMode: "Desativar",

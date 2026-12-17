@@ -76,6 +76,30 @@ try {
   assert.equal(await cdp.evaluate(gm, `${row("Partner")}.querySelector('[data-effect-glow]').dataset.effectGlow`), "cupid");
   assert.equal(await cdp.evaluate(gm, `${row("Hood")}.querySelector('[data-effect-glow]').dataset.effectGlow`), "execution werewolf");
   assert.equal(await cdp.evaluate(gm, `${seat("Witch")}.querySelector('[data-effect-glow]')===null`), true, "alignment alone has no glow");
+  // The fixture lacks an activity observer. Developer inspection must be reversible and local.
+  const observation = "[data-status-icon=acted_tonight]";
+  const showTools = "for(let n=0;n<7;n++) document.querySelector('button[aria-label=\"Narrator emblem\"]').click()";
+  const toggle = "document.querySelector('[data-development-tools] [role=checkbox]')";
+  assert.equal(await cdp.evaluate(gm, `!!document.querySelector('${observation}')`), false);
+  const beforeInspection = await saved();
+  const displayLog = () => cdp.evaluate(gm, `JSON.parse(localStorage.getItem('wotct_room_display_${roomId}')).liveLog?.playerEffects`);
+  const ordinaryLog = await displayLog();
+  await cdp.evaluate(gm, showTools);
+  await cdp.wait(gm, "!!" + toggle);
+  await cdp.evaluate(gm, toggle + ".click()");
+  for (const representation of [row("Witch"), seat("Witch")]) {
+    await cdp.wait(gm, `!!${representation}.querySelector('${observation}')`);
+  }
+  assert.deepEqual(await displayLog(), ordinaryLog);
+  await cdp.evaluate(gm, "document.querySelector('[data-development-tools]').scrollIntoView({block:'start',behavior:'instant'})");
+  await writeFile(resolve(output, "observations.png"), Buffer.from((await cdp.call("Page.captureScreenshot", {}, gm)).data, "base64"));
+  await cdp.evaluate(gm, toggle + ".click()");
+  await cdp.wait(gm, `!document.querySelector('${observation}')`);
+  await cdp.evaluate(gm, toggle + ".click()");
+  await cdp.wait(gm, `!!document.querySelector('${observation}')`);
+  await cdp.evaluate(gm, "document.querySelector('[data-development-tools] > button:last-child').click()");
+  await cdp.wait(gm, `!document.querySelector('[data-development-tools],${observation}')`);
+  assert.deepEqual(await saved(), beforeInspection);
   // The Dog's copied disguise and the original have independent usage. Both surfaces track corrections.
   const box = (representation, index = 0) => `${representation}.querySelectorAll('[data-player-power-usage] [role=checkbox]')[${index}]`;
   await cdp.evaluate(gm, `${box(row("Wolf"))}.click()`);
