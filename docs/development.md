@@ -502,3 +502,7 @@ Analog setup reuses the GM mode selector and preference picker. Card titles open
 ### GM observation diagnostics
 
 Development mode can show retained observations even without their usual observer roles. Only the GM roster and circle icon strips consume the diagnostic variant of `gmDisplayEffects`. The toggle starts off and clears when development mode is disabled. Keep action construction, ordinary logs, post-game snapshots and public views independent of this local option. The GM status browser check compares the saved state and display log across the toggle.
+
+### Individual beginner assignment
+
+The GM checkpoint stores the marked player IDs. Room-wide Beginner Mode hides and suspends individual flags. The generator reserves enough eligible slots including complete families, then matches marked IDs before distributing the remaining cards. The analog generator passes no individual restrictions. The GM may edit the resulting assignments and receives an inline warning for out-of-list overrides. Existing gameplay transformations do not use this restriction. Traveller setup updates a replacement role before saving its flag. These are separate writes pending interruption testing.

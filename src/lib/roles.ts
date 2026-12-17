@@ -1,3 +1,4 @@
+import { beginnerEligible } from "./beginnerPlayers";
 import { CHARGE_POWERS } from "@/lib/powerState";
 import { isChristmasSeason } from "@/lib/seasonalCalendar";
 import e01Img from "@/assets/display/roles/e01.webp";
@@ -304,7 +305,7 @@ export function getExpectedWerewolfCount(playerCount: number): number {
   return Math.floor(playerCount / 4);
 }
 
-function getWerewolfRoles(playerCount: number, preferredRoles: ReadonlySet<RoleId>, allowedRoles?: ReadonlySet<RoleId>): RoleId[] {
+function getWerewolfRoles(playerCount: number, preferredRoles: ReadonlySet<RoleId>, allowedRoles?: ReadonlySet<RoleId>, unrestricted = playerCount): RoleId[] {
   const wwCount = getExpectedWerewolfCount(playerCount);
   if (playerCount < 12) {
     return Array.from({ length: wwCount }, () => "e01" as RoleId);
@@ -314,8 +315,16 @@ function getWerewolfRoles(playerCount: number, preferredRoles: ReadonlySet<RoleI
   const eligibleSpecials = SPECIAL_WEREWOLVES.filter((id) => (!allowedRoles || allowedRoles.has(id)) && canRandomlyAssignRole(id, [], playerCount));
   const normalCount = Math.max(1, wwCount - eligibleSpecials.length);
   const specialCount = wwCount - normalCount;
-  const specialRoles = weightedShuffle(eligibleSpecials, (id) => preferredRoles.has(id) ? 1.25 : 1).slice(0, specialCount);
-  const normalRoles = Array.from({ length: normalCount }, () => "e01" as RoleId);
+  const specialRoles: RoleId[] = [];
+  for (const id of weightedShuffle(eligibleSpecials, role => preferredRoles.has(role) ? 1.25 : 1)) {
+    if (specialRoles.length === specialCount) break;
+    if (!beginnerEligible(id)) {
+      if (unrestricted <= 0) continue;
+      unrestricted--;
+    }
+    specialRoles.push(id);
+  }
+  const normalRoles = Array.from({ length: wwCount - specialRoles.length }, () => "e01" as RoleId);
   return [...specialRoles, ...normalRoles];
 }
 
@@ -336,7 +345,12 @@ function weightedShuffle<T>(items: T[], weight: (item: T) => number): T[] {
 }
 
 export function assignRoles(playerCount: number, advancedEnabled: boolean = false, preferredRoleIds: readonly RoleId[] = [], beginnerMode = false, date: Date = new Date()): RoleId[] {
+  return generateRoster(playerCount, advancedEnabled, preferredRoleIds, beginnerMode, date, 0)!;
+}
+
+export function generateRoster(playerCount: number, advancedEnabled: boolean, preferredRoleIds: readonly RoleId[], beginnerMode: boolean, date: Date, marked: number): RoleId[] | null {
   if (!Number.isInteger(playerCount) || playerCount < 8) throw new RangeError("Random assignment requires at least 8 players.");
+  if (!Number.isInteger(marked) || marked < 0 || marked > playerCount) return null;
   const preferredRoles = new Set(preferredRoleIds);
   const seasonEligible = (id: RoleId) => !ROLES[id].seasonal || isChristmasSeason(date);
   const seasonalWeight = (id: RoleId) => ROLES[id].seasonal ? 3 : 1;
@@ -345,15 +359,20 @@ export function assignRoles(playerCount: number, advancedEnabled: boolean = fals
   // Witch, Shaman, and Fortune Teller anchor every automatically generated game.
   roles.push(...ESSENTIAL_ROLES);
 
-  roles.push(...getWerewolfRoles(playerCount, preferredRoles, allowedRoles ?? undefined));
+  // Count every copy in a family. Never spend a marked seat on an ineligible card.
+  const freeSeats = () => playerCount - marked - roles.filter(role => !beginnerEligible(role)).length;
+  const fits = (id: RoleId) => !marked || beginnerEligible(id) || freeSeats() >= (ROLES[id].groupSize ?? 1);
+  roles.push(...getWerewolfRoles(playerCount, preferredRoles, allowedRoles ?? undefined, freeSeats()));
+  if (marked && freeSeats() < 0) return null;
 
   const assigned = new Set<RoleId>(roles);
 
   // Balance: ensure at least one INFO character is in the villager pool.
   // Force-include one random INFO role first (if there's room).
   if (roles.length < playerCount) {
-    const shuffledInfo = weightedShuffle(INFO_ROLES.filter((id) => (advancedEnabled || !ADVANCED_ROLES.includes(id))
+    const shuffledInfo = weightedShuffle(INFO_ROLES.filter((id) => fits(id) && (advancedEnabled || !ADVANCED_ROLES.includes(id))
       && (!allowedRoles || allowedRoles.has(id)) && seasonEligible(id) && canRandomlyAssignRole(id, roles, playerCount)), (id) => seasonalWeight(id) * (preferredRoles.has(id) ? 1.25 : 1));
+    if (marked && !shuffledInfo.some(id => !assigned.has(id))) return null;
     for (const id of shuffledInfo) {
       if (!assigned.has(id)) {
         roles.push(id);
@@ -377,7 +396,7 @@ export function assignRoles(playerCount: number, advancedEnabled: boolean = fals
       * (preferredRoles.has(id) ? 1.25 : 1)
       * (prerequisite && assigned.has(prerequisite) ? 1.15 : 1);
   };
-  const eligibleFrom = (candidates: RoleId[]) => candidates.filter((id) => !assigned.has(id)
+  const eligibleFrom = (candidates: RoleId[]) => candidates.filter((id) => fits(id) && !assigned.has(id)
     && roles.length + (ROLES[id].groupSize ?? 1) <= playerCount
     && canRandomlyAssignRole(id, roles, playerCount));
   while (roles.length < playerCount) {
@@ -385,6 +404,7 @@ export function assignRoles(playerCount: number, advancedEnabled: boolean = fals
     const eligible = mainOptions.length > 0 ? mainOptions : eligibleFrom(fallbackPool);
     if (eligible.length === 0) {
       // Repeat Ordinary Townsfolk only after every eligible unique option is used.
+      if (!fits("l01")) return null;
       roles.push("l01");
       continue;
     }

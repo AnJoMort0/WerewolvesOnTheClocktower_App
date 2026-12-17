@@ -1,3 +1,5 @@
+import { BeginnerToggle } from "@/components/game/BeginnerToggle";
+import { matchBeginnerSeats } from "@/lib/beginnerPlayers";
 import { PreferredRoles } from "@/components/game/PreferredRoles";
 import { GameOverModal } from "@/components/game/GameOverModal";
 import { conclusion } from "@/lib/conclusion";
@@ -69,7 +71,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { assignRoles, ESSENTIAL_ROLES, EVIL_ROLES, ROLES, MIME_COPY_ROLES, TRAVELLER_ROLES, WEREWOLF_ROLES, WEB_IMMUNE_ROLES, getExpectedWerewolfCount, hasSpyInformationPool, isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
+import { generateRoster, ESSENTIAL_ROLES, EVIL_ROLES, ROLES, MIME_COPY_ROLES, TRAVELLER_ROLES, WEREWOLF_ROLES, WEB_IMMUNE_ROLES, getExpectedWerewolfCount, hasSpyInformationPool, isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
 import { LanguageContext, coerceLanguage, getEffectLabel, getRoleLabel, getTranslation, t, getToast, getValidation, format, type Language, type WinKind } from "@/lib/i18n";
 import { getActiveSeasonalRoleIds, resolveRoleImage } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
@@ -156,7 +158,7 @@ import { useDevelopmentMode } from "@/hooks/useDevelopmentMode";
 import { DevelopmentTools } from "@/components/game/DevelopmentTools";
 import { nextTestPlayers } from "@/lib/testPlayers";
 import { ROLE_DRAG_ACTIONS as SHARED_ROLE_DRAG_ACTIONS } from "@/lib/roleActions";
-import { pickTravellerAlignment, pickTravellerRole, type TravellerAlignment, type TravellerState } from "@/lib/travellers";
+import { beginnerTraveller, pickTravellerAlignment, pickTravellerRole, type TravellerAlignment, type TravellerState } from "@/lib/travellers";
 import { acceptTimerRevision, formatTimerCountdown, parseTimerState, type TimerState } from "@/lib/timerState";
 import { useProjectedRoomTimer } from "@/hooks/useProjectedRoomTimer";
 import { transitionWithRecovery } from "@/lib/timerTransitionClient";
@@ -1876,7 +1878,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     if (!window.confirm(t("resetRoomConfirm", lang))) return;
     roomLifecycleInFlight.current = true;
     try {
-      if (!await runGameCommand(() => replaceState({ ...createGMGameState(), advancedEnabled, beginnerMode }),
+      if (!await runGameCommand(() => replaceState({ ...createGMGameState(), advancedEnabled, beginnerMode, beginnerPlayerIds: getState().beginnerPlayerIds }),
         { roomStatus: "lobby" })) return;
     } finally {
       roomLifecycleInFlight.current = false;
@@ -2104,6 +2106,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         const next = { ...previous }; delete next[playerId]; return next;
       });
       setPlayers(current => current.map(player => player.id === playerId ? { ...player, ...patch } : player));
+      return true;
     } catch { toast.error(getToast("errRoomAction", coerceLanguage(room?.language))); }
     finally { setTravellerSetupBusy(playerId, false); }
   };
@@ -2256,6 +2259,30 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     return Number.isFinite(lastSeen) && nowMs - lastSeen < 45000;
   }, [nowMs]);
 
+  const beginnerControl = (player: Player, role?: RoleId) => {
+    if (beginnerMode) return null;
+    const active = gmGameState.beginnerPlayerIds.has(player.id);
+    return <BeginnerToggle language={coerceLanguage(room?.language)} name={player.name} active={active}
+      role={role} disabled={checkpointBusy || travellerSetupPending.has(player.id)}
+      onToggle={async () => {
+        if (!active && player.is_traveller && role) {
+          const used = players.flatMap(p => p.id !== player.id && p.traveller_state !== "exiled"
+            && p.traveller_state !== "denied" && isRoleId(p.traveller_role) ? [p.traveller_role] : []);
+          const replacement = beginnerTraveller(role, used);
+          if (!replacement) { toast.error(getTranslation(coerceLanguage(room?.language)).ui.beginnerPlayer.conflict); return; }
+          if (replacement !== role && !await updateTravellerSetup(player.id, { traveller_role: replacement })) return;
+        }
+        const saved = await executeCheckpoint(() => planChanges(() => {
+          gmSet.beginnerPlayerIds(previous => {
+            const ids = new Set(previous);
+            if (active) ids.delete(player.id); else ids.add(player.id);
+            return ids;
+          });
+        }), {}, "beginner:" + player.id);
+        if (!saved) toast.error(getToast("errRoomAction", coerceLanguage(room?.language)));
+      }} />;
+  };
+
   const confirmRoom = () => {
     const unseated = players.filter((p) => p.seat_position === null);
     if (unseated.length > 0) {
@@ -2268,11 +2295,15 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     }
 
     const seatedPlayers = [...players].sort((a, b) => (a.seat_position ?? 0) - (b.seat_position ?? 0));
-    const roles = assignRoles(seatedPlayers.length, advancedEnabled, [...preferredRoles, ...getActiveSeasonalRoleIds(skinPackId)], beginnerMode);
-    const assignments: Record<string, RoleId> = {};
-    seatedPlayers.forEach((p, i) => {
-      assignments[p.id] = roles[i];
-    });
+    const marked = beginnerMode ? new Set<string>() : gmGameState.beginnerPlayerIds;
+    const ids = seatedPlayers.map(p => p.id);
+    const roles = generateRoster(ids.length, advancedEnabled, [...preferredRoles, ...getActiveSeasonalRoleIds(skinPackId)],
+      beginnerMode, new Date(), ids.filter(id => marked.has(id)).length);
+    const assignments = roles && matchBeginnerSeats(ids, marked, roles);
+    if (!assignments) {
+      toast.error(getTranslation(coerceLanguage(room?.language)).ui.beginnerPlayer.conflict);
+      return;
+    }
     setRoleAssignments(assignments);
     setRolesAssigned(true);
     toast.success(getToast("okRolesAssigned", (room?.language as Language) || "pt"));
@@ -4964,6 +4995,11 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   }
 
   const unseatedPlayers = players.filter((p) => p.seat_position === null);
+  const waitingSeats = room.status === "lobby" ? players.filter(p => p.seat_position !== null)
+    .sort((a, b) => a.seat_position! - b.seat_position!) : [];
+  const beginnerConflict = rolesAssigned && !beginnerMode && waitingSeats.length > 0
+    && !matchBeginnerSeats(waitingSeats.map(p => p.id), gmGameState.beginnerPlayerIds,
+      waitingSeats.flatMap(p => roleAssignments[p.id] ? [roleAssignments[p.id]] : []));
   const isPlaying = room.status === "playing";
   const travellerRequests = players.filter((player) => player.is_traveller && player.traveller_state === "requested");
   const assigningTravellers = players.filter((player) => (
@@ -5858,6 +5894,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                     roleId={traveller.traveller_role as RoleId}
                     alignment={traveller.traveller_alignment}
                     language={lang}
+                    beginnerControl={beginnerControl(traveller, traveller.traveller_role as RoleId)}
                     pending={travellerSetupPending.has(traveller.id)}
                     onAlignmentChange={(alignment) => void changeTravellerAlignment(traveller.id, alignment)}
                     onRoleChange={(roleId) => void changeTravellerRole(traveller.id, roleId)}
@@ -5931,7 +5968,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                     className="flex items-center gap-2 bg-card border border-border rounded-lg p-3"
                   >
                     <div
-                      className="flex-1 cursor-grab active:cursor-grabbing"
+                      className="min-w-0 flex-1 cursor-grab break-words active:cursor-grabbing"
                       draggable
                       onDoubleClick={() => seatPlayerInNextAvailablePosition(player.id)}
                       onDragStartCapture={(e: React.DragEvent<HTMLDivElement>) => {
@@ -5943,6 +5980,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                         {isPlayerConnected(player) ? (player.is_ready ? tt("ready") : tt("connected")) : tt("disconnected")}
                       </span>
                     </div>
+                    {beginnerControl(player)}
                     {!rolesAssigned && (
                       <button
                         onClick={() => removePlayer(player.id)}
@@ -5954,6 +5992,13 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                   </motion.div>
                 ))}
               </AnimatePresence>
+
+              {!rolesAssigned && waitingSeats.map(player => (
+                  <div key={player.id} className="flex min-h-14 items-center gap-2 rounded-lg border border-border bg-card px-3 py-1">
+                    <span className="min-w-0 flex-1 break-words">{player.seat_position! + 1} · {player.name}</span>
+                    {beginnerControl(player)}
+                  </div>
+                ))}
 
               {unseatedPlayers.length === 0 && players.length > 0 && !rolesAssigned && (
                 <p className="text-muted-foreground/60 text-sm">{tt("allSeated")}</p>
@@ -5978,10 +6023,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
               {rolesAssigned && (
                 <div className="space-y-2">
                   <h3 className="font-display text-xs tracking-widest uppercase text-muted-foreground mt-4">{tt("rolesAssignmentHeader")}</h3>
-                  {players
-                    .filter((p) => p.seat_position !== null)
-                    .sort((a, b) => (a.seat_position ?? 0) - (b.seat_position ?? 0))
-                    .map((player) => {
+                  {beginnerConflict && <p role="status" className="text-sm text-amber-300">{getTranslation(lang).ui.beginnerPlayer.conflict}</p>}
+                  {waitingSeats.map((player) => {
                       const roleId = roleAssignments[player.id];
                       const roleDef = roleId ? ROLES[roleId] : null;
                       const isDuplicate = roleId && duplicateRoles.has(roleId);
@@ -6001,6 +6044,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                             </span>
                           </span>
                           {isDuplicate && <AlertTriangle className="h-4 w-4 text-yellow-500 flex-shrink-0" />}
+                          {beginnerControl(player, roleId)}
                           <RoleSelector value={roleId} onChange={(role) => changeRole(player.id, role)} advancedEnabled={advancedEnabled} beginnerMode={beginnerMode} />
                         </div>
                       );
@@ -6011,7 +6055,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
               {!rolesAssigned && players.length >= 2 && room.status === "lobby" && (
                 <Button
                   onClick={confirmRoom}
-                  disabled={unseatedPlayers.length > 0}
+                  disabled={checkpointBusy || unseatedPlayers.length > 0}
                   className="w-full h-12 font-display tracking-wider bg-primary hover:bg-blood-glow glow-blood mt-6"
                 >
                   {tt("confirmAndAssign")}

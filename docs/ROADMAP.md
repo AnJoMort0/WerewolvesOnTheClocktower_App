@@ -271,6 +271,8 @@ Eligibility (2026-12-17) — All 50 identifiers map to canonical roles in `src/l
   * If all eligible Beginner Traveller characters are already in play, randomly repeat an eligible Beginner Traveller character.
   * Preserve the GM's ability to manually override the assignment with a discreet warning.
   * Apply this to the Traveller assignment flow, not to subsequent gameplay-driven character changes.
+Individual assignment draft (2026-12-17) — GM flags follow player IDs in the checkpoint. Generation reserves eligible cards, respects group sizes and preferences, and checks matching before assignment. Manual edits retain a localized warning. Prepared LAN verified mode switching, flag recovery, manual overrides and Traveller replacement through reload. Hosted recovery and interruption between Traveller role and flag writes remain open. The existing Reset preserves the flags but still needs the separate fresh-room lifecycle. No digital reroll was added.
+
 * [ ] Add an **Add Preferred Role** control in the GM waiting room.
   * Open a dropdown or equivalent selection interface listing all characters and allow the GM to select multiple preferred characters.
   * Display the selected preferences and allow their removal before generation.

@@ -54,6 +54,17 @@ try {
     await cdp.wait(page, choices + ".length===1");
   }
 
+  const toggles = "document.querySelectorAll('[data-beginner-player]')";
+  const marked = "document.querySelector('[data-beginner-player][aria-label$=Guest0]')";
+  await cdp.wait(gm, toggles + ".length===8");
+  await cdp.evaluate(gm, marked + ".click()");
+  await cdp.wait(gm, marked + "?.getAttribute('aria-pressed')==='true'");
+  await cdp.call("Page.reload", {}, gm);
+  await cdp.wait(gm, marked + "?.getAttribute('aria-pressed')==='true'");
+  await cdp.evaluate(gm, "document.querySelector('[data-game-mode=beginner]').click()");
+  await cdp.wait(gm, toggles + ".length===0");
+  await cdp.evaluate(gm, "document.querySelector('[data-game-mode=normal]').click()");
+  await cdp.wait(gm, marked + "?.getAttribute('aria-pressed')==='true'");
   await exercise(gm, "lobby", 390, 844);
   await cdp.click(gm, "Confirm & Assign Roles");
   const read = readLanCheckpoint(roomId);
@@ -61,6 +72,33 @@ try {
   const assignments = await cdp.evaluate(gm, `(${read}).then(r=>Object.values(r.checkpoint.state.roleAssignments))`);
   assert.equal(assignments.length, 8);
   assert.ok(!assignments.includes("a01"), "Normal mode must exclude the preferred Drunkard");
+  const row = marked + ".closest('.gm-roster-row')";
+  await cdp.wait(gm, "!!" + marked + "?.closest('.gm-roster-row')");
+  await cdp.evaluate(gm, row + ".querySelector('[role=combobox]').click()");
+  const fraud = "[...document.querySelectorAll('[role=option]')].find(o=>o.textContent.startsWith('v31.'))";
+  await cdp.wait(gm, "!!" + fraud);
+  await cdp.evaluate(gm, fraud + ".click()");
+  await cdp.wait(gm, row + ".innerText.includes('Outside the beginner list')");
+  await cdp.evaluate(gm, marked + ".click()");
+  await cdp.wait(gm, marked + ".getAttribute('aria-pressed')==='false'");
+  await cdp.call("Page.reload", {}, gm);
+  await cdp.wait(gm, marked + "?.getAttribute('aria-pressed')==='false' && " + row + ".innerText.includes('v31.')");
+  await cdp.click(gm, "Send Roles to Players");
+  await cdp.wait(gm, "document.body.innerText.includes('End Night 1')");
+  const late = { room_id: roomId, name: "Late", is_traveller: true, traveller_state: "assigning", traveller_role: "t02", traveller_alignment: "villager" };
+  const inserted = await fetch(base + "/api/lan/query", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ table: "players", operation: "insert", values: late }) }).then(r => r.json());
+  assert.equal(inserted.error, null);
+  const traveller = "document.querySelector('[data-beginner-player][aria-label$=Late]')";
+  await cdp.wait(gm, "!!" + traveller);
+  await cdp.evaluate(gm, traveller + ".click()");
+  await cdp.wait(gm, traveller + "?.getAttribute('aria-pressed')==='true'");
+  const assigned = traveller + ".closest('section').querySelector('[role=combobox]').textContent";
+  const replacement = await cdp.evaluate(gm, assigned);
+  assert.match(replacement, /^t0[1346789]\./);
+  await cdp.call("Page.reload", {}, gm);
+  await cdp.wait(gm, traveller + "?.getAttribute('aria-pressed')==='true'");
+  assert.equal(await cdp.evaluate(gm, assigned), replacement);
   for (const [lang, width, height] of [["en", 1440, 900], ["fr", 320, 568], ["pt", 844, 390], ["fr", 768, 1024]]) {
     const page = await cdp.page(base + "/characters?lang=" + lang + "&mode=beginner");
     await exercise(page, lang, width, height);

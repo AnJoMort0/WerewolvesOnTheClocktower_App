@@ -30,6 +30,7 @@ export const en: Translation = {
   },
 
   ui: {
+    beginnerPlayer: { toggle: "Beginner player", warning: "Outside the beginner list", conflict: "Too few eligible roles. Change the roster or beginner settings, or assign roles manually." },
     gmControls: { room: "Room management", presentation: "Presentation", victory: "Game conclusion", reference: "Reference", pendingAssignments: "Character changes have not been sent to players", playerDevice: "See Player's Device" },
     information: { nonePoisoned: "No poisoned players", confused: "Confused information" },
     actions,

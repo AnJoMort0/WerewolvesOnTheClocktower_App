@@ -57,11 +57,12 @@ export function TravellerRequestPanel({ player, language, onAccept, onDeny }: {
   </aside>;
 }
 
-export function TravellerAssignmentCard({ player, roleId, alignment, language, onRoleChange, onAlignmentChange, onConfirm, pending = false }: {
+export function TravellerAssignmentCard({ beginnerControl, player, roleId, alignment, language, onRoleChange, onAlignmentChange, onConfirm, pending = false }: {
   player: TravellerControlPlayer;
   roleId: RoleId;
   alignment: TravellerAlignment;
   language: Language;
+  beginnerControl?: React.ReactNode;
   onRoleChange: (roleId: RoleId) => void;
   onAlignmentChange: (alignment: TravellerAlignment) => void;
   onConfirm: () => void;
@@ -84,7 +85,10 @@ export function TravellerAssignmentCard({ player, roleId, alignment, language, o
         </p>
       </div>
     </div>
-    <RoleSelector value={roleId} onChange={onRoleChange} travellerOnly disabled={pending} />
+    <div className="flex flex-wrap items-center gap-2">
+      {beginnerControl}
+      <div className="min-w-0 flex-1"><RoleSelector value={roleId} onChange={onRoleChange} travellerOnly disabled={pending} /></div>
+    </div>
     <fieldset disabled={pending} className="space-y-2">
       <legend className="text-xs text-muted-foreground">{copy.chooseAlignment}</legend>
       <div className="flex flex-wrap gap-2">

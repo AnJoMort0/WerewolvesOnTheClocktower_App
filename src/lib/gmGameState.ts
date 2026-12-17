@@ -34,6 +34,7 @@ export function createGMGameState() {
     pendingChanges: false,
     advancedEnabled: false,
     beginnerMode: false,
+    beginnerPlayerIds: new Set<string>(),
     nightNumber: 1,
     playerStatuses: ({}) as Record<string, PlayerStatus>,
     permanentlyDead: new Set<string>(),
@@ -94,8 +95,9 @@ export function createGMGameState() {
 
 export type GMGameState = ReturnType<typeof createGMGameState>;
 
-const GM_CHECKPOINT_VERSION = 13;
+const GM_CHECKPOINT_VERSION = 15;
 const SET_FIELDS = [
+  "beginnerPlayerIds",
   "permanentlyDead", "nightTargetedPlayerIds", "clothesPersistentCharredPlayerIds", "completedScriptLineKeys",
   "usedNightPowerKeys", "trackedActedTonightPlayerIds", "trackedAlertPlayerIds", "colossusUsedPlayerIds",
   "usedTravellerPowerIds", "scriptActionLineKeys",
@@ -108,6 +110,7 @@ type SerializedState = Omit<GMGameState, SetField | "playerEffects">
 export function encodeGMCheckpoint(state: GMGameState): Json {
   const serialized: SerializedState = {
     ...state,
+    beginnerPlayerIds: [...state.beginnerPlayerIds],
     permanentlyDead: [...state.permanentlyDead],
     nightTargetedPlayerIds: [...state.nightTargetedPlayerIds],
     clothesPersistentCharredPlayerIds: [...state.clothesPersistentCharredPlayerIds],
