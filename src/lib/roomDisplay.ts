@@ -1,5 +1,6 @@
 import { normalizeGameLogSnapshot, type GameLogSnapshot } from "@/lib/gameLog";
-import type { Language, WinKind } from "@/lib/i18n";
+import { conclusion, type Conclusion } from "@/lib/conclusion";
+import type { Language } from "@/lib/i18n";
 import type { RoleId } from "@/lib/roles";
 import type { TimerState } from "@/lib/timerState";
 
@@ -31,7 +32,7 @@ export type RoomDisplaySnapshot = {
   timerState: TimerState | null;
   permanentlyDead: string[];
   liveLog: GameLogSnapshot | null;
-  gameOver: { id: string; kind: WinKind } | null;
+  gameOver: ({ id: string } & Omit<Conclusion, "outcome">) | null;
 };
 
 export function getRoomDisplayStorageKey(roomId: string) {
@@ -46,8 +47,10 @@ export function readRoomDisplaySnapshot(roomId: string): RoomDisplaySnapshot | n
     const value = JSON.parse(raw) as Partial<RoomDisplaySnapshot>;
     if (value.version !== ROOM_DISPLAY_SNAPSHOT_VERSION || value.roomId !== roomId
       || !Array.isArray(value.players) || !Array.isArray(value.permanentlyDead)) return null;
+    const result = conclusion(value.gameOver?.kind, value.gameOver?.tieWinnerGroups);
     return {
       ...value,
+      gameOver: result && typeof value.gameOver?.id === "string" ? { id: value.gameOver.id, ...result } : null,
       liveLog: normalizeGameLogSnapshot(value.liveLog),
     } as RoomDisplaySnapshot;
   } catch {

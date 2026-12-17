@@ -551,7 +551,7 @@ Clock (2026-12-17) — Shared Display and hidden phones share the final-minute d
 
 ### Victory and Game Conclusion Presentation
 
-* [ ] Review and improve the functional presentation of game conclusions independently of the final victory artwork.
+* [x] Review and improve the functional presentation of game conclusions independently of the final victory artwork.
   * Ensure that all supported victory conditions are presented correctly.
   * Individual player devices should clearly indicate whether that particular player won or lost.
   * Player devices should display the winning objective and the player's personal result, without introducing an additional list revealing every winning player's name and character.
@@ -561,6 +561,8 @@ Clock (2026-12-17) — Shared Display and hidden phones share the final-minute d
   * Do not introduce an automatic dismissal timeout.
   * Preserve the ability to review and conclude the game appropriately.
   * Functional corrections may be implemented before the dedicated victory artwork becomes available.
+
+Functional conclusions (2026-12-17) — GM and display now show the objective, phones show the personal result privately, and Tie includes only selected objective labels. All outcome labels checked in EN/PT/FR. Prepared LAN browser checks covered automatic victory, manual Tie, dismissal and reload. Dedicated banners are absent, so the artwork-led redesign remains open.
 
 * [ ] Redesign the victory pop-ups and Shared Display conclusion presentation once the dedicated victory banner artwork has been added to the repository.
   * The artist will create a dedicated banner for each supported victory condition.

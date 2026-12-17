@@ -1,3 +1,4 @@
+import { personalConclusion, type Conclusion } from "@/lib/conclusion";
 import { VillageClock } from "@/components/game/VillageClock";
 import { ellipseSeatAngles, seatAngle } from "@/lib/circleLayout";
 import { presentInformationCard } from "@/lib/informationPresentation";
@@ -19,7 +20,7 @@ import { GameLogModal } from "@/components/game/GameLogModal";
 import { MonkeyRevealModal } from "@/components/game/MonkeyRevealModal";
 import { RulebookModal } from "@/components/game/RulebookModal";
 import { SkinPackSelectButton } from "@/components/game/SkinPackSelector";
-import { LanguageContext, format, getRoleLabel, getTranslation, isLanguage, t, type Language, type WinKind } from "@/lib/i18n";
+import { LanguageContext, format, getRoleLabel, getTranslation, isLanguage, t, type Language } from "@/lib/i18n";
 import villagerIcon from "@/assets/display/icons/villager.webp";
 import ghostImg from "@/assets/display/icons/ghost.webp";
 import loverIcon from "@/assets/display/icons/lover.webp";
@@ -133,7 +134,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
   const [fakePlayerActionKind, setFakePlayerActionKind] = useState<PlayerActionKind | null>(null);
   const [assassinationMessage, setAssassinationMessage] = useState<string | null>(null);
   const [language, setLanguage] = useState<Language>("pt");
-  const [gameOver, setGameOver] = useState<{ kind: WinKind; outcome: "victory" | "defeat" } | null>(null);
+  const [gameOver, setGameOver] = useState<Conclusion | null>(null);
   const [gameOverDismissed, setGameOverDismissed] = useState(false);
   const [gameLogOpen, setGameLogOpen] = useState(false);
   const [gameLogSnapshot, setGameLogSnapshot] = useState<GameLogSnapshot | null>(null);
@@ -142,11 +143,9 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
   useEffect(() => {
     if (privateSession?.id) setRulebookOpen(false);
   }, [privateSession?.id]);
-  const playerRef = useRef<typeof player>(null);
   const gameOverEventRef = useRef<string | null>(null);
   const resolvedPlayerActionRequestIdsRef = useRef<Set<string>>(new Set());
   const fakePlayerActionPendingTimeoutRef = useRef<number | null>(null);
-  useEffect(() => { playerRef.current = player; }, [player]);
 
   const clearFakePlayerActionPendingTimer = useCallback(() => {
     if (fakePlayerActionPendingTimeoutRef.current === null) return;
@@ -182,19 +181,19 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
     });
   }, []);
 
-  const applyGameOver = useCallback((result: {
-    kind: WinKind;
-    outcome: "victory" | "defeat";
-    gameLog?: unknown;
-  } | null) => {
-    const key = result ? `${result.kind}:${result.outcome}` : null;
+  const applyGameOver = useCallback((value: unknown) => {
+    if (!playerId) return;
+    const decoded = personalConclusion(value, playerId);
+    if (!decoded && value !== null) return;
+    const result = decoded?.result ?? null;
+    const key = result ? JSON.stringify(result) : null;
     if (key === gameOverEventRef.current) return;
     gameOverEventRef.current = key;
-    setGameOver(result ? { kind: result.kind, outcome: result.outcome } : null);
-    setGameLogSnapshot(normalizeGameLogSnapshot(result?.gameLog));
+    setGameOver(result);
+    setGameLogSnapshot(normalizeGameLogSnapshot(decoded?.gameLog));
     setGameOverDismissed(false);
     if (!result) setGameLogOpen(false);
-  }, []);
+  }, [playerId]);
 
   useEffect(() => {
     const unlock = () => {
@@ -350,7 +349,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
           const durable = roomData as unknown as {
             phase_state?: { phase: "night" | "day" | "tribunal"; number: number; beginnerMode?: boolean } | null;
             timer_state?: TimerState | null;
-            game_over_state?: { kind: WinKind; perPlayer?: Record<string, "victory" | "defeat">; gameLog?: unknown } | null;
+            game_over_state?: unknown;
             player_action_state?: PlayerActionState | null;
           };
           applyRoomPlayerActionState(durable.player_action_state);
@@ -360,12 +359,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
             setPhaseInfo(null);
             setTimerState(null);
           } else applyPhaseAndTimer(durable.phase_state, durable.timer_state, true);
-          const result = durable.game_over_state;
-          applyGameOver(result?.kind ? {
-            kind: result.kind,
-            outcome: result.perPlayer?.[playerId] ?? "defeat",
-            gameLog: result.gameLog,
-          } : null);
+          applyGameOver(durable.game_over_state);
         }
 
         const { data: allPlayers } = await supabase
@@ -451,16 +445,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
               setPhaseInfo(null);
               setTimerState(null);
             } else applyPhaseAndTimer(payload.new.phase_state, payload.new.timer_state);
-            const durableGameOver = payload.new.game_over_state as {
-              kind?: WinKind;
-              perPlayer?: Record<string, "victory" | "defeat">;
-              gameLog?: unknown;
-            } | null;
-            applyGameOver(durableGameOver?.kind ? {
-              kind: durableGameOver.kind,
-              outcome: durableGameOver.perPlayer?.[playerId] ?? "defeat",
-              gameLog: durableGameOver.gameLog,
-            } : null);
+            applyGameOver(payload.new.game_over_state);
           }
         )
         .subscribe();
@@ -483,18 +468,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
 
       const gameOverCh = supabase.channel(`game-over-${roomId}`)
         .on("broadcast", { event: "game-over" }, (payload) => {
-          const d = payload.payload as {
-            kind: WinKind;
-            perPlayer?: Record<string, "victory" | "defeat">;
-            perRole?: Record<string, "victory" | "defeat">;
-            gameLog?: unknown;
-          };
-          if (!d?.kind) return;
-          const myRole = parsePlayerCharacter(playerRef.current?.character).displayRole;
-          let outcome: "victory" | "defeat" = "defeat";
-          if (playerId && d.perPlayer?.[playerId]) outcome = d.perPlayer[playerId];
-          else if (myRole && d.perRole && d.perRole[myRole]) outcome = d.perRole[myRole];
-          applyGameOver({ kind: d.kind, outcome, gameLog: d.gameLog });
+          applyGameOver(payload.payload);
         }).subscribe();
 
       const playerActionCh = supabase.channel(`player-actions-${roomId}`)
@@ -1583,9 +1557,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
         beginnerMode={phaseInfo?.beginnerMode ?? false}
       />
       {!hidden && <GameOverModal
-        open={!!gameOver && !gameOverDismissed}
-        kind={gameOver?.kind ?? null}
-        outcome={gameOver?.outcome ?? "defeat"}
+        result={gameOverDismissed ? null : gameOver}
         onDismiss={() => setGameOverDismissed(true)}
       />}
       {!hidden && gameLogSnapshot && (
