@@ -1,8 +1,9 @@
+import { GameModeSelector } from "@/components/game/GameModeSelector";
 import { PreferredRoles } from "@/components/game/PreferredRoles";
 import { parseScriptText } from "@/lib/scriptText";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowLeft, BookOpen, Copy, Images, RotateCcw, Shuffle, Wand2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowUp, BookOpen, Copy, Images, Lock, LockOpen, Moon, RotateCcw, Shuffle, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -183,7 +184,7 @@ export default function CharacterGeneratorPage() {
   return (
     <LanguageContext.Provider value={language}>
       <main className="min-h-screen bg-background px-4 py-5 sm:px-6">
-        <div className="mx-auto flex max-w-7xl flex-col gap-5">
+        <div className="mx-auto flex max-w-6xl flex-col gap-5">
           <header className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-2">
               <Button asChild variant="secondary" size="sm">
@@ -193,7 +194,7 @@ export default function CharacterGeneratorPage() {
                 </Link>
               </Button>
               <div>
-                <h1 className="font-display text-3xl font-bold text-gradient-blood sm:text-4xl">{text.title}</h1>
+                <h1 className="font-display text-3xl font-bold text-gold sm:text-4xl [overflow-wrap:anywhere]">{text.title}</h1>
                 <p className="max-w-3xl text-muted-foreground">{text.subtitle}</p>
               </div>
             </div>
@@ -209,57 +210,42 @@ export default function CharacterGeneratorPage() {
           </header>
 
           <form noValidate onSubmit={(event) => { event.preventDefault(); generate(); }}
-            className="grid gap-3 rounded-lg border border-border/60 bg-card/60 p-3 md:grid-cols-[minmax(140px,180px)_1fr_1fr_auto] md:items-end">
-            <div className="space-y-2">
-              <Label htmlFor="character-count" className="font-display text-xs uppercase tracking-widest text-muted-foreground">
-                {text.players}
-              </Label>
-              <Input
-                id="character-count"
-                type="number"
-                min={MIN_PLAYERS}
-                step={1}
-                value={playerCount}
-                onChange={(event) => setPlayerCount(event.target.value)}
-                className="h-10 bg-secondary"
-              />
-            </div>
-
-            <label className="flex items-center gap-2 rounded-md border border-border/50 bg-secondary/50 px-3 py-2 text-sm text-muted-foreground">
-              <Checkbox
-                checked={advancedEnabled}
-                disabled={beginnerMode}
-                onCheckedChange={(checked) => setAdvancedEnabled(checked === true)}
-                className="h-4 w-4 border-primary data-[state=checked]:bg-primary"
-              />
-              <span>{text.advanced}</span>
-            </label>
-
-            <label className="flex items-center gap-2 rounded-md border border-border/50 bg-secondary/50 px-3 py-2 text-sm text-muted-foreground">
-              <Checkbox checked={beginnerMode} onCheckedChange={(checked) => {
-                const enabled = checked === true;
-                setBeginnerMode(enabled);
-                if (enabled) setAdvancedEnabled(false);
-                setRoleIds([]);
-              }} className="h-4 w-4 border-primary data-[state=checked]:bg-primary" />
-              <span>{getTranslation(language).ui.beginnerMode}</span>
-            </label>
-
-            <div className="min-w-0 md:col-span-full">
+            className="grid items-center gap-4 border-y border-border py-4 md:grid-cols-[minmax(16rem,2fr)_3fr] md:gap-8">
+            <GameModeSelector language={language} value={beginnerMode ? "beginner" : advancedEnabled ? "advanced" : "normal"}
+              onChange={mode => {
+                const beginner = mode === "beginner";
+                if (beginner !== beginnerMode) {
+                  setRoleIds([]);
+                  setStatus(text.empty);
+                }
+                setBeginnerMode(beginner);
+                setAdvancedEnabled(mode === "advanced");
+              }}
+            />
+            <div className="min-w-0 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor="character-count" className="font-display text-sm tracking-wide">{text.players}</Label>
+                <Input id="character-count" type="number" inputMode="numeric" min={MIN_PLAYERS} step={1}
+                  value={playerCount} onChange={event => setPlayerCount(event.target.value)}
+                  className="h-10 w-24 shrink-0 bg-secondary text-center text-lg" />
+              </div>
               <PreferredRoles roles={preferredRoles} onChange={setPreferredRoles} />
+              <Button type="submit" className="w-full font-display tracking-wider">
+                <Shuffle aria-hidden />
+                {roleIds.length > 0 ? text.regenerate : text.generate}
+              </Button>
             </div>
-            <Button type="submit" className="h-10 font-display tracking-wider md:col-start-4 md:row-start-1">
-              <Shuffle className="mr-2 h-4 w-4" />
-              {roleIds.length > 0 ? text.regenerate : text.generate}
-            </Button>
           </form>
 
-          <section className="flex flex-wrap items-center justify-between gap-2">
+          <section id="deal" className="flex scroll-mt-4 flex-wrap items-center justify-between gap-2">
             <p role="status" className={`text-sm ${status === text.invalid || status === copyFailure ? "text-destructive" : "text-muted-foreground"}`}>
               {status || format(text.ready, { count: roleIds.length })}
             </p>
             {roleIds.length > 0 && (
               <div className="flex flex-wrap gap-2">
+                <Button asChild size="sm">
+                  <a href="#night-script"><Moon aria-hidden />{text.scriptTitle}</a>
+                </Button>
                 <Button type="button" variant="secondary" size="sm" onClick={copyAllRich}>
                   <Images className="mr-2 h-4 w-4" />
                   {copiedKey === "all-rich" ? text.copied : text.copyAllRich}
@@ -310,11 +296,7 @@ export default function CharacterGeneratorPage() {
             </section>
           )}
 
-          {roleIds.length === 0 ? (
-            <section className="rounded-lg border border-dashed border-border p-8 text-center text-muted-foreground">
-              {text.empty}
-            </section>
-          ) : (
+          {roleIds.length > 0 && (
             <>
               <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {roleIds.map((roleId, index) => {
@@ -325,33 +307,27 @@ export default function CharacterGeneratorPage() {
                   const roleImage = resolveRoleImage(roleId, { skinPackId }).src;
 
                   return (
-                    <article key={`${index}-${roleId}`} className="grid gap-3 rounded-lg border border-border bg-card p-3">
-                      <div className="flex items-start justify-between gap-3">
-                        <span className="rounded-full bg-gold/10 px-2 py-1 font-display text-[10px] uppercase tracking-widest text-gold">
-                          {format(text.player, { index: index + 1 })}
-                        </span>
-                        <span className="font-display text-xs uppercase tracking-wider text-primary">{roleId}</span>
-                      </div>
-
+                    <article key={`${index}-${roleId}`} className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-3">
                       <div className="flex items-center gap-3">
                         <Link
                           to={`/rulebook/${roleId}?lang=${language}${beginnerMode ? "&mode=beginner" : ""}`}
-                          className="h-20 w-20 flex-shrink-0 overflow-hidden rounded-lg border border-primary/40 bg-secondary"
+                          className="h-20 w-20 shrink-0 overflow-hidden rounded-md border border-gold/30 bg-secondary hover:border-gold"
                           title={text.rulebook}
                         >
-                          <img src={roleImage} alt={label} className="h-full w-full object-cover" />
+                          <img src={roleImage} alt={label} className="h-full w-full object-contain" />
                         </Link>
                         <div className="min-w-0 flex-1 space-y-2">
-                          <h3 className="truncate font-display text-lg text-foreground">{label}</h3>
-                          <RoleSelector value={roleId} onChange={(nextRole) => changeRole(index, nextRole)} advancedEnabled={advancedEnabled} beginnerMode={beginnerMode} />
+                          <h3 className="font-display text-xs tracking-wider text-gold">{format(text.player, { index: index + 1 })}</h3>
+                          <RoleSelector cardTitle value={roleId} onChange={(nextRole) => changeRole(index, nextRole)} advancedEnabled={advancedEnabled} beginnerMode={beginnerMode} />
                         </div>
                       </div>
 
-                      <p className="whitespace-pre-wrap rounded-md border border-border/50 bg-secondary/50 p-2 font-mono text-xs text-foreground">
-                        {payload.text}
-                      </p>
+                      <details className="min-w-0 text-sm">
+                        <summary className="cursor-pointer py-1 text-muted-foreground hover:text-foreground">{text.previewMessage}</summary>
+                        <p className="whitespace-pre-wrap border-l border-gold/30 pl-3 [overflow-wrap:anywhere]">{payload.text}</p>
+                      </details>
 
-                      <div className="flex flex-wrap gap-2">
+                      <div className="mt-auto flex flex-wrap gap-2">
                         <Button asChild variant="outline" size="sm">
                           <a href={url} target="_blank" rel="noreferrer">
                             <BookOpen className="mr-2 h-4 w-4" />
@@ -382,13 +358,19 @@ export default function CharacterGeneratorPage() {
                 })}
               </section>
 
-              <section className="rounded-lg border border-border bg-card p-3">
+              <section id="night-script" className="mx-auto w-full max-w-4xl scroll-mt-4 space-y-3 border-t border-border pt-4">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="font-display text-xl text-gradient-blood">{text.scriptTitle}</h2>
+                  <h2 className="flex items-center gap-2 font-display text-xl text-gold"><Moon aria-hidden />{text.scriptTitle}</h2>
+                  <Button asChild variant="outline" size="sm">
+                    <a href="#deal"><ArrowUp aria-hidden />{text.backToCards}</a>
+                  </Button>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap gap-2">
                     {phaseOrder.map((phaseId) => (
                       <Button
                         key={phaseId}
+                        aria-pressed={phase === phaseId}
                         type="button"
                         variant={phase === phaseId ? "default" : "secondary"}
                         size="sm"
@@ -397,13 +379,16 @@ export default function CharacterGeneratorPage() {
                         {text[phaseId]}
                       </Button>
                     ))}
-                    <Button type="button" variant="outline" size="sm" onClick={() => { setCompletedLines(new Set()); setColossusNightSeed(Math.random()); }}>
-                      <RotateCcw className="mr-2 h-4 w-4" />
-                      {text.clearScript}
-                    </Button>
                   </div>
+                  <Button type="button" variant="outline" size="sm" onClick={() => { setCompletedLines(new Set()); setColossusNightSeed(Math.random()); }}>
+                    <RotateCcw aria-hidden />
+                    {text.clearScript}
+                  </Button>
                 </div>
 
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Lock aria-hidden className="h-4 w-4 shrink-0 text-gold" />{text.lockHint}
+                </p>
                 {scriptLines.length === 0 ? (
                   <p className="rounded-md border border-dashed border-border p-4 text-center text-muted-foreground">
                     {text.noScriptLines}
@@ -417,25 +402,24 @@ export default function CharacterGeneratorPage() {
                       return (
                         <li
                           key={line.id}
-                          className="grid grid-cols-[auto_auto_1fr] gap-3 rounded-md border border-border/60 bg-secondary/45 p-3 text-sm leading-relaxed"
+                          className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 rounded-md border border-border/30 bg-card/50 p-3 leading-relaxed [overflow-wrap:anywhere]"
                         >
                           <Checkbox
                             checked={checked}
                             onCheckedChange={(next) => toggleLine(line.id, next === true)}
-                            title={text.clearScript}
-                            aria-label={text.clearScript}
+                            title={t("completeScriptLine", language)}
+                            aria-label={t("completeScriptLine", language)}
                             className="mt-0.5 h-5 w-5 border-primary data-[state=checked]:bg-primary"
-                          />
-                          <Checkbox
-                            checked={locked}
-                            onCheckedChange={(next) => toggleLockedLine(line.id, next === true)}
-                            title={text.permanentScriptLine}
-                            aria-label={text.permanentScriptLine}
-                            className="mt-0.5 h-5 w-5 border-destructive data-[state=checked]:border-destructive data-[state=checked]:bg-destructive"
                           />
                           <span className={lineDone ? "text-muted-foreground line-through" : ""}>
                             {parseScriptText(line.text[language]).segments.map((segment, index) => segment.isRole ? <span key={index} className="text-blue-400">{segment.text}</span> : segment.text)}
                           </span>
+                          <Button type="button" variant={locked ? "secondary" : "ghost"} size="icon"
+                            aria-pressed={locked} aria-label={text.permanentScriptLine} title={text.permanentScriptLine}
+                            onClick={() => toggleLockedLine(line.id, !locked)}
+                            className={locked ? "h-9 w-9 text-gold" : "h-9 w-9 text-muted-foreground"}>
+                            {locked ? <Lock aria-hidden /> : <LockOpen aria-hidden />}
+                          </Button>
                         </li>
                       );
                     })}
