@@ -1,3 +1,4 @@
+import { PreferredRoles } from "@/components/game/PreferredRoles";
 import { parseScriptText } from "@/lib/scriptText";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -80,6 +81,7 @@ export default function CharacterGeneratorPage() {
   const { skinPackId } = useSkinPack();
   const text = getTranslation(language).ui.characterGenerator;
   const copyFailure = getToast("errClipboard", language);
+  const [preferredRoles, setPreferredRoles] = useState<RoleId[]>([]);
   const [playerCount, setPlayerCount] = useState("10");
   const [advancedEnabled, setAdvancedEnabled] = useState(false);
   const [beginnerMode, setBeginnerMode] = useState(searchParams.get("mode") === "beginner");
@@ -134,7 +136,7 @@ export default function CharacterGeneratorPage() {
       return;
     }
 
-    setRoleIds(assignRoles(count, advancedEnabled, getActiveSeasonalRoleIds(skinPackId), beginnerMode));
+    setRoleIds(assignRoles(count, advancedEnabled, [...preferredRoles, ...getActiveSeasonalRoleIds(skinPackId)], beginnerMode));
     setColossusNightSeed(Math.random());
     setStatus("");
     setCompletedLines(new Set());
@@ -243,7 +245,10 @@ export default function CharacterGeneratorPage() {
               <span>{getTranslation(language).ui.beginnerMode}</span>
             </label>
 
-            <Button type="submit" className="h-10 font-display tracking-wider">
+            <div className="min-w-0 md:col-span-full">
+              <PreferredRoles roles={preferredRoles} onChange={setPreferredRoles} />
+            </div>
+            <Button type="submit" className="h-10 font-display tracking-wider md:col-start-4 md:row-start-1">
               <Shuffle className="mr-2 h-4 w-4" />
               {roleIds.length > 0 ? text.regenerate : text.generate}
             </Button>

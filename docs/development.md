@@ -492,3 +492,7 @@ After preparing the LAN app, `npm run test:seating-browser` checks waiting-room,
 ### Conclusion audiences
 
 The existing finish command saves the GM’s game-over event and the room outcome together. The event carries the objective and any Tie selections for GM recovery and the display. The phone reads its own resolved result from the room outcome through the same decoder on refresh, Realtime and broadcast. No role-based fallback or roster goes into the conclusion dialog. The existing log remains separately accessible for review. Dismissal is local to that screen and refresh opens the recovered result. Run `node src/test/e2e/conclusions.smoke.mjs` and `node src/test/e2e/objectives.smoke.mjs` after preparing LAN.
+
+### Preferred roles
+
+Both setup screens use `PreferredRoles` and the same `assignRoles` draw. Combine the current selection with the skin pack’s seasonal preferences. The generator deduplicates these IDs and weights only eligible candidates. It never reserves a slot or promotes a fallback role. Travellers cannot enter the starting draw. Preferences are local setup inputs until generation. The resolved digital assignments follow the normal GM checkpoint and explicit send flow.

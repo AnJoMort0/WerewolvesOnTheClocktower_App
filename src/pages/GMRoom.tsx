@@ -1,3 +1,4 @@
+import { PreferredRoles } from "@/components/game/PreferredRoles";
 import { GameOverModal } from "@/components/game/GameOverModal";
 import { conclusion } from "@/lib/conclusion";
 import { CHARGE_POWERS } from "@/lib/powerState";
@@ -586,6 +587,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
   const gameRuntime = useGameRuntime(roomId, room?.status, gmSnapshotLoaded);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [preferredRoles, setPreferredRoles] = useState<RoleId[]>([]);
   const [winPickerOpen, setWinPickerOpen] = useState(false);
   const [manualWinKind, setManualWinKind] = useState<WinKind | null>(null);
   const [tieWinnerGroups, setTieWinnerGroups] = useState<Set<AutomaticWinKind>>(new Set());
@@ -2258,7 +2260,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     }
 
     const seatedPlayers = [...players].sort((a, b) => (a.seat_position ?? 0) - (b.seat_position ?? 0));
-    const roles = assignRoles(seatedPlayers.length, advancedEnabled, getActiveSeasonalRoleIds(skinPackId), beginnerMode);
+    const roles = assignRoles(seatedPlayers.length, advancedEnabled, [...preferredRoles, ...getActiveSeasonalRoleIds(skinPackId)], beginnerMode);
     const assignments: Record<string, RoleId> = {};
     seatedPlayers.forEach((p, i) => {
       assignments[p.id] = roles[i];
@@ -5952,6 +5954,10 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                     setAdvancedEnabled(mode === "advanced");
                   }}
                 />
+              )}
+
+              {room.status === "lobby" && !rolesAssigned && (
+                <PreferredRoles roles={preferredRoles} onChange={setPreferredRoles} />
               )}
 
               {rolesAssigned && (
