@@ -145,6 +145,7 @@ Slice progress (2026-12-08): ordinary entry scrolls to the document top with nav
   * Do not introduce a separate mobile gameplay implementation or duplicate GM controls unnecessarily.
   * Verify the resulting interface through actual browser interaction at representative phone, tablet and desktop sizes, including portrait and landscape orientations.
   * Focus on making occasional mobile GM gameplay practical rather than attempting to achieve an exhaustive mobile-first redesign.
+  * Verified the waiting roster with an unbroken 20-character name at 320px. Keyboard quick seating, removal, touch and drag passed in the LAN browser checks. Broader GM coverage and physical playtests remain open.
 
 ### GM Waiting Room
 
