@@ -51,7 +51,7 @@ try {
         width: innerWidth, centre: r.x+r.width/2, bottom: r.y+r.height/2,
         seats: [...circle.querySelectorAll(${JSON.stringify(item)})].map(e=>{
           const b=e.getBoundingClientRect();return {seat:Number(e.dataset.seatPosition),x:b.x+b.width/2,y:b.y+b.height/2,left:b.left,right:b.right};
-        }), labels: [...circle.querySelectorAll('[data-public-player] > span')].map(e=>{
+        }), labels: [...circle.querySelectorAll('[data-public-player] > span, [data-display-name]')].map(e=>{
           const b=e.getBoundingClientRect();return {name:e.textContent,left:b.left,right:b.right,top:b.top,bottom:b.bottom};
         }) };
     })()`);
@@ -63,7 +63,7 @@ try {
     for (const seat of state.seats) assert.ok(seat.left >= -1 && seat.right <= state.width + 1, `seat outside viewport: ${JSON.stringify(seat)}`);
     state.labels.forEach((label, index) => state.labels.slice(index + 1).forEach(other => {
       assert.ok(label.right <= other.left || other.right <= label.left || label.bottom <= other.top || other.bottom <= label.top,
-        `hidden-circle names overlap: ${label.name}, ${other.name}`);
+        `public circle names overlap: ${label.name}, ${other.name}`);
     }));
     assert.equal(await cdp.evaluate(page, "document.querySelector('[data-seat-insertion]') === null"), true, "idle insertion markers");
     return state;
@@ -191,6 +191,8 @@ try {
   await layouts(consumers, "9-player gameplay after real touch Traveller insertion");
   await size(phone, 390, 844); await screenshot(phone, "hidden-phone-traveller");
   await size(display, 390, 844); await screenshot(display, "shared-display-phone");
+  await size(display, 1920, 1080); await screenshot(display, "shared-display-tv");
+  assert.ok(await cdp.evaluate(display, "parseFloat(getComputedStyle(document.querySelector('[data-display-name]')).fontSize)>=20"));
   await size(gm, 1440, 1100); await screenshot(gm, "gameplay-traveller");
   // Render-only sparse and larger gameplay fixtures retain the current phone session.
   const temporarilyUnseated = (await roster()).find(p => p.seat_position === 4);
