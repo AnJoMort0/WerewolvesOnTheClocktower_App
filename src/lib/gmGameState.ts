@@ -1,3 +1,4 @@
+import { isChronicle, type Notice } from "./chronicle";
 import { isSelectionActions, type SelectionAction } from "./selectionActions";
 import { isCollectorCopies, type CollectorCopy } from "@/lib/collector";
 import { EMPTY_POWER_STATE, isPowerState } from "@/lib/powerState";
@@ -74,6 +75,7 @@ export function createGMGameState() {
     bureaucratUsesByPlayer: ({}) as Record<string, number>,
     werewolfDeathFlags: ({}) as Record<string, boolean>,
     scriptActionLineKeys: new Set<string>(),
+    chronicle: [] as Notice[],
     gameLogEvents: ([]) as GameLogEvent[],
     actorIdolUses: 0,
     actorCopiedRole: (null) as RoleId | null,
@@ -94,7 +96,7 @@ export function createGMGameState() {
 
 export type GMGameState = ReturnType<typeof createGMGameState>;
 
-const GM_CHECKPOINT_VERSION = 13;
+const GM_CHECKPOINT_VERSION = 14;
 const SET_FIELDS = [
   "permanentlyDead", "nightTargetedPlayerIds", "clothesPersistentCharredPlayerIds", "completedScriptLineKeys",
   "usedNightPowerKeys", "trackedActedTonightPlayerIds", "trackedAlertPlayerIds", "colossusUsedPlayerIds",
@@ -128,13 +130,13 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isStringList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every(item => typeof item === "string");
 
-/** New games only: every field is required in version 13; older formats are incompatible. */
+/** New games only: every field is required in the current version. */
 export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
   if (!isRecord(checkpoint) || checkpoint.version !== GM_CHECKPOINT_VERSION || !isRecord(checkpoint.state)) return null;
   const wire = checkpoint.state;
   if (!isPowerState(wire)) return null;
   if (!isInformationResults(wire.informationResults) || !isSavedPhoneSessions(wire.phoneSessions) || !isClothingCleanings(wire.clothingCleanings)) return null;
-  if (!isRelationships(wire.relationships)) return null;
+  if (!isChronicle(wire.chronicle) || !isRelationships(wire.relationships)) return null;
   const relationships = wire.relationships;
   if (!isObjectiveActions(wire.objectiveActions) || !isRecord(wire.objectiveSupportTargets)
     || !isRecord(wire.alignmentOverrides) || !isRecord(wire.roleAssignments)) return null;

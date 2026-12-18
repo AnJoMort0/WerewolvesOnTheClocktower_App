@@ -1,3 +1,4 @@
+import { isChronicle, type Notice } from "./chronicle";
 import { normalizeGameLogSnapshot, type GameLogSnapshot } from "@/lib/gameLog";
 import { conclusion, type Conclusion } from "@/lib/conclusion";
 import type { Language } from "@/lib/i18n";
@@ -31,6 +32,7 @@ export type RoomDisplaySnapshot = {
   phaseNumber: number;
   timerState: TimerState | null;
   permanentlyDead: string[];
+  chronicle?: Notice[];
   liveLog: GameLogSnapshot | null;
   gameOver: ({ id: string } & Omit<Conclusion, "outcome">) | null;
 };
@@ -51,6 +53,7 @@ export function readRoomDisplaySnapshot(roomId: string): RoomDisplaySnapshot | n
     return {
       ...value,
       gameOver: result && typeof value.gameOver?.id === "string" ? { id: value.gameOver.id, ...result } : null,
+      chronicle: isChronicle(value.chronicle) ? value.chronicle : [],
       liveLog: normalizeGameLogSnapshot(value.liveLog),
     } as RoomDisplaySnapshot;
   } catch {

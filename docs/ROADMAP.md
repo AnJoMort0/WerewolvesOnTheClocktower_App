@@ -488,7 +488,7 @@ Slice A progress (2026-12-12, `visual/phase-atmosphere-foundation`, based on PR 
 
 ### Shared Display and Player Hidden Screen Overhaul
 
-* [ ] Transform the Shared Display into an atmospheric public presentation of the ongoing game rather than simply displaying the player circle and timer.
+* [x] Transform the Shared Display into an atmospheric public presentation of the ongoing game rather than simply displaying the player circle and timer.
   * Retain the seating circle and other existing useful public gameplay information.
   * Establish a coherent visual identity appropriate for a medieval or dark fantasy village.
   * Consider the presentation of a village square, town noticeboard, village chronicle or clocktower.
@@ -499,7 +499,7 @@ Slice A progress (2026-12-12, `visual/phase-atmosphere-foundation`, based on PR 
   * Adapt the same public presentation to the player hidden screen, using vertical scrolling and responsive layout where appropriate.
   * Share public event projection, timer presentation and atmospheric mechanisms between the two interfaces rather than maintaining divergent implementations.
 
-Public seating (2026-12-18) — Larger names and initials on spacious displays, wrapping public labels and measured spacing for dense ovals. The rendered 25-player case exposed overlapping names at the top. After correction, 40 focused tests and the full EN/PT/FR LAN seating matrix passed, including sparse and full circles, 320–1440px layouts, a 1920px display capture and real touch insertion. Chronicle integration and physical TV review remain open.
+Public seating (2026-12-18) — Larger names and initials on spacious displays, wrapping public labels and measured spacing for dense ovals. The rendered 25-player case exposed overlapping names at the top. After correction, 40 focused tests and the full EN/PT/FR LAN seating matrix passed, including sparse and full circles, 320–1440px layouts, a 1920px display capture and real touch insertion. Chronicle integration is verified below. Physical TV review remains open.
 
 * [x] Improve the visual presentation of the Shared Display timer.
   * Make the timer a prominent and atmospheric element of the display.
@@ -513,7 +513,7 @@ Public seating (2026-12-18) — Larger names and initials on spacious displays, 
 
 Clock (2026-12-17) — Shared Display and hidden phones share the final-minute dial. Focused projection and player tests and prepared LAN browser checks passed in EN/PT/FR from 320 to 1920px, including reconnect and restart. No timer transport changes. The full village composition and Chronicle remain open.
 
-* [ ] Introduce a public village news board or chronicle alongside the player circle.
+* [x] Introduce a public village news board or chronicle alongside the player circle.
   * Consider a newspaper, parchment, town noticeboard or similar thematic presentation.
   * Display a curated summary of relevant recent public gameplay events, such as:
     * Deaths announced following the previous night.
@@ -532,7 +532,9 @@ Clock (2026-12-17) — Shared Display and hidden phones share the final-minute d
   * Preserve the existing separate GM-controlled shared game log functionality.
   * Make the same curated public chronicle available on the player hidden screen, with a mobile-friendly layout.
 
-Chronicle prerequisite (2026-12-17) — Tribunal checkmarks now follow the announcement and affected player within each cycle. Prepared LAN verified Fraud confirmation, reload and poison correction without transferring confirmation to Medium. Public publication, recovery and composition remain open.
+Chronicle verified (2026-12-18) — Shared Display and hidden phones pair the village clock and public seating with a parchment board. The GM publishes and retracts deaths, executions and anonymous Fraud or Secret Lover gossip. Placement and exile add Traveller notices. The eight-entry view uses this and the previous cycle, independently of checkpoint history and the shared log. Prepared LAN and disposable local Supabase verified execution privacy, publication, retraction, poison correction, offline recovery and Traveller arrival and departure. LAN also covered server restart. Rendered layouts covered EN/PT-PT/FR from 320 to 1920px. Physical TV and device playtests remain open.
+
+Chronicle prerequisite (2026-12-17) — Tribunal checkmarks now follow the announcement and affected player within each cycle. Prepared LAN verified Fraud confirmation, reload and poison correction without transferring confirmation to Medium. Public publication and recovery were subsequently verified above.
 
 * [x] Give the Shared Display the strongest atmospheric presentation, with most of its whimsical features also available on the player hidden screen and restrained styling on the character page.
   * Explore tasteful ambient visual elements appropriate to each phase, such as:

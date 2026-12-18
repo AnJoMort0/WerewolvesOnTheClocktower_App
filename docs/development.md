@@ -523,6 +523,12 @@ Analog setup reuses the GM mode selector and preference picker. Card titles open
 
 Development mode can show retained observations even without their usual observer roles. Only the GM roster and circle icon strips consume the diagnostic variant of `gmDisplayEffects`. The toggle starts off and clears when development mode is disabled. Keep action construction, ordinary logs, post-game snapshots and public views independent of this local option. The GM status browser check compares the saved state and display log across the toggle.
 
+### Village Chronicle
+
+The Narrator publishes or withdraws a public headline independently of the Tribunal checklist. Reconciliation may withdraw an invalid headline but cannot publish a newly eligible one. Traveller arrival follows confirmed placement, and exile is recorded in its GM command. A placement and its subsequent checkpoint are separate writes. After reload the GM reconciles seated, placed Travellers against their stable arrival IDs and saves any missing public arrival and log entry together.
+
+The version 14 checkpoint retains the public records independently from the shared log. Phones request only revision and the chronicle JSON path on the existing checkpoint table. The LAN query adapter accepts only this narrow read for a joined room. A post-commit notice on the player sync channel prompts a fresh read. Subscription, wake, reconnect and hidden phase changes also recover the projection. Run the character expansion browser suite on LAN and disposable hosted storage to test publication and withdrawal.
+
 ### Closing a room
 
 Stop records `{ closed: true }` in the existing terminal result field through `commit_gm_checkpoint`. The status, marker and checkpoint share the existing atomic boundary and retry identity. Room and player records remain for cleanup under the eventual owner-approved retention policy. Player refresh/Realtime, Join and GM entry check closure before presenting gameplay.

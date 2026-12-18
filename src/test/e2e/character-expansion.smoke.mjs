@@ -58,6 +58,15 @@ try {
     const result = await response.json(); if (result.error) throw Error(result.error.message); return result.data;
   };
   const read = () => rpc("read_gm_checkpoint", { p_room_id: roomId });
+  // A visible change can precede its durable checkpoint on a slower transport.
+  const waitForSaved = async (matches, message) => {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const saved = await read();
+      if (saved?.checkpoint?.state && matches(saved.checkpoint.state)) return saved;
+      await delay(100);
+    }
+    assert.fail(message);
+  };
   ({ browser, cdp } = await openBrowser(requireBrowser(), temporary, { base, allowedOrigins, errors, externalRequests,
     interceptRequest: (message, client) => {
       const { request, requestId } = message.params;
@@ -103,9 +112,7 @@ try {
   const id = name => players.find(p => p.name === name).id;
   await cdp.click(gm, "Confirm & Assign Roles");
   await wait(gm, "document.body.innerText.includes('Send Roles to Players')");
-  let initial;
-  for (let attempt = 0; attempt < 100; attempt++) { initial = await read(); if (initial?.checkpoint?.state.rolesAssigned) break; await delay(100); }
-  assert.ok(initial?.checkpoint?.state.rolesAssigned, "Fixture assignment checkpoint did not become durable");
+  const initial = await waitForSaved(state => state.rolesAssigned, "Fixture assignment checkpoint did not become durable");
   initial.checkpoint.state.roleAssignments = Object.fromEntries(players.map(p => [p.id, roles[p.name]]));
   assert.equal((await rpc("commit_gm_checkpoint", { p_room_id: roomId, p_command: { id: "character-fixture", expectedRevision: initial.revision, checkpoint: initial.checkpoint } })).status, "saved");
   await reload(gm, "document.body.innerText.includes('Send Roles to Players')"); await cdp.click(gm, "Send Roles to Players");
@@ -246,15 +253,41 @@ try {
   const tribunalCheck = text => `[...document.querySelectorAll('[data-testid=tribunal-script] > div')].find(row => row.textContent.includes(${JSON.stringify(text)}))?.querySelector('[role=checkbox]')`;
   const fraudCheck = tribunalCheck("There is a Fraud");
   await cdp.evaluate(gm, `${fraudCheck}.click()`);
-  for (let attempt = 0; attempt < 60; attempt++) {
-    if ((await read()).checkpoint.state.completedScriptLineKeys.includes("2:tribunal:fraud")) break;
-    await delay(100);
-  }
+  await waitForSaved(state => state.completedScriptLineKeys.includes("2:tribunal:fraud"), "Tribunal confirmation was not saved");
   await reload(gm, `${fraudCheck}?.getAttribute('aria-checked') === 'true'`);
+  const display = await cdp.page(base + "/display/" + roomId, gm);
+  const hidden = phones.Villager;
+  await cdp.evaluate(hidden, `localStorage.setItem('wotct_hidden_${id("Villager")}','1')`);
+  const emptyBoard = "document.querySelectorAll('[data-chronicle] li').length===1 && document.querySelector('[data-chronicle] li').textContent.includes('Arrived · Medium')";
+  const published = "document.querySelector('[data-chronicle] li')?.textContent.includes('There is a Fraud')";
+  await reload(hidden, emptyBoard);
+  await wait(display, emptyBoard);
+  assert.equal((await read()).checkpoint.state.chronicle.filter(n => n.kind === "arrival").length, 1);
+  const publish = async label => {
+    await cdp.evaluate(gm, `document.querySelector('[data-chronicle-controls] button[aria-label^="${label} · There is a Fraud"]').click()`);
+  };
+  await publish("Publish");
+  await wait(display, published);
+  await wait(hidden, published);
+  await reload(hidden, published);
+  const network = offline => cdp.call("Network.emulateNetworkConditions", { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, hidden);
+  await cdp.call("Network.enable", {}, hidden);
+  await network(true);
+  await publish("Retract");
+  await wait(display, emptyBoard);
+  await network(false);
+  await cdp.evaluate(hidden, "window.dispatchEvent(new Event('online'))");
+  await wait(hidden, emptyBoard);
+  await publish("Publish");
+  await wait(hidden, published);
+  await cdp.call("Page.bringToFront", {}, gm);
   const fraudPoison = state.sourceEffects.applications.find(a => a.effect === "poison" && a.targetId === id("Fraud"));
   assert.ok(fraudPoison);
   await row("Fraud"); await cdp.contextAction(gm, `revert:${fraudPoison.id}`);
   await wait(gm, "!document.body.innerText.includes('There is a Fraud in the village.')");
+  await wait(display, emptyBoard);
+  await wait(hidden, emptyBoard);
+  await reload(gm, "document.body.innerText.includes('only Ghosts')");
   assert.equal(await cdp.evaluate(gm, `${tribunalCheck("only Ghosts")}?.getAttribute('aria-checked')`), "false");
   await row("Villager"); await cdp.contextAction(gm, "manual-permanent::manual");
   await wait(gm, "document.body.innerText.includes('2 eligible voters')");
@@ -273,7 +306,7 @@ try {
   assert.equal(await cdp.evaluate(gm, "!!document.querySelector('[data-phone-mode=santa-deliver]')"), false);
   await open("private-investigator-check");
   await wait(gm, "!document.querySelector('img[alt=Coal]')");
-  assert.ok(!(await read()).checkpoint.state.playerEffects[id("Wolf")].includes("coal"), "Santa expiry depended on a visible Santa action");
+  await waitForSaved(state => !state.playerEffects[id("Wolf")].includes("coal"), "Santa expiry depended on a visible Santa action");
   await close();
   await cdp.click(gm, "End Night 4"); await cdp.click(gm, "Start Tribunal");
   const judgeLines = "[...document.querySelectorAll('[data-testid=tribunal-script] > div')].filter(row=>/Judge.*has a double vote/.test(row.textContent)).length";
@@ -283,6 +316,26 @@ try {
   await reload(gm, `(${judgeLines})===1`);
   await row("Judge"); await cdp.contextAction(gm, "manual-resurrect::manual");
   await wait(gm, `(${judgeLines})===0`);
+
+  // A successful execution is eligible, but stays private until publication.
+  await row("Judge"); await cdp.contextAction(gm, "execute");
+  const execution = "document.querySelector('[data-chronicle]')?.textContent.includes('Executed · Judge')";
+  const button = action => `document.querySelector('[data-chronicle-controls] button[aria-label="${action} · Executed · Judge"]')`;
+  await wait(gm, "!!" + button("Publish"));
+  for (const page of [display, hidden]) {
+    await wait(page, "!!document.querySelector('[data-chronicle]')");
+    assert.equal(await cdp.evaluate(page, execution), false);
+  }
+  for (const action of ["Publish", "Retract"]) {
+    await wait(gm, button(action) + "?.disabled===false");
+    await cdp.evaluate(gm, button(action) + ".click()");
+    for (const page of [display, hidden]) await wait(page, execution + "===" + (action === "Publish"));
+  }
+  await row("Medium"); await cdp.contextAction(gm, "exile");
+  const departure = "document.querySelector('[data-chronicle] li')?.textContent.includes('Left the village · Medium')";
+  await wait(display, departure);
+  await wait(hidden, departure);
+  await reload(hidden, departure);
   }
   assert.deepEqual(externalRequests, []); assert.deepEqual(errors, [], errors.join("\n"));
   console.log(santaSync

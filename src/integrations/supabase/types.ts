@@ -14,6 +14,12 @@ export type Database = {
   }
   public: {
     Tables: {
+      gm_checkpoints: {
+        Row: { room_id: string; revision: number; command_id: string; checkpoint: Json }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       players: {
         Row: {
           character: string | null

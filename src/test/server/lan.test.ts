@@ -439,6 +439,7 @@ describe("offline LAN server", () => {
     }, phone);
     expect(submitted.data.status).toBe("submitted");
     const privateState = createGMGameState();
+    privateState.chronicle = [{ id: "public", cycle: 1, name: "Guest", kind: "arrival" }];
     privateState.nightNumber = 2;
     privateState.gameplay.cycle.nightNumber = 2;
     privateState.roleAssignments[alice.id] = "v10";
@@ -489,6 +490,14 @@ describe("offline LAN server", () => {
       revision: 1, checkpoint: command.checkpoint, phaseState: { number: 2 }, timerState: { phaseNumber: 2 },
     });
     expect((await replacementGM.query({ table: "players", filters: [["id", bob.id]], cardinality: "single" })).data.is_alive).toBe(false);
+    const returning = await device();
+    const projection = { table: "gm_checkpoints", columns: "revision,chronicle:checkpoint->state->chronicle",
+      filters: [["room_id", game.id]], cardinality: "maybeSingle" };
+    expect((await returning.query(projection)).status).toBe(403);
+    await returning.query({ table: "rooms", columns: "id", filters: [["id", game.id]] });
+    expect((await returning.query(projection)).data).toEqual({ revision: 1, chronicle: privateState.chronicle });
+    expect((await returning.query({ ...projection, columns: "*" })).status).toBe(403);
+    expect((await returning.query({ ...projection, operation: "update", values: {} })).status).toBe(403);
   });
 
   it("stores new roles, statuses, fields and gameplay versions without a backend registry update", async () => {
