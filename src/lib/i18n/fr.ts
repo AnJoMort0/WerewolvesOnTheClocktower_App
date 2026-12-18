@@ -172,6 +172,7 @@ export const fr: Translation = {
     gmPlayerActionDenied: "L’action de {actor} visant {target} a été refusée.",
     gmT05CopyDenied: "La demande de {actor} pour copier un pouvoir a été refusée.",
     sessionEnded: "Session Terminée",
+    roomClosed: "Le Narrateur a fermé cette salle.",
     sessionEndedDesc: "Tu as été retiré de la salle par le Maître du Jeu.",
     backHome: "Retour à l'Accueil",
     waitingGame: "En attente du début de la partie…",

@@ -172,6 +172,7 @@ export const en: Translation = {
     gmPlayerActionDenied: "{actor}'s action targeting {target} was denied.",
     gmT05CopyDenied: "{actor}'s request to copy a power was denied.",
     sessionEnded: "Session Ended",
+    roomClosed: "The Narrator has closed this room.",
     sessionEndedDesc: "You were removed from the room by the Narrator.",
     backHome: "Back to Home",
     waitingGame: "Waiting for the game to begin…",

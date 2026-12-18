@@ -511,7 +511,7 @@ Read the owner's current collections at the point of use. Display names, ruleboo
 
 Keep the GM's assignment checkpoint separate from sending characters to players. A preference can influence a draw only after eligibility checks. An unsatisfied hard constraint must stay visible to the GM. A manual choice cannot silently relax a later automatic draw.
 
-A conclusion records an outcome. Reset currently returns the same room to the lobby through a checkpoint command, keeping its mode. Ending the room currently marks it finished and then removes player rows. Treat closure, moving to a new room and deleting old rooms as separate operations. Before changing those boundaries, verify retry identity, recovery after missed updates and stale GM tabs independently on prepared LAN and disposable local Supabase.
+A conclusion records an outcome. Reset currently returns the same room to the lobby through a checkpoint command, keeping its mode. Stop closes the room and retains its records. Treat closure, moving to a new room and deleting old rooms as separate operations. Before changing those boundaries, verify retry identity, recovery after missed updates and stale GM tabs independently on prepared LAN and disposable local Supabase.
 
 ### Preferred roles
 
@@ -522,3 +522,9 @@ Analog setup reuses the GM mode selector and preference picker. Card titles open
 ### GM observation diagnostics
 
 Development mode can show retained observations even without their usual observer roles. Only the GM roster and circle icon strips consume the diagnostic variant of `gmDisplayEffects`. The toggle starts off and clears when development mode is disabled. Keep action construction, ordinary logs, post-game snapshots and public views independent of this local option. The GM status browser check compares the saved state and display log across the toggle.
+
+### Closing a room
+
+Stop records `{ closed: true }` in the existing terminal result field through `commit_gm_checkpoint`. The status, marker and checkpoint share the existing atomic boundary and retry identity. Room and player records remain for cleanup under the eventual owner-approved retention policy. Player refresh/Realtime, Join and GM entry check closure before presenting gameplay.
+
+Run `node src/test/e2e/stop-room.smoke.mjs` after LAN preparation. For the independent hosted run, set `LOCAL_SUPABASE_WORKDIR` to the isolated local stack and run `node src/test/e2e/stop-room.smoke.mjs --hosted`. The hosted path uses the existing loopback-only helper. Both modes exercise a rejected transaction, interrupted request, lost successful response, revision and command identity, stale and duplicate requests, Join, GM tabs and disconnected phones. Only LAN restarts the server.
