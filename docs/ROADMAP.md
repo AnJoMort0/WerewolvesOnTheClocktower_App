@@ -65,7 +65,7 @@ Codex maintains implementation progress during development: tick an implementati
   * Verify these operations through actual room creation, gameplay, reset, closure, reconnection and storage inspection.
   * Treat these as functional lifecycle changes rather than merely restyling the existing buttons.
 
-Stop progress (2026-12-17) — isolated branch `functional/stop-room` uses an atomic terminal marker, returns the GM home, and blocks ordinary phone/join/GM recovery. Prepared LAN rollback, dropped request, lost response after commit, duplicate/stale command, sleep/reconnect, two GM tabs and restart checks pass. The same browser test accepts `--hosted` with the loopback-only local harness. Hosted closure verification is pending because no disposable local Supabase stack is available. Do not deploy this slice until that independent check passes. Reset and cleanup remain open.
+Stop verified (2026-12-18) — Stop atomically closes the room, returns the GM home and shows a closure notice to players and Join. Prepared LAN and disposable local Supabase passed rollback, dropped request, lost response, duplicate and stale commands, reconnect, two GM tabs and direct entry. LAN also passed server restart. Reset and cleanup remain open.
 
 ### Shared Visual Language
 
@@ -147,6 +147,7 @@ Slice progress (2026-12-08): ordinary entry scrolls to the document top with nav
   * Do not introduce a separate mobile gameplay implementation or duplicate GM controls unnecessarily.
   * Verify the resulting interface through actual browser interaction at representative phone, tablet and desktop sizes, including portrait and landscape orientations.
   * Focus on making occasional mobile GM gameplay practical rather than attempting to achieve an exhaustive mobile-first redesign.
+  * Verified the waiting roster with an unbroken 20-character name at 320px. Keyboard quick seating, removal, touch and drag passed in the LAN browser checks. Broader GM coverage and physical playtests remain open.
 
 ### GM Waiting Room
 
@@ -238,7 +239,7 @@ Slice progress (2026-12-09, `visual/seating-improvements`, based on `9a89e17`, a
   * Preserve the setting through seating changes, reconnection, GM recovery and room resets with the same players.
   * Apply the restriction to automatic character assignment, not to legitimate character changes during gameplay.
   * Allow the GM to manually assign a character outside the eligible list, with a discreet warning.
-* [ ] Establish a centrally maintained, owner-editable Beginner Player eligibility array with the following initial character identifiers (map to canonical repository identifiers where necessary):
+* [x] Establish a centrally maintained, owner-editable Beginner Player eligibility array with the following initial character identifiers (map to canonical repository identifiers where necessary):
 
   ```text
   [
@@ -258,6 +259,8 @@ Slice progress (2026-12-09, `visual/seating-improvements`, based on `9a89e17`, a
 
   * The owner maintains eligibility arrays for Beginner Players, room-wide Beginner Mode, Mime-copyable characters and similar character categories. Implementations must automatically respect edits to the relevant arrays without requiring changes to assignment logic or duplicated lists.
   * Do not infer eligibility from character names, difficulty or newly added characters independently of the owner-maintained arrays.
+Eligibility (2026-12-17) — All 50 identifiers map to canonical roles in `src/lib/beginnerPlayers.ts`. Matching and Traveller selection read that array. Focused tests cover insufficient manual rosters, repeated cards and Traveller exhaustion. GM integration and persistence remain open.
+
 * [ ] Integrate individual beginner eligibility into balanced roster generation and automatic assignment.
   * Treat beginner eligibility as a hard constraint for marked players while preserving existing balance, compatibility and room configuration rules.
   * Generate enough eligible characters for the marked players and ensure that the resulting roster can actually be assigned under all applicable constraints.
@@ -496,6 +499,8 @@ Slice A progress (2026-12-12, `visual/phase-atmosphere-foundation`, based on PR 
   * Adapt the same public presentation to the player hidden screen, using vertical scrolling and responsive layout where appropriate.
   * Share public event projection, timer presentation and atmospheric mechanisms between the two interfaces rather than maintaining divergent implementations.
 
+Public seating (2026-12-18) — Larger names and initials on spacious displays, wrapping public labels and measured spacing for dense ovals. The rendered 25-player case exposed overlapping names at the top. After correction, 40 focused tests and the full EN/PT/FR LAN seating matrix passed, including sparse and full circles, 320–1440px layouts, a 1920px display capture and real touch insertion. Chronicle integration and physical TV review remain open.
+
 * [x] Improve the visual presentation of the Shared Display timer.
   * Make the timer a prominent and atmospheric element of the display.
   * Explore a village clock or clocktower-inspired presentation rather than treating the timer exclusively as a numerical countdown.
@@ -526,6 +531,8 @@ Clock (2026-12-17) — Shared Display and hidden phones share the final-minute d
   * Ensure that corrected or reverted events are reflected appropriately without exposing private correction details.
   * Preserve the existing separate GM-controlled shared game log functionality.
   * Make the same curated public chronicle available on the player hidden screen, with a mobile-friendly layout.
+
+Chronicle prerequisite (2026-12-17) — Tribunal checkmarks now follow the announcement and affected player within each cycle. Prepared LAN verified Fraud confirmation, reload and poison correction without transferring confirmation to Medium. Public publication, recovery and composition remain open.
 
 * [x] Give the Shared Display the strongest atmospheric presentation, with most of its whimsical features also available on the player hidden screen and restrained styling on the character page.
   * Explore tasteful ambient visual elements appropriate to each phase, such as:
@@ -606,6 +613,8 @@ Analog presentation (2026-12-17) — shared mode selector and preferences, edita
 
 ### Overall Visual and Usability Verification
 
+Integrated LAN check (2026-12-17) — The end-to-end campaign now verifies that an already-hidden phone keeps its personal outcome private through an interrupted hold and shows it after a deliberate reveal. The prepared LAN run passed, including independent phones, Traveller placement, private actions, restart, timers, failed approval retry and death corrections. Physical checks remain open.
+
 * [ ] Perform an overall visual review of the complete application after the individual improvements have been implemented.
   * Review the home screen, room creation, waiting room, GM gameplay interface, player interfaces, Shared Display, rulebook and game conclusion screens.
   * Identify awkward alignments, overlaps, inconsistent spacing, visual hierarchy problems, unclear interactions and other noticeable presentation issues.
@@ -646,12 +655,13 @@ Analog presentation (2026-12-17) — shared mode selector and preferences, edita
   * Do not assume that a visual change is harmless merely because it does not intentionally alter gameplay mechanics.
   * Preserve the existing hosted and fully offline LAN functionality.
 
-* [ ] Update relevant internal documentation once the visual conventions and implementation mechanisms have been established and verified.
+* [x] Update relevant internal documentation once the visual conventions and implementation mechanisms have been established and verified.
   * Document enduring visual conventions, including alignment indicators, gameplay effect presentation, status icon ordering, atmospheric presentation and public information boundaries.
   * Update AGENTS.md with relevant permanent development guidance where appropriate.
   * Keep detailed implementation-specific information in suitable internal documentation rather than unnecessarily expanding AGENTS.md.
   * Preserve creative flexibility for future artwork, atmospheric improvements and additional gameplay features.
   * Document the owner-maintained character eligibility arrays and ensure future implementations consume their current contents without duplicating or independently redefining them.
+  * Documented the shared conventions and distinct eligibility sources in AGENTS.md and docs/development.md. Verified the source references, 45 focused tests and 251 display images. Pending feature integrations retain their own checks.
   
 ## Future Plans
 

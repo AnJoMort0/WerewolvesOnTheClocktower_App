@@ -39,7 +39,7 @@ import { GameModeSelector } from "@/components/game/GameModeSelector";
 import { RoleSelector } from "@/components/game/RoleSelector";
 import { CHARACTER_ACCENT, getCharacterAffiliation } from "@/lib/characterAccent";
 import { NightScript } from "@/components/game/NightScript";
-import { DayTribunalPanel, type DayTribunalPanelHandle } from "@/components/game/DayTribunalPanel";
+import { DayTribunalPanel, type DayTribunalPanelHandle, type TribunalLine } from "@/components/game/DayTribunalPanel";
 import { contextualIntents } from "@/lib/contextualActions";
 import { PopoverTrigger } from "@/components/ui/popover";
 import { PlayerStatusPopover, type ContextAction } from "@/components/game/PlayerStatusPopover";
@@ -4670,7 +4670,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
   // Tribunal lines
   const tribunalLines = useMemo(() => {
-    const lines: string[] = [];
+    const lines: TribunalLine[] = [];
     const lng: Language = (room?.language as Language) || "pt";
     const diedSimple = t("diedSimple", lng);
     const diedOfTetanus = t("diedOfTetanus", lng);
@@ -4680,30 +4680,30 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
     for (const id of paranoidVictimIds(gmGameState)) {
       const name = players.find(player => player.id === id)?.name;
-      if (name) lines.push(`{${name}} ${diedSimple}`);
+      if (name) lines.push({ id: `paranoid:${id}`, text: `{${name}} ${diedSimple}` });
     }
     if (hasPoisonedSecretLover(abilityRoleAssignments, poisonedPlayerIds, permanentlyDead)) {
-      lines.push(getTranslation(lng).scriptDynamic.secretLoverBetrayed);
+      lines.push({ id: "secret-lover", text: getTranslation(lng).scriptDynamic.secretLoverBetrayed });
     }
 
-    if (hasPoisonedLivingPower(abilityRoleAssignments, "v31", poisonedPlayerIds, permanentlyDead)) lines.push(RULEBOOK_TRIBUNAL_ANNOUNCEMENTS.fraud[lng]);
+    if (hasPoisonedLivingPower(abilityRoleAssignments, "v31", poisonedPlayerIds, permanentlyDead)) lines.push({ id: "fraud", text: RULEBOOK_TRIBUNAL_ANNOUNCEMENTS.fraud[lng] });
     const mediumInstruction = mediumTribunalInstruction(gmGameState, players, lng);
-    if (mediumInstruction) lines.push(mediumInstruction);
+    if (mediumInstruction) lines.push({ id: mediumInstruction === RULEBOOK_TRIBUNAL_ANNOUNCEMENTS.mediumActive[lng] ? "medium-active" : "medium-inactive", text: mediumInstruction });
 
     for (const [pid, src] of Object.entries(killSources)) {
       if (src !== "v07") continue;
       if (playerStatuses[pid] !== "dead-this-night") continue;
       const name = players.find((p) => p.id === pid)?.name;
-      if (name) lines.push(`{${name}} ${diedOfTetanus}`);
+      if (name) lines.push({ id: `tetanus:${pid}`, text: `{${name}} ${diedOfTetanus}` });
     }
 
     for (const [pid, effects] of Object.entries(playerEffects)) {
       const name = players.find(p => p.id === pid)?.name;
       if (!name) continue;
-      if (effects.has("vote_against")) lines.push(`{${name}} ${has2Votes}`);
-      if (effects.has("vote_double")) lines.push(`{${name}} ${votesDouble}`);
-      if (effects.has("vote_revoked")) lines.push(`{${name}} ${noVote}`);
-      if (effects.has("devil_advocate_execution")) lines.push(`{${name}} ${getEffectLabel("devil_advocate_execution", lng)}`);
+      if (effects.has("vote_against")) lines.push({ id: `vote-against:${pid}`, text: `{${name}} ${has2Votes}` });
+      if (effects.has("vote_double")) lines.push({ id: `double-vote:${pid}`, text: `{${name}} ${votesDouble}` });
+      if (effects.has("vote_revoked")) lines.push({ id: `no-vote:${pid}`, text: `{${name}} ${noVote}` });
+      if (effects.has("devil_advocate_execution")) lines.push({ id: `advocate:${pid}`, text: `{${name}} ${getEffectLabel("devil_advocate_execution", lng)}` });
     }
 
     for (const poisonedId of poisonedPlayerIds) {
@@ -4711,12 +4711,12 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       if (poisonedRole === "t06" && !permanentlyDead.has(poisonedId)
         && playerStatuses[poisonedId] !== "dead" && playerStatuses[poisonedId] !== "dead-this-night") {
         const name = players.find((player) => player.id === poisonedId)?.name;
-        if (name) lines.push(`{${name}} ${t("bureaucratPoisoned", lng)}`);
+        if (name) lines.push({ id: `bureaucrat:${poisonedId}`, text: `{${name}} ${t("bureaucratPoisoned", lng)}` });
       }
       if (poisonedRole === "v12" && poisonedId !== mimePlayerId) {
         const name = players.find(p => p.id === poisonedId)?.name;
         if (name && !(playerEffects[poisonedId]?.has("vote_double"))) {
-          lines.push(`{${name}} ${votesDouble}`);
+          lines.push({ id: `double-vote:${poisonedId}`, text: `{${name}} ${votesDouble}` });
         }
       }
     }
@@ -4724,7 +4724,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     for (const [pid, role] of Object.entries(abilityRoleAssignments)) {
       if (hasGhostDoubleVote(gmGameState, pid, role) && !playerEffects[pid]?.has("vote_double")) {
         const name = players.find(p => p.id === pid)?.name;
-        if (name) lines.push(`{${name}} (${getRoleLabel(role, lng)}) ${votesDouble}`);
+        if (name) lines.push({ id: `ghost-vote:${pid}`, text: `{${name}} (${getRoleLabel(role, lng)}) ${votesDouble}` });
       }
     }
 
@@ -5917,11 +5917,16 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                     exit={{ opacity: 0, x: -20 }}
                     className="flex items-center gap-2 bg-card border border-border rounded-lg p-3"
                   >
-                    <div
-                      className="flex-1 cursor-grab active:cursor-grabbing"
+                    <button
+                      type="button"
+                      aria-label={tt("seatNext") + " · " + player.name}
+                      className="min-h-11 min-w-0 flex-1 cursor-grab rounded text-left [overflow-wrap:anywhere] active:cursor-grabbing"
+                      disabled={rolesAssigned}
                       draggable
+                      // Keyboard and assistive activation produce a click without a pointer count.
+                      onClick={event => { if (event.detail === 0) seatPlayerInNextAvailablePosition(player.id); }}
                       onDoubleClick={() => seatPlayerInNextAvailablePosition(player.id)}
-                      onDragStartCapture={(e: React.DragEvent<HTMLDivElement>) => {
+                      onDragStartCapture={e => {
                         e.dataTransfer.setData("playerId", player.id);
                       }}
                     >
@@ -5929,11 +5934,14 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                       <span className={`ml-2 text-[10px] font-display uppercase tracking-wider ${isPlayerConnected(player) ? "text-green-400" : "text-muted-foreground"}`}>
                         {isPlayerConnected(player) ? (player.is_ready ? tt("ready") : tt("connected")) : tt("disconnected")}
                       </span>
-                    </div>
+                    </button>
                     {!rolesAssigned && (
                       <button
+                        type="button"
+                        aria-label={tt("removePrefix") + player.name}
+                        title={tt("removePrefix") + player.name}
                         onClick={() => removePlayer(player.id)}
-                        className="text-muted-foreground hover:text-destructive transition-colors p-1"
+                        className="grid h-11 w-11 shrink-0 place-items-center rounded text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                       >
                         <Minus className="h-4 w-4" />
                       </button>

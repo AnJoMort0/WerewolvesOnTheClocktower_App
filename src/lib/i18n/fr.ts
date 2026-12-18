@@ -255,6 +255,8 @@ export const fr: Translation = {
     ready: "Prêt",
     connected: "Connecté",
     disconnected: "Déconnecté",
+    addPlayer: "Ajouter un joueur",
+    seatNext: "Installer à la prochaine place libre",
     addPlayerPlaceholder: "Nom du joueur…",
     actionPoison: "Empoisonner",
     turnEvil: "Rendre Maléfique",
