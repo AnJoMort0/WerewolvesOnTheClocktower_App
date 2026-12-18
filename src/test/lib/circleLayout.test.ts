@@ -21,6 +21,21 @@ describe("responsive circle geometry", () => {
       expect(Math.abs(a.x - b.x) >= size.width || Math.abs(a.y - b.y) >= size.height).toBe(true);
     }));
   });
+  it.each([9, 15, 24, 25])("keeps measured public labels separate at %i seats", slots => {
+    for (const width of [264, 351, 600, 744, 820, 1416]) {
+      const size = { width: slots <= 16 && width >= 600 ? 132 : 96, height: 138 };
+      const layout = circleLayout(slots, false, width, size);
+      const points = Array.from({ length: slots }, (_, i) => ({
+        x: layout.offsetX(i), y: layout.radiusY * Math.sin(layout.angle(i)),
+      }));
+      expect(layout.height).toBeLessThan(3000);
+      points.forEach((a, i) => points.slice(i + 1).forEach(b => {
+        expect(Math.abs(a.x - b.x) >= size.width || Math.abs(a.y - b.y) >= size.height,
+          JSON.stringify({ width, a, b })).toBe(true);
+      }));
+    }
+  });
+
   it("retains desktop dimensions and starts at the Narrator, progressing left", () => {
     const layout = circleLayout(8, true, 1200);
     expect(layout.width).toBeCloseTo(597.6);

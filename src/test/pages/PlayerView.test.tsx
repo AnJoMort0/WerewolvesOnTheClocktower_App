@@ -15,6 +15,7 @@ const backend = vi.hoisted(() => {
     failOwn: false, missing: false, ownReads: 0, phase: 1,
     phaseKind: "night" as "night" | "day" | "tribunal",
     phaseOverride: undefined as unknown,
+    conclusion: null as unknown,
     timerOverride: undefined as unknown,
     character: "v01",
     alive: true,
@@ -54,7 +55,7 @@ const backend = vi.hoisted(() => {
               timer_state: state.timerOverride === undefined ? { version: 2, revision: state.phase, phase: state.phaseKind, phaseNumber: state.phase,
                 status: state.phaseKind === "night" ? "inactive" : "paused",
                 remainingMs: state.phaseKind === "night" ? 0 : 300000,
-                deadlineAt: null, lastMutationId: "phase" } : state.timerOverride, game_over_state: null }
+                deadlineAt: null, lastMutationId: "phase" } : state.timerOverride, game_over_state: state.conclusion }
             : [{ id: "player", name: "Human", seat_position: 0, is_alive: state.alive,
               is_traveller: state.traveller, traveller_state: state.travellerState, traveller_role: state.travellerRole }];
           return Promise.resolve({ data, error: null }).then(resolve, reject);
@@ -114,12 +115,29 @@ beforeEach(() => {
   Object.assign(backend.state, {
     failOwn: false, missing: false, ownReads: 0, phase: 1, phaseKind: "night", character: "v01", alive: true,
     traveller: false, travellerState: null, travellerRole: null, travellerAlignment: null, pending: null,
-    phaseOverride: undefined, timerOverride: undefined,
+    phaseOverride: undefined, timerOverride: undefined, conclusion: null,
   });
 });
 afterEach(() => { cleanup(); backend.channels.clear(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
 describe("player recovery and room isolation", () => {
+  it.each([false, true])("keeps a stopped room closed on initial load, hidden=%s", async hidden => {
+    if (hidden) localStorage.setItem("wotct_hidden_player", "1");
+    backend.state.conclusion = { closed: true };
+    showPlayer();
+    await screen.findByText(t("roomClosed", "en"));
+    expect(document.querySelector("[data-character-card],[data-phone-action],[data-conclusion]")).toBeNull();
+  });
+
+  it("immediately replaces a private screen when room closure arrives", async () => {
+    showPlayer(); await loaded();
+    const channel = [...backend.channels].find(c => c.topic === "room-room-status")!;
+    const update = channel.listeners.find(l => l.filter.event === "UPDATE")!;
+    act(() => update.handler({ new: { status: "finished", game_over_state: { closed: true } } }));
+    expect(screen.getByText(t("roomClosed", "en"))).toBeVisible();
+    expect(document.querySelector("[data-character-card]")).toBeNull();
+  });
+
   it("keeps private sessions, information and Traveller alignment off a restored hidden screen without acknowledging them", async () => {
     window.localStorage.setItem("wotct_hidden_player", "1");
     backend.state.traveller = true;

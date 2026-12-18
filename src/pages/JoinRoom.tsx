@@ -1,3 +1,5 @@
+import { isRoomClosed } from "@/lib/roomClosure";
+import { ClosedRoom } from "@/components/game/ClosedRoom";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -20,6 +22,7 @@ function JoinRoomSession({ code }: { code: string }) {
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
+  const [closed, setClosed] = useState(false);
   const [roomId, setRoomId] = useState<string | null>(null);
   const [roomStatus, setRoomStatus] = useState<string>("lobby");
   const [error, setError] = useState<"missing" | "connection" | null>(null);
@@ -33,7 +36,7 @@ function JoinRoomSession({ code }: { code: string }) {
     const fetchRoom = async () => {
       const { data, error } = await supabase
         .from("rooms")
-        .select("id, status, language")
+        .select("id, status, language, game_over_state")
         .eq("code", code.toUpperCase())
         .maybeSingle();
 
@@ -48,6 +51,7 @@ function JoinRoomSession({ code }: { code: string }) {
       }
       const roomLang = (data as { language?: string }).language;
       if (roomLang === "en" || roomLang === "fr" || roomLang === "pt") setLang(roomLang);
+      if (isRoomClosed(data.game_over_state)) { setClosed(true); return; }
       // Try the bounded current-player session first, regardless of room status.
       const codeKey = code.toUpperCase();
       const storedSession = getPlayerSession({ roomId: data.id, roomCode: codeKey });
@@ -72,6 +76,9 @@ function JoinRoomSession({ code }: { code: string }) {
     setLoading(true);
 
     try {
+      const current = await supabase.from("rooms").select("game_over_state").eq("id", roomId).single();
+      if (current.error) { toast.error(t("roomLoadError", lang)); return; }
+      if (isRoomClosed(current.data?.game_over_state)) { setClosed(true); return; }
       const { data: existing, error: lookupError } = await supabase
         .from("players")
         .select("id, name, player_token")
@@ -117,6 +124,8 @@ function JoinRoomSession({ code }: { code: string }) {
       setLoading(false);
     }
   };
+
+  if (closed) return <ClosedRoom language={lang} />;
 
   if (error) {
     return (

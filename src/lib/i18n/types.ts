@@ -430,6 +430,7 @@ export interface UIStrings {
   gmT05CopyDenied: string;
   sessionEnded: string;
   sessionEndedDesc: string;
+  roomClosed: string;
   backHome: string;
   waitingGame: string;
   gmAssigning: string;
@@ -511,6 +512,8 @@ export interface UIStrings {
   ready: string;
   connected: string;
   disconnected: string;
+  addPlayer: string;
+  seatNext: string;
   addPlayerPlaceholder: string;
   actionPoison: string;
   turnEvil: string;

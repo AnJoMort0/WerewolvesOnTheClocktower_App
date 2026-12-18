@@ -316,6 +316,26 @@ try {
   await reload(gm, `(${judgeLines})===1`);
   await row("Judge"); await cdp.contextAction(gm, "manual-resurrect::manual");
   await wait(gm, `(${judgeLines})===0`);
+
+  // A successful execution is eligible, but stays private until publication.
+  await row("Judge"); await cdp.contextAction(gm, "execute");
+  const execution = "document.querySelector('[data-chronicle]')?.textContent.includes('Executed · Judge')";
+  const button = action => `document.querySelector('[data-chronicle-controls] button[aria-label="${action} · Executed · Judge"]')`;
+  await wait(gm, "!!" + button("Publish"));
+  for (const page of [display, hidden]) {
+    await wait(page, "!!document.querySelector('[data-chronicle]')");
+    assert.equal(await cdp.evaluate(page, execution), false);
+  }
+  for (const action of ["Publish", "Retract"]) {
+    await wait(gm, button(action) + "?.disabled===false");
+    await cdp.evaluate(gm, button(action) + ".click()");
+    for (const page of [display, hidden]) await wait(page, execution + "===" + (action === "Publish"));
+  }
+  await row("Medium"); await cdp.contextAction(gm, "exile");
+  const departure = "document.querySelector('[data-chronicle] li')?.textContent.includes('Left the village · Medium')";
+  await wait(display, departure);
+  await wait(hidden, departure);
+  await reload(hidden, departure);
   }
   assert.deepEqual(externalRequests, []); assert.deepEqual(errors, [], errors.join("\n"));
   console.log(santaSync

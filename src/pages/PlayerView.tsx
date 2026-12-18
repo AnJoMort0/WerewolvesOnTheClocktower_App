@@ -1,5 +1,7 @@
 import { VillageChronicle } from "@/components/game/VillageChronicle";
 import { isChronicle, type Notice } from "@/lib/chronicle";
+import { isRoomClosed } from "@/lib/roomClosure";
+import { ClosedRoom } from "@/components/game/ClosedRoom";
 import { personalConclusion, type Conclusion } from "@/lib/conclusion";
 import { VillageClock } from "@/components/game/VillageClock";
 import { ellipseSeatAngles, seatAngle } from "@/lib/circleLayout";
@@ -101,6 +103,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
   const navigate = useNavigate();
   const { skinPackId } = useSkinPack();
   const [player, setPlayer] = useState<CurrentPlayer | null>(null);
+  const [closed, setClosed] = useState(false);
   const [removed, setRemoved] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const retryLoad = useRef<() => void>(() => undefined);
@@ -187,6 +190,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
 
   const applyGameOver = useCallback((value: unknown) => {
     if (!playerId) return;
+    if (isRoomClosed(value)) { setClosed(true); clearPlayerSession(); return; }
     const decoded = personalConclusion(value, playerId);
     if (!decoded && value !== null) return;
     const result = decoded?.result ?? null;
@@ -891,6 +895,8 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
       closeMode: () => undefined,
     });
   }, [isBoneCollector, playerId, sendPlayerActionRequest]);
+
+  if (closed) return <ClosedRoom language={language} />;
 
   if (removed) {
     return (
