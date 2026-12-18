@@ -512,6 +512,8 @@ export interface UIStrings {
   ready: string;
   connected: string;
   disconnected: string;
+  addPlayer: string;
+  seatNext: string;
   addPlayerPlaceholder: string;
   actionPoison: string;
   turnEvil: string;

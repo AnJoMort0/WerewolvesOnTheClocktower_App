@@ -32,10 +32,11 @@ export const AddPlayerForm = ({ onAdd, existingNames = [] }: AddPlayerFormProps)
       <Input
         value={name}
         onChange={(e) => setName(e.target.value)}
+        aria-label={t("addPlayerPlaceholder")}
         placeholder={t("addPlayerPlaceholder")}
-        className="flex-1 font-body"
+        className="min-w-0 flex-1 font-body"
       />
-      <Button type="submit" size="icon" variant="secondary" disabled={!name.trim()}>
+      <Button type="submit" aria-label={t("addPlayer")} title={t("addPlayer")} size="icon" variant="secondary" disabled={!name.trim()}>
         <Plus className="h-4 w-4" />
       </Button>
     </form>

@@ -5986,11 +5986,16 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                     exit={{ opacity: 0, x: -20 }}
                     className="flex items-center gap-2 bg-card border border-border rounded-lg p-3"
                   >
-                    <div
-                      className="min-w-0 flex-1 cursor-grab break-words active:cursor-grabbing"
+                    <button
+                      type="button"
+                      aria-label={tt("seatNext") + " · " + player.name}
+                      className="min-h-11 min-w-0 flex-1 cursor-grab rounded text-left [overflow-wrap:anywhere] active:cursor-grabbing"
+                      disabled={rolesAssigned}
                       draggable
+                      // Keyboard and assistive activation produce a click without a pointer count.
+                      onClick={event => { if (event.detail === 0) seatPlayerInNextAvailablePosition(player.id); }}
                       onDoubleClick={() => seatPlayerInNextAvailablePosition(player.id)}
-                      onDragStartCapture={(e: React.DragEvent<HTMLDivElement>) => {
+                      onDragStartCapture={e => {
                         e.dataTransfer.setData("playerId", player.id);
                       }}
                     >
@@ -5998,12 +6003,15 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                       <span className={`ml-2 text-[10px] font-display uppercase tracking-wider ${isPlayerConnected(player) ? "text-green-400" : "text-muted-foreground"}`}>
                         {isPlayerConnected(player) ? (player.is_ready ? tt("ready") : tt("connected")) : tt("disconnected")}
                       </span>
-                    </div>
+                    </button>
                     {beginnerControl(player)}
                     {!rolesAssigned && (
                       <button
+                        type="button"
+                        aria-label={tt("removePrefix") + player.name}
+                        title={tt("removePrefix") + player.name}
                         onClick={() => removePlayer(player.id)}
-                        className="text-muted-foreground hover:text-destructive transition-colors p-1"
+                        className="grid h-11 w-11 shrink-0 place-items-center rounded text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                       >
                         <Minus className="h-4 w-4" />
                       </button>

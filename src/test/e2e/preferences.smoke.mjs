@@ -1,33 +1,53 @@
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { setTimeout as delay } from "node:timers/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { createLanServer } from "../../../server/lan/server.mjs";
-import { closeBrowser, readLanCheckpoint, openBrowser, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
+import { localHostedEnvironment, stopLocalHostedApp } from "./helpers/localSupabase.mjs";
+import { closeBrowser, openBrowser, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
 
 const temporary = await mkdtemp(resolve(tmpdir(), "wotct-preferences-"));
-const output = resolve(".build/verification/preferences");
+const hosted = process.argv.includes("--hosted");
+const output = resolve(".build/verification/preferences", hosted ? "hosted" : ".");
 const errors = [], externalRequests = [];
-let base, browser, cdp;
-const lan = createLanServer({ distDir: resolve(".build/app"), dataDir: resolve(temporary, "data"), joinBaseUrl: () => base });
+let base, browser, cdp, lan, environment, vite;
+async function lanRequest(path, body) {
+  const result = await fetch(base + "/api/lan/" + path, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  }).then(response => response.json());
+  assert.equal(result.error, null);
+  return result.data;
+}
+const insert = values => hosted
+  ? environment.rest("players", { method: "POST", body: JSON.stringify(values) })
+  : lanRequest("query", { table: "players", operation: "insert", values });
 try {
   await mkdir(output, { recursive: true });
-  await new Promise(done => lan.server.listen(0, "127.0.0.1", done));
-  base = `http://127.0.0.1:${lan.server.address().port}`;
-  ({ browser, cdp } = await openBrowser(requireBrowser(), temporary, { base, errors, externalRequests }));
+  if (hosted) {
+    environment = localHostedEnvironment(process.cwd(), 4188);
+    base = environment.base;
+    vite = await environment.start();
+  } else {
+    lan = createLanServer({ distDir: resolve(".build/app"), dataDir: resolve(temporary, "data"), joinBaseUrl: () => base });
+    await new Promise(done => lan.server.listen(0, "127.0.0.1", done));
+    base = "http://127.0.0.1:" + lan.server.address().port;
+  }
+  ({ browser, cdp } = await openBrowser(requireBrowser(), temporary, {
+    base, errors, externalRequests, allowedOrigins: hosted ? [environment.api] : [],
+  }));
   const gm = await cdp.page(base);
   await cdp.evaluate(gm, "localStorage.setItem('preferred_language','en')");
   await cdp.call("Page.reload", {}, gm);
-  await cdp.click(gm, "Start LAN game");
+  await cdp.click(gm, hosted ? "Create Room" : "Start LAN game");
   await cdp.wait(gm, "!!document.querySelector('input[data-game-mode=normal]')");
   const roomId = await cdp.evaluate(gm, "location.pathname.split('/').pop()");
   const roles = ["v01", "m01", "v02", "v03", "v05", "v07", "v08", "e02"];
   const values = roles.map((_, seat_position) => ({ room_id: roomId, seat_position, name: "Guest" + seat_position }));
-  const { error } = await fetch(base + "/api/lan/query", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ table: "players", operation: "insert", values }),
-  }).then(r => r.json());
-  assert.equal(error, null);
+  await insert(values);
+  const read = () => hosted
+    ? environment.rest("rpc/read_gm_checkpoint", { method: "POST", body: JSON.stringify({ p_room_id: roomId }) })
+    : lanRequest("rpc", { name: "read_gm_checkpoint", args: { p_room_id: roomId } });
   const control = "document.querySelector('[data-preferred-roles]')";
   const choices = control + ".querySelectorAll('li')";
   async function exercise(page, name, width, height) {
@@ -67,13 +87,20 @@ try {
   await cdp.wait(gm, marked + "?.getAttribute('aria-pressed')==='true'");
   await exercise(gm, "lobby", 390, 844);
   await cdp.click(gm, "Confirm & Assign Roles");
-  const read = readLanCheckpoint(roomId);
-  await cdp.wait(gm, `(${read}).then(r=>r?.checkpoint?.state.rolesAssigned)`);
-  const assignments = await cdp.evaluate(gm, `(${read}).then(r=>Object.values(r.checkpoint.state.roleAssignments))`);
-  assert.equal(assignments.length, 8);
-  assert.ok(!assignments.includes("a01"), "Normal mode must exclude the preferred Drunkard");
   const row = marked + ".closest('.gm-roster-row')";
   await cdp.wait(gm, "!!" + marked + "?.closest('.gm-roster-row')");
+  // The roster can render before the assignment transaction reaches storage.
+  let deal;
+  for (let attempt = 0; attempt < 100; attempt++) {
+    deal = (await read()).checkpoint.state;
+    if (deal.rolesAssigned) break;
+    await delay(100);
+  }
+  assert.ok(deal.rolesAssigned);
+  const assignments = Object.values(deal.roleAssignments);
+  assert.equal(assignments.length, 8);
+  assert.ok(!assignments.includes("a01"), "Normal mode must exclude the preferred Drunkard");
+  assert.equal(await cdp.evaluate(gm, row + ".innerText.includes('Outside the beginner list')"), false);
   await cdp.evaluate(gm, row + ".querySelector('[role=combobox]').click()");
   const fraud = "[...document.querySelectorAll('[role=option]')].find(o=>o.textContent.startsWith('v31.'))";
   await cdp.wait(gm, "!!" + fraud);
@@ -86,9 +113,7 @@ try {
   await cdp.click(gm, "Send Roles to Players");
   await cdp.wait(gm, "document.body.innerText.includes('End Night 1')");
   const late = { room_id: roomId, name: "Late", is_traveller: true, traveller_state: "assigning", traveller_role: "t02", traveller_alignment: "villager" };
-  const inserted = await fetch(base + "/api/lan/query", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ table: "players", operation: "insert", values: late }) }).then(r => r.json());
-  assert.equal(inserted.error, null);
+  await insert(late);
   const traveller = "document.querySelector('[data-beginner-player][aria-label$=Late]')";
   await cdp.wait(gm, "!!" + traveller);
   await cdp.evaluate(gm, traveller + ".click()");
@@ -99,12 +124,15 @@ try {
   await cdp.call("Page.reload", {}, gm);
   await cdp.wait(gm, traveller + "?.getAttribute('aria-pressed')==='true'");
   assert.equal(await cdp.evaluate(gm, assigned), replacement);
-  const readLate = () => fetch(base + "/api/lan/query", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ table: "players", filters: [["room_id", roomId]] }) }).then(r => r.json()).then(r => r.data.find(p => p.name === "Late"));
+  const readLate = async () => {
+    const players = hosted ? await environment.rest("players?room_id=eq." + roomId)
+      : await lanRequest("query", { table: "players", filters: [["room_id", roomId]] });
+    return players.find(player => player.name === "Late");
+  };
   const pending = await readLate();
   assert.equal(pending.traveller_role, "t02");
   assert.equal(pending.character, null);
-  const saved = await cdp.evaluate(gm, `(${read}).then(r => r.checkpoint.state)`);
+  const saved = (await read()).checkpoint.state;
   assert.equal(saved.pendingTravellerRoles[pending.id], replacement.slice(0, 3));
   assert.ok(saved.beginnerPlayerIds.includes(pending.id));
   await cdp.evaluate(gm, "[..." + traveller + ".closest('section').querySelectorAll('button')].find(b=>b.textContent.trim()==='Confirm').click()");
@@ -164,6 +192,7 @@ try {
   console.log("PASS add, duplicate, remove and draw with unavailable preferences in GM and analog setup");
 } finally {
   await closeBrowser(cdp, browser);
-  await lan.close();
+  await lan?.close();
+  await stopLocalHostedApp(vite);
   await removeBrowserRunDirectory(temporary, "wotct-preferences-");
 }

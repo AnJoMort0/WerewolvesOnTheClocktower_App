@@ -468,7 +468,26 @@ try {
   await cdp.click(gm, "Village Victory");
   await cdp.click(gm, "Yes, end it");
   await cdp.wait(phones[0], "document.body.innerText.includes('Victory!')");
-  await cdp.wait(phones[1], "document.body.innerText.includes('Defeat')");
+  // The Wolf hid their role to inspect the public Traveller. Personal outcomes
+  // stay private until the player completes the same deliberate reveal hold.
+  const wolf = phones[1];
+  await cdp.call("Page.bringToFront", {}, wolf);
+  await cdp.wait(wolf, "!!document.querySelector('[data-hold-reveal]')");
+  const stillPrivate = "!!document.querySelector('[data-hidden-player-circle]') && !document.body.innerText.includes('Defeat') && !document.body.innerText.includes('Victory!')";
+  assert.equal(await cdp.evaluate(wolf, stillPrivate), true);
+  await cdp.evaluate(wolf, "document.querySelector('[data-hold-reveal]').focus()");
+  const enter = type => cdp.call("Input.dispatchKeyEvent", { type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, wolf);
+  await enter("keyDown");
+  await delay(150);
+  await enter("keyUp");
+  await delay(650);
+  assert.equal(await cdp.evaluate(wolf, stillPrivate), true);
+  await enter("keyDown");
+  await delay(700);
+  assert.equal(await cdp.evaluate(wolf, stillPrivate), true);
+  await delay(1300);
+  await enter("keyUp");
+  await cdp.wait(wolf, "document.body.innerText.includes('Defeat')");
   // Both phones have presented their outcomes. Check the durable result separately.
   let finishedRoom;
   const savedDeadline = Date.now() + 5000;

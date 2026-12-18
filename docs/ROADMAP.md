@@ -145,6 +145,7 @@ Slice progress (2026-12-08): ordinary entry scrolls to the document top with nav
   * Do not introduce a separate mobile gameplay implementation or duplicate GM controls unnecessarily.
   * Verify the resulting interface through actual browser interaction at representative phone, tablet and desktop sizes, including portrait and landscape orientations.
   * Focus on making occasional mobile GM gameplay practical rather than attempting to achieve an exhaustive mobile-first redesign.
+  * Verified the waiting roster with an unbroken 20-character name at 320px. Keyboard quick seating, removal, touch and drag passed in the LAN browser checks. Broader GM coverage and physical playtests remain open.
 
 ### GM Waiting Room
 
@@ -271,7 +272,7 @@ Eligibility (2026-12-17) — All 50 identifiers map to canonical roles in `src/l
   * If all eligible Beginner Traveller characters are already in play, randomly repeat an eligible Beginner Traveller character.
   * Preserve the GM's ability to manually override the assignment with a discreet warning.
   * Apply this to the Traveller assignment flow, not to subsequent gameplay-driven character changes.
-Individual assignment draft (2026-12-17) — GM flags follow player IDs in the checkpoint. Generation reserves eligible cards, respects group sizes and preferences, and checks matching before assignment. Manual edits retain a localized warning. Prepared LAN verified mode switching, flag recovery, manual overrides and Traveller replacement through reload. Pending Traveller roles and flags now commit together. LAN verified the private draft and matching confirmed card. Independent hosted recovery remains open. The existing Reset preserves the flags but still needs the separate fresh-room lifecycle. No digital reroll was added.
+Individual assignment draft (2026-12-17) — GM flags follow player IDs in the checkpoint. Generation reserves eligible cards, respects group sizes and preferences, and checks matching before assignment. Manual edits retain a localized warning. Prepared LAN verified mode switching, flag recovery, manual overrides and Traveller replacement through reload. Pending Traveller roles and flags now commit together. LAN verified the private draft and matching confirmed card. At 320px the flag stays separate from keyboard seating and removal, and follows the player into their seat. The shared assignment browser check passed on LAN. The hosted run remains blocked at local Supabase startup without Docker or Podman. The existing Reset preserves the flags but still needs the separate fresh-room lifecycle. No digital reroll was added.
 
 * [ ] Add an **Add Preferred Role** control in the GM waiting room.
   * Open a dropdown or equivalent selection interface listing all characters and allow the GM to select multiple preferred characters.
@@ -498,6 +499,8 @@ Slice A progress (2026-12-12, `visual/phase-atmosphere-foundation`, based on PR 
   * Adapt the same public presentation to the player hidden screen, using vertical scrolling and responsive layout where appropriate.
   * Share public event projection, timer presentation and atmospheric mechanisms between the two interfaces rather than maintaining divergent implementations.
 
+Public seating (2026-12-18) — Larger names and initials on spacious displays, wrapping public labels and measured spacing for dense ovals. The rendered 25-player case exposed overlapping names at the top. After correction, 40 focused tests and the full EN/PT/FR LAN seating matrix passed, including sparse and full circles, 320–1440px layouts, a 1920px display capture and real touch insertion. Chronicle integration and physical TV review remain open.
+
 * [x] Improve the visual presentation of the Shared Display timer.
   * Make the timer a prominent and atmospheric element of the display.
   * Explore a village clock or clocktower-inspired presentation rather than treating the timer exclusively as a numerical countdown.
@@ -609,6 +612,8 @@ Functional conclusions (2026-12-17) — GM and display now show the objective, p
 Analog presentation (2026-12-17) — shared mode selector and preferences, editable cards with message previews, direct script navigation and distinct completion/lock controls. Prepared LAN browser checks covered EN/PT/FR at phone, tablet, landscape and desktop sizes, all three nights, manual editing, copy payloads and regeneration. Analog keeps its existing Generate again flow. Digital assignment Reroll remains undecided.
 
 ### Overall Visual and Usability Verification
+
+Integrated LAN check (2026-12-17) — The end-to-end campaign now verifies that an already-hidden phone keeps its personal outcome private through an interrupted hold and shows it after a deliberate reveal. The prepared LAN run passed, including independent phones, Traveller placement, private actions, restart, timers, failed approval retry and death corrections. Physical checks remain open.
 
 * [ ] Perform an overall visual review of the complete application after the individual improvements have been implemented.
   * Review the home screen, room creation, waiting room, GM gameplay interface, player interfaces, Shared Display, rulebook and game conclusion screens.
