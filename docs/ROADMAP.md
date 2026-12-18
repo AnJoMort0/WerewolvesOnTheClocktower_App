@@ -653,12 +653,13 @@ Integrated LAN check (2026-12-17) — The end-to-end campaign now verifies that 
   * Do not assume that a visual change is harmless merely because it does not intentionally alter gameplay mechanics.
   * Preserve the existing hosted and fully offline LAN functionality.
 
-* [ ] Update relevant internal documentation once the visual conventions and implementation mechanisms have been established and verified.
+* [x] Update relevant internal documentation once the visual conventions and implementation mechanisms have been established and verified.
   * Document enduring visual conventions, including alignment indicators, gameplay effect presentation, status icon ordering, atmospheric presentation and public information boundaries.
   * Update AGENTS.md with relevant permanent development guidance where appropriate.
   * Keep detailed implementation-specific information in suitable internal documentation rather than unnecessarily expanding AGENTS.md.
   * Preserve creative flexibility for future artwork, atmospheric improvements and additional gameplay features.
   * Document the owner-maintained character eligibility arrays and ensure future implementations consume their current contents without duplicating or independently redefining them.
+  * Documented the shared conventions and distinct eligibility sources in AGENTS.md and docs/development.md. Verified the source references, 45 focused tests and 251 display images. Pending feature integrations retain their own checks.
   
 ## Future Plans
 
