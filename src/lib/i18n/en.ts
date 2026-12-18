@@ -254,6 +254,8 @@ export const en: Translation = {
     ready: "Ready",
     connected: "Connected",
     disconnected: "Disconnected",
+    addPlayer: "Add player",
+    seatNext: "Seat in the next free place",
     addPlayerPlaceholder: "Player name…",
     actionPoison: "Poison",
     turnEvil: "Turn Evil",

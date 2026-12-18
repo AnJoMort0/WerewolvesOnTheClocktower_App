@@ -43,6 +43,39 @@ try {
     }
   }
   await checkLayouts("8-player lobby");
+  // A legal unbroken name used to push the remove control beyond a phone edge.
+  await cdp.call("Emulation.setDeviceMetricsOverride", { width: 320, height: 740, deviceScaleFactor: 1, mobile: true }, gm);
+  const longName = "W".repeat(20);
+  await cdp.evaluate(gm, `(() => {
+    const input = document.querySelector('input[placeholder="Player name…"]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '${longName}');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.form.requestSubmit();
+  })()`);
+  await cdp.wait(gm, `document.body.innerText.includes('${longName}')`);
+  await delay(500);
+  assert.equal(await cdp.evaluate(gm, "document.documentElement.scrollWidth<=innerWidth"), true, "long name overflow");
+  const bounds = await cdp.evaluate(gm, `(() => {
+    const source = [...document.querySelectorAll('[draggable=true]')].find(e => e.textContent.includes('${longName}'));
+    return { right: source.nextElementSibling.getBoundingClientRect().right, nameWidth: source.scrollWidth, available: source.clientWidth };
+  })()`);
+  assert.ok(bounds.right <= 320 && bounds.nameWidth <= bounds.available, JSON.stringify(bounds));
+  const quickSeat = `document.querySelector('button[draggable=true][aria-label$="${longName}"]')`;
+  await cdp.call("Page.bringToFront", {}, gm);
+  await cdp.evaluate(gm, quickSeat + ".focus()");
+  assert.ok(await cdp.evaluate(gm, "document.activeElement===" + quickSeat));
+  for (const type of ["keyDown", "keyUp"]) await cdp.call("Input.dispatchKeyEvent", {
+    type, key: " ", code: "Space", windowsVirtualKeyCode: 32,
+  }, gm);
+  const guest = (await query({table:"players",filters:[["room_id",roomId]]})).find(p=>p.name===longName);
+  const seated = `document.querySelector('[data-seated-player="${guest.id}"]')`;
+  await cdp.wait(gm, seated + "?.dataset.seatPosition==='8'");
+  await cdp.evaluate(gm, seated + ".querySelector('button').click()");
+  const remove = `document.querySelector('button[aria-label="Remove ${longName}"]')`;
+  await cdp.wait(gm, "!!" + remove);
+  await cdp.evaluate(gm, remove + ".click()");
+  await cdp.wait(gm, "!" + remove);
+  await cdp.call("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false }, gm);
   // Verify double-tap quick seating with actual touch events; single tap is inert.
   await query({table:"players",operation:"insert",values:{room_id:roomId,name:"Touch player",seat_position:null}});
   await cdp.wait(gm, "document.body.innerText.includes('Touch player')");
