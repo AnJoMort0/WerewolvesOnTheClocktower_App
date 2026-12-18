@@ -28,7 +28,10 @@ export function circleLayout(slots: number, compact: boolean, availableWidth?: n
   const edgeSpace = seatSize ? Math.max(96, seatSize.width + 16) : 140;
   const width = Math.min(naturalX * 2 + edgeSpace, availableWidth ?? Infinity);
   const radiusX = Math.max(1, (width - edgeSpace) / 2);
-  const narrow = width < 600 && radiusX < naturalX;
+  // If the top pair is too close horizontally, increasing height alone cannot
+  // separate them. Use arc spacing before the vertical scale becomes excessive.
+  const narrow = (width < 600 && radiusX < naturalX)
+    || (!!seatSize && slots > 2 && 2 * radiusX * Math.sin(Math.PI / slots) < seatSize.width + 12);
   const seatSpacing = seatSize ? Math.ceil(Math.hypot(seatSize.width, seatSize.height)) + 12 : 100;
   let radiusY = Math.max(Math.min(280, base * 0.95) * scale, narrow ? slots * seatSpacing / 4 : 0);
   if (!narrow && seatSize) {
@@ -41,5 +44,15 @@ export function circleLayout(slots: number, compact: boolean, availableWidth?: n
   }
   // Equal arc spacing on tall, narrow ellipses keeps the seats at their ends apart.
   const angle = narrow ? ellipseSeatAngles(slots, radiusX, radiusY) : (seat: number) => seatAngle(seat, slots);
-  return { width, height: radiusY * 2 + 160, radiusX, radiusY, angle };
+  const offsetX = (seat: number) => {
+    const x = radiusX * Math.cos(angle(seat));
+    // Mirrored seats at the same height need half a label each. Keep the
+    // Narrator and any directly opposite seat centred.
+    if (seatSize && narrow && seat !== 0 && seat !== slots / 2) {
+      const minimum = Math.min(radiusX, (seatSize.width + 8) / 2);
+      return Math.sign(x) * Math.max(minimum, Math.abs(x));
+    }
+    return x;
+  };
+  return { width, height: radiusY * 2 + Math.max(160, seatSize?.height ?? 0), radiusX, radiusY, angle, offsetX };
 }

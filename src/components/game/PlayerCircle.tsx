@@ -253,6 +253,7 @@ export const PlayerCircle = ({
     && players.some(player => player.id === draggedPlayerId)
     && (insertionPlayerId ? draggedPlayerId === insertionPlayerId : allowSeatDrag);
 
+  const publicDisplay = hideSensitiveInfo && !isGM;
   const containerRef = useRef<HTMLDivElement>(null);
   const [availableWidth, setAvailableWidth] = useState<number>();
   const [seatSize, setSeatSize] = useState<{ width: number; height: number }>();
@@ -262,7 +263,7 @@ export const PlayerCircle = ({
     const seats = Array.from(seatsRef.current?.querySelectorAll<HTMLElement>("[data-seated-player]") ?? []);
     const measure = () => {
       setAvailableWidth(container.getBoundingClientRect().width);
-      const size = isGM && isPlaying && !hideSensitiveInfo && seats.length
+      const size = (publicDisplay || (isGM && isPlaying && !hideSensitiveInfo)) && seats.length
         ? { width: Math.max(...seats.map(seat => seat.offsetWidth)), height: Math.max(...seats.map(seat => seat.offsetHeight)) }
         : undefined;
       setSeatSize(previous => previous?.width === size?.width && previous?.height === size?.height ? previous : size);
@@ -272,9 +273,11 @@ export const PlayerCircle = ({
     seats.forEach(seat => observer.observe(seat));
     measure();
     return () => observer.disconnect();
-  }, [players, isGM, isPlaying, hideSensitiveInfo]);
+  }, [players, isGM, isPlaying, hideSensitiveInfo, publicDisplay]);
   const layout = useMemo(() => circleLayout(totalSlots, compact, availableWidth, seatSize), [totalSlots, compact, availableWidth, seatSize]);
   const { radiusX, radiusY } = layout;
+  const largeDisplay = publicDisplay && (availableWidth ?? 0) >= 600 && totalSlots <= 16;
+  const publicName = largeDisplay ? "max-w-[132px] text-xl" : "max-w-[84px] text-sm";
 
   const handleDrop = (e: React.DragEvent, position: number) => {
     e.preventDefault();
@@ -442,7 +445,7 @@ export const PlayerCircle = ({
     <div ref={seatsRef} data-player-circle className="relative mx-auto" style={{ width: containerW, height: containerH }}>
       <div className="absolute inset-0 flex items-center justify-center">
         <div className="w-16 h-16 rounded-full border border-border/50 flex items-center justify-center">
-          <span className="text-muted-foreground/40 font-display text-xs tracking-wider">
+          <span className={`font-display tracking-wider ${publicDisplay ? "text-foreground text-base" : "text-muted-foreground/40 text-xs"}`}>
             {seatedPlayers.length}/{totalSlots}
           </span>
         </div>
@@ -450,7 +453,7 @@ export const PlayerCircle = ({
 
       {Array.from({ length: totalSlots }).map((_, i) => {
         const angle = layout.angle(i);
-        const x = radiusX * Math.cos(angle) + containerW / 2;
+        const x = layout.offsetX(i) + containerW / 2;
         const y = radiusY * Math.sin(angle) + containerH / 2;
 
         const seated = seatedPlayers.find((p) => p.seat_position === i);
@@ -532,8 +535,8 @@ export const PlayerCircle = ({
                       />
                     </span>
                   ) : (
-                    <span className={`w-12 h-12 rounded-full bg-card border-2 ${getBorderClass(seated.id)} flex items-center justify-center paper-texture flex-shrink-0`}>
-                      <span className="font-display text-sm font-bold">
+                    <span className={`${largeDisplay ? "h-16 w-16" : "h-12 w-12"} rounded-full bg-card border-2 ${getBorderClass(seated.id)} flex items-center justify-center paper-texture flex-shrink-0`}>
+                      <span className={`font-display font-bold ${largeDisplay ? "text-2xl" : "text-sm"}`}>
                         {seated.name.charAt(0).toUpperCase()}
                       </span>
                     </span>
@@ -597,11 +600,11 @@ export const PlayerCircle = ({
                     />
                   )}
                 </span>
-                <span className="text-xs font-body max-w-[80px] truncate text-center mt-1 text-foreground">
+                <span data-display-name={publicDisplay || undefined} className={`font-body text-center mt-1 text-foreground ${publicDisplay ? publicName + " font-semibold leading-tight [overflow-wrap:anywhere]" : "text-xs max-w-[80px] truncate"}`}>
                   {seated.name}
                 </span>
                 {(isGM || !!publicRole) && roleDef && (
-                  <span className={`text-[10px] font-display leading-tight ${isGM && isPlaying ? "max-w-[80px] break-words text-center" : ""} ${accent.text}`}>
+                  <span className={`font-display leading-tight ${publicDisplay ? "max-w-[96px] text-center text-sm [overflow-wrap:anywhere]" : "text-[10px]"} ${isGM && isPlaying ? "max-w-[80px] break-words text-center" : ""} ${accent.text}`}>
                     {role ? roleLabel(role) : ""}
                   </span>
                 )}

@@ -496,6 +496,8 @@ Slice A progress (2026-12-12, `visual/phase-atmosphere-foundation`, based on PR 
   * Adapt the same public presentation to the player hidden screen, using vertical scrolling and responsive layout where appropriate.
   * Share public event projection, timer presentation and atmospheric mechanisms between the two interfaces rather than maintaining divergent implementations.
 
+Public seating (2026-12-18) — Larger names and initials on spacious displays, wrapping public labels and measured spacing for dense ovals. The rendered 25-player case exposed overlapping names at the top. After correction, 40 focused tests and the full EN/PT/FR LAN seating matrix passed, including sparse and full circles, 320–1440px layouts, a 1920px display capture and real touch insertion. Chronicle integration and physical TV review remain open.
+
 * [x] Improve the visual presentation of the Shared Display timer.
   * Make the timer a prominent and atmospheric element of the display.
   * Explore a village clock or clocktower-inspired presentation rather than treating the timer exclusively as a numerical countdown.
