@@ -461,6 +461,12 @@ Keep original and display artwork byte-identical unless the owner changes art. F
 
 ### Responsive game presentation
 
+The GM roster and circle use `getCharacterAffiliation` and `CHARACTER_ACCENT` in `src/lib/characterAccent.ts` for the current objective and alignment. Green indicates villagers, rose indicates Evil, amber indicates independent objectives and neutral styling covers unknown information. Keep alignment separate from active effect glows and preserve labelled status icons. Never carry these private accents into a public seat or a role reveal.
+
+For the Shared Display and hidden phone, start with a public projection. Keep names readable at TV distance, wrap them on narrow screens and let phones scroll vertically. Reserve the strongest scenery for the display. Keep private cards and action surfaces stable and opaque. Test real label and control bounds in all three languages, including portrait, landscape, reduced motion and forced colours.
+
+Only an actual public announcement or public movement may feed a public event view. A pending death, private script entry, checked instruction or GM diagnostic cannot authorize publication. Apply corrections to the same event and recover the latest public state on rejoin. Limit visible entries separately from saved history. The shared log remains a separate GM choice. Keep personal results off hidden phones until the player completes the reveal hold.
+
 `PhaseAtmosphere` supplies the shared Night/Day/Tribunal presentation shell. Supply only the screen's existing public phase projection; an absent phase keeps the ordinary background. Scoped `--phase-accent`/`--phase-wash` tokens style phase indicators without overriding gameplay, card or dialog tokens. Decorative layers fade using opacity for 320ms and switch immediately for reduced motion; there is no animation loop, listener or transport. Run `node src/test/e2e/phase-atmosphere-foundation.smoke.mjs` for isolated real-browser palette, sizing and motion checks. Captures are saved under `.build/verification/phase-atmosphere/foundation`.
 
 The Shared Display and hidden phone render `VillageClock` from the existing `TimerProjection`. Its rim represents seconds remaining in the final minute and is full above 60 seconds. The last 30 seconds get an urgency accent. The timer never samples time, starts a second interval or requests state. Keep countdown values numeric and visible when gradients are suppressed.
@@ -491,7 +497,21 @@ After preparing the LAN app, `npm run test:seating-browser` checks waiting-room,
 
 ### Conclusion audiences
 
-The existing finish command saves the GM’s game-over event and the room outcome together. The event carries the objective and any Tie selections for GM recovery and the display. The phone reads its own resolved result from the room outcome through the same decoder on refresh, Realtime and broadcast. No role-based fallback or roster goes into the conclusion dialog. The existing log remains separately accessible for review. Dismissal is local to that screen and refresh opens the recovered result. Run `node src/test/e2e/conclusions.smoke.mjs` and `node src/test/e2e/objectives.smoke.mjs` after preparing LAN.
+The existing finish command saves the GM’s game-over event and the room outcome together. The event carries the objective and any Tie selections for GM recovery and the display. The phone reads its own resolved result from the room outcome through the same decoder on refresh, Realtime and broadcast. No role-based fallback or roster goes into the conclusion dialog. The existing log remains separately accessible for review. Dismissal is local to that screen and the recovered personal result remains private while the phone is hidden. Run `node src/test/e2e/conclusions.smoke.mjs` and `node src/test/e2e/objectives.smoke.mjs` after preparing LAN.
+
+### Eligibility and room lifecycle
+
+Read the owner's current collections at the point of use. Display names, rulebook ordering and preferences do not confer eligibility. Avoid parallel lists in controls, generators, translations and storage.
+
+| Decision | Authoritative source |
+| --- | --- |
+| Room-wide Beginner Mode | `BEGINNER_ROLE_SET` in `src/lib/roles.ts` for the generator, selector and rulebook filter |
+| Individual beginner eligibility | `BEGINNER_PLAYER_ROLES` via `beginnerEligible` in `src/lib/beginnerPlayers.ts`. The matcher reserves eligible copies by player ID and reports insufficient supply. Traveller draws filter the Traveller pool before considering repeats. |
+| Mime copy candidates | `MIME_COPY_ROLES` in `src/lib/roles.ts`, subject to the existing character-specific conditions |
+
+Keep the GM's assignment checkpoint separate from sending characters to players. A preference can influence a draw only after eligibility checks. An unsatisfied hard constraint must stay visible to the GM. A manual choice cannot silently relax a later automatic draw.
+
+A conclusion records an outcome. Reset currently returns the same room to the lobby through a checkpoint command, keeping its mode. Ending the room currently marks it finished and then removes player rows. Treat closure, moving to a new room and deleting old rooms as separate operations. Before changing those boundaries, verify retry identity, recovery after missed updates and stale GM tabs independently on prepared LAN and disposable local Supabase.
 
 ### Preferred roles
 
