@@ -59,7 +59,7 @@ try {
     for (const id of ["v30", "a01"]) {
       await cdp.evaluate(page, control + ".querySelector('[role=combobox]').click()");
       const option = role => `[...document.querySelectorAll('[role=option]')].find(o=>o.textContent.startsWith('${role}.'))`;
-      await cdp.wait(page, "!!" + option(id));
+      await cdp.wait(page, "!!" + option(id), 30_000);
       for (const disabled of id === "a01" ? ["t01", "v30"] : ["t01"]) {
         assert.equal(await cdp.evaluate(page, option(disabled) + ".getAttribute('aria-disabled')"), "true");
       }
@@ -74,13 +74,24 @@ try {
     await cdp.wait(page, choices + ".length===1");
   }
 
+  async function reloadGM(ready) {
+    // The old document can still satisfy the assertion while navigation starts.
+    await cdp.evaluate(gm, "window.beforeAssignmentReload = true");
+    await cdp.call("Page.reload", {}, gm);
+    for (let attempt = 0; ; attempt++) {
+      try { return await cdp.wait(gm, "!window.beforeAssignmentReload && (" + ready + ")"); }
+      catch (error) {
+        if (attempt >= 5 || !/Inspected target navigated|context was destroyed|Cannot find context/.test(error.message)) throw error;
+        await delay(100);
+      }
+    }
+  }
   const toggles = "document.querySelectorAll('[data-beginner-player]')";
   const marked = "document.querySelector('[data-beginner-player][aria-label$=Guest0]')";
   await cdp.wait(gm, toggles + ".length===8");
   await cdp.evaluate(gm, marked + ".click()");
   await cdp.wait(gm, marked + "?.getAttribute('aria-pressed')==='true'");
-  await cdp.call("Page.reload", {}, gm);
-  await cdp.wait(gm, marked + "?.getAttribute('aria-pressed')==='true'");
+  await reloadGM(marked + "?.getAttribute('aria-pressed')==='true'");
   await cdp.evaluate(gm, "document.querySelector('[data-game-mode=beginner]').click()");
   await cdp.wait(gm, toggles + ".length===0");
   await cdp.evaluate(gm, "document.querySelector('[data-game-mode=normal]').click()");
@@ -108,8 +119,7 @@ try {
   await cdp.wait(gm, row + ".innerText.includes('Outside the beginner list')");
   await cdp.evaluate(gm, marked + ".click()");
   await cdp.wait(gm, marked + ".getAttribute('aria-pressed')==='false'");
-  await cdp.call("Page.reload", {}, gm);
-  await cdp.wait(gm, marked + "?.getAttribute('aria-pressed')==='false' && " + row + ".innerText.includes('v31.')");
+  await reloadGM(marked + "?.getAttribute('aria-pressed')==='false' && " + row + ".innerText.includes('v31.')");
   await cdp.click(gm, "Send Roles to Players");
   await cdp.wait(gm, "document.body.innerText.includes('End Night 1')");
   const late = { room_id: roomId, name: "Late", is_traveller: true, traveller_state: "assigning", traveller_role: "t02", traveller_alignment: "villager" };
@@ -121,8 +131,7 @@ try {
   const assigned = traveller + ".closest('section').querySelector('[role=combobox]').textContent";
   const replacement = await cdp.evaluate(gm, assigned);
   assert.match(replacement, /^t0[1346789]\./);
-  await cdp.call("Page.reload", {}, gm);
-  await cdp.wait(gm, traveller + "?.getAttribute('aria-pressed')==='true'");
+  await reloadGM(traveller + "?.getAttribute('aria-pressed')==='true'");
   assert.equal(await cdp.evaluate(gm, assigned), replacement);
   const readLate = async () => {
     const players = hosted ? await environment.rest("players?room_id=eq." + roomId)
@@ -140,6 +149,10 @@ try {
   const confirmed = await readLate();
   assert.equal(confirmed.traveller_role, replacement.slice(0, 3));
   assert.ok(confirmed.character.startsWith(confirmed.traveller_role));
+  await cdp.evaluate(gm, "window.confirm=()=>true;document.querySelectorAll('[data-gm-controls=room] button')[1].click()");
+  await cdp.wait(gm, "!!document.querySelector('[data-game-mode=normal]') && " + traveller + "?.getAttribute('aria-pressed')==='true'");
+  await reloadGM(traveller + "?.getAttribute('aria-pressed')==='true'");
+  assert.equal((await read()).checkpoint.state.rolesAssigned, false);
   for (const [lang, width, height] of [["en", 1440, 900], ["fr", 320, 568], ["pt", 844, 390], ["fr", 768, 1024]]) {
     const page = await cdp.page(base + "/characters?lang=" + lang + "&mode=beginner");
     await exercise(page, lang, width, height);

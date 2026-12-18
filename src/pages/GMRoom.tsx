@@ -1706,6 +1706,11 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         { event: "*", schema: "public", table: "players", filter: `room_id=eq.${roomId}` },
         () => fetchPlayers()
       )
+      // A hosted channel can join before its Postgres change feed is live.
+      // Cover joins in that gap once, including after a reconnect.
+      .on("system", {}, (event: { extension?: string; status?: string }) => {
+        if (active && event.extension === "postgres_changes" && event.status === "ok") void fetchPlayers();
+      })
       .subscribe((status) => { if (status === "SUBSCRIBED") void fetchPlayers(); });
 
     return () => { active = false; supabase.removeChannel(channel); };
