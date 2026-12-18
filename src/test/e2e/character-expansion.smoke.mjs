@@ -58,6 +58,15 @@ try {
     const result = await response.json(); if (result.error) throw Error(result.error.message); return result.data;
   };
   const read = () => rpc("read_gm_checkpoint", { p_room_id: roomId });
+  // A visible change can precede its durable checkpoint on a slower transport.
+  const waitForSaved = async (matches, message) => {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const saved = await read();
+      if (saved?.checkpoint?.state && matches(saved.checkpoint.state)) return saved;
+      await delay(100);
+    }
+    assert.fail(message);
+  };
   ({ browser, cdp } = await openBrowser(requireBrowser(), temporary, { base, allowedOrigins, errors, externalRequests,
     interceptRequest: (message, client) => {
       const { request, requestId } = message.params;
@@ -103,9 +112,7 @@ try {
   const id = name => players.find(p => p.name === name).id;
   await cdp.click(gm, "Confirm & Assign Roles");
   await wait(gm, "document.body.innerText.includes('Send Roles to Players')");
-  let initial;
-  for (let attempt = 0; attempt < 100; attempt++) { initial = await read(); if (initial?.checkpoint?.state.rolesAssigned) break; await delay(100); }
-  assert.ok(initial?.checkpoint?.state.rolesAssigned, "Fixture assignment checkpoint did not become durable");
+  const initial = await waitForSaved(state => state.rolesAssigned, "Fixture assignment checkpoint did not become durable");
   initial.checkpoint.state.roleAssignments = Object.fromEntries(players.map(p => [p.id, roles[p.name]]));
   assert.equal((await rpc("commit_gm_checkpoint", { p_room_id: roomId, p_command: { id: "character-fixture", expectedRevision: initial.revision, checkpoint: initial.checkpoint } })).status, "saved");
   await reload(gm, "document.body.innerText.includes('Send Roles to Players')"); await cdp.click(gm, "Send Roles to Players");
@@ -246,10 +253,7 @@ try {
   const tribunalCheck = text => `[...document.querySelectorAll('[data-testid=tribunal-script] > div')].find(row => row.textContent.includes(${JSON.stringify(text)}))?.querySelector('[role=checkbox]')`;
   const fraudCheck = tribunalCheck("There is a Fraud");
   await cdp.evaluate(gm, `${fraudCheck}.click()`);
-  for (let attempt = 0; attempt < 60; attempt++) {
-    if ((await read()).checkpoint.state.completedScriptLineKeys.includes("2:tribunal:fraud")) break;
-    await delay(100);
-  }
+  await waitForSaved(state => state.completedScriptLineKeys.includes("2:tribunal:fraud"), "Tribunal confirmation was not saved");
   await reload(gm, `${fraudCheck}?.getAttribute('aria-checked') === 'true'`);
   const display = await cdp.page(base + "/display/" + roomId, gm);
   const hidden = phones.Villager;
@@ -302,7 +306,7 @@ try {
   assert.equal(await cdp.evaluate(gm, "!!document.querySelector('[data-phone-mode=santa-deliver]')"), false);
   await open("private-investigator-check");
   await wait(gm, "!document.querySelector('img[alt=Coal]')");
-  assert.ok(!(await read()).checkpoint.state.playerEffects[id("Wolf")].includes("coal"), "Santa expiry depended on a visible Santa action");
+  await waitForSaved(state => !state.playerEffects[id("Wolf")].includes("coal"), "Santa expiry depended on a visible Santa action");
   await close();
   await cdp.click(gm, "End Night 4"); await cdp.click(gm, "Start Tribunal");
   const judgeLines = "[...document.querySelectorAll('[data-testid=tribunal-script] > div')].filter(row=>/Judge.*has a double vote/.test(row.textContent)).length";
