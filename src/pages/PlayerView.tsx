@@ -1,6 +1,6 @@
 import { VillageChronicle } from "@/components/game/VillageChronicle";
 import { isChronicle, type Notice } from "@/lib/chronicle";
-import { isRoomClosed } from "@/lib/roomClosure";
+import { isRoomClosed, successorRoom } from "@/lib/roomClosure";
 import { ClosedRoom } from "@/components/game/ClosedRoom";
 import { personalConclusion, type Conclusion } from "@/lib/conclusion";
 import { VillageClock } from "@/components/game/VillageClock";
@@ -31,7 +31,7 @@ import loverIcon from "@/assets/display/icons/lover.webp";
 import evilBeingIcon from "@/assets/display/icons/evil_being.webp";
 import werewolfIcon from "@/assets/display/icons/werewolf.webp";
 import soloIcon from "@/assets/display/icons/solo.webp";
-import { clearPlayerSession, getPlayerSession, touchPlayerSession } from "@/lib/playerSession";
+import { clearPlayerSession, getPlayerSession, savePlayerSession, touchPlayerSession } from "@/lib/playerSession";
 import { unlockTimerAlarm } from "@/lib/timerAlarm";
 import { formatTimerCountdown, parseTimerState, type TimerState } from "@/lib/timerState";
 import { useProjectedRoomTimer } from "@/hooks/useProjectedRoomTimer";
@@ -96,10 +96,11 @@ type PlayerDeviceActionMode = "v10" | "v18" | "v23";
 
 function PlayerView() {
   const { playerId } = useParams<{ playerId: string }>();
-  return <PlayerSessionView key={playerId} playerId={playerId} />;
+  const [roomKey, moveToRoom] = useState("");
+  return <PlayerSessionView key={playerId + ":" + roomKey} playerId={playerId} moveToRoom={moveToRoom} />;
 }
 
-function PlayerSessionView({ playerId }: { playerId?: string }) {
+function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveToRoom: (id: string) => void }) {
   const navigate = useNavigate();
   const { skinPackId } = useSkinPack();
   const [player, setPlayer] = useState<CurrentPlayer | null>(null);
@@ -190,6 +191,8 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
 
   const applyGameOver = useCallback((value: unknown) => {
     if (!playerId) return;
+    const successor = successorRoom(value);
+    if (successor) { moveToRoom(successor); return; }
     if (isRoomClosed(value)) { setClosed(true); clearPlayerSession(); return; }
     const decoded = personalConclusion(value, playerId);
     if (!decoded && value !== null) return;
@@ -201,7 +204,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
     setGameLogSnapshot(normalizeGameLogSnapshot(decoded?.gameLog));
     setGameOverDismissed(false);
     if (!result) setGameLogOpen(false);
-  }, [playerId]);
+  }, [playerId, moveToRoom]);
 
   useEffect(() => {
     const unlock = () => {
@@ -277,7 +280,8 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
         .eq("id", playerId)
         .maybeSingle();
 
-      if (error) return;
+      if (!active || error) return;
+      if (data && data.room_id !== roomId) { moveToRoom(data.room_id); return; }
       if (!data) {
         setRemoved(true);
         return;
@@ -327,7 +331,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
       window.removeEventListener("online", wake);
       supabase.removeChannel(syncChannel);
     };
-  }, [playerId, player?.room_id]);
+  }, [playerId, player?.room_id, moveToRoom]);
 
   useEffect(() => {
     if (hidden && roomStatus === "playing") refreshChronicle.current?.();
@@ -361,6 +365,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
           setRemoved(true);
           return;
         }
+        if (player?.room_id && data.room_id !== player.room_id) { moveToRoom(data.room_id); return; }
         setLoadFailed(false);
         setPlayer((previous) => {
           if (previous && previous.character !== data.character) setCharacterKey((key) => key + 1);
@@ -369,11 +374,16 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
 
         const { data: roomData } = await supabase
           .from("rooms")
-          .select("status, language, player_action_state, phase_state, timer_state, game_over_state")
+          .select("code, status, language, player_action_state, phase_state, timer_state, game_over_state")
           .eq("id", data.room_id)
           .single();
         if (cancelled) return;
         if (roomData) {
+          const session = getPlayerSession();
+          if (session?.playerId === playerId && session.roomId !== data.room_id && roomData.code) {
+            try { savePlayerSession({ ...session, roomId: data.room_id, roomCode: roomData.code, touchedAt: Date.now() }); }
+            catch { /* A disabled storage area must not interrupt the active connection. */ }
+          }
           setRoomStatus(roomData.status);
           const lang = (roomData as { language?: string }).language;
           if (isLanguage(lang)) setLanguage(lang);
@@ -426,6 +436,11 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "players", filter: `id=eq.${playerId}` },
         (payload) => {
+          if (cancelled) return;
+          if (player?.room_id && payload.new.room_id && payload.new.room_id !== player.room_id) {
+            void fetchPlayer();
+            return;
+          }
           setPlayer((prev) => {
             if (!prev) return prev;
             const charChanged = prev.character !== payload.new.character;
@@ -560,7 +575,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
       if (roomChannel) supabase.removeChannel(roomChannel);
       if (playersChannel) supabase.removeChannel(playersChannel);
     };
-  }, [applyGameOver, applyPhaseAndTimer, applyRoomPlayerActionState, clearFakePlayerActionPending, language, playerId, player?.room_id]);
+  }, [applyGameOver, applyPhaseAndTimer, applyRoomPlayerActionState, clearFakePlayerActionPending, language, playerId, player?.room_id, moveToRoom]);
 
   // Persist hidden state across reloads
   useEffect(() => {

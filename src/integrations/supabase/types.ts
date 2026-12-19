@@ -132,6 +132,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      reset_game_room: {
+        Args: { p_room_id: string; p_command: Json }
+        Returns: Json
+      }
       commit_gm_checkpoint: {
         Args: { p_room_id: string; p_command: Json }
         Returns: Json

@@ -58,6 +58,14 @@ try {
     GRANT TRUNCATE,REFERENCES,TRIGGER,MAINTAIN ON public.rooms,public.players TO service_role;`);
   const before = catalog(acl).tablePrivileges;
   contracts(acl);
+  // Keep the original baseline comparison independent of subsequent migrations.
+  for (const database of [fresh, acl]) {
+    sql(database, read("supabase/migrations/20261219030000_reset_game_room.sql"));
+    sql(database, read("supabase/tests/reset_game_room.sql"));
+    const checks = sql(database, read("supabase/tests/verify_reset_game_room.sql"));
+    assert.deepEqual(checks.split(/\r?\n/).sort(), ["anon|t|t|t", "authenticated|t|t|t"]);
+  }
+  report.resetContracts = "PASS";
   assert.deepEqual(catalog(acl).tablePrivileges, before, "Contracts changed the production-profile table ACLs.");
   report.productionProfileContractsAndAclPreservation = "PASS";
   console.log(JSON.stringify(report, null, 2));

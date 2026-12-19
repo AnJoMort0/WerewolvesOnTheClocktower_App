@@ -247,7 +247,7 @@ export const fr: Translation = {
     gameAlreadyStarted: "Cette partie a déjà commencé",
     copyJoinLink: "Copier le lien d'entrée",
     resetRoom: "Réinitialiser la salle",
-    resetRoomConfirm: "Réinitialiser cette salle ? Les joueurs restent dans la salle, mais les rôles et l'état de partie seront effacés.",
+    resetRoomConfirm: "Déplacer tout le monde dans une nouvelle salle ? Les noms, les places et les réglages débutant seront conservés. Les rôles, les actions et l’historique seront effacés.",
     endRoom: "Terminer la salle",
     endRoomConfirm: "Terminer cette salle et retirer les joueurs ? Cette action sert à nettoyer une salle ancienne ou terminée.",
     cleanupOldRooms: "Nettoyer les anciennes salles",

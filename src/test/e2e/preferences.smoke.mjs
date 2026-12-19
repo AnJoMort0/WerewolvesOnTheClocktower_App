@@ -45,9 +45,9 @@ try {
   const roles = ["v01", "m01", "v02", "v03", "v05", "v07", "v08", "e02"];
   const values = roles.map((_, seat_position) => ({ room_id: roomId, seat_position, name: "Guest" + seat_position }));
   await insert(values);
-  const read = () => hosted
-    ? environment.rest("rpc/read_gm_checkpoint", { method: "POST", body: JSON.stringify({ p_room_id: roomId }) })
-    : lanRequest("rpc", { name: "read_gm_checkpoint", args: { p_room_id: roomId } });
+  const read = (id = roomId) => hosted
+    ? environment.rest("rpc/read_gm_checkpoint", { method: "POST", body: JSON.stringify({ p_room_id: id }) })
+    : lanRequest("rpc", { name: "read_gm_checkpoint", args: { p_room_id: id } });
   const control = "document.querySelector('[data-preferred-roles]')";
   const choices = control + ".querySelectorAll('li')";
   async function exercise(page, name, width, height) {
@@ -167,7 +167,9 @@ try {
   await cdp.evaluate(gm, "window.confirm=()=>true;document.querySelectorAll('[data-gm-controls=room] button')[1].click()");
   await cdp.wait(gm, "!!document.querySelector('[data-game-mode=normal]') && " + traveller + "?.getAttribute('aria-pressed')==='true'");
   await reloadGM(traveller + "?.getAttribute('aria-pressed')==='true'");
-  assert.equal((await read()).checkpoint.state.rolesAssigned, false);
+  const freshId = await cdp.evaluate(gm, "location.pathname.split('/').pop()");
+  assert.notEqual(freshId, roomId);
+  assert.equal((await read(freshId)).checkpoint.state.rolesAssigned, false);
   for (const [lang, width, height] of [["en", 1440, 900], ["fr", 320, 568], ["pt", 844, 390], ["fr", 768, 1024]]) {
     const page = await cdp.page(base + "/characters?lang=" + lang + "&mode=beginner");
     await exercise(page, lang, width, height);

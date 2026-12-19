@@ -1,4 +1,4 @@
-import { isRoomClosed } from "@/lib/roomClosure";
+import { generateRoomCode, isRoomClosed, successorRoom } from "@/lib/roomClosure";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -22,13 +22,6 @@ import {
   SelectItem,
   SelectTrigger,
 } from "@/components/ui/select";
-
-const generateRoomCode = () => {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let code = "";
-  for (let i = 0; i < 5; i++) code += chars[Math.floor(Math.random() * chars.length)];
-  return code;
-};
 
 const MAX_ROOM_CODE_ATTEMPTS = 8;
 
@@ -97,7 +90,9 @@ const Index = () => {
     try {
       const { data, error } = await supabase.from("rooms").select("id, game_over_state").eq("code", joinCode.trim().toUpperCase()).maybeSingle();
       if (error) throw error;
-      if (data && isRoomClosed(data.game_over_state)) toast.error(t("roomClosed", language));
+      const successor = successorRoom(data?.game_over_state);
+      if (successor) navigate("/gm/" + successor);
+      else if (data && isRoomClosed(data.game_over_state)) toast.error(t("roomClosed", language));
       else if (data) navigate(`/gm/${data.id}`);
       else toast.error(t("roomNotFound", language));
     } catch {
