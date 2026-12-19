@@ -27,6 +27,13 @@ describe("individual beginner generation", () => {
       }
     });
   }
+  it("recovers draw preferences and rejects unknown characters", () => {
+    const state = createGMGameState();
+    state.preferredRoles = ["v01", "a01"];
+    const saved = encodeGMCheckpoint(state);
+    expect(decodeGMCheckpoint(saved)?.preferredRoles).toEqual(state.preferredRoles);
+    expect(decodeGMCheckpoint(JSON.parse(JSON.stringify(saved, (key, value) => key === "preferredRoles" ? ["unknown"] : value)))).toBeNull();
+  });
   it("recovers the same marked identities independently of the room mode", () => {
     const state = createGMGameState();
     state.beginnerPlayerIds.add("p2");

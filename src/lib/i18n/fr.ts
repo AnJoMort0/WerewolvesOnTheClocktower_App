@@ -212,6 +212,8 @@ export const fr: Translation = {
     playersHeader: "Joueurs",
     rolesAssignmentHeader: "Attribution des Rôles",
     confirmAndAssign: "Confirmer & Attribuer les Rôles",
+    rerollRoster: "Refaire le tirage",
+    rerollConfirm: "Générer une nouvelle liste de personnages et les redistribuer ? Les modifications manuelles seront remplacées. Rien ne sera envoyé aux joueurs.",
     sendRolesToPlayers: "Envoyer les Rôles aux Joueurs",
     confirmChanges: "Confirmer les Modifications",
     advancedCharacters: "Personnages Avancés",

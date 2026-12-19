@@ -469,6 +469,8 @@ export interface UIStrings {
   playersHeader: string;
   rolesAssignmentHeader: string;
   confirmAndAssign: string;
+  rerollRoster: string;
+  rerollConfirm: string;
   sendRolesToPlayers: string;
   confirmChanges: string;
   advancedCharacters: string;

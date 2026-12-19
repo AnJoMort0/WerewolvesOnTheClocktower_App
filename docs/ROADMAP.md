@@ -61,13 +61,13 @@ Codex maintains implementation progress during development: tick an implementati
     * Perform the appropriate cleanup in both hosted Supabase and offline LAN modes.
     * Ensure that associated records and saved state are properly removed rather than leaving orphaned data.
     * Provide an appropriate confirmation before performing the operation.
-    * Verify how the age of a room is determined and clarify the handling of an active room older than 24 hours before implementing the deletion behaviour.
+    * Use creation time and include all statuses, even a room still marked as playing.
   * Verify these operations through actual room creation, gameplay, reset, closure, reconnection and storage inspection.
   * Treat these as functional lifecycle changes rather than merely restyling the existing buttons.
 
 Stop verified (2026-12-18) — Stop atomically closes the room, returns the GM home and shows a closure notice to players and Join. Prepared LAN and disposable local Supabase passed rollback, dropped request, lost response, duplicate and stale commands, reconnect, two GM tabs and direct entry. LAN also passed server restart. Cleanup remains open.
 
-Reset draft (2026-12-19) — Prepared LAN and disposable Supabase passed fresh-room migration, code collision rollback, dropped request, lost response, duplicate and stale writes, two GM tabs, sleeping phone recovery and individual beginner retention. LAN also passed restart. Both database permission profiles passed. Hold deployment until the owner applies and verifies the [Reset transaction in both projects](database.md#fresh-room-reset-rollout). The grouped lifecycle item remains open pending rollout and cleanup decisions.
+Reset delivered (2026-12-19, #34, 7561155) — The owner verified the transaction in both projects. Both Cloudflare deployments passed. LAN and disposable Supabase passed rollback, lost replies, duplicate and stale commands, two GM tabs, sleeping phone recovery and individual beginner retention. LAN passed restart. Cleanup remains pending.
 
 ### Shared Visual Language
 
@@ -284,14 +284,16 @@ Individual assignment (2026-12-19) — Marked IDs and pending Traveller choices 
   * Attempt to include preferred characters in randomly generated balanced rosters where compatible with existing rules, room configuration and individual beginner restrictions.
   * Treat preferences as optional, never as forced inclusions or exceptions to balance and eligibility rules.
   * Preserve randomness among valid alternatives and avoid unnecessary generation failures merely because a preference cannot be satisfied.
-Preference progress (2026-12-17) — GM and analog generation now share a removable multi-role picker and the generator’s existing eligible-only weighting. Prepared LAN and analog browser checks covered multiple selections, duplicates, removal and an incompatible preference. Individual beginner integration and hosted checks passed with the shared assignment tests. Reroll still needs an owner decision on redrawing the roster, the mapping, or both, especially for manual choices.
+Preference progress (2026-12-17) — GM and analog generation now share a removable multi-role picker and the generator’s existing eligible-only weighting. Prepared LAN and analog browser checks covered multiple selections, duplicates, removal and an incompatible preference. Individual beginner integration and hosted checks passed with the shared assignment tests. The owner selected a fresh roster for each reroll.
 
-* [ ] Add a **Reroll** control after automatic character assignment and before assignments are sent to players.
+* [x] Add a **Reroll** control after automatic character assignment and before assignments are sent to players.
   * Allow the GM to generate another result if dissatisfied with the current assignment.
   * Respect the current room configuration, beginner restrictions, preferred characters and existing generation rules.
   * Do not send character information, start gameplay or modify already confirmed assignments when rerolling.
-  * Clarify whether rerolling regenerates the character selection as well as the player-to-character mapping, particularly for manually selected rosters.
-* [ ] Verify the new assignment features independently of the visual changes, including mixed-experience rooms, manually selected rosters, preferred character conflicts, repeated rerolls, Traveller exhaustion, recovery and both hosted and LAN modes.
+  * Regenerate the full roster and redistribute it, replacing any manual edits after confirmation.
+* [x] Verify the new assignment features independently of the visual changes, including mixed-experience rooms, manually selected rosters, preferred character conflicts, repeated rerolls, Traveller exhaustion, recovery and both hosted and LAN modes.
+
+Reroll verified (2026-12-19) — LAN and local Supabase browsers cancelled a redraw, replaced a manual edit, repeated full draws through reloads and confirmed no character delivery before Send. Preferences and beginner flags survived. The existing per-player picker remains available for deliberate changes.
 
 ### Development Mode
 
@@ -644,7 +646,7 @@ Integrated LAN check (2026-12-17) — The end-to-end campaign now verifies that 
 ### Implementation and Delivery Guidelines
 
 * [x] Perform a visual and usability audit and establish an implementation plan before beginning the overhaul.
-  * Phase 0 progress (2026-12-08, baseline `cc54888`): browser audit completed across desktop, tablet and phone layouts, including EN/PT/FR, seating, gameplay, player actions, hidden screen, Shared Display and rulebook. Offline LAN build, LAN/recovery browser smoke, touch smoke and standalone rulebook build/browser checks passed. Confirmed GM horizontal overflow, overlapping script controls, initial rulebook navigation scrolling off-screen and private actions pre-empting the hidden screen. Initial delivery plan approved; responsive foundations implemented and verified in the first slice (container-aware circles, wrapping controls/rosters, non-overlapping script actions, bounded dialogs and wrapping action labels). The broader visual/responsive and seating entries remain partial and unchecked. Hidden-screen private-action interruption is an early, separate functional privacy correction with stronger verification. Room cleanup age/active-room handling and reroll scope remain the decisions already identified above.
+  * Phase 0 progress (2026-12-08, baseline `cc54888`): browser audit completed across desktop, tablet and phone layouts, including EN/PT/FR, seating, gameplay, player actions, hidden screen, Shared Display and rulebook. Offline LAN build, LAN/recovery browser smoke, touch smoke and standalone rulebook build/browser checks passed. Confirmed GM horizontal overflow, overlapping script controls, initial rulebook navigation scrolling off-screen and private actions pre-empting the hidden screen. Initial delivery plan approved; responsive foundations implemented and verified in the first slice (container-aware circles, wrapping controls/rosters, non-overlapping script actions, bounded dialogs and wrapping action labels). The broader visual/responsive and seating entries remain partial and unchecked. Hidden-screen private-action interruption is an early, separate functional privacy correction with stronger verification. The owner subsequently confirmed creation-based cleanup across all statuses and full-roster rerolls.
   * Use the completed gameplay implementation as the baseline.
   * Reuse suitable existing visual components and presentation mechanisms.
   * Identify shared visual foundations before independently redesigning multiple screens.

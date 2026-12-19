@@ -212,6 +212,8 @@ export const en: Translation = {
     playersHeader: "Players",
     rolesAssignmentHeader: "Role Assignment",
     confirmAndAssign: "Confirm & Assign Roles",
+    rerollRoster: "Reroll roster",
+    rerollConfirm: "Generate a new roster and reassign everyone? This replaces manual changes. Nothing will be sent to players.",
     sendRolesToPlayers: "Send Roles to Players",
     confirmChanges: "Confirm Changes",
     advancedCharacters: "Advanced Characters",
