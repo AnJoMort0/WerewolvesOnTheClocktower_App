@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { announcementChoices, isChronicle, recentNotices, reconcileChronicle, type Notice } from "@/lib/chronicle";
+import { announcementChoices, isChronicle, publicAtmosphere, recentNotices, reconcileChronicle, type Notice } from "@/lib/chronicle";
 import { createGMGameState, decodeGMCheckpoint, encodeGMCheckpoint } from "@/lib/gmGameState";
 import { applyAttack, revertAttackEvent } from "@/lib/attackState";
 import { finalizeDeaths, identifyDeaths, reconcileDeaths } from "@/lib/deathLifecycle";
@@ -49,6 +49,20 @@ describe("Village Chronicle", () => {
     expect(s.chronicle.map(n => [n.kind, n.name])).toEqual([["fraud", null], ["secret-lover", null]]);
     s.poisonTargetsBySource = {};
     expect(reconcileChronicle(s, []).chronicle).toEqual([]);
+  });
+
+  it("counts only published losses for this phase and cycle, beyond the visible headlines", () => {
+    const entry = (kind: Notice["kind"], id: string): Notice => ({ kind, cycle: 2, id, name: "Alex" });
+    const losses = [entry("dawn", "a"), entry("death", "b"), entry("execution", "c")];
+    const entries = [...losses, ...Array.from({ length: 9 }, (_, i) => entry("arrival", String(i)))];
+    expect(publicAtmosphere(entries, "night", 2)).toBeUndefined();
+    expect(publicAtmosphere(entries, "day", 2)).toBe("heavy");
+    expect(publicAtmosphere(entries, "tribunal", 2)).toBe("somber");
+    expect(publicAtmosphere(entries, "day", 3)).toBe("clear");
+    expect(publicAtmosphere(entries, "tribunal", 3)).toBeUndefined();
+    expect(publicAtmosphere(entries.slice(1), "day", 2)).toBe("somber");
+    expect(publicAtmosphere(entries.slice(2), "day", 2)).toBe("clear");
+    expect(publicAtmosphere([...entries, entry("execution", "d"), entry("execution", "e")], "tribunal", 2)).toBe("severe");
   });
 
   it("limits the view without trimming history and rejects private fields", () => {

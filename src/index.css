@@ -24,6 +24,26 @@
   --phase-accent: 17 48% 73%;
   --phase-wash: 345 24% 19%;
 }
+/* Only published notices affect the sky and the existing phase accents. */
+[data-phase="day"][data-public-mood="clear"] {
+  --phase-accent: 42 86% 79%;
+  --phase-wash: 32 32% 22%;
+  --weather: radial-gradient(ellipse at 12% 96%, #ffbd58, transparent 76%);
+  --weather-strength: .16;
+}
+[data-public-mood="somber"] { --weather-strength: .32; }
+[data-public-mood="heavy"] { --weather-strength: .54; }
+[data-public-mood="severe"] { --weather-strength: .74; }
+[data-phase="day"]:is([data-public-mood="somber"], [data-public-mood="heavy"], [data-public-mood="severe"]) {
+  --phase-accent: 215 32% 81%;
+  --phase-wash: 222 18% 19%;
+  --weather: linear-gradient(156deg, #485264, #0e1522 80%);
+}
+[data-phase="tribunal"][data-public-mood] {
+  --phase-accent: 12 88% 80%;
+  --phase-wash: 355 42% 18%;
+  --weather: radial-gradient(ellipse at 47% -10%, #9c3528, #410d1b 56%, #130916 94%);
+}
 .phase-atmosphere {
   position: relative;
   isolation: isolate;
@@ -36,6 +56,15 @@
   overflow: hidden;
   pointer-events: none;
 }
+.phase-atmosphere__sky::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--weather, none);
+  opacity: calc(var(--weather-strength, 0) * var(--weather-scale, .34));
+}
+[data-atmosphere="public"] { --weather-scale: 1; }
+[data-atmosphere="public"].phase-atmosphere--phone { --weather-scale: .72; }
 .phase-atmosphere__sky > span {
   position: absolute;
   inset: 0;
@@ -124,6 +153,7 @@
   background: linear-gradient(180deg, hsl(15 50% 55% / .17), transparent 80%);
 }
 @media (prefers-reduced-motion: no-preference) {
+  .phase-atmosphere__sky::after,
   .phase-atmosphere__sky > span { transition: opacity 320ms ease-out; }
   .phase-indicator { transition: color 240ms ease-out, background-color 240ms ease-out, border-color 240ms ease-out; }
 }

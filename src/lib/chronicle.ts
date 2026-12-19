@@ -1,3 +1,4 @@
+import type { TimerPhaseState } from "./timerState";
 import type { GMGameState } from "./gmGameState";
 import { replayAttacks } from "./attackResolution";
 import { hasPoisonedLivingPower, hasPoisonedSecretLover } from "./gameRules";
@@ -23,6 +24,21 @@ export function isChronicle(value: unknown): value is Notice[] {
     ids.add(entry.id);
   }
   return true;
+}
+
+/** Use the whole published cycle, even when older headlines leave the board. */
+export function publicAtmosphere(entries: readonly Notice[], phase?: TimerPhaseState["phase"] | null, cycle?: number) {
+  if (!cycle || (phase !== "day" && phase !== "tribunal")) return undefined;
+  let count = 0;
+  for (const entry of entries) {
+    if (entry.cycle !== cycle) continue;
+    if (phase === "day" ? entry.kind === "dawn" || entry.kind === "death" : entry.kind === "execution") {
+      if (++count === 3) return "severe";
+    }
+  }
+  if (count === 2) return "heavy";
+  if (count === 1) return "somber";
+  return phase === "day" ? "clear" : undefined;
 }
 
 export function recentNotices(entries: readonly Notice[], cycle: number) {
