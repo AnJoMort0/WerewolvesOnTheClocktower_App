@@ -431,7 +431,7 @@ Slice progress (2026-12-08, `visual/hidden-screen-privacy`, based on `c4d0d9e`):
   * Standalone deployment follow-up (2026-12-09, `visual/player-interface-polish-rulebook`): live verification found the different Vite build root left the absolute skin-artwork glob empty. The source-relative glob now resolves the existing checked-in artwork in both builds. Expanded Pages artifact checks verify seasonal notice/dismissal, active seasonal artwork and Miller's Hollow artwork; all 19 skin regressions, typechecks, lint, production/rulebook/offline builds, the prepared-LAN warning browser check and the 251-image inventory pass. No image bytes changed. This corrects the standalone gap in the initial slice's verification; the requirement is restored to complete after these checks.
   * Verified (2026-12-09, `visual/player-interface-polish`, based on merged PR #9 / `6657b8d`): ordinary skin selectors no longer mount the seasonal notice. It appears on the private received-character screen after room/language recovery, and at modal or standalone rulebook entry. The modal uses the same notice inline inside its focus scope, with an accessible dismissal, rather than a portal behind the dialog. Existing seasonal conditions, EN/PT-PT/FR copy and session-scoped dismissal remain; hiding immediately removes the character notice, and hidden refresh remains public. All 39 affected component tests, typechecks, browser/Node lint and production/offline/rulebook builds pass. Prepared-LAN warning checks cover launch/waiting, receipt, both rulebook entries, dismissal/refresh and interrupted/completed 1.8-second holds in all three languages; phone warning/modal renders were inspected. The existing comprehensive LAN hidden-screen regression and standalone Pages browser check pass (the first Pages attempt had a transient unchanged lore-popover timeout; repeat passed). No gameplay, transport, persistence, preference system, dependencies or artwork changes. Hosted transaction suites were not rerun because their contracts are unchanged; physical devices and Safari/iOS were not tested. Broader player atmosphere and Shared Display work remains deferred.
 
-* [ ] Distinguish the three existing player interface contexts according to their purposes.
+* [x] Distinguish the three existing player interface contexts according to their purposes.
   * **Character page:** Keep the character card, personal information and action controls clear and comparatively sober. Apply phase-dependent styling primarily to the surrounding page background while preserving the readability of the character information box.
   * **Action modals:** Prioritise functional interaction, clear instructions, target selection and confirmation. Keep modal styling stable and avoid unnecessary decorative effects or animations.
   * **Hidden screen:** Develop this into a mobile counterpart of the Shared Display, with the public seating circle, timer, Village Chronicle, phase atmosphere and appropriate ambient effects.
@@ -552,7 +552,7 @@ Chronicle prerequisite (2026-12-17) — Tribunal checkmarks now follow the annou
 
 ### Atmospheric Modifiers
 
-* [ ] After the base phase atmosphere and Shared Display overhaul have been implemented and verified, introduce additional atmospheric modifiers based on public gameplay events.
+* [x] After the base phase atmosphere and Shared Display overhaul have been implemented and verified, introduce additional atmospheric modifiers based on public gameplay events.
   * Explore brighter, warmer and more peaceful mornings when no deaths have been announced.
   * Explore darker, more sombre or ominous mornings following announced deaths.
   * Consider stronger atmospheric variations following particularly deadly nights.
@@ -565,6 +565,8 @@ Chronicle prerequisite (2026-12-17) — Tribunal checkmarks now follow the annou
   * Ensure that corrected public events and reconnecting devices are handled consistently.
   * Keep the system extensible for future ideas, including weather, bloodied surroundings or dedicated artist-created atmospheric artwork.
   * Do not require additional artwork or implement every possible atmospheric variation during this initial overhaul.
+
+Public atmosphere (2026-12-19) — Published current-cycle deaths cool the morning sky and published Tribunal executions deepen the dusk in three steps. Both local transports verified a private execution leaves the public screens untouched, publication and reload apply the accent, and withdrawal clears it. LAN also passed restart, forced colours and reduced motion. Browser comparisons used zero through three losses with stable card styling. Physical screens remain for playtesting.
 
 ### Victory and Game Conclusion Presentation
 

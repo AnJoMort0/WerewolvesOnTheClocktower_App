@@ -325,11 +325,15 @@ try {
   for (const page of [display, hidden]) {
     await wait(page, "!!document.querySelector('[data-chronicle]')");
     assert.equal(await cdp.evaluate(page, execution), false);
+    assert.equal(await cdp.evaluate(page, "document.querySelector('[data-public-mood]')===null"), true);
   }
   for (const action of ["Publish", "Retract"]) {
     await wait(gm, button(action) + "?.disabled===false");
     await cdp.evaluate(gm, button(action) + ".click()");
     for (const page of [display, hidden]) await wait(page, execution + "===" + (action === "Publish"));
+    const mood = "document.querySelector('[data-phase]')?.dataset.publicMood";
+    for (const page of [display, hidden, gm]) await wait(page, mood + (action === "Publish" ? "==='somber'" : "===undefined"));
+    if (action === "Publish") await reload(hidden, mood + "==='somber'");
   }
   await row("Medium"); await cdp.contextAction(gm, "exile");
   const departure = "document.querySelector('[data-chronicle] li')?.textContent.includes('Left the village · Medium')";

@@ -1,6 +1,6 @@
 import { BeginnerToggle } from "@/components/game/BeginnerToggle";
 import { matchBeginnerSeats } from "@/lib/beginnerPlayers";
-import { announcementChoices, reconcileChronicle } from "@/lib/chronicle";
+import { announcementChoices, publicAtmosphere, reconcileChronicle } from "@/lib/chronicle";
 import { ChronicleControls } from "@/components/game/VillageChronicle";
 import { isRoomClosed, ROOM_CLOSURE } from "@/lib/roomClosure";
 import { PreferredRoles } from "@/components/game/PreferredRoles";
@@ -5081,6 +5081,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     <LanguageContext.Provider value={lang}>
     <OpaqueModalBackdropContext.Provider value={true}>
     <div className="min-h-screen p-4" aria-busy={checkpointBusy} data-phase={room?.phase_state?.phase}
+      data-public-mood={isPlaying ? publicAtmosphere(gmGameState.chronicle, room?.phase_state?.phase, room?.phase_state?.number) : undefined}
       onClickCapture={event => {
         if (checkpointExecuting.current) { event.preventDefault(); event.stopPropagation(); }
       }}

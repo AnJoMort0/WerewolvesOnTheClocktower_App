@@ -18,7 +18,10 @@ try {
     import { PhaseAtmosphere } from '/src/components/game/PhaseAtmosphere.tsx';
     import '/src/index.css';
     const root = createRoot(document.getElementById('root'));
-    window.paintPhase = phase => root.render(React.createElement(PhaseAtmosphere, {phase, className:'min-h-screen flex flex-col items-center justify-center gap-6 p-4'},
+    window.paintPhase = (phase, count = 0, emphasis = "character") => root.render(React.createElement(PhaseAtmosphere, {
+      phase, cycle: 1, emphasis, entries: Array.from({length: count}, (_, id) => ({
+        id: String(id), cycle: 1, kind: phase === "day" ? "dawn" : "execution", name: "Public"
+      })), className:'min-h-screen flex flex-col items-center justify-center gap-6 p-4'},
       React.createElement('h1', {className:'font-display text-3xl'}, 'Werewolves on the Clocktower'),
       React.createElement('div', {className:'phase-indicator rounded-lg border p-4 font-display'}, phase || 'Waiting'),
       React.createElement('button', {className:'bg-card text-foreground border rounded-lg p-4'}, 'Stable game control')));
@@ -45,6 +48,22 @@ try {
     }
   }
   await cdp.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] }, page);
+  const overlay = "getComputedStyle(document.querySelector('.phase-atmosphere__sky'),'::after')";
+  await cdp.call("Emulation.setDeviceMetricsOverride", { width: 768, height: 540, deviceScaleFactor: 1, mobile: false }, page);
+  for (const phase of ["day", "tribunal"]) {
+    let previous = -1;
+    for (const count of [0, 1, 2, 3]) {
+      await cdp.evaluate(page, `window.paintPhase('${phase}',${count},'public')`);
+      const level = [phase === "day" ? "clear" : undefined, "somber", "heavy", "severe"][count];
+      await cdp.wait(page, `document.querySelector('[data-phase="${phase}"]')?.dataset.publicMood===${JSON.stringify(level)}`);
+      const opacity = Number(await cdp.evaluate(page, overlay + ".opacity"));
+      assert.ok(opacity > previous);
+      previous = opacity;
+      assert.equal(await stable(), originalCard);
+      await writeFile(resolve(output, phase + "-public-" + count + ".png"), Buffer.from((await cdp.call("Page.captureScreenshot", {}, page)).data, "base64"));
+    }
+  }
+  assert.equal(await cdp.evaluate(page, overlay + ".transitionDuration"), "0s");
   await cdp.evaluate(page, "window.paintPhase('night')");
   await cdp.wait(page, "document.querySelector('[data-phase]')?.dataset.phase==='night'");
   assert.equal(await cdp.evaluate(page, "getComputedStyle(document.querySelector('[data-phase-layer=night]')).transitionDuration"), "0s");

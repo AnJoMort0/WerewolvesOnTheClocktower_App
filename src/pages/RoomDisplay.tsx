@@ -95,7 +95,8 @@ function RoomDisplaySession({ roomId }: { roomId: string }) {
 
   return (
     <LanguageContext.Provider value={language}>
-      <PhaseAtmosphere phase={snapshot.status === "playing" ? snapshot.phase : null} emphasis="public" className="flex h-screen flex-col overflow-hidden">
+      <PhaseAtmosphere phase={snapshot.status === "playing" ? snapshot.phase : null}
+        entries={snapshot.chronicle} cycle={snapshot.phaseNumber} emphasis="public" className="flex h-screen flex-col overflow-hidden">
         <div className="relative z-10 flex min-h-24 shrink-0 flex-wrap items-center justify-end gap-3 px-3 py-2 sm:px-5">
           <div className="flex flex-wrap items-center justify-end gap-3">
             <div className="flex items-center gap-1 rounded-md border border-border bg-card/40 p-1">
