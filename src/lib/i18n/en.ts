@@ -252,6 +252,7 @@ export const en: Translation = {
     resetRoomConfirm: "Move everyone to a new room? Names, seats and beginner settings stay. Roles, actions and game history will be cleared.",
     endRoom: "End room",
     endRoomConfirm: "End this room and remove the players? Use this to clean up an old or finished room.",
+    cleanupConfirm: "Permanently delete every room created more than 24 hours ago, including players and saved games? This includes rooms still marked as playing, even this room if it is old enough.",
     cleanupOldRooms: "Clean up old rooms",
     hideScreen: "Hide information",
     showSensitiveScreen: "Show information",
