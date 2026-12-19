@@ -57,9 +57,14 @@ try {
   assert.equal(await cdp.evaluate(gm, "document.documentElement.scrollWidth<=innerWidth"), true, "long name overflow");
   const bounds = await cdp.evaluate(gm, `(() => {
     const source = [...document.querySelectorAll('[draggable=true]')].find(e => e.textContent.includes('${longName}'));
-    return { right: source.nextElementSibling.getBoundingClientRect().right, nameWidth: source.scrollWidth, available: source.clientWidth };
+    const toggle = source.parentElement.querySelector('[data-beginner-player]').getBoundingClientRect();
+    const remove = source.parentElement.querySelector('button[aria-label="Remove ${longName}"]').getBoundingClientRect();
+    return { right: remove.right, separated: source.getBoundingClientRect().right <= toggle.left && toggle.right <= remove.left, nameWidth: source.scrollWidth, available: source.clientWidth };
   })()`);
-  assert.ok(bounds.right <= 320 && bounds.nameWidth <= bounds.available, JSON.stringify(bounds));
+  assert.ok(bounds.separated && bounds.right <= 320 && bounds.nameWidth <= bounds.available, JSON.stringify(bounds));
+  const flag = `document.querySelector('[data-beginner-player][aria-label$="${longName}"]')`;
+  await cdp.evaluate(gm, flag + ".click()");
+  await cdp.wait(gm, flag + "?.getAttribute('aria-pressed')==='true'");
   const quickSeat = `document.querySelector('button[draggable=true][aria-label$="${longName}"]')`;
   await cdp.call("Page.bringToFront", {}, gm);
   await cdp.evaluate(gm, quickSeat + ".focus()");
@@ -70,6 +75,7 @@ try {
   const guest = (await query({table:"players",filters:[["room_id",roomId]]})).find(p=>p.name===longName);
   const seated = `document.querySelector('[data-seated-player="${guest.id}"]')`;
   await cdp.wait(gm, seated + "?.dataset.seatPosition==='8'");
+  await cdp.wait(gm, flag + "?.getAttribute('aria-pressed')==='true'");
   await cdp.evaluate(gm, seated + ".querySelector('button').click()");
   const remove = `document.querySelector('button[aria-label="Remove ${longName}"]')`;
   await cdp.wait(gm, "!!" + remove);

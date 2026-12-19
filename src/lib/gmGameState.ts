@@ -4,7 +4,7 @@ import { isCollectorCopies, type CollectorCopy } from "@/lib/collector";
 import { EMPTY_POWER_STATE, isPowerState } from "@/lib/powerState";
 import type { DogWolfStates } from "@/lib/dogWolf";
 import { normalizeStatusEffect, type PlayerStatus, type StatusEffect } from "@/lib/effects";
-import { hasSpyInformationPool, isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
+import { TRAVELLER_ROLES, hasSpyInformationPool, isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
 import { normalizeGameLogEvents, type GameLogEvent } from "@/lib/gameLog";
 import type { AutomaticWinKind } from "@/lib/victory";
 import type { Json } from "@/integrations/supabase/types";
@@ -35,6 +35,8 @@ export function createGMGameState() {
     pendingChanges: false,
     advancedEnabled: false,
     beginnerMode: false,
+    beginnerPlayerIds: new Set<string>(),
+    pendingTravellerRoles: {} as Record<string, RoleId>,
     nightNumber: 1,
     playerStatuses: ({}) as Record<string, PlayerStatus>,
     permanentlyDead: new Set<string>(),
@@ -96,8 +98,9 @@ export function createGMGameState() {
 
 export type GMGameState = ReturnType<typeof createGMGameState>;
 
-const GM_CHECKPOINT_VERSION = 14;
+const GM_CHECKPOINT_VERSION = 15;
 const SET_FIELDS = [
+  "beginnerPlayerIds",
   "permanentlyDead", "nightTargetedPlayerIds", "clothesPersistentCharredPlayerIds", "completedScriptLineKeys",
   "usedNightPowerKeys", "trackedActedTonightPlayerIds", "trackedAlertPlayerIds", "colossusUsedPlayerIds",
   "usedTravellerPowerIds", "scriptActionLineKeys",
@@ -110,6 +113,7 @@ type SerializedState = Omit<GMGameState, SetField | "playerEffects">
 export function encodeGMCheckpoint(state: GMGameState): Json {
   const serialized: SerializedState = {
     ...state,
+    beginnerPlayerIds: [...state.beginnerPlayerIds],
     permanentlyDead: [...state.permanentlyDead],
     nightTargetedPlayerIds: [...state.nightTargetedPlayerIds],
     clothesPersistentCharredPlayerIds: [...state.clothesPersistentCharredPlayerIds],
@@ -136,6 +140,7 @@ export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
   const wire = checkpoint.state;
   if (!isPowerState(wire)) return null;
   if (!isInformationResults(wire.informationResults) || !isSavedPhoneSessions(wire.phoneSessions) || !isClothingCleanings(wire.clothingCleanings)) return null;
+  if (!isRecord(wire.pendingTravellerRoles) || Object.values(wire.pendingTravellerRoles).some(role => !isRoleId(role) || !TRAVELLER_ROLES.includes(role))) return null;
   if (!isChronicle(wire.chronicle) || !isRelationships(wire.relationships)) return null;
   const relationships = wire.relationships;
   if (!isObjectiveActions(wire.objectiveActions) || !isRecord(wire.objectiveSupportTargets)

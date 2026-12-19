@@ -108,6 +108,8 @@ try {
         await click(mode, width < 500);
         await cdp.wait(gm, `${radio(mode)}.checked`);
         await settled(mode);
+        const toggleLabel = { en: "Beginner player", pt: "Jogador principiante", fr: "Joueur débutant" }[language];
+        assert.equal(await cdp.evaluate(gm, `document.querySelectorAll('[data-beginner-player][aria-label^="${toggleLabel}"]').length`), mode === "beginner" ? 0 : 8);
       }
       assert.equal(await cdp.evaluate(gm, "document.documentElement.scrollWidth<=innerWidth"), true, `${language}/${width}: page overflow`);
       assert.equal(await cdp.evaluate(gm, `(()=>{const card=document.querySelector('.game-mode-selector').getBoundingClientRect();return [...document.querySelectorAll('.game-mode-label')].every(e=>{const r=e.getBoundingClientRect();return r.right<=card.right-10 && r.left>=card.left && r.height<=48})})()`), true, `${language}/${width}: labels fit`);

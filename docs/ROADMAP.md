@@ -232,7 +232,7 @@ Slice progress (2026-12-09, `visual/seating-improvements`, based on `9a89e17`, a
 
 ### Individual Beginner Players and Character Assignment
 
-* [ ] Add an individual Beginner Player toggle beside each player in the GM waiting room roster.
+* [x] Add an individual Beginner Player toggle beside each player in the GM waiting room roster.
   * Use a baby icon with clearly distinguishable enabled and disabled states.
   * Hide the individual toggles when room-wide Beginner Mode is enabled; preserve the existing independent room-wide Beginner Mode rules.
   * Allow individual Beginner Players in ordinary rooms and rooms with Advanced Characters enabled.
@@ -259,28 +259,30 @@ Slice progress (2026-12-09, `visual/seating-improvements`, based on `9a89e17`, a
 
   * The owner maintains eligibility arrays for Beginner Players, room-wide Beginner Mode, Mime-copyable characters and similar character categories. Implementations must automatically respect edits to the relevant arrays without requiring changes to assignment logic or duplicated lists.
   * Do not infer eligibility from character names, difficulty or newly added characters independently of the owner-maintained arrays.
-Eligibility (2026-12-17) — All 50 identifiers map to canonical roles in `src/lib/beginnerPlayers.ts`. Matching and Traveller selection read that array. Focused tests cover insufficient manual rosters, repeated cards and Traveller exhaustion. GM integration and persistence remain open.
+Eligibility (2026-12-17) — All 50 identifiers map to canonical roles in `src/lib/beginnerPlayers.ts`. Matching and Traveller selection read that array. Focused tests cover insufficient manual rosters, repeated cards and Traveller exhaustion. GM integration and persistence are verified below.
 
-* [ ] Integrate individual beginner eligibility into balanced roster generation and automatic assignment.
+* [x] Integrate individual beginner eligibility into balanced roster generation and automatic assignment.
   * Treat beginner eligibility as a hard constraint for marked players while preserving existing balance, compatibility and room configuration rules.
   * Generate enough eligible characters for the marked players and ensure that the resulting roster can actually be assigned under all applicable constraints.
   * For manually selected rosters that cannot satisfy the restrictions, explain the conflict and prevent automatic assignment until it is resolved.
   * Allow the GM to resolve conflicts by changing the roster, changing beginner settings or manually assigning characters.
   * Never silently relax eligibility or balance rules to complete automatic generation or assignment.
-* [ ] Support Beginner Players joining as Travellers during gameplay.
+* [x] Support Beginner Players joining as Travellers during gameplay.
   * Add the baby toggle next to the automatically assigned Traveller character in the GM interface.
   * When enabled, retain the assigned character if eligible; otherwise reroll to an eligible Traveller character.
   * Prefer eligible Traveller characters not already in play, following the existing Traveller selection rules.
   * If all eligible Beginner Traveller characters are already in play, randomly repeat an eligible Beginner Traveller character.
   * Preserve the GM's ability to manually override the assignment with a discreet warning.
   * Apply this to the Traveller assignment flow, not to subsequent gameplay-driven character changes.
-* [ ] Add an **Add Preferred Role** control in the GM waiting room.
+Individual assignment (2026-12-19) — Marked IDs and pending Traveller choices share the checkpoint. Automatic draws reserve eligible copies before matching. Manual overrides retain their warning. Prepared LAN and disposable Supabase verified saved flags, mode switching, preference conflicts, manual changes, replacement before delivery, confirmed Traveller roles and flag retention through the existing reset. Focused tests covered mixed and all-beginner groups of 8–100, insufficient manually chosen rosters and Traveller exhaustion. Fresh-room Reset and digital reroll remain separate.
+
+* [x] Add an **Add Preferred Role** control in the GM waiting room.
   * Open a dropdown or equivalent selection interface listing all characters and allow the GM to select multiple preferred characters.
   * Display the selected preferences and allow their removal before generation.
   * Attempt to include preferred characters in randomly generated balanced rosters where compatible with existing rules, room configuration and individual beginner restrictions.
   * Treat preferences as optional, never as forced inclusions or exceptions to balance and eligibility rules.
   * Preserve randomness among valid alternatives and avoid unnecessary generation failures merely because a preference cannot be satisfied.
-Preference progress (2026-12-17) — GM and analog generation now share a removable multi-role picker and the generator’s existing eligible-only weighting. Prepared LAN and analog browser checks covered multiple selections, duplicates, removal and an incompatible preference. Individual beginner integration and hosted checks remain open. Reroll still needs an owner decision on redrawing the roster, the mapping, or both, especially for manual choices.
+Preference progress (2026-12-17) — GM and analog generation now share a removable multi-role picker and the generator’s existing eligible-only weighting. Prepared LAN and analog browser checks covered multiple selections, duplicates, removal and an incompatible preference. Individual beginner integration and hosted checks passed with the shared assignment tests. Reroll still needs an owner decision on redrawing the roster, the mapping, or both, especially for manual choices.
 
 * [ ] Add a **Reroll** control after automatic character assignment and before assignments are sent to players.
   * Allow the GM to generate another result if dissatisfied with the current assignment.

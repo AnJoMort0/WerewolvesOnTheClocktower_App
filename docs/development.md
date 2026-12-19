@@ -523,11 +523,17 @@ Analog setup reuses the GM mode selector and preference picker. Card titles open
 
 Development mode can show retained observations even without their usual observer roles. Only the GM roster and circle icon strips consume the diagnostic variant of `gmDisplayEffects`. The toggle starts off and clears when development mode is disabled. Keep action construction, ordinary logs, post-game snapshots and public views independent of this local option. The GM status browser check compares the saved state and display log across the toggle.
 
+### Individual beginner assignment
+
+The GM checkpoint stores the marked player IDs. Room-wide Beginner Mode hides and suspends individual flags. The generator reserves enough eligible slots including complete families, then matches marked IDs before distributing the remaining cards. The analog generator passes no individual restrictions. The GM may edit the resulting assignments and receives an inline warning for out-of-list overrides. Existing gameplay transformations do not use this restriction. Traveller setup stages a pending role in the GM checkpoint alongside the beginner flag. Confirmation writes the selected role and corresponding encoded character together on the Traveller row. Only assigning Travellers read the pending choice.
+
+Run `node src/test/e2e/preferences.smoke.mjs` after preparing LAN. Repeat with `--hosted` against an isolated current-baseline local Supabase stack. The test checks the saved assignment, a manual override, reload and the pending and confirmed Traveller records.
+
 ### Village Chronicle
 
 The Narrator publishes or withdraws a public headline independently of the Tribunal checklist. Reconciliation may withdraw an invalid headline but cannot publish a newly eligible one. Traveller arrival follows confirmed placement, and exile is recorded in its GM command. A placement and its subsequent checkpoint are separate writes. After reload the GM reconciles seated, placed Travellers against their stable arrival IDs and saves any missing public arrival and log entry together.
 
-The version 14 checkpoint retains the public records independently from the shared log. Phones request only revision and the chronicle JSON path on the existing checkpoint table. The LAN query adapter accepts only this narrow read for a joined room. A post-commit notice on the player sync channel prompts a fresh read. Subscription, wake, reconnect and hidden phase changes also recover the projection. Run the character expansion browser suite on LAN and disposable hosted storage to test publication and withdrawal.
+The current checkpoint retains the public records independently from the shared log. Phones request only revision and the chronicle JSON path on the existing checkpoint table. The LAN query adapter accepts only this narrow read for a joined room. A post-commit notice on the player sync channel prompts a fresh read. Subscription, wake, reconnect and hidden phase changes also recover the projection. Run the character expansion browser suite on LAN and disposable hosted storage to test publication and withdrawal.
 
 ### Closing a room
 
