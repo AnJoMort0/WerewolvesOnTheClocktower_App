@@ -65,6 +65,8 @@ Codex maintains implementation progress during development: tick an implementati
   * Verify these operations through actual room creation, gameplay, reset, closure, reconnection and storage inspection.
   * Treat these as functional lifecycle changes rather than merely restyling the existing buttons.
 
+Stop verified (2026-12-18) — Stop atomically closes the room, returns the GM home and shows a closure notice to players and Join. Prepared LAN and disposable local Supabase passed rollback, dropped request, lost response, duplicate and stale commands, reconnect, two GM tabs and direct entry. LAN also passed server restart. Reset and cleanup remain open.
+
 ### Shared Visual Language
 
 * [ ] Establish a consistent visual hierarchy and presentation system throughout the application.
@@ -230,7 +232,7 @@ Slice progress (2026-12-09, `visual/seating-improvements`, based on `9a89e17`, a
 
 ### Individual Beginner Players and Character Assignment
 
-* [ ] Add an individual Beginner Player toggle beside each player in the GM waiting room roster.
+* [x] Add an individual Beginner Player toggle beside each player in the GM waiting room roster.
   * Use a baby icon with clearly distinguishable enabled and disabled states.
   * Hide the individual toggles when room-wide Beginner Mode is enabled; preserve the existing independent room-wide Beginner Mode rules.
   * Allow individual Beginner Players in ordinary rooms and rooms with Advanced Characters enabled.
@@ -257,30 +259,30 @@ Slice progress (2026-12-09, `visual/seating-improvements`, based on `9a89e17`, a
 
   * The owner maintains eligibility arrays for Beginner Players, room-wide Beginner Mode, Mime-copyable characters and similar character categories. Implementations must automatically respect edits to the relevant arrays without requiring changes to assignment logic or duplicated lists.
   * Do not infer eligibility from character names, difficulty or newly added characters independently of the owner-maintained arrays.
-Eligibility (2026-12-17) — All 50 identifiers map to canonical roles in `src/lib/beginnerPlayers.ts`. Matching and Traveller selection read that array. Focused tests cover insufficient manual rosters, repeated cards and Traveller exhaustion. GM integration and persistence remain open.
+Eligibility (2026-12-17) — All 50 identifiers map to canonical roles in `src/lib/beginnerPlayers.ts`. Matching and Traveller selection read that array. Focused tests cover insufficient manual rosters, repeated cards and Traveller exhaustion. GM integration and persistence are verified below.
 
-* [ ] Integrate individual beginner eligibility into balanced roster generation and automatic assignment.
+* [x] Integrate individual beginner eligibility into balanced roster generation and automatic assignment.
   * Treat beginner eligibility as a hard constraint for marked players while preserving existing balance, compatibility and room configuration rules.
   * Generate enough eligible characters for the marked players and ensure that the resulting roster can actually be assigned under all applicable constraints.
   * For manually selected rosters that cannot satisfy the restrictions, explain the conflict and prevent automatic assignment until it is resolved.
   * Allow the GM to resolve conflicts by changing the roster, changing beginner settings or manually assigning characters.
   * Never silently relax eligibility or balance rules to complete automatic generation or assignment.
-* [ ] Support Beginner Players joining as Travellers during gameplay.
+* [x] Support Beginner Players joining as Travellers during gameplay.
   * Add the baby toggle next to the automatically assigned Traveller character in the GM interface.
   * When enabled, retain the assigned character if eligible; otherwise reroll to an eligible Traveller character.
   * Prefer eligible Traveller characters not already in play, following the existing Traveller selection rules.
   * If all eligible Beginner Traveller characters are already in play, randomly repeat an eligible Beginner Traveller character.
   * Preserve the GM's ability to manually override the assignment with a discreet warning.
   * Apply this to the Traveller assignment flow, not to subsequent gameplay-driven character changes.
-Individual assignment draft (2026-12-17) — GM flags follow player IDs in the checkpoint. Generation reserves eligible cards, respects group sizes and preferences, and checks matching before assignment. Manual edits retain a localized warning. Prepared LAN verified mode switching, flag recovery, manual overrides and Traveller replacement through reload. Pending Traveller roles and flags now commit together. LAN verified the private draft and matching confirmed card. At 320px the flag stays separate from keyboard seating and removal, and follows the player into their seat. The shared assignment browser check passed on LAN. The hosted run remains blocked at local Supabase startup without Docker or Podman. The existing Reset preserves the flags but still needs the separate fresh-room lifecycle. No digital reroll was added.
+Individual assignment (2026-12-19) — Marked IDs and pending Traveller choices share the checkpoint. Automatic draws reserve eligible copies before matching. Manual overrides retain their warning. Prepared LAN and disposable Supabase verified saved flags, mode switching, preference conflicts, manual changes, replacement before delivery, confirmed Traveller roles and flag retention through the existing reset. Focused tests covered mixed and all-beginner groups of 8–100, insufficient manually chosen rosters and Traveller exhaustion. Fresh-room Reset and digital reroll remain separate.
 
-* [ ] Add an **Add Preferred Role** control in the GM waiting room.
+* [x] Add an **Add Preferred Role** control in the GM waiting room.
   * Open a dropdown or equivalent selection interface listing all characters and allow the GM to select multiple preferred characters.
   * Display the selected preferences and allow their removal before generation.
   * Attempt to include preferred characters in randomly generated balanced rosters where compatible with existing rules, room configuration and individual beginner restrictions.
   * Treat preferences as optional, never as forced inclusions or exceptions to balance and eligibility rules.
   * Preserve randomness among valid alternatives and avoid unnecessary generation failures merely because a preference cannot be satisfied.
-Preference progress (2026-12-17) — GM and analog generation now share a removable multi-role picker and the generator’s existing eligible-only weighting. Prepared LAN and analog browser checks covered multiple selections, duplicates, removal and an incompatible preference. Individual beginner integration and hosted checks remain open. Reroll still needs an owner decision on redrawing the roster, the mapping, or both, especially for manual choices.
+Preference progress (2026-12-17) — GM and analog generation now share a removable multi-role picker and the generator’s existing eligible-only weighting. Prepared LAN and analog browser checks covered multiple selections, duplicates, removal and an incompatible preference. Individual beginner integration and hosted checks passed with the shared assignment tests. Reroll still needs an owner decision on redrawing the roster, the mapping, or both, especially for manual choices.
 
 * [ ] Add a **Reroll** control after automatic character assignment and before assignments are sent to players.
   * Allow the GM to generate another result if dissatisfied with the current assignment.
@@ -488,7 +490,7 @@ Slice A progress (2026-12-12, `visual/phase-atmosphere-foundation`, based on PR 
 
 ### Shared Display and Player Hidden Screen Overhaul
 
-* [ ] Transform the Shared Display into an atmospheric public presentation of the ongoing game rather than simply displaying the player circle and timer.
+* [x] Transform the Shared Display into an atmospheric public presentation of the ongoing game rather than simply displaying the player circle and timer.
   * Retain the seating circle and other existing useful public gameplay information.
   * Establish a coherent visual identity appropriate for a medieval or dark fantasy village.
   * Consider the presentation of a village square, town noticeboard, village chronicle or clocktower.
@@ -499,7 +501,7 @@ Slice A progress (2026-12-12, `visual/phase-atmosphere-foundation`, based on PR 
   * Adapt the same public presentation to the player hidden screen, using vertical scrolling and responsive layout where appropriate.
   * Share public event projection, timer presentation and atmospheric mechanisms between the two interfaces rather than maintaining divergent implementations.
 
-Public seating (2026-12-18) — Larger names and initials on spacious displays, wrapping public labels and measured spacing for dense ovals. The rendered 25-player case exposed overlapping names at the top. After correction, 40 focused tests and the full EN/PT/FR LAN seating matrix passed, including sparse and full circles, 320–1440px layouts, a 1920px display capture and real touch insertion. Chronicle integration and physical TV review remain open.
+Public seating (2026-12-18) — Larger names and initials on spacious displays, wrapping public labels and measured spacing for dense ovals. The rendered 25-player case exposed overlapping names at the top. After correction, 40 focused tests and the full EN/PT/FR LAN seating matrix passed, including sparse and full circles, 320–1440px layouts, a 1920px display capture and real touch insertion. Chronicle integration is verified below. Physical TV review remains open.
 
 * [x] Improve the visual presentation of the Shared Display timer.
   * Make the timer a prominent and atmospheric element of the display.
@@ -513,7 +515,7 @@ Public seating (2026-12-18) — Larger names and initials on spacious displays, 
 
 Clock (2026-12-17) — Shared Display and hidden phones share the final-minute dial. Focused projection and player tests and prepared LAN browser checks passed in EN/PT/FR from 320 to 1920px, including reconnect and restart. No timer transport changes. The full village composition and Chronicle remain open.
 
-* [ ] Introduce a public village news board or chronicle alongside the player circle.
+* [x] Introduce a public village news board or chronicle alongside the player circle.
   * Consider a newspaper, parchment, town noticeboard or similar thematic presentation.
   * Display a curated summary of relevant recent public gameplay events, such as:
     * Deaths announced following the previous night.
@@ -532,7 +534,9 @@ Clock (2026-12-17) — Shared Display and hidden phones share the final-minute d
   * Preserve the existing separate GM-controlled shared game log functionality.
   * Make the same curated public chronicle available on the player hidden screen, with a mobile-friendly layout.
 
-Chronicle prerequisite (2026-12-17) — Tribunal checkmarks now follow the announcement and affected player within each cycle. Prepared LAN verified Fraud confirmation, reload and poison correction without transferring confirmation to Medium. Public publication, recovery and composition remain open.
+Chronicle verified (2026-12-18) — Shared Display and hidden phones pair the village clock and public seating with a parchment board. The GM publishes and retracts deaths, executions and anonymous Fraud or Secret Lover gossip. Placement and exile add Traveller notices. The eight-entry view uses this and the previous cycle, independently of checkpoint history and the shared log. Prepared LAN and disposable local Supabase verified execution privacy, publication, retraction, poison correction, offline recovery and Traveller arrival and departure. LAN also covered server restart. Rendered layouts covered EN/PT-PT/FR from 320 to 1920px. Physical TV and device playtests remain open.
+
+Chronicle prerequisite (2026-12-17) — Tribunal checkmarks now follow the announcement and affected player within each cycle. Prepared LAN verified Fraud confirmation, reload and poison correction without transferring confirmation to Medium. Public publication and recovery were subsequently verified above.
 
 * [x] Give the Shared Display the strongest atmospheric presentation, with most of its whimsical features also available on the player hidden screen and restrained styling on the character page.
   * Explore tasteful ambient visual elements appropriate to each phase, such as:
@@ -655,12 +659,13 @@ Integrated LAN check (2026-12-17) — The end-to-end campaign now verifies that 
   * Do not assume that a visual change is harmless merely because it does not intentionally alter gameplay mechanics.
   * Preserve the existing hosted and fully offline LAN functionality.
 
-* [ ] Update relevant internal documentation once the visual conventions and implementation mechanisms have been established and verified.
+* [x] Update relevant internal documentation once the visual conventions and implementation mechanisms have been established and verified.
   * Document enduring visual conventions, including alignment indicators, gameplay effect presentation, status icon ordering, atmospheric presentation and public information boundaries.
   * Update AGENTS.md with relevant permanent development guidance where appropriate.
   * Keep detailed implementation-specific information in suitable internal documentation rather than unnecessarily expanding AGENTS.md.
   * Preserve creative flexibility for future artwork, atmospheric improvements and additional gameplay features.
   * Document the owner-maintained character eligibility arrays and ensure future implementations consume their current contents without duplicating or independently redefining them.
+  * Documented the shared conventions and distinct eligibility sources in AGENTS.md and docs/development.md. Verified the source references, 45 focused tests and 251 display images. Pending feature integrations retain their own checks.
   
 ## Future Plans
 

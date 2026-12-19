@@ -431,6 +431,7 @@ export interface UIStrings {
   gmT05CopyDenied: string;
   sessionEnded: string;
   sessionEndedDesc: string;
+  roomClosed: string;
   backHome: string;
   waitingGame: string;
   gmAssigning: string;

@@ -1,3 +1,7 @@
+import { VillageChronicle } from "@/components/game/VillageChronicle";
+import { isChronicle, type Notice } from "@/lib/chronicle";
+import { isRoomClosed } from "@/lib/roomClosure";
+import { ClosedRoom } from "@/components/game/ClosedRoom";
 import { personalConclusion, type Conclusion } from "@/lib/conclusion";
 import { VillageClock } from "@/components/game/VillageClock";
 import { ellipseSeatAngles, seatAngle } from "@/lib/circleLayout";
@@ -99,10 +103,13 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
   const navigate = useNavigate();
   const { skinPackId } = useSkinPack();
   const [player, setPlayer] = useState<CurrentPlayer | null>(null);
+  const [closed, setClosed] = useState(false);
   const [removed, setRemoved] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const retryLoad = useRef<() => void>(() => undefined);
   const phone = usePlayerPhoneActions(player?.room_id, playerId);
+  const [chronicle, setChronicle] = useState<Notice[]>([]);
+  const refreshChronicle = useRef<(() => void) | null>(null);
   const [roomStatus, setRoomStatus] = useState<string>("lobby");
   const [hidden, setHidden] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
@@ -183,6 +190,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
 
   const applyGameOver = useCallback((value: unknown) => {
     if (!playerId) return;
+    if (isRoomClosed(value)) { setClosed(true); clearPlayerSession(); return; }
     const decoded = personalConclusion(value, playerId);
     if (!decoded && value !== null) return;
     const result = decoded?.result ?? null;
@@ -288,6 +296,20 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
       if (allPlayers) setRoomPlayers(allPlayers as RoomPlayer[]);
     };
 
+    let active = true;
+    let revision = -1;
+    const recoverChronicle = async () => {
+      const { data } = await supabase.from("gm_checkpoints").select("revision,chronicle:checkpoint->state->chronicle")
+        .eq("room_id", roomId).maybeSingle();
+      if (active && data && data.revision > revision && isChronicle(data.chronicle)) {
+        revision = data.revision;
+        setChronicle(data.chronicle);
+      }
+    };
+    refreshChronicle.current = recoverChronicle;
+    const wake = () => { if (!document.hidden) void recoverChronicle(); };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("online", wake);
     const syncChannel = supabase
       .channel(`player-sync-${roomId}`)
       .on("broadcast", { event: "sync" }, () => {
@@ -295,12 +317,21 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
         // row is refreshed in the same query so stale dead markers cannot linger.
         refreshPlayerState();
       })
-      .subscribe();
+      .on("broadcast", { event: "chronicle" }, recoverChronicle)
+      .subscribe(status => { if (status === "SUBSCRIBED") void recoverChronicle(); });
 
     return () => {
+      active = false;
+      refreshChronicle.current = null;
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("online", wake);
       supabase.removeChannel(syncChannel);
     };
   }, [playerId, player?.room_id]);
+
+  useEffect(() => {
+    if (hidden && roomStatus === "playing") refreshChronicle.current?.();
+  }, [hidden, roomStatus, phaseInfo?.phase, phaseInfo?.number]);
 
   useEffect(() => {
     if (!playerId) return;
@@ -865,6 +896,8 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
     });
   }, [isBoneCollector, playerId, sendPlayerActionRequest]);
 
+  if (closed) return <ClosedRoom language={language} />;
+
   if (removed) {
     return (
       <LanguageContext.Provider value={language}>
@@ -1179,6 +1212,7 @@ function PlayerSessionView({ playerId }: { playerId?: string }) {
                       );
                     })}
                   </div>
+                  {roomStatus === "playing" && phaseInfo && <VillageChronicle entries={chronicle} cycle={phaseInfo.number} language={language} />}
                 </motion.div>
               ) : privateSession?.mode === PHONE_MODE.MONKEY_TAMER_REVEAL && roomStatus === "playing" ? (
                 <MonkeyRevealModal key={privateSession.id} session={privateSession} language={language} embedded

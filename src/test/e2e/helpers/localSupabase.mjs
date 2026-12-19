@@ -29,12 +29,18 @@ export function localHostedEnvironment(root, port) {
     return body ? JSON.parse(body) : null;
   }
 
-  async function start() {
-    const vite = spawn(process.execPath, [resolve(root, "node_modules/vite/bin/vite.js"),
+  async function start(previewDir) {
+    const cli = resolve(root, "node_modules/vite/bin/vite.js");
+    const env = { ...process.env, VITE_SUPABASE_URL: api, VITE_SUPABASE_PUBLISHABLE_KEY: key,
+      VITE_PUBLIC_APP_URL: base };
+    if (previewDir) {
+      execFileSync(process.execPath, [cli, "build", "--config", "config/vite.config.ts",
+        "--outDir", previewDir, "--logLevel", "error"], { cwd: root, env, windowsHide: true });
+    }
+    const vite = spawn(process.execPath, [cli, ...(previewDir ? ["preview", "--outDir", previewDir] : []),
       "--config", "config/vite.config.ts", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], {
       cwd: root, windowsHide: true, stdio: "ignore",
-      env: { ...process.env, VITE_SUPABASE_URL: api, VITE_SUPABASE_PUBLISHABLE_KEY: key,
-        VITE_PUBLIC_APP_URL: base },
+      env,
     });
     let launchError;
     vite.once("error", error => { launchError = error; });

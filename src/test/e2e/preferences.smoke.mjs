@@ -25,9 +25,9 @@ const insert = values => hosted
 try {
   await mkdir(output, { recursive: true });
   if (hosted) {
-    environment = localHostedEnvironment(process.cwd(), 4188);
+    environment = localHostedEnvironment(process.cwd(), 4194);
     base = environment.base;
-    vite = await environment.start();
+    vite = await environment.start(resolve(temporary, "hosted"));
   } else {
     lan = createLanServer({ distDir: resolve(".build/app"), dataDir: resolve(temporary, "data"), joinBaseUrl: () => base });
     await new Promise(done => lan.server.listen(0, "127.0.0.1", done));
@@ -55,9 +55,24 @@ try {
     await cdp.call("Page.bringToFront", {}, page);
     await cdp.wait(page, control + " !== null");
     await cdp.evaluate(page, "document.fonts.ready");
+    await delay(500);
     await cdp.evaluate(page, control + ".scrollIntoView({block:'center',behavior:'instant'})");
     for (const id of ["v30", "a01"]) {
-      await cdp.evaluate(page, control + ".querySelector('[role=combobox]').click()");
+      // The responsive circle above the roster can grow after the first scroll.
+      const trigger = control + ".querySelector('[role=combobox]')";
+      await cdp.wait(page, `(() => {
+        const button = ${trigger};
+        button.scrollIntoView({block:'center', behavior:'instant'});
+        const r = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      })()`);
+      const point = await cdp.evaluate(page, `(() => {
+        const r = ${trigger}.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      })()`);
+      for (const type of ["mousePressed", "mouseReleased"]) {
+        await cdp.call("Input.dispatchMouseEvent", { type, ...point, button: "left", clickCount: 1 }, page);
+      }
       const option = role => `[...document.querySelectorAll('[role=option]')].find(o=>o.textContent.startsWith('${role}.'))`;
       await cdp.wait(page, "!!" + option(id), 30_000);
       for (const disabled of id === "a01" ? ["t01", "v30"] : ["t01"]) {

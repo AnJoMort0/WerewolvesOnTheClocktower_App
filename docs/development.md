@@ -461,6 +461,12 @@ Keep original and display artwork byte-identical unless the owner changes art. F
 
 ### Responsive game presentation
 
+The GM roster and circle use `getCharacterAffiliation` and `CHARACTER_ACCENT` in `src/lib/characterAccent.ts` for the current objective and alignment. Green indicates villagers, rose indicates Evil, amber indicates independent objectives and neutral styling covers unknown information. Keep alignment separate from active effect glows and preserve labelled status icons. Never carry these private accents into a public seat or a role reveal.
+
+For the Shared Display and hidden phone, start with a public projection. Keep names readable at TV distance, wrap them on narrow screens and let phones scroll vertically. Reserve the strongest scenery for the display. Keep private cards and action surfaces stable and opaque. Test real label and control bounds in all three languages, including portrait, landscape, reduced motion and forced colours.
+
+Only an actual public announcement or public movement may feed a public event view. A pending death, private script entry, checked instruction or GM diagnostic cannot authorize publication. Apply corrections to the same event and recover the latest public state on rejoin. Limit visible entries separately from saved history. The shared log remains a separate GM choice. Keep personal results off hidden phones until the player completes the reveal hold.
+
 `PhaseAtmosphere` supplies the shared Night/Day/Tribunal presentation shell. Supply only the screen's existing public phase projection; an absent phase keeps the ordinary background. Scoped `--phase-accent`/`--phase-wash` tokens style phase indicators without overriding gameplay, card or dialog tokens. Decorative layers fade using opacity for 320ms and switch immediately for reduced motion; there is no animation loop, listener or transport. Run `node src/test/e2e/phase-atmosphere-foundation.smoke.mjs` for isolated real-browser palette, sizing and motion checks. Captures are saved under `.build/verification/phase-atmosphere/foundation`.
 
 The Shared Display and hidden phone render `VillageClock` from the existing `TimerProjection`. Its rim represents seconds remaining in the final minute and is full above 60 seconds. The last 30 seconds get an urgency accent. The timer never samples time, starts a second interval or requests state. Keep countdown values numeric and visible when gradients are suppressed.
@@ -491,7 +497,21 @@ After preparing the LAN app, `npm run test:seating-browser` checks waiting-room,
 
 ### Conclusion audiences
 
-The existing finish command saves the GM’s game-over event and the room outcome together. The event carries the objective and any Tie selections for GM recovery and the display. The phone reads its own resolved result from the room outcome through the same decoder on refresh, Realtime and broadcast. No role-based fallback or roster goes into the conclusion dialog. The existing log remains separately accessible for review. Dismissal is local to that screen and refresh opens the recovered result. Run `node src/test/e2e/conclusions.smoke.mjs` and `node src/test/e2e/objectives.smoke.mjs` after preparing LAN.
+The existing finish command saves the GM’s game-over event and the room outcome together. The event carries the objective and any Tie selections for GM recovery and the display. The phone reads its own resolved result from the room outcome through the same decoder on refresh, Realtime and broadcast. No role-based fallback or roster goes into the conclusion dialog. The existing log remains separately accessible for review. Dismissal is local to that screen and the recovered personal result remains private while the phone is hidden. Run `node src/test/e2e/conclusions.smoke.mjs` and `node src/test/e2e/objectives.smoke.mjs` after preparing LAN.
+
+### Eligibility and room lifecycle
+
+Read the owner's current collections at the point of use. Display names, rulebook ordering and preferences do not confer eligibility. Avoid parallel lists in controls, generators, translations and storage.
+
+| Decision | Authoritative source |
+| --- | --- |
+| Room-wide Beginner Mode | `BEGINNER_ROLE_SET` in `src/lib/roles.ts` for the generator, selector and rulebook filter |
+| Individual beginner eligibility | `BEGINNER_PLAYER_ROLES` via `beginnerEligible` in `src/lib/beginnerPlayers.ts`. The matcher reserves eligible copies by player ID and reports insufficient supply. Traveller draws filter the Traveller pool before considering repeats. |
+| Mime copy candidates | `MIME_COPY_ROLES` in `src/lib/roles.ts`, subject to the existing character-specific conditions |
+
+Keep the GM's assignment checkpoint separate from sending characters to players. A preference can influence a draw only after eligibility checks. An unsatisfied hard constraint must stay visible to the GM. A manual choice cannot silently relax a later automatic draw.
+
+A conclusion records an outcome. Reset currently returns the same room to the lobby through a checkpoint command, keeping its mode. Stop closes the room and retains its records. Treat closure, moving to a new room and deleting old rooms as separate operations. Before changing those boundaries, verify retry identity, recovery after missed updates and stale GM tabs independently on prepared LAN and disposable local Supabase.
 
 ### Preferred roles
 
@@ -508,3 +528,15 @@ Development mode can show retained observations even without their usual observe
 The GM checkpoint stores the marked player IDs. Room-wide Beginner Mode hides and suspends individual flags. The generator reserves enough eligible slots including complete families, then matches marked IDs before distributing the remaining cards. The analog generator passes no individual restrictions. The GM may edit the resulting assignments and receives an inline warning for out-of-list overrides. Existing gameplay transformations do not use this restriction. Traveller setup stages a pending role in the GM checkpoint alongside the beginner flag. Confirmation writes the selected role and corresponding encoded character together on the Traveller row. Only assigning Travellers read the pending choice.
 
 Run `node src/test/e2e/preferences.smoke.mjs` after preparing LAN. Repeat with `--hosted` against an isolated current-baseline local Supabase stack. The test checks the saved assignment, a manual override, reload and the pending and confirmed Traveller records.
+
+### Village Chronicle
+
+The Narrator publishes or withdraws a public headline independently of the Tribunal checklist. Reconciliation may withdraw an invalid headline but cannot publish a newly eligible one. Traveller arrival follows confirmed placement, and exile is recorded in its GM command. A placement and its subsequent checkpoint are separate writes. After reload the GM reconciles seated, placed Travellers against their stable arrival IDs and saves any missing public arrival and log entry together.
+
+The current checkpoint retains the public records independently from the shared log. Phones request only revision and the chronicle JSON path on the existing checkpoint table. The LAN query adapter accepts only this narrow read for a joined room. A post-commit notice on the player sync channel prompts a fresh read. Subscription, wake, reconnect and hidden phase changes also recover the projection. Run the character expansion browser suite on LAN and disposable hosted storage to test publication and withdrawal.
+
+### Closing a room
+
+Stop records `{ closed: true }` in the existing terminal result field through `commit_gm_checkpoint`. The status, marker and checkpoint share the existing atomic boundary and retry identity. Room and player records remain for cleanup under the eventual owner-approved retention policy. Player refresh/Realtime, Join and GM entry check closure before presenting gameplay.
+
+Run `node src/test/e2e/stop-room.smoke.mjs` after LAN preparation. For the independent hosted run, set `LOCAL_SUPABASE_WORKDIR` to the isolated local stack and run `node src/test/e2e/stop-room.smoke.mjs --hosted`. The hosted path uses the existing loopback-only helper. Both modes exercise a rejected transaction, interrupted request, lost successful response, revision and command identity, stale and duplicate requests, Join, GM tabs and disconnected phones. Only LAN restarts the server.

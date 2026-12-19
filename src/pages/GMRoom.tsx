@@ -1,5 +1,8 @@
 import { BeginnerToggle } from "@/components/game/BeginnerToggle";
 import { matchBeginnerSeats } from "@/lib/beginnerPlayers";
+import { announcementChoices, reconcileChronicle } from "@/lib/chronicle";
+import { ChronicleControls } from "@/components/game/VillageChronicle";
+import { isRoomClosed, ROOM_CLOSURE } from "@/lib/roomClosure";
 import { PreferredRoles } from "@/components/game/PreferredRoles";
 import { GameOverModal } from "@/components/game/GameOverModal";
 import { conclusion } from "@/lib/conclusion";
@@ -30,9 +33,8 @@ import { getAlignmentOptions, type AlignmentObjective } from "@/lib/alignment";
 import { chooseArchangelGhost } from "@/lib/archangel";
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { broadcastNotification } from "@/lib/realtimeBroadcast";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import type { TablesUpdate } from "@/integrations/supabase/types";
 import { QRCodeSVG } from "qrcode.react";
 import { motion, AnimatePresence } from "framer-motion";
 import { PlayerCircle } from "@/components/game/PlayerCircle";
@@ -207,6 +209,7 @@ type Room = {
   phase_state?: { phase: "night" | "day" | "tribunal"; number: number; beginnerMode?: boolean } | null;
   timer_state?: TimerState | null;
   timer_defaults?: TimerDefaults | null;
+  game_over_state?: unknown;
 };
 
 type TimerDefaults = {
@@ -311,6 +314,7 @@ function GMRoom() {
 }
 
 function GMRoomSession({ roomId }: { roomId?: string }) {
+  const navigate = useNavigate();
   const development = useDevelopmentMode();
   const [inspectObservations, setInspectObservations] = useState(false);
   const addingTestPlayers = useRef(false);
@@ -585,8 +589,11 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     }));
     broadcastPlayerSync(patches.map(patch => patch.id));
   }, [broadcastPlayerSync]);
+  const announceChronicle = useCallback((revision: number) => {
+    if (roomId) void broadcastNotification(`player-sync-${roomId}`, "chronicle", { revision });
+  }, [roomId]);
   const { loaded: gmSnapshotLoaded, problem: checkpointProblem, busy: checkpointBusy,
-    execute: executeCheckpoint, executing: checkpointExecuting } = useGMCheckpoint(roomId, room?.status, gmGameState, getState, replaceState, projectPlayers, publishPlayers);
+    execute: executeCheckpoint, executing: checkpointExecuting } = useGMCheckpoint(roomId, room?.status, gmGameState, getState, replaceState, projectPlayers, publishPlayers, announceChronicle);
 
   const gameRuntime = useGameRuntime(roomId, room?.status, gmSnapshotLoaded);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -1257,6 +1264,10 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     if (hasAdvancedRole) setAdvancedEnabled(true);
   }, [roleAssignments, setAdvancedEnabled]);
 
+  useEffect(() => {
+    if (isRoomClosed(room?.game_over_state)) navigate("/", { replace: true });
+  }, [room?.game_over_state, navigate]);
+
   const [dismissedConclusion, setDismissedConclusion] = useState<string | null>(null);
   const publicConclusion = useMemo(() => {
     if (room?.status !== "finished") return null;
@@ -1267,6 +1278,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
   useEffect(() => {
     if (typeof window === "undefined" || !roomId || !room || !gmSnapshotLoaded) return;
+    if (isRoomClosed(room.game_over_state)) { window.localStorage.removeItem(getRoomDisplayStorageKey(roomId)); return; }
     const effectivePhase = gameCyclePhase === "day" ? dayPhase : gameCyclePhase;
     const displaySnapshot: RoomDisplaySnapshot = {
       version: ROOM_DISPLAY_SNAPSHOT_VERSION,
@@ -1290,6 +1302,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       phaseNumber: nightNumber,
       timerState: syncedTimerState,
       permanentlyDead: [...permanentlyDead],
+      chronicle: gmGameState.chronicle,
       liveLog: {
         players: players.map(({ id, name, seat_position, character, is_alive }) => ({ id, name, seat_position, character, is_alive })),
         events: gameLogEvents,
@@ -1330,6 +1343,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     illusionPlayerId,
     illusionPlayerIds,
     gameLogEvents,
+    gmGameState.chronicle,
   ]);
 
 
@@ -1399,7 +1413,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           role => getRoleLabel(role, coerceLanguage(room?.language)));
         const sealed = sealDeathCommand(before, sealAttackCommand(before, returns, snapshot), snapshot,
           id => isRoleId(id) ? getRoleLabel(id, coerceLanguage(room?.language)) : id);
-        const next = sealPhoneActions(before, sealInformationActions(before, sealed));
+        const next = reconcileChronicle(sealPhoneActions(before, sealInformationActions(before, sealed)), players);
         changes.actionSync = planPlayerActionSync(next, playerActionState);
         replaceState(next);
         for (const conversion of next.sourceEffects.conversions ?? []) {
@@ -1480,9 +1494,10 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const recoverTimer = useCallback(async (preserveLocalPhase = false) => {
     if (!roomId) return false;
     const { data, error } = await supabase.from("rooms")
-      .select("status, phase_state, timer_state, timer_defaults").eq("id", roomId).single();
+      .select("status, phase_state, timer_state, timer_defaults, game_over_state").eq("id", roomId).single();
     if (error || !data) return false;
-    const durable = data as unknown as Pick<Room, "status" | "phase_state" | "timer_state" | "timer_defaults">;
+    const durable = data as unknown as Pick<Room, "status" | "phase_state" | "timer_state" | "timer_defaults" | "game_over_state">;
+    if (isRoomClosed(durable.game_over_state)) { setRoom(current => current ? { ...current, game_over_state: durable.game_over_state } : current); return false; }
     const incoming = parseTimerState(durable.timer_state);
     if (incoming && syncedTimerRef.current && incoming.revision < syncedTimerRef.current.revision) return false;
     durablePhaseRef.current = durable.phase_state;
@@ -1589,7 +1604,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     const fetchRoom = async () => {
       const { data, error } = await supabase
         .from("rooms")
-        .select("id, code, status, language, player_action_state, phase_state, timer_state, timer_defaults")
+        .select("id, code, status, language, player_action_state, phase_state, timer_state, timer_defaults, game_over_state")
         .eq("id", roomId)
         .maybeSingle();
       if (!active) return;
@@ -1653,6 +1668,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         player_action_state: "player_action_state" in nextRoom ? nextRoom.player_action_state ?? null : current.player_action_state,
         phase_state: nextRoom.phase_state ?? current.phase_state,
         timer_defaults: nextRoom.timer_defaults ?? current.timer_defaults,
+        ...("game_over_state" in nextRoom && { game_over_state: nextRoom.game_over_state }),
       } : current);
     };
     const channel = supabase
@@ -1827,6 +1843,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     setWerewolfDeathFlags({});
     setScriptAutoComplete({ role: null, sourcePlayerIds: [], version: 0 });
     setGameLogOpen(false);
+    gmSet.chronicle([]);
     setGameLogEvents([]);
     setMonkeyDisabled(false);
     suppressedPoisonLogAddsRef.current.clear();
@@ -1861,16 +1878,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     setSpiderCaughtBySource({});
     setPlayerActionState(normalizePlayerActionState(null));
   }, [setAccuserCharges, setActorCopiedRole, setActorCopyNoticeNight, setActorIdolUses, setActorPowerState, setAlignmentOverrides, setAngelCharges, setAstronomerBlocksWerewolvesTonight, setBigBadWolfCharges, setBureaucratUsesByPlayer, setClothesBaselineKey, setClothesPersistentCharredPlayerIds, setColossusNightSeed, setColossusUsedPlayerIds, setCompletedScriptLineActors, setCompletedScriptLineKeys, setCubSecondHunt, setCupidCharges, setDayKilledPlayerIds, setDayPhase, setDeclinedAutomaticVictory, setDogWolfStates, setDrunkardPowerState, setDrunkardReplacementRole, setFoxDisabled, setGameCyclePhase, setGameLogEvents, setIllusionTargetsBySource, setJudgeCharges, setKillSourcePlayerIds, setKillSources, setLastNightDeadPlayerIds, setMimeCopiedRole, setMimeCornerRole, setMimeMechanicalRole, setMimePowerState, setMonkeyDisabled, setMotherCurseChangeUsed, setNightNumber, setNightTargetedPlayerIds, setPackHuntTargets, setParanoidCharges, setPendingChanges, setPermanentlyDead, setPlayerEffects, setPlayerStatuses, setPoisonTargetsBySource, setProphecyDeadAtNight, setRoleAssignments, setRolesAssigned, setRustedKnightLinkedDeath, setSavedLoverSuicideIds, setSaviourLastTarget, setScriptActionLineKeys, setShamanCharges, setSourcedEffectTargets, setSpiderCaughtBySource, setSpiderDayChangeUsed, setTetanusSourcePlayerIds, setTrackedActedTonightPlayerIds, setTrackedAlertPlayerIds, setTravellerUses, setUsedNightPowerKeys, setUsedTravellerPowerIds, setVampireWolfUsed, setVillageElderLastTarget, setWerewolfDeathFlags, setWerewolfSeerUsed, setWitchDeathNight, gmSet]);
-
-  const persistRoomStatus = async (changes: TablesUpdate<"rooms">) => {
-    if (!roomId) return false;
-    try {
-      const { data, error } = await supabase.from("rooms").update(changes).eq("id", roomId).select("id").maybeSingle();
-      return !error && !!data;
-    } catch {
-      return false;
-    }
-  };
 
   const cannotChangeRoomLifecycle = () => roomLifecycleInFlight.current || roleWriteInFlight.current
     || gameOverWriteInFlight.current || checkpointExecuting.current
@@ -1912,26 +1919,12 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     if (!window.confirm(t("endRoomConfirm", lang))) return;
     roomLifecycleInFlight.current = true;
     try {
-      if (!await persistRoomStatus({ status: "finished", player_action_state: null })) {
-        toast.error(getToast("errRoomAction", lang));
-        return;
-      }
-      const { error } = await supabase.from("players").delete().eq("room_id", roomId);
-      if (error) {
-        toast.error(getToast("errRoomAction", lang));
-        return;
-      }
-    } catch {
-      toast.error(getToast("errRoomAction", lang));
-      return;
+      if (!await runGameCommand(() => undefined, { roomStatus: "finished", gameOver: ROOM_CLOSURE })) return;
     } finally {
       roomLifecycleInFlight.current = false;
     }
-    phone.reset();
-    clearLocalGameState();
     clearDisplaySnapshot();
-    setRoom((prev) => (prev ? { ...prev, status: "finished", player_action_state: null } : prev));
-    setPlayers([]);
+    navigate("/", { replace: true });
     toast.success(getToast("okRoomEnded", lang));
   };
 
@@ -2205,7 +2198,11 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     await Promise.all(shiftedPlayers.map((player) => (
       supabase.from("players").update({ seat_position: player.seat_position! + 1 }).eq("id", player.id)
     )));
-    await supabase.from("players").update({ seat_position: insertPosition, traveller_state: "placed" }).eq("id", playerId);
+    const placement = await supabase.from("players").update({ seat_position: insertPosition, traveller_state: "placed" }).eq("id", playerId).select("id").maybeSingle();
+    if (placement.error || !placement.data) {
+      toast.error(getToast("errRoomAction", coerceLanguage(room?.language)));
+      return;
+    }
     setPlayers((current) => current.map((player) => {
       if (player.id === playerId) return { ...player, seat_position: insertPosition, traveller_state: "placed" };
       if (player.seat_position !== null && player.seat_position >= insertPosition) {
@@ -2213,20 +2210,37 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       }
       return player;
     }));
-    const createdAt = Date.now();
-    const role = roleAssignments[playerId] ?? (traveller.traveller_role as RoleId | null);
-    const joinEvent: GameLogEvent = {
-      id: `${createdAt}-${Math.random().toString(36).slice(2, 9)}`,
-      createdAt,
-      phase: gameCyclePhase === "day" ? dayPhase : gameCyclePhase,
-      phaseNumber: nightNumber,
-      action: "traveller_join",
-      target: { ...gmLogSnapshot(getState(), traveller, players), role },
-      participants: [playerId],
-    };
-    setGameLogEvents((previous) => [...previous, joinEvent].slice(-MAX_GAME_LOG_EVENTS));
     broadcastPlayerSync();
   };
+
+  // Placement is a durable, public roster transition. A reload between that
+  // write and the checkpoint must recover the announcement exactly once.
+  const attemptedArrival = useRef<string | null>(null);
+  useEffect(() => {
+    if (!gmSnapshotLoaded || room?.status !== "playing" || checkpointBusy || checkpointProblem) return;
+    const traveller = players.find(p => p.is_traveller && p.traveller_state === "placed" && p.seat_position !== null
+      && !gmGameState.chronicle.some(entry => entry.id === "arrival:" + p.id));
+    if (!traveller) { attemptedArrival.current = null; return; }
+    const id = "arrival:" + traveller.id;
+    if (attemptedArrival.current === id) return;
+    attemptedArrival.current = id;
+    void executeCheckpoint(() => planChanges(() => {
+      const state = getState();
+      const role = state.roleAssignments[traveller.id] ?? (isRoleId(traveller.traveller_role) ? traveller.traveller_role : null);
+      const joinEvent: GameLogEvent = {
+        id, createdAt: Date.now(),
+        phase: state.gameCyclePhase === "day" ? state.dayPhase : state.gameCyclePhase,
+        phaseNumber: state.nightNumber, action: "traveller_join",
+        target: { ...gmLogSnapshot(state, traveller, players), role },
+        participants: [traveller.id],
+      };
+      gmSet.chronicle(entries => [...entries, { id, cycle: state.nightNumber, kind: "arrival", name: traveller.name }]);
+      setGameLogEvents(previous => [...previous, joinEvent].slice(-MAX_GAME_LOG_EVENTS));
+    })).then(saved => {
+      if (!saved) toast.error(getToast("errRoomAction", coerceLanguage(room.language)));
+    });
+  }, [gmSnapshotLoaded, room?.status, room?.language, checkpointBusy, checkpointProblem, players,
+    gmGameState.chronicle, executeCheckpoint, planChanges, getState, gmSet, setGameLogEvents]);
 
   const addManualPlayer = async (name: string) => {
     if (!roomId) return;
@@ -2625,13 +2639,14 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     if (!traveller) return;
     void runGameCommand(() => {
       applyPlayerStatusChange(playerId, "dead", "exile");
+      gmSet.chronicle(entries => [...entries, { id: createRandomId(), cycle: getState().nightNumber, kind: "departure", name: traveller.name }]);
       writeRoster([{ id: playerId, traveller_state: "exiled" }]);
       afterCommit(() => {
         toast.info(format(getTranslation(coerceLanguage(room?.language)).ui.travellers.infoExiled, { name: traveller.name }));
         setListPopoverId(null);
       });
     });
-  }, [applyPlayerStatusChange, players, room?.language, runGameCommand, writeRoster, afterCommit]);
+  }, [applyPlayerStatusChange, players, room?.language, runGameCommand, writeRoster, afterCommit, gmSet, getState]);
 
   const handleSetIllusion = useCallback((playerId: string, sourcePlayerId?: string | null) => {
     const operation = () => replaceState(sourcePlayerId
@@ -5000,6 +5015,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     setAutomaticWinKind(detectedWinKind);
   }, [rolesConfirmed, detectedWinKind, declinedAutomaticVictory, victoryStateSignature, setDeclinedAutomaticVictory]);
 
+  if (isRoomClosed(room?.game_over_state)) return null;
+
   if (!room || !gmSnapshotLoaded || checkpointProblem) {
     const problem = checkpointProblem === "incompatible" ? gmRoomCopy.checkpointIncompatible
       : checkpointProblem === "stale" ? gmRoomCopy.checkpointStale : checkpointProblem ? tt("roomLoadError") : null;
@@ -5545,26 +5562,37 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                     sourceEffects={gmGameState.sourceEffects}
                   />
                 ) : (
-                  <DayTribunalPanel
-                    ref={dayPanelRef}
-                    nightNumber={nightNumber}
-                    alivePlayers={players.filter((p) => !permanentlyDead.has(p.id) && playerStatuses[p.id] !== "dead-this-night").length}
-                    votingPopulation={tribunalEligibility(gmGameState, players).active ? tribunalEligibility(gmGameState, players).voterCount : undefined}
-                    travellerCount={players.filter((player) => player.is_traveller && player.seat_position !== null).length}
-                    totalPlayers={seatedPlayersCount}
-                    onStartNight={startNextNight}
-                    onStartTribunal={startTribunal}
-                    gamePhase={dayPhase}
-                    tribunalLines={tribunalLines}
-                    dayDeadNames={dayDeadNames}
-                    dayDefaultSeconds={timerDefaults.day}
-                    tribunalDefaultSeconds={timerDefaults.tribunal}
-                    timer={projectedTimer}
-                    timerPending={timerPending || timerUncertain}
-                    onTimerAction={handleTimerAction}
-                    completedLineKeys={completedScriptLineKeys}
-                    onLineCompletedChange={(key, completed) => handleScriptLineCompleted(key, completed, null)}
-                  />
+                  <>
+                    <DayTribunalPanel
+                      ref={dayPanelRef}
+                      nightNumber={nightNumber}
+                      alivePlayers={players.filter((p) => !permanentlyDead.has(p.id) && playerStatuses[p.id] !== "dead-this-night").length}
+                      votingPopulation={tribunalEligibility(gmGameState, players).active ? tribunalEligibility(gmGameState, players).voterCount : undefined}
+                      travellerCount={players.filter((player) => player.is_traveller && player.seat_position !== null).length}
+                      totalPlayers={seatedPlayersCount}
+                      onStartNight={startNextNight}
+                      onStartTribunal={startTribunal}
+                      gamePhase={dayPhase}
+                      tribunalLines={tribunalLines}
+                      dayDeadNames={dayDeadNames}
+                      dayDefaultSeconds={timerDefaults.day}
+                      tribunalDefaultSeconds={timerDefaults.tribunal}
+                      timer={projectedTimer}
+                      timerPending={timerPending || timerUncertain}
+                      onTimerAction={handleTimerAction}
+                      completedLineKeys={completedScriptLineKeys}
+                      onLineCompletedChange={(key, completed) => handleScriptLineCompleted(key, completed, null)}
+                    />
+                    <ChronicleControls language={lang} busy={checkpointBusy}
+                      choices={announcementChoices(gmGameState, players)} published={gmGameState.chronicle}
+                      onToggle={async choice => {
+                        const result = await executeCheckpoint(() => planChanges(() => {
+                          gmSet.chronicle(entries => entries.some(entry => entry.id === choice.id)
+                            ? entries.filter(entry => entry.id !== choice.id) : [...entries, choice]);
+                        }), {}, "chronicle:" + choice.id);
+                        if (!result) toast.error(getToast("errRoomAction", lang));
+                      }} />
+                  </>
                 )}
               </div>
 
