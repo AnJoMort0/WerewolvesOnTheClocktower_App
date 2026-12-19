@@ -643,12 +643,12 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
               result.data = body.name === "read_gm_checkpoint" ? readGMCheckpoint(room) : commitGMCheckpoint(room, body.args.p_command, body.name === "reset_game_room");
               break;
             }
-            if (body.name !== "cleanup_old_rooms") throw failure("Unknown procedure.");
-            const match = String(body.args?.retention ?? "24 hours").match(/^(\d+)\s+(hour|day)s?$/);
-            if (!match) throw failure("Use a retention in hours or days.");
-            const cutoff = Date.now() - Math.max(1, Number(match[1])) * (match[2] === "day" ? 86400000 : 3600000);
-            const oldRooms = state.rooms.filter(room => ["lobby", "finished"].includes(room.status) && Date.parse(room.last_activity_at) < cutoff);
-            deleteRooms(oldRooms); result.data = oldRooms.length; break;
+            if (body.name !== "delete_expired_game_rooms") throw failure("Unknown procedure.");
+            const cutoff = Date.now() - 86400000;
+            const oldRooms = state.rooms.filter(room => Date.parse(room.created_at) < cutoff);
+            deleteRooms(oldRooms);
+            result.data = [{ deleted_count: oldRooms.length, current_deleted: oldRooms.some(room => room.id === body.args?.p_room_id) }];
+            break;
           }
           default: throw failure("Endpoint not found.", "NOT_FOUND", 404);
         }

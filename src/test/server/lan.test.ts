@@ -76,6 +76,43 @@ afterEach(async () => {
 });
 
 describe("offline LAN server", () => {
+  it("deletes by creation time across all statuses, including associated offline state", async () => {
+    const gm = await device(true), phone = await device();
+    const games = [];
+    for (const code of ["AAAAA","BBBBB","CCCCC","DDDDD"]) games.push(await room(gm,code));
+    const old = games[0], keep = games[3];
+    const alice = await player(phone, old.id, "Alice");
+    await player(phone, keep.id, "Bob");
+    await gm.request("broadcast", { topic: `phone-${old.id}-${alice.id}`, event: "state", payload: { revision: 1 } });
+    await gm.request("snapshots", { [`wotct_runtime_${old.id}`]: "{}", [`wotct_runtime_${keep.id}`]: "{}" });
+    for (const game of [old, keep]) {
+      const saved = await gm.request("rpc", { name: "commit_gm_checkpoint", args: { p_room_id: game.id,
+        p_command: { id: "setup", expectedRevision: 0, checkpoint: encodeGMCheckpoint(createGMGameState()) } } });
+      expect(saved.data.status).toBe("saved");
+    }
+    const file = lan.databaseFile;
+    await lan.close();
+    const db = JSON.parse(readFileSync(file, "utf8"));
+    expect(Object.keys(db.broadcasts)).toHaveLength(1);
+    for (const [index, status] of ["playing", "lobby", "finished"].entries()) {
+      db.rooms[index].status = status;
+      db.rooms[index].created_at = new Date(Date.now() - 25 * 3600000).toISOString();
+    }
+    writeFileSync(file, JSON.stringify(db));
+    await start();
+    const host = await device(true);
+    const operation = { name: "delete_expired_game_rooms", args: { p_room_id: old.id } };
+    expect((await (await device()).request("rpc", operation)).status).toBe(403);
+    expect((await host.request("rpc", operation)).data).toEqual([{ deleted_count: 3, current_deleted: true }]);
+    expect((await host.request("rpc", operation)).data).toEqual([{ deleted_count: 0, current_deleted: false }]);
+    const after = JSON.parse(readFileSync(file, "utf8"));
+    expect(after.rooms).toMatchObject([{ id: keep.id }]);
+    expect(after.players).toMatchObject([{ name: "Bob" }]);
+    expect(Object.keys(after.gmCheckpoints)).toEqual([keep.id]);
+    expect(Object.keys(after.snapshots)).toEqual([`wotct_runtime_${keep.id}`]);
+    expect(after.broadcasts).toEqual({});
+  });
+
   it("lets phones read server time but limits timer mutations to the GM", async () => {
     const gm = await device(true), phone = await device();
     const game = await room(gm);

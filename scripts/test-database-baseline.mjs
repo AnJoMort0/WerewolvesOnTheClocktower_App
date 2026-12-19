@@ -62,9 +62,14 @@ try {
   for (const database of [fresh, acl]) {
     sql(database, read("supabase/migrations/20261219030000_reset_game_room.sql"));
     sql(database, read("supabase/tests/reset_game_room.sql"));
+    sql(database, read("supabase/migrations/20261219100000_delete_expired_game_rooms.sql"));
+    sql(database, read("supabase/tests/delete_expired_game_rooms.sql"));
+    const cleanup = sql(database, read("supabase/tests/verify_expired_game_rooms.sql"));
+    assert.deepEqual(cleanup.split(/\r?\n/).sort(), ["anon|t|t|t", "authenticated|t|t|t"]);
     const checks = sql(database, read("supabase/tests/verify_reset_game_room.sql"));
     assert.deepEqual(checks.split(/\r?\n/).sort(), ["anon|t|t|t", "authenticated|t|t|t"]);
   }
+  report.expirationContracts = "PASS";
   report.resetContracts = "PASS";
   assert.deepEqual(catalog(acl).tablePrivileges, before, "Contracts changed the production-profile table ACLs.");
   report.productionProfileContractsAndAclPreservation = "PASS";

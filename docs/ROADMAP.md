@@ -67,7 +67,9 @@ Codex maintains implementation progress during development: tick an implementati
 
 Stop verified (2026-12-18) — Stop atomically closes the room, returns the GM home and shows a closure notice to players and Join. Prepared LAN and disposable local Supabase passed rollback, dropped request, lost response, duplicate and stale commands, reconnect, two GM tabs and direct entry. LAN also passed server restart. Cleanup remains open.
 
-Reset delivered (2026-12-19, #34, 7561155) — The owner verified the transaction in both projects. Both Cloudflare deployments passed. LAN and disposable Supabase passed rollback, lost replies, duplicate and stale commands, two GM tabs, sleeping phone recovery and individual beginner retention. LAN passed restart. Cleanup remains pending.
+Reset delivered (2026-12-19, #34, 7561155) — The owner verified the transaction in both projects. Both Cloudflare deployments passed. LAN and disposable Supabase passed rollback, lost replies, duplicate and stale commands, two GM tabs, sleeping phone recovery and individual beginner retention. LAN passed restart. Cleanup remains pending rollout.
+
+Delete Old Rooms draft (2026-12-19) — The GM confirms deletion of rooms created more than 24 hours ago across all statuses, including the current room. Prepared LAN and a disposable Supabase browser passed cancellation, deletion and return home. Local SQL fixtures covered exactly 24 hours, active rooms, fresh activity, cascades, repeat calls and the legacy path. LAN checked saved snapshots, broadcasts and checkpoints. Keep the group unchecked until the owner completes [both database checks](database.md#pending-rollout-for-delete-old-rooms) and the frontend is delivered.
 
 ### Shared Visual Language
 
@@ -293,7 +295,7 @@ Preference progress (2026-12-17) — GM and analog generation now share a remova
   * Regenerate the full roster and redistribute it, replacing any manual edits after confirmation.
 * [x] Verify the new assignment features independently of the visual changes, including mixed-experience rooms, manually selected rosters, preferred character conflicts, repeated rerolls, Traveller exhaustion, recovery and both hosted and LAN modes.
 
-Reroll verified (2026-12-19) — LAN and local Supabase browsers cancelled a redraw, replaced a manual edit, repeated full draws through reloads and confirmed no character delivery before Send. Preferences and beginner flags survived. The existing per-player picker remains available for deliberate changes.
+Reroll delivered (2026-12-19, #35, 0e19512) — LAN and local Supabase browsers cancelled a redraw, replaced a manual edit, repeated full draws through reloads and confirmed no character delivery before Send. Preferences and beginner flags survived. The existing per-player picker remains available for deliberate changes.
 
 ### Development Mode
 

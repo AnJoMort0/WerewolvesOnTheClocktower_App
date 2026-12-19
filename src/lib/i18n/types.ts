@@ -509,6 +509,7 @@ export interface UIStrings {
   resetRoomConfirm: string;
   endRoom: string;
   endRoomConfirm: string;
+  cleanupConfirm: string;
   cleanupOldRooms: string;
   hideScreen: string;
   showSensitiveScreen: string;

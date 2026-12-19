@@ -1788,12 +1788,23 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
   const cleanupOldRooms = async () => {
     const lang = (room?.language as Language) || "pt";
-    const { data, error } = await supabase.rpc("cleanup_old_rooms", { retention: "24 hours" });
-    if (error) {
-      toast.error(getToast("errRoomAction", lang));
-      return;
+    if (!roomId || cannotChangeRoomLifecycle() || !window.confirm(t("cleanupConfirm", lang))) return;
+    roomLifecycleInFlight.current = true;
+    try {
+      const { data, error } = await supabase.rpc("delete_expired_game_rooms", { p_room_id: roomId });
+      const outcome = data?.[0];
+      if (error || !outcome) {
+        toast.error(getToast("errRoomAction", lang));
+        return;
+      }
+      if (outcome.current_deleted) {
+        clearDisplaySnapshot();
+        navigate("/", { replace: true });
+      }
+      toast.success(format(getToast("okCleanupOldRooms", lang), { n: String(outcome.deleted_count) }));
+    } finally {
+      roomLifecycleInFlight.current = false;
     }
-    toast.success(format(getToast("okCleanupOldRooms", lang), { n: String(data ?? 0) }));
   };
 
   const getGameOverOutcome = useCallback((kind: WinKind, playerId: string): "victory" | "defeat" => {

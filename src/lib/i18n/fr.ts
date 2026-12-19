@@ -252,6 +252,7 @@ export const fr: Translation = {
     resetRoomConfirm: "Déplacer tout le monde dans une nouvelle salle ? Les noms, les places et les réglages débutant seront conservés. Les rôles, les actions et l’historique seront effacés.",
     endRoom: "Terminer la salle",
     endRoomConfirm: "Terminer cette salle et retirer les joueurs ? Cette action sert à nettoyer une salle ancienne ou terminée.",
+    cleanupConfirm: "Supprimer définitivement toutes les salles créées il y a plus de 24 heures, avec leurs joueurs et parties sauvegardées ? Cela inclut les parties en cours, même cette salle si elle a plus de 24 heures.",
     cleanupOldRooms: "Nettoyer les anciennes salles",
     hideScreen: "Masquer les informations",
     showSensitiveScreen: "Afficher les informations",
