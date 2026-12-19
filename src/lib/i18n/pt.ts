@@ -247,7 +247,7 @@ export const pt: Translation = {
     gameAlreadyStarted: "Este jogo já começou",
     copyJoinLink: "Copiar link de entrada",
     resetRoom: "Reiniciar sala",
-    resetRoomConfirm: "Reiniciar esta sala? Os jogadores ficam na sala, mas os papéis e o estado do jogo serão apagados.",
+    resetRoomConfirm: "Mover todos para uma nova sala? Os nomes, os lugares e as definições de principiante mantêm-se. Os papéis, as ações e o histórico do jogo serão apagados.",
     endRoom: "Terminar sala",
     endRoomConfirm: "Terminar esta sala e remover os jogadores? Esta ação é para limpar uma sala antiga ou acabada.",
     cleanupOldRooms: "Limpar salas antigas",

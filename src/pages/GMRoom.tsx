@@ -2,7 +2,7 @@ import { BeginnerToggle } from "@/components/game/BeginnerToggle";
 import { matchBeginnerSeats } from "@/lib/beginnerPlayers";
 import { announcementChoices, publicAtmosphere, reconcileChronicle } from "@/lib/chronicle";
 import { ChronicleControls } from "@/components/game/VillageChronicle";
-import { isRoomClosed, ROOM_CLOSURE } from "@/lib/roomClosure";
+import { generateRoomCode, isRoomClosed, resetDestination, ROOM_CLOSURE, successorRoom } from "@/lib/roomClosure";
 import { PreferredRoles } from "@/components/game/PreferredRoles";
 import { GameOverModal } from "@/components/game/GameOverModal";
 import { conclusion } from "@/lib/conclusion";
@@ -23,8 +23,8 @@ import { contextActionPresentation } from "@/lib/actionPresentation";
 import { spendProtectionUse, toggleProtectionUse } from "@/lib/protectionUsage";
 import { findInformation, type EyeRole } from "@/lib/information";
 import { sealInformationActions, revertEyeInformation, resolveEyeInformation } from "@/lib/informationResolution";
-import { activeEffectTarget, applySourceEffect, createSourceEffects, currentApplications, endSourceEffect, projectSourceEffects, removeSourceEffect, expireSourceEffects, transferPoison, revertSourceEffect, sourceHasHistory, enemyDiedSinceLastNight, effectSource, sealSourceEffects } from "@/lib/sourceEffects";
-import { createRelationships, toggleLover, replaceLover, protectCouple, reconcileRelationships, revertRelationship, sealRelationships } from "@/lib/relationships";
+import { activeEffectTarget, applySourceEffect, currentApplications, endSourceEffect, projectSourceEffects, removeSourceEffect, expireSourceEffects, transferPoison, revertSourceEffect, sourceHasHistory, enemyDiedSinceLastNight, effectSource, sealSourceEffects } from "@/lib/sourceEffects";
+import { toggleLover, replaceLover, protectCouple, reconcileRelationships, revertRelationship, sealRelationships } from "@/lib/relationships";
 import { pendingAngelTargetIds, queueAngelReturn, resolveAngelReturns, convertVampireTarget, conversionFor, conversionDisablesPower, setConversionRetention, revertReturnAction, reconcileReturnActions, sealReturnActions } from "@/lib/returnActions";
 import { readPowerState, writePowerState, powerRoles } from "@/lib/powerUsage";
 import { resolveObjectives, objectiveRole } from "@/lib/objectives";
@@ -81,7 +81,7 @@ import { getScriptOrderIndex } from "@/lib/nightScript";
 import { useGMGameState } from "@/hooks/useGMGameState";
 import { useGMCheckpoint } from "@/hooks/useGMCheckpoint";
 import { createGMGameState, type GMGameState } from "@/lib/gmGameState";
-import { createGameplayState, finishParanoidAction, planParanoidAction } from "@/lib/gameplayActions";
+import { finishParanoidAction, planParanoidAction } from "@/lib/gameplayActions";
 import { projectGMCharacters } from "@/lib/gmRosterProjection";
 import type { CheckpointCommand, CheckpointPlayerPatch } from "@/lib/gmCheckpointClient";
 import { buildJoinUrl, getDefaultJoinBaseUrl, normalizeJoinBaseUrl } from "@/lib/joinUrl";
@@ -390,30 +390,18 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     advancedEnabled: setAdvancedEnabled,
     beginnerMode: setBeginnerMode,
     nightNumber: setNightNumber,
-    playerStatuses: setPlayerStatuses,
-    permanentlyDead: setPermanentlyDead,
-    poisonTargetsBySource: setPoisonTargetsBySource,
-    illusionTargetsBySource: setIllusionTargetsBySource,
     shamanCharges: setShamanCharges,
     lastNightDeadPlayerIds: setLastNightDeadPlayerIds,
     foxDisabled: setFoxDisabled,
     nightTargetedPlayerIds: setNightTargetedPlayerIds,
-    rustedKnightLinkedDeath: setRustedKnightLinkedDeath,
-    tetanusSourcePlayerIds: setTetanusSourcePlayerIds,
     gameCyclePhase: setGameCyclePhase,
     dayPhase: setDayPhase,
-    killSources: setKillSources,
     savedLoverSuicideIds: setSavedLoverSuicideIds,
-    killSourcePlayerIds: setKillSourcePlayerIds,
-    witchDeathNight: setWitchDeathNight,
     playerEffects: setPlayerEffects,
     clothesPersistentCharredPlayerIds: setClothesPersistentCharredPlayerIds,
     clothesBaselineKey: setClothesBaselineKey,
     paranoidCharges: setParanoidCharges,
     angelCharges: setAngelCharges,
-    bigBadWolfCharges: setBigBadWolfCharges,
-    cupidCharges: setCupidCharges,
-    werewolfSeerUsed: setWerewolfSeerUsed,
     vampireWolfUsed: setVampireWolfUsed,
     dayKilledPlayerIds: setDayKilledPlayerIds,
     prophecyDeadAtNight: setProphecyDeadAtNight,
@@ -424,7 +412,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     spiderDayChangeUsed: setSpiderDayChangeUsed,
     motherCurseChangeUsed: setMotherCurseChangeUsed,
     packHuntTargets: setPackHuntTargets,
-    alignmentOverrides: setAlignmentOverrides,
     travellerUses: setTravellerUses,
     cubSecondHunt: setCubSecondHunt,
     astronomerBlocksWerewolvesTonight: setAstronomerBlocksWerewolvesTonight,
@@ -433,8 +420,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     completedScriptLineKeys: setCompletedScriptLineKeys,
     completedScriptLineActors: setCompletedScriptLineActors,
     usedNightPowerKeys: setUsedNightPowerKeys,
-    trackedActedTonightPlayerIds: setTrackedActedTonightPlayerIds,
-    trackedAlertPlayerIds: setTrackedAlertPlayerIds,
     colossusUsedPlayerIds: setColossusUsedPlayerIds,
     colossusNightSeed: setColossusNightSeed,
     usedTravellerPowerIds: setUsedTravellerPowerIds,
@@ -454,7 +439,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     drunkardReplacementRole: setDrunkardReplacementRole,
     drunkardPowerState: setDrunkardPowerState,
     dogWolfStates: setDogWolfStates,
-    sourcedEffectTargets: setSourcedEffectTargets,
     spiderCaughtBySource: setSpiderCaughtBySource,
   } = gmSet;
   const [players, setPlayers] = useState<Player[]>([]);
@@ -1265,7 +1249,9 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   }, [roleAssignments, setAdvancedEnabled]);
 
   useEffect(() => {
-    if (isRoomClosed(room?.game_over_state)) navigate("/", { replace: true });
+    if (!isRoomClosed(room?.game_over_state)) return;
+    const successor = successorRoom(room?.game_over_state);
+    navigate(successor ? "/gm/" + successor : "/", { replace: true });
   }, [room?.game_over_state, navigate]);
 
   const [dismissedConclusion, setDismissedConclusion] = useState<string | null>(null);
@@ -1758,127 +1744,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     if (roomId) window.localStorage.removeItem(getRoomDisplayStorageKey(roomId));
   }, [roomId]);
 
-  const clearLocalGameState = useCallback(() => {
-    gmSet.gameplay(createGameplayState());
-    gmSet.selectionActions([]);
-    gmSet.sourceEffects(createSourceEffects());
-    gmSet.relationships(createRelationships());
-    gmSet.collectorCopies({});
-    setRoleAssignments({});
-    setRolesAssigned(false);
-    setPendingChanges(false);
-    setNightNumber(1);
-    setPlayerStatuses({});
-    setSavedLoverSuicideIds([]);
-    setPermanentlyDead(new Set());
-    setPoisonTargetsBySource({});
-    setIllusionTargetsBySource({});
-    setListPopoverId(null);
-    setShamanCharges(0);
-    setLastNightDeadPlayerIds([]);
-
-
-    setFoxDisabled(false);
-    setNightTargetedPlayerIds(new Set());
-    setRustedKnightLinkedDeath(null);
-    setTetanusSourcePlayerIds({});
-    setGameCyclePhase("night");
-    setDayPhase("day");
-    setKillSources({});
-    setKillSourcePlayerIds({});
-    setWitchDeathNight(null);
-    setPlayerEffects({});
-    setClothesPersistentCharredPlayerIds(new Set());
-    setClothesBaselineKey("");
-    setParanoidCharges(0);
-    setAngelCharges(0);
-    setBigBadWolfCharges(0);
-    setCupidCharges(0);
-    setWerewolfSeerUsed(false);
-    setVampireWolfUsed(false);
-    setDayKilledPlayerIds([]);
-
-
-
-
-
-
-
-    setProphecyDeadAtNight({});
-    setJudgeCharges(0);
-    setAccuserCharges(0);
-    setSaviourLastTarget(null);
-    setVillageElderLastTarget(null);
-    gmSet.returnActions([]);
-    gmSet.powerAllocationIds({});
-    setSpiderDayChangeUsed(false);
-    setMotherCurseChangeUsed(false);
-    setAlignmentOverrides({});
-    gmSet.objectiveSupportTargets({});
-    gmSet.objectiveActions([]);
-    setTravellerUses({});
-    setAlignmentOverrides({});
-    setTravellerUses({});
-    setCubSecondHunt(false);
-    setAstronomerBlocksWerewolvesTonight(false);
-    setHideScreenMode(false);
-    setMinimizedGmActionId(null);
-    syncedTimerRef.current = null;
-    setSyncedTimerState(null);
-
-
-
-
-    setCompletedScriptLineKeys(new Set());
-    setCompletedScriptLineActors({});
-    setUsedNightPowerKeys(new Set());
-    setTrackedActedTonightPlayerIds(new Set());
-    setTrackedAlertPlayerIds(new Set());
-    setScriptActionLineKeys(new Set());
-    setColossusUsedPlayerIds(new Set());
-    setUsedTravellerPowerIds(new Set());
-    setBureaucratUsesByPlayer({});
-    setColossusNightSeed(Math.random());
-    setPackHuntTargets([]);
-    setWerewolfDeathFlags({});
-    setScriptAutoComplete({ role: null, sourcePlayerIds: [], version: 0 });
-    setGameLogOpen(false);
-    gmSet.chronicle([]);
-    setGameLogEvents([]);
-    setMonkeyDisabled(false);
-    suppressedPoisonLogAddsRef.current.clear();
-    suppressedEffectLogAddsRef.current.clear();
-    pendingGameActionLogSourcesRef.current.clear();
-    pendingDrunkardSetupLogRef.current = null;
-    pendingActorDogFallbackLogRef.current = null;
-    pendingRoleChangeSourcesRef.current.clear();
-    resolvedPlayerActionRequestIdsRef.current.clear();
-    setResolvingPlayerAction(false);
-    setCompletedPlayerActionMirror(null);
-    setResolvedPlayerActionNotice(null);
-    previousGameLogStateRef.current = null;
-    gameLogDiffReadyRef.current = false;
-    setAutomaticWinKind(null);
-    setDeclinedAutomaticVictory(null);
-    setTieWinnerGroups(new Set());
-    setActorIdolUses(0);
-    setActorCopiedRole(null);
-    setActorCopyNoticeNight(null);
-    setActorPowerState({ ...EMPTY_POWER_STATE });
-    setMimeCopiedRole(null);
-    setMimeMechanicalRole(null);
-    setMimeCornerRole(null);
-    setMimePowerState({ ...EMPTY_POWER_STATE });
-
-
-    setDrunkardReplacementRole(null);
-    setDrunkardPowerState({ ...EMPTY_POWER_STATE });
-    setDogWolfStates({});
-    setSourcedEffectTargets({});
-    setSpiderCaughtBySource({});
-    setPlayerActionState(normalizePlayerActionState(null));
-  }, [setAccuserCharges, setActorCopiedRole, setActorCopyNoticeNight, setActorIdolUses, setActorPowerState, setAlignmentOverrides, setAngelCharges, setAstronomerBlocksWerewolvesTonight, setBigBadWolfCharges, setBureaucratUsesByPlayer, setClothesBaselineKey, setClothesPersistentCharredPlayerIds, setColossusNightSeed, setColossusUsedPlayerIds, setCompletedScriptLineActors, setCompletedScriptLineKeys, setCubSecondHunt, setCupidCharges, setDayKilledPlayerIds, setDayPhase, setDeclinedAutomaticVictory, setDogWolfStates, setDrunkardPowerState, setDrunkardReplacementRole, setFoxDisabled, setGameCyclePhase, setGameLogEvents, setIllusionTargetsBySource, setJudgeCharges, setKillSourcePlayerIds, setKillSources, setLastNightDeadPlayerIds, setMimeCopiedRole, setMimeCornerRole, setMimeMechanicalRole, setMimePowerState, setMonkeyDisabled, setMotherCurseChangeUsed, setNightNumber, setNightTargetedPlayerIds, setPackHuntTargets, setParanoidCharges, setPendingChanges, setPermanentlyDead, setPlayerEffects, setPlayerStatuses, setPoisonTargetsBySource, setProphecyDeadAtNight, setRoleAssignments, setRolesAssigned, setRustedKnightLinkedDeath, setSavedLoverSuicideIds, setSaviourLastTarget, setScriptActionLineKeys, setShamanCharges, setSourcedEffectTargets, setSpiderCaughtBySource, setSpiderDayChangeUsed, setTetanusSourcePlayerIds, setTrackedActedTonightPlayerIds, setTrackedAlertPlayerIds, setTravellerUses, setUsedNightPowerKeys, setUsedTravellerPowerIds, setVampireWolfUsed, setVillageElderLastTarget, setWerewolfDeathFlags, setWerewolfSeerUsed, setWitchDeathNight, gmSet]);
-
   const cannotChangeRoomLifecycle = () => roomLifecycleInFlight.current || roleWriteInFlight.current
     || gameOverWriteInFlight.current || checkpointExecuting.current
     || characterWritesInFlight.current.size > 0 || playerActionResolutionsInFlight.current.size > 0
@@ -1890,27 +1755,20 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     if (!window.confirm(t("resetRoomConfirm", lang))) return;
     roomLifecycleInFlight.current = true;
     try {
-      if (!await runGameCommand(() => replaceState({ ...createGMGameState(), advancedEnabled, beginnerMode, beginnerPlayerIds: getState().beginnerPlayerIds }),
-        { roomStatus: "lobby" })) return;
+      // Stage only the retained settings. No end-of-game mechanics or log diff
+      // may run against the clean state intended for the next room.
+      const saved = await executeCheckpoint(() => ({
+        state: { ...createGMGameState(), advancedEnabled, beginnerMode,
+          beginnerPlayerIds: new Set(players.filter(p => getState().beginnerPlayerIds.has(p.id)).map(p => p.id)) },
+        players: [], effects: [],
+      }), { resetCode: generateRoomCode() });
+      if (!saved?.commandId) { toast.error(getToast("errRoomAction", lang)); return; }
+      clearDisplaySnapshot();
+      navigate("/gm/" + resetDestination(saved.commandId), { replace: true });
+      toast.success(getToast("okRoomReset", lang));
     } finally {
       roomLifecycleInFlight.current = false;
     }
-
-    phone.reset();
-    clearLocalGameState();
-    clearDisplaySnapshot();
-    setRoom((prev) => (prev ? { ...prev, status: "lobby", phase_state: null, timer_state: null, player_action_state: null } : prev));
-    setPlayers((prev) => prev.map((player) => ({
-      ...player,
-      character: null,
-      is_alive: true,
-      is_ready: false,
-      is_traveller: false,
-      traveller_state: null,
-      traveller_role: null,
-      traveller_alignment: null,
-    })));
-    toast.success(getToast("okRoomReset", lang));
   };
 
   const endRoom = async () => {

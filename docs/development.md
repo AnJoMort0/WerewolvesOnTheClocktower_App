@@ -513,7 +513,9 @@ Read the owner's current collections at the point of use. Display names, ruleboo
 
 Keep the GM's assignment checkpoint separate from sending characters to players. A preference can influence a draw only after eligibility checks. An unsatisfied hard constraint must stay visible to the GM. A manual choice cannot silently relax a later automatic draw.
 
-A conclusion records an outcome. Reset currently returns the same room to the lobby through a checkpoint command, keeping its mode. Stop closes the room and retains its records. Treat closure, moving to a new room and deleting old rooms as separate operations. Before changing those boundaries, verify retry identity, recovery after missed updates and stale GM tabs independently on prepared LAN and disposable local Supabase.
+A conclusion records an outcome. Stop closes the room and retains its records. Reset saves the original room’s closure and successor, moves player rows and seeds a new lobby in one LAN save or one hosted transaction. The command ID determines the destination UUID, so a lost reply can be reconciled against the old checkpoint. GM tabs follow the successor. A returning phone also reads its player row to recover the current room after missed moves. Identity, seating, language, timer defaults, mode and individual beginner flags survive. The new checkpoint starts without gameplay history. Neither operation deletes rooms.
+
+Run `node src/test/e2e/stop-room.smoke.mjs --reset` against prepared LAN and repeat with `--hosted` against disposable local Supabase with the Reset migration installed. Omit `--reset` to exercise Stop. See [database rollout](database.md#fresh-room-reset-rollout) before deployment.
 
 ### Preferred roles
 

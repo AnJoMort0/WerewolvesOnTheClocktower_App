@@ -1,8 +1,14 @@
 # Database setup and maintenance
 
+## Fresh-room Reset rollout
+
+Before merging the frontend, the owner should run [the Reset transaction](../supabase/migrations/20261219030000_reset_game_room.sql) once in each existing project's SQL Editor. It adds one invoker function and its execute grants. It performs no game writes during installation. Do not run the baseline or change migration history.
+
+Run [the read-only verification](../supabase/tests/verify_reset_game_room.sql) in each project. Expect one row each for `anon` and `authenticated` with all three checks true. If either project differs, keep the frontend on hold and review the failed check before changing permissions. No service-role table DML is needed.
+
 ## Authoritative schema and production workflow
 
-`supabase/migrations/20261205171508_baseline.sql` defines a fresh database. Apply it only to an empty Supabase project or disposable local database. It contains the final tables, constraints, indexes, activity triggers, functions, RLS policies, grants and Realtime membership, with no intermediate gameplay schemas or upgrade sequence. Supabase supplies the `anon`/`authenticated`/`service_role` roles and `supabase_realtime` publication.
+`supabase/migrations/20261205171508_baseline.sql` defines the initial schema. For a fresh installation, follow it with the remaining migrations in filename order. Apply it only to an empty Supabase project or disposable local database. It contains the final tables, constraints, indexes, activity triggers, functions, RLS policies, grants and Realtime membership, with no intermediate gameplay schemas or upgrade sequence. Supabase supplies the `anon`/`authenticated`/`service_role` roles and `supabase_realtime` publication.
 
 The owner maintains two hosted databases and applies explicitly supplied changes manually through each Supabase SQL Editor. No production migrations run automatically, and the owner does not deploy production through Supabase CLI. Historical migration records are not a representation of the current schema: December gameplay SQL was applied manually. Leave both migration histories unchanged. No history repair or reconciliation is required for application merge, release or deployment. Never replay this fresh-install baseline on an existing database.
 
@@ -48,7 +54,7 @@ Use the pinned Node runtime and a local Docker Supabase stack. The test runner c
 node scripts/test-database-baseline.mjs
 ```
 
-Set `LOCAL_SUPABASE_WORKDIR` to the directory containing the intended disposable stack's `supabase/config.toml` when necessary. The runner applies the baseline to a fresh database, runs timer, player-action, checkpoint and housekeeping/cascade contracts, and repeats them with the supplied production ACL profile. All SQL fixtures roll back. To compare a future consolidated baseline with a retained local reference chain, pass that reference migration directory as the sole positional argument; it must contain SQL files in migration order.
+Set `LOCAL_SUPABASE_WORKDIR` to the directory containing the intended disposable stack's `supabase/config.toml` when necessary. The runner applies the baseline to a fresh database, runs timer, player-action, checkpoint and housekeeping/cascade contracts, and repeats them with the supplied production ACL profile. After the baseline checks, the runner installs and tests Reset on both profiles and validates the owner verification query. All data fixtures roll back. To compare a future consolidated baseline with a retained local reference chain, pass that reference migration directory as the sole positional argument; it must contain SQL files in migration order.
 
 `supabase/tests/catalog.sql` is a read-only catalog inspection query. The comparison covers columns/types/nullability/defaults, all constraints and their validation state, foreign keys/cascades, indexes, function definitions and execution grants, triggers, RLS policies, table privileges, replica identity and publication membership. Only CRLF/LF function text is normalized. A structural or permission discrepancy fails the comparison.
 

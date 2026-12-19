@@ -247,7 +247,7 @@ export const en: Translation = {
     gameAlreadyStarted: "This game has already started",
     copyJoinLink: "Copy join link",
     resetRoom: "Reset room",
-    resetRoomConfirm: "Reset this room? Players will remain in the room, but roles and game state will be cleared.",
+    resetRoomConfirm: "Move everyone to a new room? Names, seats and beginner settings stay. Roles, actions and game history will be cleared.",
     endRoom: "End room",
     endRoomConfirm: "End this room and remove the players? Use this to clean up an old or finished room.",
     cleanupOldRooms: "Clean up old rooms",

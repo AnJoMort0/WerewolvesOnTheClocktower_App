@@ -285,7 +285,7 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
       rows = entries.map(values => {
         const now = new Date().toISOString();
         return table === "rooms"
-          ? { id: randomUUID(), code: values.code, language: "pt", status: "lobby", gm_token: randomBytes(24).toString("hex"), created_at: now, last_activity_at: now, completed_at: null, phase_state: null, timer_state: null, game_over_state: null, player_action_state: null, timer_defaults: { ...DEFAULT_TIMER_SECONDS }, ...values }
+          ? newLobby(values, now)
           : { id: randomUUID(), player_token: randomBytes(24).toString("hex"), created_at: now, name: values.name.trim(), room_id: values.room_id, seat_position: null, character: null, is_alive: true, is_ready: false, is_traveller: false, traveller_state: null, traveller_role: null, traveller_alignment: null, last_seen_at: now, ...values };
       });
       save({ ...state, [table]: [...state[table], ...rows] });
@@ -414,7 +414,11 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
     };
   }
 
-  function commitGMCheckpoint(room, command) {
+  function newLobby(values, now) {
+    return { id: randomUUID(), code: values.code, language: "pt", status: "lobby", gm_token: randomBytes(24).toString("hex"), created_at: now, last_activity_at: now, completed_at: null, phase_state: null, timer_state: null, game_over_state: null, player_action_state: null, timer_defaults: { ...DEFAULT_TIMER_SECONDS }, ...values };
+  }
+
+  function commitGMCheckpoint(room, command, reset = false) {
     if (!isObject(command)) throw failure("GM_CHECKPOINT_INVALID_COMMAND");
     const { id, expectedRevision, checkpoint, phase, decision, actionSync, players = [], roomStatus, gameOver } = command;
     if (typeof id !== "string" || !id.trim() || id.trim().length > 100
@@ -424,6 +428,11 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
       || (roomStatus !== undefined && !["lobby", "playing", "finished"].includes(roomStatus))
       || (gameOver !== undefined && (roomStatus !== "finished" || !isObject(gameOver)))) {
       throw failure("GM_CHECKPOINT_INVALID_COMMAND");
+    }
+    if (reset && (!/^[a-f0-9]{32}$/.test(id) || typeof command.resetCode !== "string"
+      || !/^[A-HJ-NP-Z2-9]{5}$/.test(command.resetCode) || players.length
+      || Object.keys(command).some(key => !["id", "expectedRevision", "checkpoint", "resetCode", "players"].includes(key)))) {
+      throw failure("INVALID_ROOM_RESET");
     }
     const saved = state.gmCheckpoints[room.id];
     const revision = saved?.revision ?? 0;
@@ -486,25 +495,34 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
       if (patch.traveller_state && !previous.is_traveller) throw failure("GM_CHECKPOINT_INVALID_PLAYER");
       changes.set(patch.id, { previous, next: { ...previous, ...patch } });
     }
-    if (roomStatus === "lobby") {
+    let successor;
+    if (roomStatus === "lobby" || reset) {
       const now = new Date().toISOString();
+      if (reset) {
+        if (room.game_over_state?.closed) throw failure("ROOM_CLOSED");
+        const destination = id.replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, "$1-$2-$3-$4-$5");
+        if (state.rooms.some(row => row.code === command.resetCode || row.id === destination)) throw failure("Room already exists.", "23505");
+        successor = newLobby({ id: destination, code: command.resetCode, language: room.language, timer_defaults: room.timer_defaults }, now);
+      }
       for (const previous of state.players.filter(player => player.room_id === room.id)) {
         changes.set(previous.id, { previous, next: { ...previous, character: null, is_alive: true,
           is_ready: false, is_traveller: false, traveller_state: null, traveller_role: null,
-          traveller_alignment: null, last_seen_at: now } });
+          traveller_alignment: null, ...(successor ? { room_id: successor.id } : { last_seen_at: now }) } });
       }
-      nextRoom = { ...nextRoom, status: roomStatus, phase_state: null, timer_state: null,
-        player_action_state: null, game_over_state: null };
+      nextRoom = { ...nextRoom, status: successor ? "finished" : roomStatus, phase_state: null, timer_state: null,
+        player_action_state: null, game_over_state: successor ? { closed: true, successor: successor.id } : null };
     } else if (roomStatus !== undefined) nextRoom = { ...nextRoom, status: roomStatus,
       ...(gameOver !== undefined && { game_over_state: gameOver }) };
     const hasRoomChanges = nextRoom !== room;
     if (hasRoomChanges) nextRoom = { ...nextRoom, last_activity_at: new Date().toISOString() };
     save({
       ...state,
-      rooms: hasRoomChanges ? state.rooms.map(row => row.id === room.id ? nextRoom : row) : state.rooms,
+      rooms: hasRoomChanges ? state.rooms.map(row => row.id === room.id ? nextRoom : row).concat(successor ?? []) : state.rooms,
       players: changes.size ? state.players.map(row => changes.get(row.id)?.next ?? row) : state.players,
-      gmCheckpoints: { ...state.gmCheckpoints, [room.id]: { revision: revision + 1, commandId: id, checkpoint } },
-      broadcasts: equal(room.phase_state, nextRoom.phase_state)
+      gmCheckpoints: { ...state.gmCheckpoints, [room.id]: { revision: revision + 1, commandId: id, checkpoint },
+        ...(successor && { [successor.id]: { revision: 1, commandId: id, checkpoint } }) },
+      broadcasts: successor ? Object.fromEntries(Object.entries(state.broadcasts).filter(([, message]) => message.roomId !== room.id))
+        : equal(room.phase_state, nextRoom.phase_state)
         ? state.broadcasts : withoutRevealBroadcasts(state.broadcasts, room.id),
     });
     for (const { next, previous } of changes.values()) {
@@ -620,9 +638,9 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
               break;
             }
             hostOnly(session);
-            if (body.name === "read_gm_checkpoint" || body.name === "commit_gm_checkpoint") {
+            if (["read_gm_checkpoint", "commit_gm_checkpoint", "reset_game_room"].includes(body.name)) {
               const room = roomFor(body.args?.p_room_id);
-              result.data = body.name === "read_gm_checkpoint" ? readGMCheckpoint(room) : commitGMCheckpoint(room, body.args.p_command);
+              result.data = body.name === "read_gm_checkpoint" ? readGMCheckpoint(room) : commitGMCheckpoint(room, body.args.p_command, body.name === "reset_game_room");
               break;
             }
             if (body.name !== "cleanup_old_rooms") throw failure("Unknown procedure.");

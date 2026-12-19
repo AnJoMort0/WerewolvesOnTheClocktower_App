@@ -65,7 +65,9 @@ Codex maintains implementation progress during development: tick an implementati
   * Verify these operations through actual room creation, gameplay, reset, closure, reconnection and storage inspection.
   * Treat these as functional lifecycle changes rather than merely restyling the existing buttons.
 
-Stop verified (2026-12-18) — Stop atomically closes the room, returns the GM home and shows a closure notice to players and Join. Prepared LAN and disposable local Supabase passed rollback, dropped request, lost response, duplicate and stale commands, reconnect, two GM tabs and direct entry. LAN also passed server restart. Reset and cleanup remain open.
+Stop verified (2026-12-18) — Stop atomically closes the room, returns the GM home and shows a closure notice to players and Join. Prepared LAN and disposable local Supabase passed rollback, dropped request, lost response, duplicate and stale commands, reconnect, two GM tabs and direct entry. LAN also passed server restart. Cleanup remains open.
+
+Reset draft (2026-12-19) — Prepared LAN and disposable Supabase passed fresh-room migration, code collision rollback, dropped request, lost response, duplicate and stale writes, two GM tabs, sleeping phone recovery and individual beginner retention. LAN also passed restart. Both database permission profiles passed. Hold deployment until the owner applies and verifies the [Reset transaction in both projects](database.md#fresh-room-reset-rollout). The grouped lifecycle item remains open pending rollout and cleanup decisions.
 
 ### Shared Visual Language
 
