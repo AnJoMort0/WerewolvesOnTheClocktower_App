@@ -2,9 +2,9 @@
 
 ## Fresh-room Reset rollout
 
-Before merging the frontend, the owner should run [the Reset transaction](../supabase/migrations/20261219030000_reset_game_room.sql) once in each existing project's SQL Editor. It adds one invoker function and its execute grants. It performs no game writes during installation. Do not run the baseline or change migration history.
+The owner applied [the Reset transaction](../supabase/migrations/20261219030000_reset_game_room.sql) and verified both hosted projects before #34 deployed. The transaction adds one invoker function and its execute grants. Do not run the baseline or change migration history.
 
-Run [the read-only verification](../supabase/tests/verify_reset_game_room.sql) in each project. Expect one row each for `anon` and `authenticated` with all three checks true. If either project differs, keep the frontend on hold and review the failed check before changing permissions. No service-role table DML is needed.
+Run [the read-only verification](../supabase/tests/verify_reset_game_room.sql) in each project. Expect one row each for `anon` and `authenticated` with all three checks true. Review any failed check before changing permissions. No service-role table DML is needed.
 
 ## Authoritative schema and production workflow
 

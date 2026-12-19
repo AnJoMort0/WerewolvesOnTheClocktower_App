@@ -60,21 +60,29 @@ try {
     for (const id of ["v30", "a01"]) {
       // The responsive circle above the roster can grow after the first scroll.
       const trigger = control + ".querySelector('[role=combobox]')";
-      await cdp.wait(page, `(() => {
-        const button = ${trigger};
-        button.scrollIntoView({block:'center', behavior:'instant'});
-        const r = button.getBoundingClientRect();
-        return button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-      })()`);
-      const point = await cdp.evaluate(page, `(() => {
-        const r = ${trigger}.getBoundingClientRect();
-        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-      })()`);
-      for (const type of ["mousePressed", "mouseReleased"]) {
+      // Measure on a later frame than the scroll. Scroll anchoring can still
+      // change the coordinates before the next DevTools request.
+      let point;
+      for (let attempt = 0; attempt < 30 && !point; attempt++) {
+        await cdp.evaluate(page, trigger + ".scrollIntoView({block:'center',behavior:'instant'})");
+        await delay(120);
+        point = await cdp.evaluate(page, `(() => {
+          const button = ${trigger};
+          const r = button.getBoundingClientRect();
+          const x = r.x + r.width / 2, y = r.y + r.height / 2;
+          return y > 0 && y < innerHeight && button.contains(document.elementFromPoint(x,y)) ? {x,y} : null;
+        })()`);
+      }
+      assert.ok(point, "Preference picker must be in the viewport");
+      if (width < 500) {
+        await cdp.call("Emulation.setTouchEmulationEnabled", { enabled: true }, page);
+        await cdp.call("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] }, page);
+        await cdp.call("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }, page);
+      } else for (const type of ["mousePressed", "mouseReleased"]) {
         await cdp.call("Input.dispatchMouseEvent", { type, ...point, button: "left", clickCount: 1 }, page);
       }
       const option = role => `[...document.querySelectorAll('[role=option]')].find(o=>o.textContent.startsWith('${role}.'))`;
-      await cdp.wait(page, "!!" + option(id), 30_000);
+      await cdp.wait(page, "!!" + option(id), 10_000);
       for (const disabled of id === "a01" ? ["t01", "v30"] : ["t01"]) {
         assert.equal(await cdp.evaluate(page, option(disabled) + ".getAttribute('aria-disabled')"), "true");
       }
@@ -132,11 +140,43 @@ try {
   await cdp.wait(gm, "!!" + fraud);
   await cdp.evaluate(gm, fraud + ".click()");
   await cdp.wait(gm, row + ".innerText.includes('Outside the beginner list')");
+  const guest = deal.beginnerPlayerIds[0];
+  for (let i = 0; i < 100 && (await read()).checkpoint.state.roleAssignments[guest] !== "v31"; i++) await delay(100);
+  assert.equal((await read()).checkpoint.state.roleAssignments[guest], "v31");
+  await cdp.evaluate(gm, "window.confirm=()=>false");
+  await cdp.click(gm, "Reroll roster");
+  assert.ok(await cdp.evaluate(gm, row + ".innerText.includes('v31.')"));
+  for (let draw = 0; draw < 2; draw++) {
+    await cdp.evaluate(gm, "window.confirm=()=>true");
+    const before = await read();
+    await cdp.click(gm, "Reroll roster");
+    let next;
+    for (let i = 0; i < 100; i++) {
+      next = await read();
+      if (next.revision > before.revision) break;
+      await delay(100);
+    }
+    assert.ok(next.revision > before.revision);
+    const state = next.checkpoint.state;
+    assert.deepEqual(state.preferredRoles, ["a01"]);
+    assert.deepEqual(state.beginnerPlayerIds, deal.beginnerPlayerIds);
+    assert.equal(Object.keys(state.roleAssignments).length, 8);
+    assert.ok(!Object.values(state.roleAssignments).includes("a01"));
+    const people = hosted ? await environment.rest("players?room_id=eq." + roomId)
+      : await lanRequest("query", { table: "players", filters: [["room_id", roomId]] });
+    assert.ok(people.length === 8 && people.every(p => !p.character));
+    await reloadGM("!!" + marked + "?.closest('.gm-roster-row') && !" + row + ".innerText.includes('Outside the beginner list')");
+  }
+  await cdp.evaluate(gm, row + ".querySelector('[role=combobox]').click()");
+  await cdp.wait(gm, "!!" + fraud);
+  await cdp.evaluate(gm, fraud + ".click()");
+  await cdp.wait(gm, row + ".innerText.includes('Outside the beginner list')");
   await cdp.evaluate(gm, marked + ".click()");
   await cdp.wait(gm, marked + ".getAttribute('aria-pressed')==='false'");
   await reloadGM(marked + "?.getAttribute('aria-pressed')==='false' && " + row + ".innerText.includes('v31.')");
   await cdp.click(gm, "Send Roles to Players");
   await cdp.wait(gm, "document.body.innerText.includes('End Night 1')");
+  assert.equal(await cdp.evaluate(gm, "document.body.innerText.includes('Reroll roster')"), false);
   const late = { room_id: roomId, name: "Late", is_traveller: true, traveller_state: "assigning", traveller_role: "t02", traveller_alignment: "villager" };
   await insert(late);
   const traveller = "document.querySelector('[data-beginner-player][aria-label$=Late]')";
@@ -164,6 +204,10 @@ try {
   const confirmed = await readLate();
   assert.equal(confirmed.traveller_role, replacement.slice(0, 3));
   assert.ok(confirmed.character.startsWith(confirmed.traveller_role));
+  // The player update can arrive over Realtime before the confirming GM has
+  // committed the assignment and released its checkpoint lock.
+  for (let i = 0; i < 100 && (await read()).checkpoint.state.pendingTravellerRoles[pending.id]; i++) await delay(100);
+  assert.equal((await read()).checkpoint.state.roleAssignments[pending.id], confirmed.traveller_role);
   await cdp.evaluate(gm, "window.confirm=()=>true;document.querySelectorAll('[data-gm-controls=room] button')[1].click()");
   await cdp.wait(gm, "!!document.querySelector('[data-game-mode=normal]') && " + traveller + "?.getAttribute('aria-pressed')==='true'");
   await reloadGM(traveller + "?.getAttribute('aria-pressed')==='true'");

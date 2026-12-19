@@ -581,7 +581,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
   const gameRuntime = useGameRuntime(roomId, room?.status, gmSnapshotLoaded);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [preferredRoles, setPreferredRoles] = useState<RoleId[]>([]);
+  const { preferredRoles } = gmGameState;
   const [winPickerOpen, setWinPickerOpen] = useState(false);
   const [manualWinKind, setManualWinKind] = useState<WinKind | null>(null);
   const [tieWinnerGroups, setTieWinnerGroups] = useState<Set<AutomaticWinKind>>(new Set());
@@ -2179,7 +2179,9 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       }} />;
   };
 
-  const confirmRoom = () => {
+  const confirmRoom = async () => {
+    if (room?.status !== "lobby" || checkpointBusy || cannotChangeRoomLifecycle()) return;
+    if (rolesAssigned && !window.confirm(t("rerollConfirm", coerceLanguage(room.language)))) return;
     const unseated = players.filter((p) => p.seat_position === null);
     if (unseated.length > 0) {
       toast.error(getToast("errAllSeated", (room?.language as Language) || "pt"));
@@ -2200,8 +2202,18 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       toast.error(getTranslation(coerceLanguage(room?.language)).ui.beginnerPlayer.conflict);
       return;
     }
-    setRoleAssignments(assignments);
-    setRolesAssigned(true);
+    const saved = await executeCheckpoint(() => planChanges(() => {
+      if (rolesAssigned) {
+        setDrunkardReplacementRole(null);
+        gmSet.alignmentOverrides({});
+      }
+      setRoleAssignments(assignments);
+      setRolesAssigned(true);
+    }), {}, "draw-roster");
+    if (!saved) {
+      toast.error(getToast("errRoomAction", coerceLanguage(room.language)));
+      return;
+    }
     toast.success(getToast("okRolesAssigned", (room?.language as Language) || "pt"));
   };
 
@@ -5936,7 +5948,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
               )}
 
               {room.status === "lobby" && !rolesAssigned && (
-                <PreferredRoles roles={preferredRoles} onChange={setPreferredRoles} />
+                <PreferredRoles roles={preferredRoles} onChange={gmSet.preferredRoles} />
               )}
 
               {rolesAssigned && (
@@ -5982,7 +5994,15 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
               )}
 
               {rolesAssigned && room.status === "lobby" && (
+                <Button variant="outline" onClick={confirmRoom} disabled={checkpointBusy || unseatedPlayers.length > 0}
+                  className="mt-3 min-h-11 h-auto w-full whitespace-normal">
+                  <RotateCcw className="mr-2 h-4 w-4 shrink-0" />
+                  {tt("rerollRoster")}
+                </Button>
+              )}
+              {rolesAssigned && room.status === "lobby" && (
                 <Button
+                  disabled={checkpointBusy}
                   onClick={sendRolesToPlayers}
                   className="w-full h-12 font-display tracking-wider bg-primary hover:bg-blood-glow glow-blood mt-4"
                 >

@@ -32,6 +32,7 @@ export function createGMGameState() {
     returnActions: ([]) as ReturnAction[],
     roleAssignments: ({}) as Record<string, RoleId>,
     rolesAssigned: false,
+    preferredRoles: [] as RoleId[],
     pendingChanges: false,
     advancedEnabled: false,
     beginnerMode: false,
@@ -98,7 +99,7 @@ export function createGMGameState() {
 
 export type GMGameState = ReturnType<typeof createGMGameState>;
 
-const GM_CHECKPOINT_VERSION = 15;
+const GM_CHECKPOINT_VERSION = 16;
 const SET_FIELDS = [
   "beginnerPlayerIds",
   "permanentlyDead", "nightTargetedPlayerIds", "clothesPersistentCharredPlayerIds", "completedScriptLineKeys",
@@ -168,6 +169,7 @@ export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
     if (sample !== null && typeof sample !== "object" && typeof value !== typeof sample) return null;
     if (typeof sample === "number" && !Number.isFinite(value)) return null;
   }
+  if (!Array.isArray(wire.preferredRoles) || !wire.preferredRoles.every(isRoleId)) return null;
   if (!isRecord(wire.roleAssignments) || Object.values(wire.roleAssignments).some(role => !isRoleId(role))
     || !isRecord(wire.alignmentOverrides) || Object.values(wire.alignmentOverrides).some(role => !isRoleId(role))
     || !isRecord(wire.playerStatuses) || Object.values(wire.playerStatuses).some(status =>
