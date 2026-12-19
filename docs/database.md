@@ -1,5 +1,13 @@
 # Database setup and maintenance
 
+## Pending rollout for Delete Old Rooms
+
+Keep the frontend on hold until the owner has installed [the expiry transaction](../supabase/migrations/20261219100000_delete_expired_game_rooms.sql) once through each project's SQL Editor and run [the read-only verification](../supabase/tests/verify_expired_game_rooms.sql) in both. Expect one row each for `anon` and `authenticated`, with all three checks true. Do not invoke cleanup for verification. Do not rerun Reset or the baseline.
+
+The transaction installs a fixed 24-hour cutoff and an invoker function. It deletes nothing at installation and schedules no jobs. The hosted browser roles already have the table privilege. Fresh installations also receive it. Row-level security restricts the new policy to expired rows during the function call. The legacy button cannot use this policy. The GM confirmation is a user-interface safeguard in the trusted-table model. Both browser roles can call the new function directly.
+
+Age is measured from creation, including rooms marked as playing. Deleting a room cascades to its players and checkpoint. The room ID argument only determines whether the caller should return home.
+
 ## Fresh-room Reset rollout
 
 The owner applied [the Reset transaction](../supabase/migrations/20261219030000_reset_game_room.sql) and verified both hosted projects before #34 deployed. The transaction adds one invoker function and its execute grants. Do not run the baseline or change migration history.
@@ -35,7 +43,7 @@ The owner-supplied production ACL profile is identical in both projects:
 
 These are PostgreSQL ACL abbreviations, not RLS permissions. Missing service-role SELECT/INSERT/UPDATE/DELETE on rooms/players and DELETE on checkpoints are valid. Do not broaden production permissions to satisfy a test assumption. Fresh-install explicit grants preserve the preceding migration chain; optional maintenance grants on a new project do not create a requirement to add them in production. The local production-profile fixture verifies the browser contracts without changing its table ACLs.
 
-## Housekeeping definitions
+## Historical baseline housekeeping definitions
 
 Both supplied definition pairs were available in the historical SQL inspection output. Their exact `md5(pg_get_functiondef(...))` values match the owner's supplied hashes:
 
@@ -54,7 +62,7 @@ Use the pinned Node runtime and a local Docker Supabase stack. The test runner c
 node scripts/test-database-baseline.mjs
 ```
 
-Set `LOCAL_SUPABASE_WORKDIR` to the directory containing the intended disposable stack's `supabase/config.toml` when necessary. The runner applies the baseline to a fresh database, runs timer, player-action, checkpoint and housekeeping/cascade contracts, and repeats them with the supplied production ACL profile. After the baseline checks, the runner installs and tests Reset on both profiles and validates the owner verification query. All data fixtures roll back. To compare a future consolidated baseline with a retained local reference chain, pass that reference migration directory as the sole positional argument; it must contain SQL files in migration order.
+Set `LOCAL_SUPABASE_WORKDIR` to the directory containing the intended disposable stack's `supabase/config.toml` when necessary. The runner applies the baseline to a fresh database, runs timer, player-action, checkpoint and housekeeping/cascade contracts, and repeats them with the supplied production ACL profile. After the baseline checks, the runner installs and tests Reset and expiry on both profiles and validates the owner verification query. All data fixtures roll back. To compare a future consolidated baseline with a retained local reference chain, pass that reference migration directory as the sole positional argument; it must contain SQL files in migration order.
 
 `supabase/tests/catalog.sql` is a read-only catalog inspection query. The comparison covers columns/types/nullability/defaults, all constraints and their validation state, foreign keys/cascades, indexes, function definitions and execution grants, triggers, RLS policies, table privileges, replica identity and publication membership. Only CRLF/LF function text is normalized. A structural or permission discrepancy fails the comparison.
 

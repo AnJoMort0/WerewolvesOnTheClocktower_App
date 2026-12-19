@@ -144,6 +144,10 @@ export type Database = {
         Args: { p_room_id: string }
         Returns: Json
       }
+      delete_expired_game_rooms: {
+        Args: { p_room_id: string }
+        Returns: { deleted_count: number; current_deleted: boolean }[]
+      }
       cleanup_old_rooms: {
         Args: {
           retention?: string
