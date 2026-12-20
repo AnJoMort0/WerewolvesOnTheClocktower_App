@@ -181,7 +181,7 @@ export const DayTribunalPanel = forwardRef<DayTribunalPanelHandle, DayTribunalPa
         <div className="space-y-2">
           <div className="bg-card/50 border border-border/30 rounded-lg p-3 text-center">
             <p className="text-sm font-body">
-              {t("votesNeeded")} <span className="font-display text-primary text-lg">{votesNeeded}</span>
+              {t("votesNeeded")} <span data-votes-needed className="phase-accent font-display text-lg font-bold">{votesNeeded}</span>
             </p>
             <p className="text-xs text-muted-foreground">({votingPopulation ?? alivePlayers} {votingPopulation === undefined ? t("alivePlayers") : getTranslation(language).ui.eligibleVoters})</p>
             {travellerCount > 0 && (

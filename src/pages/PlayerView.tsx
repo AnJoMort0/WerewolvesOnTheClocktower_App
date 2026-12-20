@@ -1092,7 +1092,7 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
             )}
             <SkinPackSelectButton
               language={language}
-              showSeasonalNotice={!!player.character && roomStatus !== "lobby" && !hidden && !rulebookOpen}
+              showSeasonalNotice={!!player.character && roomStatus !== "lobby" && !hidden && !rulebookOpen && !privateSession && !activeInformation}
               className="h-9 w-10 border-transparent bg-transparent shadow-none text-muted-foreground hover:bg-secondary hover:text-foreground"
             />
             <button

@@ -115,6 +115,23 @@ try {
     }
     for (const language of process.argv.includes("--interactions-only") ? [] : ["en", "pt", "fr"]) {
       await setLanguage(language);
+      if (publicScreens) {
+        await cdp.call("Page.bringToFront", {}, gm);
+        const emblem = { en: "Narrator emblem", pt: "Emblema do Narrador", fr: "Emblème du Narrateur" }[language];
+        await cdp.wait(gm, `!!document.querySelector('button[aria-label="${emblem}"]')`);
+        for (const [width, height] of [[320, 740], [844, 390], [768, 1024], [1440, 960]]) {
+          await cdp.call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 500 }, gm);
+          await cdp.evaluate(gm, "document.fonts.ready");
+          await cdp.wait(gm, `document.documentElement.scrollWidth <= ${width}`);
+          assert.deepEqual(await cdp.evaluate(gm, `[...document.querySelectorAll('.gm-layout button, .gm-layout [role=combobox]')]
+            .filter(e => e.clientWidth && (e.scrollWidth > e.clientWidth + 2 || e.scrollHeight > e.clientHeight + 2))
+            .map(e => e.getAttribute('aria-label') || e.textContent)`), [], `GM ${phase}/${language}/${width} clipped controls`);
+          if (width === 320) {
+            await cdp.evaluate(gm, "document.querySelector('.phase-indicator').scrollIntoView({block:'start'})");
+            await writeFile(resolve(output, `gm-${phase}-${language}-${width}.png`), Buffer.from((await cdp.call("Page.captureScreenshot", {}, gm)).data, "base64"));
+          }
+        }
+      }
       for (let i = 0; i < phones.length; i++) {
         const page = phones[i];
         await cdp.call("Page.reload", {}, page);
@@ -156,6 +173,11 @@ try {
       await cdp.evaluate(gm, "document.querySelector('.phase-indicator').scrollIntoView({block:'center',behavior:'instant'})");
       const palette = await cdp.evaluate(gm, "(()=>{const s=getComputedStyle(document.querySelector('.phase-indicator'));return [s.color,s.backgroundColor]})()");
       assert.ok(contrastRatio(...palette) >= 4.5, `GM phase label contrast: ${palette}`);
+      if (phase !== "day") {
+        const selector = phase === "night" ? "[data-script-section]" : "[data-votes-needed]";
+        const colour = await cdp.evaluate(gm, `getComputedStyle(document.querySelector('${selector}')).color`);
+        assert.equal(colour, palette[0], `GM ${phase} detail should match the readable phase label`);
+      }
       await writeFile(resolve(output, `gm-${phase}.png`), Buffer.from((await cdp.call("Page.captureScreenshot", {}, gm)).data, "base64"));
     }
     console.log(`PASS ${phase}: ${publicScreens ? "character/public/GM" : "character"} ${process.argv.includes("--interactions-only") ? "phase interactions" : "language/width matrix and refresh"}`);
@@ -187,10 +209,19 @@ try {
     await publicOnly(page); // A newly opened private action must never alter public scenery or content.
   }
   const actionStyle = await cdp.evaluate(phone, "getComputedStyle(document.querySelector('[data-phone-action]')).backgroundColor");
+  assert.equal(await cdp.evaluate(phone, "!!document.querySelector('[data-seasonal-skin-notice]')"), false, "seasonal receipt covered a private action");
   assert.ok(/^rgb\(/.test(actionStyle), "private action surface must be fully opaque");
   await cdp.evaluate(phone, "document.querySelector('[data-phone-action] button[aria-label=Villager]').click()");
   await cdp.wait(phone, "[...document.querySelectorAll('[data-phone-action] button')].some(b=>b.textContent.trim()==='Confirm'&&!b.disabled)");
-  await writeFile(resolve(output, "private-action.png"), Buffer.from((await cdp.call("Page.captureScreenshot", {}, phone)).data, "base64"));
+  await cdp.call("Page.bringToFront", {}, phone);
+  for (const [width, height] of [[844, 390], [320, 740], [390, 844]]) {
+    await cdp.call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: true }, phone);
+    await cdp.evaluate(phone, "document.querySelector('[data-phone-action]').scrollIntoView({block:'start'})");
+    await cdp.wait(phone, `document.documentElement.scrollWidth <= ${width}`);
+    assert.ok(await cdp.evaluate(phone, `[...document.querySelectorAll('[data-phone-action], [data-phone-action] button')]
+      .every(e => e.scrollWidth <= e.clientWidth + 1)`), `private action clipped at ${width}px`);
+    await writeFile(resolve(output, `private-action-${width}.png`), Buffer.from((await cdp.call("Page.captureScreenshot", {}, phone)).data, "base64"));
+  }
   await cdp.click(phone, "Hide Role");
   assert.equal(await cdp.evaluate(phone, "!!document.querySelector('[data-phone-action],[data-character-card],[role=dialog]')"), false, "private content lingered on hide");
   await cdp.wait(phone, "!!document.querySelector('[data-hold-reveal]')");
