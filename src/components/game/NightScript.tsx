@@ -1315,7 +1315,7 @@ export const NightScript = ({
       <div className="space-y-4 pr-2">
         {scriptLines.map((section) => (
           <div key={section.section} className="space-y-2">
-            <h3 className="font-display text-xs tracking-widest uppercase text-primary/70">
+            <h3 data-script-section className="phase-accent font-display text-xs tracking-widest uppercase">
               {section.section}
             </h3>
             {section.items.map((item) => {

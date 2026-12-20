@@ -104,6 +104,14 @@ it.each([false, true])("shows the seasonal receipt warning only on the private c
   if (hidden) expect(screen.queryByText(copy.body)).not.toBeInTheDocument();
   else {
     expect(await screen.findByText(copy.body)).toBeVisible();
+    const channel = Array.from(backend.channels).find(c => c.topic === "phone-room-player")!;
+    const receive = channel.listeners.find(l => l.filter.event === "state")!;
+    const session = { id: "current", mode: "evil-witch-poison", participantIds: ["player"], votes: {}, players: [] };
+    act(() => receive.handler({ payload: { revision: 1, session, information: [] } }));
+    await waitFor(() => expect(document.querySelector("[data-phone-action]")).toBeInTheDocument());
+    expect(screen.queryByText(copy.body)).not.toBeInTheDocument();
+    act(() => receive.handler({ payload: { revision: 2, session: null, information: [] } }));
+    expect(await screen.findByText(copy.body)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Hide Role" }));
     expect(screen.queryByText(copy.body)).not.toBeInTheDocument();
   }
