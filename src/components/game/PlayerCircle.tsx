@@ -256,6 +256,7 @@ export const PlayerCircle = ({
   const publicDisplay = hideSensitiveInfo && !isGM;
   const containerRef = useRef<HTMLDivElement>(null);
   const [availableWidth, setAvailableWidth] = useState<number>();
+  const measureRoleSeats = isGM && !hideSensitiveInfo && (isPlaying || !!onPlayerClick);
   const [seatSize, setSeatSize] = useState<{ width: number; height: number }>();
   useEffect(() => {
     const container = containerRef.current;
@@ -263,7 +264,7 @@ export const PlayerCircle = ({
     const seats = Array.from(seatsRef.current?.querySelectorAll<HTMLElement>("[data-seated-player]") ?? []);
     const measure = () => {
       setAvailableWidth(container.getBoundingClientRect().width);
-      const size = (publicDisplay || (isGM && isPlaying && !hideSensitiveInfo)) && seats.length
+      const size = (publicDisplay || measureRoleSeats) && seats.length
         ? { width: Math.max(...seats.map(seat => seat.offsetWidth)), height: Math.max(...seats.map(seat => seat.offsetHeight)) }
         : undefined;
       setSeatSize(previous => previous?.width === size?.width && previous?.height === size?.height ? previous : size);
@@ -273,7 +274,7 @@ export const PlayerCircle = ({
     seats.forEach(seat => observer.observe(seat));
     measure();
     return () => observer.disconnect();
-  }, [players, isGM, isPlaying, hideSensitiveInfo, publicDisplay]);
+  }, [players, measureRoleSeats, publicDisplay]);
   const layout = useMemo(() => circleLayout(totalSlots, compact, availableWidth, seatSize), [totalSlots, compact, availableWidth, seatSize]);
   const { radiusX, radiusY } = layout;
   const largeDisplay = publicDisplay && (availableWidth ?? 0) >= 600 && totalSlots <= 16;
@@ -520,7 +521,7 @@ export const PlayerCircle = ({
             onDragStart={dragProps.onDragStart}
           >
             <div
-              className={`flex cursor-pointer flex-col items-center rounded-lg ${isGM && isPlaying && !hideSensitiveInfo ? "w-20" : ""} ${getStatusClasses(seated.id)} ${hasDrag ? "cursor-grab active:cursor-grabbing" : ""} ${selectedPlayerId === seated.id ? "outline outline-4 outline-primary/70 outline-offset-4" : ""}`}
+              className={`flex cursor-pointer flex-col items-center rounded-lg ${measureRoleSeats ? "w-20" : ""} ${getStatusClasses(seated.id)} ${hasDrag ? "cursor-grab active:cursor-grabbing" : ""} ${selectedPlayerId === seated.id ? "outline outline-4 outline-primary/70 outline-offset-4" : ""}`}
             >
               {!hideSensitiveInfo && <PlayerEffectIcons baseRole={baseRole ?? role} effects={indicatorEffects?.[seated.id] ?? effects} poisoned={isThisPoisoned}
                 illusion={isThisIllusion} language={lang} compact label={effect => getStatusEffectLabel?.(seated.id, effect) ?? getEffectLabel(effect, lang)} />}
@@ -610,7 +611,7 @@ export const PlayerCircle = ({
                   {seated.name}
                 </span>
                 {(isGM || !!publicRole) && roleDef && (
-                  <span className={`font-display leading-tight ${publicDisplay ? "max-w-[96px] text-center text-sm [overflow-wrap:anywhere]" : "text-[10px]"} ${isGM && isPlaying ? "max-w-[80px] break-words text-center" : ""} ${accent.text}`}>
+                  <span className={`font-display leading-tight ${publicDisplay ? "max-w-[96px] text-center text-sm [overflow-wrap:anywhere]" : "text-[10px]"} ${measureRoleSeats ? "max-w-[80px] break-words text-center" : ""} ${accent.text}`}>
                     {role ? roleLabel(role) : ""}
                   </span>
                 )}

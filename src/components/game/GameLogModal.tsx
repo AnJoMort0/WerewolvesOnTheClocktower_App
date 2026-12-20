@@ -95,13 +95,13 @@ function ParticipantCell({
           <img src={villagerIcon} alt="" className="h-full w-full object-cover opacity-40" />
         )}
       </div>
-      <div className="min-w-0 flex-1 text-left">
-        <div className="truncate font-display text-xs leading-tight text-foreground xl:text-sm" title={primaryLabel}>
+      <div className="min-w-0 max-w-full text-center [overflow-wrap:anywhere] sm:flex-1 sm:text-left">
+        <div className="font-display text-xs leading-tight text-foreground xl:text-sm" title={primaryLabel}>
           {primaryLabel}
         </div>
         {player && (
-          <div className="flex min-w-0 items-center gap-1">
-            <span className="truncate text-[10px] leading-tight text-muted-foreground xl:text-xs" title={roleLabel(displayRole, language, noRoleLabel)}>
+          <div className="flex min-w-0 flex-wrap items-center justify-center gap-1 sm:justify-start">
+            <span className="text-[10px] leading-tight text-muted-foreground xl:text-xs" title={roleLabel(displayRole, language, noRoleLabel)}>
               {roleLabel(displayRole, language, noRoleLabel)}
             </span>
             <StatusBadges player={player} language={language} inline />
@@ -110,7 +110,7 @@ function ParticipantCell({
       </div>
     </>
   );
-  const className = `flex min-w-0 items-center gap-1.5 rounded-sm px-1 py-0.5 transition xl:gap-2 xl:px-1.5 xl:py-1 ${selected ? "bg-primary/15 ring-1 ring-inset ring-primary/40" : "hover:bg-muted/60"}`;
+  const className = `flex min-w-0 flex-col items-center gap-1.5 rounded-sm sm:flex-row px-1 py-0.5 transition xl:gap-2 xl:px-1.5 xl:py-1 ${selected ? "bg-primary/15 ring-1 ring-inset ring-primary/40" : "hover:bg-muted/60"}`;
   return player && onSelect ? (
     <button type="button" className={className} onClick={() => onSelect(player.id)} title={primaryLabel} aria-pressed={selected}>
       {content}
@@ -131,7 +131,7 @@ function StatusBadges({ player, language, compact = false, inline = false }: { p
   const ordered = orderStatusIndicators(badges.map(badge => badge.key)).map(key => badges.find(badge => badge.key === key)!);
   const visible = compact ? ordered.slice(0, 5) : ordered;
   return (
-    <div className={inline ? "flex shrink-0 items-center gap-0.5" : `mt-1 flex flex-wrap justify-center gap-1 ${compact ? "min-h-4" : ""}`}>
+    <div className={inline ? "flex max-w-full flex-wrap items-center justify-center gap-0.5" : `mt-1 flex flex-wrap justify-center gap-1 ${compact ? "min-h-4" : ""}`}>
       {visible.map((badge) => (
         <img
           key={badge.key}
@@ -169,27 +169,23 @@ function FinalCircle({
   const totalSlots = Math.max(players.filter((player) => player.seat_position !== null).length, 1);
 
   return (
-    <div className="overflow-x-auto">
-      <div className="mx-auto w-max">
-        <PlayerCircle
-          players={players}
-          totalSlots={totalSlots}
-          onDropPlayer={() => undefined}
-          isGM
-          roleAssignments={roleAssignments}
-          playerStatuses={playerStatuses}
-          permanentlyDead={permanentlyDead}
-          poisonedPlayerId={poisonedPlayerId}
-          poisonedPlayerIds={poisonedPlayerIds}
-          illusionPlayerId={illusionPlayerId}
-          illusionPlayerIds={illusionPlayerIds}
-          playerEffects={playerEffects}
-          onPlayerClick={onSelect}
-          selectedPlayerId={selectedPlayerId}
-          allowFlexibleRoleSkins={false}
-        />
-      </div>
-    </div>
+    <PlayerCircle
+      players={players}
+      totalSlots={totalSlots}
+      onDropPlayer={() => undefined}
+      isGM
+      roleAssignments={roleAssignments}
+      playerStatuses={playerStatuses}
+      permanentlyDead={permanentlyDead}
+      poisonedPlayerId={poisonedPlayerId}
+      poisonedPlayerIds={poisonedPlayerIds}
+      illusionPlayerId={illusionPlayerId}
+      illusionPlayerIds={illusionPlayerIds}
+      playerEffects={playerEffects}
+      onPlayerClick={onSelect}
+      selectedPlayerId={selectedPlayerId}
+      allowFlexibleRoleSkins={false}
+    />
   );
 }
 
@@ -282,7 +278,7 @@ export function GameLogModal({
                 <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
                 <h2 className="min-w-0 flex-1 font-display text-sm text-foreground">{copy.finalCircle}</h2>
                 {selectedPlayer && (
-                  <div data-selected-player className="max-w-[50%] truncate rounded-sm border border-primary/40 bg-primary/10 px-2 py-0.5 text-xs text-primary">
+                  <div data-selected-player className="max-w-[50%] [overflow-wrap:anywhere] rounded-sm border border-primary/40 bg-primary/10 px-2 py-0.5 text-xs text-foreground">
                     {copy.selected}: {selectedPlayer.name}
                   </div>
                 )}
@@ -337,7 +333,7 @@ export function GameLogModal({
                           <time className="hidden text-center font-mono text-[10px] text-muted-foreground sm:block xl:text-xs" dateTime={new Date(event.createdAt).toISOString()}>
                             {new Date(event.createdAt).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" })}
                           </time>
-                          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(4.5rem,0.9fr)_minmax(0,1fr)] items-center gap-1 sm:grid-cols-[minmax(0,1fr)_minmax(5.5rem,1.15fr)_minmax(0,1fr)] sm:gap-1.5">
+                          <div className="grid min-w-0 grid-cols-3 items-center gap-1 sm:grid-cols-[minmax(0,1fr)_minmax(5.5rem,1.15fr)_minmax(0,1fr)] sm:gap-1.5">
                             {event.action === "execute" ? (
                               <ParticipantCell label={copy.village} language={language} noRoleLabel={copy.noRole} />
                             ) : event.actor || event.actorRole ? (
@@ -353,8 +349,8 @@ export function GameLogModal({
                               <ParticipantCell label={copy.system} language={language} noRoleLabel={copy.noRole} />
                             )}
 
-                            <div className="flex min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 text-center">
-                              <div className="flex min-w-0 items-center justify-center gap-1">
+                            <div className="flex min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 text-center [overflow-wrap:anywhere]">
+                              <div className="flex min-w-0 max-w-full flex-col items-center justify-center gap-1 sm:flex-row">
                                 {event.action === "game_over" ? (
                                   <Trophy className="h-4 w-4 shrink-0 text-yellow-400 xl:h-5 xl:w-5" />
                                 ) : eventIcon === "traveller-power" ? (

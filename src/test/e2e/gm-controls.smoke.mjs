@@ -55,7 +55,8 @@ try {
       assert.ok(attempt < 100, "Pending state did not persist"); await delay(100);
     }
   }
-  await query({ table: "players", operation: "insert", values: Array.from({ length:8 },(_,seat_position) => ({ room_id:roomId, name:`Player ${seat_position+1}`, seat_position })) });
+  const longName = "W".repeat(20);
+  await query({ table: "players", operation: "insert", values: Array.from({ length:8 },(_,seat_position) => ({ room_id:roomId, name: seat_position ? `Player ${seat_position+1}` : longName, seat_position })) });
   await cdp.wait(gm,"document.body.innerText.includes('8 players in the room')");
   const players = await query({ table: "players", filters:[["room_id",roomId]] });
   await mkdir(captures,{recursive:true});
@@ -115,6 +116,23 @@ try {
       continue;
     }
     await cdp.wait(gm,"!!document.querySelector('[role=dialog]')");
+    if (selector.includes("presentation")) {
+      await cdp.call("Page.bringToFront", {}, gm);
+      await cdp.wait(gm, `document.querySelector('[data-log-row]')?.textContent.includes('${longName}')`);
+      for (const [width, height] of [[320,740],[390,844],[844,390],[1440,1000]]) {
+        await cdp.call("Emulation.setDeviceMetricsOverride", {width,height,deviceScaleFactor:1,mobile:width<500},gm);
+        await delay(250);
+        assert.ok(await cdp.evaluate(gm, `[...document.querySelectorAll('[data-log-row] [title]')]
+          .every(e => e.scrollWidth <= e.clientWidth + 1)`), `clipped log label at ${width}`);
+        await writeFile(resolve(captures,`log-${width}.png`),Buffer.from((await cdp.call("Page.captureScreenshot",{},gm)).data,"base64"));
+      }
+      await cdp.call("Emulation.setDeviceMetricsOverride",{width:320,height:740,deviceScaleFactor:1,mobile:true},gm);
+      await cdp.evaluate(gm,"document.querySelector('[role=dialog] summary').click()");
+      const circle = "document.querySelector('[role=dialog] [data-player-circle]')";
+      await cdp.wait(gm,`${circle}?.clientWidth > 0 && ${circle}.getBoundingClientRect().right <= 320`);
+      await cdp.evaluate(gm,`${circle}.querySelector('button[aria-label="${longName}"]').click()`);
+      await cdp.wait(gm,`document.querySelector('[data-selected-player]')?.textContent.includes('${longName}')`);
+    }
     await cdp.call("Input.dispatchKeyEvent",{type:"keyDown",key:"Escape",code:"Escape",windowsVirtualKeyCode:27},gm);
     await cdp.call("Input.dispatchKeyEvent",{type:"keyUp",key:"Escape",code:"Escape",windowsVirtualKeyCode:27},gm);
     await cdp.wait(gm,"!document.querySelector('[role=dialog]')");
