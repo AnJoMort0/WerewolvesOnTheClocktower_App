@@ -40,9 +40,25 @@ try {
       assert.deepEqual(await cdp.evaluate(gm, `([...document.querySelectorAll('.gm-layout button,.gm-layout [role=combobox]')].filter(e=>{
         const r=e.getBoundingClientRect();return r.width && (r.left < -1 || r.right > innerWidth+1);
       }).map(e=>e.getAttribute('aria-label')||e.textContent))`), [], `${stage}: offscreen controls at ${width}`);
+      assert.deepEqual(await cdp.evaluate(gm, `[...document.querySelectorAll('.gm-layout button,.gm-layout [role=combobox]')]
+        .filter(e => e.clientWidth && (e.scrollWidth > e.clientWidth + 2 || e.scrollHeight > e.clientHeight + 2))
+        .map(e => e.getAttribute('aria-label') || e.textContent)`), [], `${stage}: clipped controls at ${width}`);
+      if (stage === "gameplay") {
+        assert.ok(await cdp.evaluate(gm, `([...document.querySelectorAll('[data-script-line]')].every(line=>{
+          const controls=line.firstElementChild.getBoundingClientRect(),text=line.lastElementChild.getBoundingClientRect();
+          return controls.right<=text.left+1 || text.right<=controls.left+1 || controls.bottom<=text.top+1;
+        }))`), `script actions overlap prose at ${width}`);
+      }
     }
   }
-  await checkLayouts("8-player lobby");
+  async function checkTranslations(stage) {
+    for (const [language, label] of Object.entries({ pt: "Emblema do Narrador", fr: "Emblème du Narrateur", en: "Narrator emblem" })) {
+      await query({table:"rooms",operation:"update",filters:[["id",roomId]],values:{language}});
+      await cdp.wait(gm, `!!document.querySelector('button[aria-label="${label}"]')`);
+      await checkLayouts(stage);
+    }
+  }
+  await checkTranslations("8-player lobby");
   // A legal unbroken name used to push the remove control beyond a phone edge.
   await cdp.call("Emulation.setDeviceMetricsOverride", { width: 320, height: 740, deviceScaleFactor: 1, mobile: true }, gm);
   const longName = "W".repeat(20);
@@ -110,15 +126,7 @@ try {
   assert.equal((await query({table:"players",filters:[["id",dragged.id]]}))[0].seat_position,2,"real touch rearrangement");
   await cdp.click(gm,"Confirm & Assign Roles"); await cdp.click(gm,"Send Roles to Players");
   await cdp.wait(gm,"document.body.innerText.includes('End Night 1')");
-  for(const language of ["en","pt","fr"]) {
-    await query({table:"rooms",operation:"update",filters:[["id",roomId]],values:{language}});
-    await delay(200);
-    await checkLayouts(`gameplay ${language}`);
-    assert.ok(await cdp.evaluate(gm, `([...document.querySelectorAll('[data-script-line]')].every(line=>{
-      const controls=line.firstElementChild.getBoundingClientRect(),text=line.lastElementChild.getBoundingClientRect();
-      return controls.right<=text.left+1 || text.right<=controls.left+1 || controls.bottom<=text.top+1;
-    }))`), "script actions overlap prose");
-  }
+  await checkTranslations("gameplay");
   assert.deepEqual(errors,[]); assert.deepEqual(externalRequests,[]);
   console.log("PASS: 320–1440px, 8/24 seats, EN/PT/FR, controls, script layout and single/double touch seating.");
 } finally {

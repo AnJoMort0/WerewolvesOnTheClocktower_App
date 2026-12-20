@@ -5105,7 +5105,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                 {tt("gameMaster")}
               </h1>
             </div>
-            <p className="text-muted-foreground/40 text-xs font-body">
+            <p className="text-muted-foreground text-xs font-body">
               {tt("appTitle")} — {tt("byline")}
             </p>
             <p className="text-muted-foreground mt-1">
@@ -5881,7 +5881,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
               ) : (
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center py-20">
                   <p className="text-muted-foreground font-display text-lg">{tt("waitingForPlayers")}</p>
-                  <p className="text-muted-foreground/60 text-sm mt-2">{tt("shareCodeOrAdd")}</p>
+                  <p className="text-muted-foreground text-sm mt-2">{tt("shareCodeOrAdd")}</p>
                 </motion.div>
               )}
             </div>
@@ -5943,7 +5943,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                 ))}
 
               {unseatedPlayers.length === 0 && players.length > 0 && !rolesAssigned && (
-                <p className="text-muted-foreground/60 text-sm">{tt("allSeated")}</p>
+                <p className="text-muted-foreground text-sm">{tt("allSeated")}</p>
               )}
 
               {!rolesConfirmed && (

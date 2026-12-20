@@ -127,12 +127,35 @@ try {
   await cdp.wait(gm, "!document.querySelector('[data-radix-popper-content-wrapper]')");
   assert.equal(await cdp.evaluate(gm, "document.activeElement?.hasAttribute('data-status-trigger')"), true);
   // Real touch dispatch opens the submenu; all commands fit the touch viewport and have 44px targets.
+  await cdp.evaluate(gm, `window.addEventListener("resize", () => {
+    window.firstResizeWidth = document.documentElement.scrollWidth;
+  }, { once: true })`);
   await cdp.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }, gm);
   await cdp.call("Emulation.setTouchEmulationEnabled", { enabled: true }, gm);
-  await status("Saviour");
-  const touchPoint = await cdp.evaluate(gm, "(() => {const b=[...document.querySelectorAll('button')].find(b=>b.textContent==='Kill'&&b.hasAttribute('aria-expanded'));b.scrollIntoView({block:'center'});const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()");
-  await cdp.call("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...touchPoint, id: 1 }] }, gm);
-  await cdp.call("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }, gm);
+
+  async function tapControl(selector) {
+    await cdp.wait(gm, `(() => {
+      const button = ${selector};
+      if (!button) return false;
+      const r = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2));
+    })()`);
+    const point = await cdp.evaluate(gm, `(() => {
+      const r = ${selector}.getBoundingClientRect();
+      return {x:r.x+r.width/2, y:r.y+r.height/2};
+    })()`);
+    await cdp.call("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...point, id: 1 }] }, gm);
+    await cdp.call("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }, gm);
+  }
+  const trigger = `${row("Saviour")}.querySelector('[data-status-trigger]')`;
+  await cdp.wait(gm, "window.firstResizeWidth !== undefined");
+  assert.ok(await cdp.evaluate(gm, "window.firstResizeWidth <= 390"), "first mobile frame overflowed");
+  await cdp.wait(gm, "innerWidth === 390 && innerHeight === 844 && matchMedia('(pointer: coarse)').matches");
+  await cdp.evaluate(gm, `${trigger}.scrollIntoView({block:'center',behavior:'instant'})`);
+  await tapControl(trigger);
+  await cdp.wait(gm, "!!document.querySelector('[data-context-root]')");
+  await cdp.evaluate(gm, "Promise.all(document.querySelector('[data-context-root]').getAnimations().map(a=>a.finished)).then(()=>true)");
+  await tapControl(`document.querySelector('[data-context-category="Kill"]')`);
   await cdp.wait(gm, "[...document.querySelectorAll('button[aria-expanded=true]')].some(b=>b.textContent==='Kill')");
   await cdp.wait(gm, "[...document.querySelectorAll('[data-context-action]')].filter(b=>!b.closest('[hidden]')).every(b=>Math.round(b.getBoundingClientRect().height)>=44)");
   assert.equal(await cdp.evaluate(gm, "document.querySelector('[data-radix-popper-content-wrapper]').getBoundingClientRect().width<=390"), true);

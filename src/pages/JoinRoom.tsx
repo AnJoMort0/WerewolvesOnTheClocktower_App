@@ -162,7 +162,7 @@ function JoinRoomSession({ code }: { code: string }) {
           <h1 className="font-display text-2xl font-bold text-gradient-blood">
             {t("appTitle", lang)}
           </h1>
-          <p className="text-muted-foreground/40 text-xs font-body">
+          <p className="text-muted-foreground text-xs font-body">
             {t("byline", lang)}
           </p>
           <p className="text-muted-foreground">

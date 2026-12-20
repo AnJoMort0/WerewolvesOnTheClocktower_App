@@ -1077,13 +1077,13 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
         animate={{ opacity: 1, y: 0 }}
         className="w-full max-w-sm text-center space-y-6"
       >
-        <div className="space-y-2 relative">
-          <div className="absolute right-0 top-0 flex h-9 items-center gap-1">
+        <div className="space-y-2">
+          <div className="flex h-9 items-center justify-end gap-1">
             {!hidden && gameOver && gameLogSnapshot && (
               <button
                 type="button"
                 onClick={() => setGameLogOpen(true)}
-                className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground/40 transition-colors hover:bg-secondary hover:text-foreground"
+                className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                 title={getTranslation(language).ui.gameLog.title}
                 aria-label={getTranslation(language).ui.gameLog.title}
               >
@@ -1093,22 +1093,22 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
             <SkinPackSelectButton
               language={language}
               showSeasonalNotice={!!player.character && roomStatus !== "lobby" && !hidden && !rulebookOpen}
-              className="h-9 w-10 border-transparent bg-transparent shadow-none text-muted-foreground/40 hover:bg-secondary hover:text-foreground"
+              className="h-9 w-10 border-transparent bg-transparent shadow-none text-muted-foreground hover:bg-secondary hover:text-foreground"
             />
             <button
               type="button"
               onClick={() => openRulebook()}
-              className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground/40 transition-colors hover:bg-secondary hover:text-foreground"
+              className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
               title={t("rulebook", language)}
               aria-label={t("rulebook", language)}
             >
               <BookOpen className="h-4 w-4" />
             </button>
           </div>
-          <h1 className={`font-display text-3xl font-bold ${!hidden && gameOver && gameLogSnapshot ? "px-28" : "px-14"}`}>
+          <h1 className="font-display text-3xl font-bold [overflow-wrap:anywhere]">
             {player.name}
           </h1>
-          <p className="text-muted-foreground/60 text-xs font-body">
+          <p className="text-muted-foreground text-xs font-body">
             {t("appTitle", language)}
           </p>
         </div>

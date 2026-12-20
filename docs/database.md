@@ -1,8 +1,8 @@
 # Database setup and maintenance
 
-## Pending rollout for Delete Old Rooms
+## Delete Old Rooms rollout
 
-Keep the frontend on hold until the owner has installed [the expiry transaction](../supabase/migrations/20261219100000_delete_expired_game_rooms.sql) once through each project's SQL Editor and run [the read-only verification](../supabase/tests/verify_expired_game_rooms.sql) in both. Expect one row each for `anon` and `authenticated`, with all three checks true. Do not invoke cleanup for verification. Do not rerun Reset or the baseline.
+The owner installed [the expiry transaction](../supabase/migrations/20261219100000_delete_expired_game_rooms.sql) through both SQL Editors and confirmed [the read-only verification](../supabase/tests/verify_expired_game_rooms.sql) passed for `anon` and `authenticated` with all three checks true before #36 deployed on 2026-12-20. Do not invoke cleanup for verification. Do not rerun Reset or the baseline.
 
 The transaction installs a fixed 24-hour cutoff and an invoker function. It deletes nothing at installation and schedules no jobs. The hosted browser roles already have the table privilege. Fresh installations also receive it. Row-level security restricts the new policy to expired rows during the function call. The legacy button cannot use this policy. The GM confirmation is a user-interface safeguard in the trusted-table model. Both browser roles can call the new function directly.
 
