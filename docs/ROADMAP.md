@@ -14,7 +14,7 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Critical Fixes
 
-* [ ]
+* [ ] Ankou and maybe other evil beings aren't showing in the allies list
 
 ## Fixes
 
