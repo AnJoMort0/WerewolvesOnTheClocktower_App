@@ -116,15 +116,23 @@ try {
   await wait(gm, "!![...document.querySelectorAll('[draggable=true]')].find(e=>e.title?.startsWith('Gambler'))");
   await cdp.call('Emulation.setDeviceMetricsOverride', { width: 1280, height: 1200, deviceScaleFactor: 1, mobile: false }, gm);
   await cdp.evaluate(gm, "[...document.querySelectorAll('[draggable=true]')].find(e=>e.title?.startsWith('Gambler')).scrollIntoView({block:'center'})"); await delay(400);
-  const placement = await cdp.evaluate(gm, `(()=>{const source=[...document.querySelectorAll('[draggable=true]')].find(e=>e.title?.startsWith('Gambler'));const a=source.getBoundingClientRect(),b=document.querySelector('[aria-label="Insert after seat 3"]').getBoundingClientRect();return {source:{x:a.x+a.width/2,y:a.y+a.height/2},target:{x:b.x+b.width/2,y:b.y+b.height/2}}})()`);
-  assert.ok(await cdp.evaluate(gm, `document.elementFromPoint(${placement.source.x},${placement.source.y})?.closest('[draggable=true]')?.title.startsWith('Gambler')`), 'Traveller drag start is obscured');
-  assert.equal(await cdp.evaluate(gm, `document.elementFromPoint(${placement.target.x},${placement.target.y})?.getAttribute('aria-label')`), 'Insert after seat 3');
-  await cdp.call('Input.dispatchMouseEvent', { type: 'mouseMoved', ...placement.source }, gm);
-  await cdp.call('Input.dispatchMouseEvent', { type: 'mousePressed', ...placement.source, button: 'left', buttons: 1, clickCount: 1 }, gm);
-  await cdp.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: placement.source.x + 15, y: placement.source.y - 15, buttons: 1 }, gm);
-  await cdp.call('Input.dispatchMouseEvent', { type: 'mouseMoved', ...placement.target, buttons: 1 }, gm);
+  const centre = selector => cdp.evaluate(gm, `(() => {
+    const r = (${selector}).getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  })()`);
+  const source = await centre("[...document.querySelectorAll('[draggable=true]')].find(e => e.title?.startsWith('Gambler'))");
+  assert.ok(await cdp.evaluate(gm, `document.elementFromPoint(${source.x},${source.y})?.closest('[draggable=true]')?.title.startsWith('Gambler')`), 'Traveller drag start is obscured');
+  await cdp.call('Input.dispatchMouseEvent', { type: 'mouseMoved', ...source }, gm);
+  await cdp.call('Input.dispatchMouseEvent', { type: 'mousePressed', ...source, button: 'left', buttons: 1, clickCount: 1 }, gm);
+  await cdp.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: source.x + 15, y: source.y - 15, buttons: 1 }, gm);
+  // Insertion controls exist only while the Traveller is being dragged.
+  const marker = `document.querySelector('[aria-label="Insert after seat 3"]')`;
+  await wait(gm, `!!${marker}`);
+  const target = await centre(marker);
+  assert.ok(await cdp.evaluate(gm, `${marker}.contains(document.elementFromPoint(${target.x},${target.y}))`), 'Traveller drop target is obscured');
+  await cdp.call('Input.dispatchMouseEvent', { type: 'mouseMoved', ...target, buttons: 1 }, gm);
   await delay(150);
-  await cdp.call('Input.dispatchMouseEvent', { type: 'mouseReleased', ...placement.target, button: 'left', buttons: 0, clickCount: 1 }, gm);
+  await cdp.call('Input.dispatchMouseEvent', { type: 'mouseReleased', ...target, button: 'left', buttons: 0, clickCount: 1 }, gm);
   await wait(gm, "!document.querySelector('[draggable=true][title^=Gambler]') && !!document.querySelector('[data-phone-mode=gambler-guess]') && !document.querySelector('[aria-busy=true]')");
   const open = async () => { await wait(gm, "!document.querySelector('[aria-busy=true]')"); await cdp.evaluate(gm, "document.querySelector('[data-phone-mode=gambler-guess]').click()"); await wait(gamblerPhone, "!!document.querySelector('[data-testid=gambler-player-circle]')"); };
   await open();
@@ -223,8 +231,19 @@ try {
   await close();
   // An independently activated daytime ability still requests GM approval.
   await cdp.click(gm, 'End Night 2');
+  for (const page of [gm, phones.Paranoid]) {
+    await cdp.call('Emulation.setDeviceMetricsOverride', { width: 320, height: 740, deviceScaleFactor: 1, mobile: true }, page);
+  }
   await cdp.click(phones.Paranoid, 'Assassinate'); await wait(phones.Paranoid, "!!document.querySelector('button[aria-label=Other]:not(:disabled)')");
-  await cdp.evaluate(phones.Paranoid, "document.querySelector('button[aria-label=Other]').click()"); await cdp.click(phones.Paranoid, 'Confirm'); await cdp.click(gm, 'Accept');
+  assert.equal(await cdp.evaluate(phones.Paranoid, "!!document.querySelector('[data-seasonal-skin-notice]')"), false);
+  await cdp.evaluate(phones.Paranoid, "document.querySelector('button[aria-label=Other]').click()"); await cdp.click(phones.Paranoid, 'Confirm');
+  await wait(phones.Paranoid, "document.body.innerText.includes('Wait for the Narrator to confirm.')");
+  await wait(gm, "document.body.innerText.includes('Accept')");
+  for (const page of [gm, phones.Paranoid]) {
+    assert.ok(await cdp.evaluate(page, "document.documentElement.scrollWidth <= 320"), "day approval overflow");
+  }
+  await cdp.click(gm, 'Accept');
+  await wait(phones.Paranoid, "!document.body.innerText.includes('Wait for the Narrator to confirm.')");
   await wait(gm, `(${read}).then(r=>r.checkpoint.state.playerStatuses['${ids.Other}']==='dead-this-night')`);
   console.log('PASS failed and lost-response Gambler commands recover with identical payloads; fresh corrected session and independent daytime approval work');
   assert.deepEqual(errors, []); assert.deepEqual(externalRequests, []);
