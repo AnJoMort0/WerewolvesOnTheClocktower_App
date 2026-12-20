@@ -23,7 +23,7 @@ import { GameOverModal } from "@/components/game/GameOverModal";
 import { GameLogModal } from "@/components/game/GameLogModal";
 import { MonkeyRevealModal } from "@/components/game/MonkeyRevealModal";
 import { RulebookModal } from "@/components/game/RulebookModal";
-import { SkinPackSelectButton } from "@/components/game/SkinPackSelector";
+import { SkinPackSeasonalNotice, SkinPackSelectButton } from "@/components/game/SkinPackSelector";
 import { LanguageContext, format, getRoleLabel, getTranslation, isLanguage, t, type Language } from "@/lib/i18n";
 import villagerIcon from "@/assets/display/icons/villager.webp";
 import ghostImg from "@/assets/display/icons/ghost.webp";
@@ -1092,7 +1092,6 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
             )}
             <SkinPackSelectButton
               language={language}
-              showSeasonalNotice={!!player.character && roomStatus !== "lobby" && !hidden && !rulebookOpen && !privateSession && !activeInformation}
               className="h-9 w-10 border-transparent bg-transparent shadow-none text-muted-foreground hover:bg-secondary hover:text-foreground"
             />
             <button
@@ -1113,6 +1112,9 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
           </p>
         </div>
 
+        {player.character && roomStatus !== "lobby" && !hidden && !rulebookOpen && !privateSession && !activeInformation && !actionMode && (
+          <SkinPackSeasonalNotice language={language} skinPackId={skinPackId} variant="inline" />
+        )}
         {!player.character ? (
           <motion.div
             initial={{ opacity: 0 }}
