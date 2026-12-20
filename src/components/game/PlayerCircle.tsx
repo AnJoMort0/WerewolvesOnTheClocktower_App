@@ -317,6 +317,12 @@ export const PlayerCircle = ({
 
   const containerW = layout.width;
   const containerH = layout.height;
+  // Keep the seat centres inside a shrinking container even on the frame
+  // before ResizeObserver recomputes the ellipse and its vertical spacing.
+  const seatLeft = (offset: number) => {
+    const inset = containerW / 2 - radiusX;
+    return `calc(50% + ${offset / radiusX} * max(0px, 50% - ${inset}px))`;
+  };
 
   const getStatusClasses = (playerId: string) => {
     if (hideSensitiveInfo) return permanentlyDead.has(playerId) ? "grayscale opacity-50" : "";
@@ -442,7 +448,7 @@ export const PlayerCircle = ({
 
   return (
     <div ref={containerRef} className="w-full min-w-0">
-    <div ref={seatsRef} data-player-circle className="relative mx-auto" style={{ width: containerW, height: containerH }}>
+    <div ref={seatsRef} data-player-circle className="relative mx-auto max-w-full" style={{ width: containerW, height: containerH }}>
       <div className="absolute inset-0 flex items-center justify-center">
         <div className="w-16 h-16 rounded-full border border-border/50 flex items-center justify-center">
           <span className={`font-display tracking-wider ${publicDisplay ? "text-foreground text-base" : "text-muted-foreground/40 text-xs"}`}>
@@ -453,7 +459,7 @@ export const PlayerCircle = ({
 
       {Array.from({ length: totalSlots }).map((_, i) => {
         const angle = layout.angle(i);
-        const x = layout.offsetX(i) + containerW / 2;
+        const x = seatLeft(layout.offsetX(i));
         const y = radiusY * Math.sin(angle) + containerH / 2;
 
         const seated = seatedPlayers.find((p) => p.seat_position === i);
@@ -817,7 +823,7 @@ export const PlayerCircle = ({
         .map((position) => {
         const midpoint = position + 0.5;
         const angle = layout.angle(midpoint);
-        const x = radiusX * Math.cos(angle) + containerW / 2;
+        const x = seatLeft(radiusX * Math.cos(angle));
         const y = radiusY * Math.sin(angle) + containerH / 2;
         return <div
           key={`insert-${position}`}

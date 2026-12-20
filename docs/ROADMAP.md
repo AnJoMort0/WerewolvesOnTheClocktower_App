@@ -43,7 +43,7 @@ Codex maintains implementation progress during development: tick an implementati
 
 ### Room Lifecycle Corrections
 
-* [ ] Verify and correct the functionality of the Stop, Reset and Delete Old Rooms controls, including their interaction with the database, connected devices, saved gameplay state and offline LAN storage.
+* [x] Verify and correct the functionality of the Stop, Reset and Delete Old Rooms controls, including their interaction with the database, connected devices, saved gameplay state and offline LAN storage.
   * **Stop:**
     * Consider the current game finished and close the room completely.
     * Return the GM to the home screen rather than returning to the waiting room under the same room number.
@@ -65,11 +65,13 @@ Codex maintains implementation progress during development: tick an implementati
   * Verify these operations through actual room creation, gameplay, reset, closure, reconnection and storage inspection.
   * Treat these as functional lifecycle changes rather than merely restyling the existing buttons.
 
+PR #36 delivered (2026-12-20, 0df2ef2). The owner installed and verified the expiry transaction in both projects before merge. Both Cloudflare checks passed and both production bundles use the new RPC. No production cleanup was exercised. Supabase Preview reported the historical migration mismatch. No history was changed.
+
 Stop verified (2026-12-18) — Stop atomically closes the room, returns the GM home and shows a closure notice to players and Join. Prepared LAN and disposable local Supabase passed rollback, dropped request, lost response, duplicate and stale commands, reconnect, two GM tabs and direct entry. LAN also passed server restart. Cleanup remains open.
 
 Reset delivered (2026-12-19, #34, 7561155) — The owner verified the transaction in both projects. Both Cloudflare deployments passed. LAN and disposable Supabase passed rollback, lost replies, duplicate and stale commands, two GM tabs, sleeping phone recovery and individual beginner retention. LAN passed restart. Cleanup remains pending rollout.
 
-Delete Old Rooms draft (2026-12-19) — The GM confirms deletion of rooms created more than 24 hours ago across all statuses, including the current room. Prepared LAN and a disposable Supabase browser passed cancellation, deletion and return home. Local SQL fixtures covered exactly 24 hours, active rooms, fresh activity, cascades, repeat calls and the legacy path. LAN checked saved snapshots, broadcasts and checkpoints. Keep the group unchecked until the owner completes [both database checks](database.md#pending-rollout-for-delete-old-rooms) and the frontend is delivered.
+Delete Old Rooms verification (2026-12-19) — The GM confirms deletion of rooms created more than 24 hours ago across all statuses, including the current room. Prepared LAN and a disposable Supabase browser passed cancellation, deletion and return home. Local SQL fixtures covered exactly 24 hours, active rooms, fresh activity, cascades, repeat calls and the legacy path. LAN checked saved snapshots, broadcasts and checkpoints. See the [verified rollout](database.md#delete-old-rooms-rollout).
 
 ### Shared Visual Language
 
@@ -628,6 +630,7 @@ Analog presentation (2026-12-17) — shared mode selector and preferences, edita
 Integrated LAN check (2026-12-17) — The end-to-end campaign now verifies that an already-hidden phone keeps its personal outcome private through an interrupted hold and shows it after a deliberate reveal. The prepared LAN run passed, including independent phones, Traveller placement, private actions, restart, timers, failed approval retry and death corrections. Physical checks remain open.
 
 * [ ] Perform an overall visual review of the complete application after the individual improvements have been implemented.
+  * Responsive seating (2026-12-20). The circle and seat centres now follow the available width during resize, before the next layout measurement. The 390px Chromium regression checks the first frame and taps both the focused roster trigger and Kill submenu without refreshing. The original displacement is fixed. Physical touch and zoom remain open.
   * Review the home screen, room creation, waiting room, GM gameplay interface, player interfaces, Shared Display, rulebook and game conclusion screens.
   * Identify awkward alignments, overlaps, inconsistent spacing, visual hierarchy problems, unclear interactions and other noticeable presentation issues.
   * Check that pages and their main content are appropriately centred and that text remains within its intended containers.
@@ -643,6 +646,8 @@ Integrated LAN check (2026-12-17) — The end-to-end campaign now verifies that 
   * Character skins only change character artwork; exhaustive visual verification of every individual skin pack is not required.
   * Incorporate straightforward accessibility improvements where they arise naturally from the implementation.
   * A dedicated accessibility compliance audit or exhaustive accessibility testing is not part of the scope.
+
+Responsive review (2026-12-19, based on `0e19512`) — Player names wrap below the toolbar, including a 20-character unbroken name. Increased contrast for secondary controls, credits and waiting instructions. Prepared LAN Chromium passed GM lobby and night control bounds and script layout at 320, 390, 768, 844 and 1440px in EN/PT-PT/FR, touch seating, hidden-screen interruptions and recovery, home, Join, rulebook and conclusion flows. Standalone rulebook checks passed. Remaining review includes Tribunal, narrow dialogs, pending and error states, and physical touch and pinch zoom. Overall review remains open.
   * Verify that visual improvements do not introduce gameplay regressions, unintended information disclosures or unnecessary performance and network costs.
 
 ### Implementation and Delivery Guidelines

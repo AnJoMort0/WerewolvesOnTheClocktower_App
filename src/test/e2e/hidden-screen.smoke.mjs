@@ -50,7 +50,8 @@ try {
   await cdp.wait(gm, "!!document.querySelector('input[data-game-mode=beginner]')");
   roomId = await cdp.evaluate(gm, "location.pathname.split('/').pop()");
   // Fixture roster only. Assignment, opening, resolution and correction use actual GM controls.
-  const roles = { Witch: "e02", Wolf: "e01", Spy: "f02", Other: "v02", Monkey: "v26", Investigator: "v29", Washer: "v20", Little: "v01" };
+  const longName = "W".repeat(20);
+  const roles = { [longName]: "e02", Wolf: "e01", Spy: "f02", Other: "v02", Monkey: "v26", Investigator: "v29", Washer: "v20", Little: "v01" };
   const values = Object.keys(roles).map((name, seat_position) => ({ room_id: roomId, name, seat_position }));
   let players;
   if (hosted) players = await environment.rest("players", { method: "POST", body: JSON.stringify(values) });
@@ -65,7 +66,7 @@ try {
     throw Error("Checkpoint condition timed out");
   }
   const row = name => `[...document.querySelectorAll('div.bg-card.border.rounded-lg.p-2')].find(r=>r.querySelector('span.font-body.text-sm.flex-1')?.textContent.trim().startsWith('${name}'))`;
-  await cdp.wait(gm, `!!(${row("Witch")}) || document.body.innerText.includes('8 players')`);
+  await cdp.wait(gm, `!!(${row(longName)}) || document.body.innerText.includes('8 players')`);
   await cdp.click(gm, "Confirm & Assign Roles");
   await cdp.wait(gm, "document.body.innerText.includes('Send Roles to Players')");
   for (const [name, role] of Object.entries(roles)) {
@@ -78,7 +79,7 @@ try {
   await cdp.wait(gm, "document.body.innerText.includes('End Night 1') && !document.querySelector('[aria-busy=true]')");
   await cdp.click(gm, "End Night 1"); await cdp.click(gm, "Start Tribunal"); await cdp.click(gm, "Next Night");
   await cdp.wait(gm, "document.body.innerText.includes('End Night 2') && !document.querySelector('[aria-busy=true]')");
-  const phone = await cdp.page(`${base}/play/${ids.Witch}`);
+  const phone = await cdp.page(`${base}/play/${ids[longName]}`);
   const spy = await cdp.page(`${base}/play/${ids.Spy}`);
   await cdp.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }, spy);
   await cdp.call("Network.enable", {}, phone); await cdp.call("Network.enable", {}, spy);
@@ -230,6 +231,8 @@ try {
     await hide(phone);
   }
   const shots = resolve('.build/verification/hidden-screen'); await mkdir(shots, { recursive: true });
+  await cdp.evaluate(phone, "window.scrollTo(0,0)");
+  await delay(500);
   await writeFile(resolve(shots, `${hosted ? 'hosted' : 'lan'}-hidden.png`), Buffer.from((await cdp.call('Page.captureScreenshot', {}, phone)).data, 'base64'));
   p = await press(phone, true); await delay(650);
   await writeFile(resolve(shots, `${hosted ? 'hosted' : 'lan'}-hold.png`), Buffer.from((await cdp.call('Page.captureScreenshot', {}, phone)).data, 'base64'));

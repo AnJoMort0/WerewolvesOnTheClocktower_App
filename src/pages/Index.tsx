@@ -121,7 +121,7 @@ const Index = () => {
           <h1 className="font-display text-4xl md:text-5xl font-bold tracking-wide text-gradient-blood">
             {t("appTitle", language)}
           </h1>
-          <p className="text-muted-foreground/40 text-xs font-body">
+          <p className="text-muted-foreground text-xs font-body">
             {t("byline", language)}
           </p>
           <p className="text-muted-foreground text-lg">
