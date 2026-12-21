@@ -365,6 +365,15 @@ export interface UIStrings {
   appTitle: string;
   appTagline: string;
   byline: string;
+  playerRecovery: {
+    returnPlayer: string;
+    newPlayer: string;
+    instructions: string;
+    confirmTitle: string;
+    confirmDescription: string;
+    notFound: string;
+    ambiguous: string;
+  };
   home: {
     joinRoom: string;
     createBeginnerRoom: string;

@@ -53,11 +53,20 @@ try {
   const enable=async()=>{for(let i=0;i<7;i++)await cdp.evaluate(gm,"document.querySelector('.gm-layout h1').previousElementSibling.click()");};
   await enable();await cdp.click(gm,"+8 Test Players");await cdp.wait(gm,"document.body.innerText.includes('8 players in the room')");
   const code=(await room()).code;
-  async function join(name) {
+  async function join(name, recover = false) {
     const page=await cdp.page(`${base}/join/${code}`);
     await cdp.wait(page,"!!document.querySelector('input')");
+    if (recover) {
+      assert.equal(await cdp.evaluate(page, "localStorage.getItem('wotct_current_player_session')"), null);
+      await cdp.click(page, "Return to my player");
+    }
     await cdp.evaluate(page,`(()=>{const input=document.querySelector('input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(name)});input.dispatchEvent(new Event('input',{bubbles:true}))})()`);
     await cdp.wait(page,"(()=>{const submit=document.querySelector('form button[type=submit]:not(:disabled)');if(!submit)return false;submit.click();return true})()");
+    if (recover) {
+      await cdp.wait(page, "!!document.querySelector('[role=dialog]')");
+      assert.equal(await cdp.evaluate(page, "!!document.querySelector('[data-character-card],[data-phone-action]')"), false);
+      await cdp.evaluate(page, "[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent.trim()==='Return to my player').click()");
+    }
     await cdp.wait(page,"location.pathname.startsWith('/play/')");return page;
   }
   const real=await join("Real phone");
@@ -71,6 +80,7 @@ try {
   await cdp.click(gm,"Confirm & Assign Roles");
   const roles={"Real phone":"v10",Teste1:"e02",Teste2:"e01",Teste3:"e01",Teste4:"v01",Teste5:"v02",Teste6:"v03",Teste7:"v04",Teste8:"v05"};
   for(const [name,role]of Object.entries(roles)) {
+    await cdp.wait(gm, `!!(${row(name)})?.querySelector('[role=combobox]') && !document.querySelector('[aria-busy=true]')`);
     await cdp.evaluate(gm,`(${row(name)}).querySelector('[role=combobox]').click()`);
     await cdp.wait(gm,"!!document.querySelector('[role=option]')");
     await cdp.evaluate(gm,`[...document.querySelectorAll('[role=option]')].find(e=>e.textContent.trim().startsWith('${role}.')).click()`);
@@ -130,6 +140,9 @@ try {
   await cdp.evaluate(gm,"document.querySelector('[data-phone-mode=evil-witch-poison]').click()");
   await cdp.call("Page.bringToFront",{},witchPreview.page);
   await cdp.wait(witchPreview.page,"!!document.querySelector('button[aria-label=Teste4]:not(:disabled)')");
+  const recoveredWitch = await join("Teste1", true);
+  assert.equal(await cdp.evaluate(recoveredWitch, "location.pathname"), `/play/${ids.Teste1}`);
+  await cdp.wait(recoveredWitch, "!!document.querySelector('button[aria-label=Teste4]:not(:disabled)')");
   await cdp.call("Page.reload",{},witchPreview.page);
   await cdp.wait(witchPreview.page,"!!document.querySelector('button[aria-label=Teste4]:not(:disabled)')");
   await cdp.evaluate(witchPreview.page,"document.querySelector('button[aria-label=Teste4]').click()");await cdp.click(witchPreview.page,"Confirm");
@@ -170,12 +183,31 @@ try {
     const port=lan.server.address().port;await lan.close();await startLan(port);
     for(const page of [gm,real,realPreview.page]) {await cdp.call("Page.reload",{},page);await cdp.wait(page,"document.body.innerText.toLowerCase().includes('day 2')");}
   }
+  // Release intercepted requests before closing their CDP sessions. Otherwise
+  // an in-flight heartbeat can race Target.closeTarget in the test harness.
+  await cdp.call("Fetch.disable", {}, realPreview.page);
+  await cdp.call("Fetch.disable", {}, witchPreview.page);
   await cdp.call("Target.closeTarget",{targetId:realPreview.targetId});await cdp.call("Target.closeTarget",{targetId:witchPreview.targetId});
-  const rejoined=await join("Real phone");
+  const rejoined=await join("Real phone", true);
   assert.equal(await cdp.evaluate(rejoined,"location.pathname"),`/play/${ids["Real phone"]}`);
   await stableIdentity();
   for(const [language,label] of [["en","See Player's Device"],["pt","Ver dispositivo do jogador"],["fr","Voir l’appareil du joueur"]]) {
     await query({table:"rooms",operation:"update",filters:[["id",roomId]],values:{language}});
+    const returning = await cdp.page(`${base}/join/${code}`);
+    const recoveryLabel = { en: "Return to my player", pt: "Voltar ao meu jogador", fr: "Retrouver mon joueur" }[language];
+    await cdp.click(returning, recoveryLabel);
+    await cdp.evaluate(returning, "document.querySelector('form input').focus()");
+    await cdp.call("Input.insertText", { text: "Real phone" }, returning);
+    await cdp.evaluate(returning, "document.querySelector('form').requestSubmit()");
+    await cdp.wait(returning, "!!document.querySelector('[role=dialog]')");
+    for (const [width, height] of [[320, 568], [844, 390], [1440, 1000]]) {
+      await cdp.call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 500 }, returning);
+      await cdp.wait(returning, "document.documentElement.scrollWidth<=innerWidth && document.querySelector('[role=dialog]').scrollWidth<=document.querySelector('[role=dialog]').clientWidth");
+    }
+    await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", windowsVirtualKeyCode: 27 }, returning);
+    await cdp.call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", windowsVirtualKeyCode: 27 }, returning);
+    await cdp.wait(returning, "!document.querySelector('[role=dialog]')");
+    assert.equal(await cdp.evaluate(returning, "location.pathname.startsWith('/join/') && !document.querySelector('[data-character-card],[data-phone-action]')"), true);
     await cdp.evaluate(gm,"window.beforePreviewReload=true");await cdp.call("Page.reload",{},gm);
     await cdp.wait(gm,"!window.beforePreviewReload && !!document.querySelector('.gm-roster-row')");
     for(const [width,height]of [[390,844],[1440,1000]]) {
