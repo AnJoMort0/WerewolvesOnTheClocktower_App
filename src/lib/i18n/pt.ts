@@ -570,7 +570,9 @@ export const pt: Translation = {
     // Ecrã público da sala.
     roomDisplay: {
       title: "Ecrã da sala",
-      waiting: "Abre este ecrã a partir da sala do Mestre de Jogo.",
+      waiting: "A carregar o ecrã da sala.",
+      showAllRoles: "Mostrar todas as personagens",
+      hideAllRoles: "Ocultar todas as personagens",
       log: "Registo do jogo",
       rulebook: "Regras",
       fullscreen: "Ecrã inteiro",

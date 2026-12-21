@@ -30,14 +30,14 @@ Codex maintains implementation progress during development: tick an implementati
 ## GM Screen
 
 * [ ] Allow simultaneous GM sessions on multiple devices, reusing **Recover as GM** where possible. Joining must leave the first GM connected. Synchronize changes and prevent duplicate actions or stale overwrites when both devices act or reconnect.
-  * In progress: revision-only room invalidation is implemented for private checkpoint commits on LAN and hosted storage. The hosted prerequisite is `20261221213452_checkpoint_revision_signal.sql`, to be applied manually to both databases before dependent frontend delivery. GM hydration, phone-session concurrency and integrated browser acceptance remain pending; this does not yet enable simultaneous management.
+  * In progress: PR #49 adds revision-only room invalidation for private checkpoint commits on LAN and hosted storage. The owner applied `20261221213452_checkpoint_revision_signal.sql` and confirmed all verification checks in both hosted databases. GM hydration, phone-session concurrency and integrated browser acceptance remain pending; this does not yet enable simultaneous management.
 * [ ] Add a discreet notification icon for Secret Mode that conveys no private details.
 
 ## Room Display
 
-* [ ] Add an independent, public-only Room Display entry beside **Recover as GM**. Let a projector device connect by room code without occupying a player seat or acquiring GM access.
+* [x] Add an independent, public-only Room Display entry beside **Recover as GM**. Let a projector device connect by room code without occupying a player seat or acquiring GM access. Prepared-LAN and disposable-Supabase Chromium checks use two independent display contexts and two phones; displays recover after refresh and without a GM tab. The circle reads only the public roster, chronicle and explicit final reveal; no private GM log/effect cache is copied to it.
 * [x] After Reset, show “Room closed” on the Room Display connected to the old room. Keep it on that message instead of following the GM to the new room. Verified original-room closure, refresh/reconnect and LAN restart in prepared-LAN and disposable-Supabase browser checks; Stop and confirmed deletion also close the display. Independent entry remains a separate pending requirement.
-* [ ] Offer an optional **Show all roles** control for the Room Display circle only after the game ends. Keep roles hidden by default and clear the reveal for the next game.
+* [x] Offer an optional **Show all roles** control for the Room Display circle only after the game ends. Keep roles hidden by default and clear the reveal for the next game. Checkpoint v18 stores the deliberate final-identity projection; displays require a matching revision and confirmed conclusion. Verified synchronized enable/disable and refresh on two independent displays on both transports; fresh state/Reset clears the projection. Individual phone outcomes and post-game logs remain separate.
 * [x] Remove the stopwatch from both player screens and the Room Display when the game ends, including after refresh or reconnect. Verified visible/hidden phone conclusion, late timer events and recovery in focused tests, plus prepared-LAN conclusion/display refresh in Chromium.
 
 ## Game Log

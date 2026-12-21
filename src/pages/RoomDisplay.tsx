@@ -1,9 +1,10 @@
 import { VillageChronicle } from "@/components/game/VillageChronicle";
 import { VillageClock } from "@/components/game/VillageClock";
 import { ClosedRoom } from "@/components/game/ClosedRoom";
-import { useRoomDisplayLifecycle } from "@/hooks/useRoomDisplayLifecycle";
+import { usePublicRoomDisplay } from "@/hooks/usePublicRoomDisplay";
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { readRoomDisplayLog, roomDisplayLogKey } from "@/lib/roomDisplay";
 import { QRCodeSVG } from "qrcode.react";
 import { AnimatePresence, motion } from "framer-motion";
 import { BookOpen, Maximize, Minimize, Moon, Scale, ScrollText, Sun, X } from "lucide-react";
@@ -15,7 +16,6 @@ import { GameOverModal } from "@/components/game/GameOverModal";
 import { RulebookModal } from "@/components/game/RulebookModal";
 import { SkinPackSelectButton } from "@/components/game/SkinPackSelector";
 import { LanguageContext, coerceLanguage, getTranslation, t } from "@/lib/i18n";
-import { getRoomDisplayStorageKey, readRoomDisplaySnapshot, type RoomDisplaySnapshot } from "@/lib/roomDisplay";
 import { normalizeStatusEffectSet } from "@/lib/effects";
 import type { StatusEffect } from "@/lib/effects";
 import { isRoleId } from "@/lib/roles";
@@ -31,24 +31,23 @@ export default function RoomDisplay() {
 
 function RoomDisplaySession({ roomId }: { roomId: string }) {
   const navigate = useNavigate();
-  const lifecycle = useRoomDisplayLifecycle(roomId);
-  const [snapshot, setSnapshot] = useState<RoomDisplaySnapshot | null>(() => readRoomDisplaySnapshot(roomId));
+  const lifecycle = usePublicRoomDisplay(roomId);
+  const snapshot = lifecycle.snapshot;
+  const [searchParams] = useSearchParams();
+  const gmDisplay = searchParams.get("gmDisplay") === "1";
+  const [sharedLog, setSharedLog] = useState(() => gmDisplay ? readRoomDisplayLog(roomId) : null);
+  useEffect(() => {
+    const refresh = () => setSharedLog(gmDisplay ? readRoomDisplayLog(roomId) : null);
+    refresh();
+    const changed = (event: StorageEvent) => { if (event.key === roomDisplayLogKey(roomId)) refresh(); };
+    window.addEventListener("storage", changed);
+    return () => window.removeEventListener("storage", changed);
+  }, [roomId, gmDisplay]);
   const [gameLogOpen, setGameLogOpen] = useState(false);
   const [rulebookOpen, setRulebookOpen] = useState(false);
   const [qrPopupOpen, setQrPopupOpen] = useState(false);
   const [dismissedGameOverId, setDismissedGameOverId] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(() => !!document.fullscreenElement);
-
-  useEffect(() => {
-    if (!roomId) return;
-    setSnapshot(readRoomDisplaySnapshot(roomId));
-    const storageKey = getRoomDisplayStorageKey(roomId);
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key === storageKey) setSnapshot(readRoomDisplaySnapshot(roomId));
-    };
-    window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
-  }, [roomId]);
 
   useEffect(() => {
     const handleFullscreenChange = () => setIsFullscreen(!!document.fullscreenElement);
@@ -69,7 +68,7 @@ function RoomDisplaySession({ roomId }: { roomId: string }) {
   const copy = ui.roomDisplay;
   const actions = ui.actions;
   const permanentlyDead = useMemo(() => new Set(snapshot?.permanentlyDead ?? []), [snapshot?.permanentlyDead]);
-  const liveLog = snapshot?.liveLog;
+  const liveLog = gmDisplay ? sharedLog : null;
   const playerEffects = useMemo(() => Object.fromEntries(
     Object.entries(liveLog?.playerEffects ?? {}).map(([playerId, effects]) => [playerId, normalizeStatusEffectSet(effects)]),
   ) as Record<string, Set<StatusEffect>>, [liveLog]);
@@ -153,11 +152,11 @@ function RoomDisplaySession({ roomId }: { roomId: string }) {
               totalSlots={totalSlots}
               onDropPlayer={() => undefined}
               permanentlyDead={permanentlyDead}
-              publicRoleAssignments={Object.fromEntries(snapshot.players.flatMap((player) => (
+              publicRoleAssignments={{ ...Object.fromEntries(snapshot.players.flatMap((player) => (
                 player.is_traveller && isRoleId(player.traveller_role)
                   ? [[player.id, player.traveller_role]]
                   : []
-              )))}
+              ))), ...snapshot.publicRoleAssignments }}
               hideSensitiveInfo
             />
             {snapshot.status === "playing" && <VillageChronicle entries={snapshot.chronicle ?? []} cycle={snapshot.phaseNumber} language={language} />}
@@ -172,7 +171,7 @@ function RoomDisplaySession({ roomId }: { roomId: string }) {
           players={liveLog.players}
           roleAssignments={liveLog.roleAssignments}
           playerStatuses={liveLog.playerStatuses}
-          permanentlyDead={permanentlyDead}
+          permanentlyDead={new Set(liveLog.permanentlyDead)}
           playerEffects={playerEffects}
           poisonedPlayerId={liveLog.poisonedPlayerId}
           poisonedPlayerIds={new Set(liveLog.poisonedPlayerIds)}

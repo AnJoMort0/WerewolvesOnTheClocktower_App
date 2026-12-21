@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { LogIn, Baby, Crown, BookOpen, Download, QrCode, Languages } from "lucide-react";
+import { LogIn, Baby, Crown, BookOpen, Download, QrCode, Languages, Monitor } from "lucide-react";
 import { CharacterGeneratorButton } from "@/components/game/CharacterGeneratorButton";
 import { SkinPackSelectButton } from "@/components/game/SkinPackSelector";
 import villagerIcon from "@/assets/display/icons/villager.webp";
@@ -100,6 +100,17 @@ const Index = () => {
     } finally {
       setLoading(false);
     }
+  };
+  const openDisplay = async () => {
+    if (loading || !validCode) return;
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.from("rooms").select("id,game_over_state").eq("code", joinCode.trim().toUpperCase()).maybeSingle();
+      if (error) throw error;
+      if (data) navigate(`/display/${data.id}`);
+      else toast.error(t("roomNotFound", language));
+    } catch { toast.error(t("roomLoadError", language)); }
+    finally { setLoading(false); }
   };
 
   return (
@@ -197,6 +208,9 @@ const Index = () => {
           {(!lan || lanHost) && validCode && <Button type="button" variant="outline" size="sm" className="border-border/60 bg-transparent text-muted-foreground"
             disabled={loading} onClick={() => setRecoveryOpen(true)}>
             {getTranslation(language).ui.gmRoom.recoverGM}
+          </Button>}
+          {validCode && <Button type="button" variant="outline" className="min-h-11" disabled={loading} onClick={() => void openDisplay()}>
+            <Monitor aria-hidden="true" />{getTranslation(language).ui.roomDisplay.title}
           </Button>}
           <nav className="flex flex-wrap justify-center gap-2 pt-2" aria-label={t("appTitle", language)}>
             <Select value={language} onValueChange={(value) => {

@@ -105,7 +105,7 @@ try {
   await deliverFixtureRoles(cdp, gm, roomId, assignments);
   await cdp.wait(phones[0], "document.body.innerText.includes('Monkey Tamer')");
   await cdp.wait(phones[1], "document.body.innerText.includes('Werewolf')");
-  const display = await cdp.page(`${base}/display/${roomId}`, gm);
+  const display = await cdp.page(`${base}/display/${roomId}?gmDisplay=1`, gm);
   await cdp.wait(display, `document.body.innerText.includes(${JSON.stringify(game.code)})`);
   assert.equal(await cdp.evaluate(display, "document.body.innerText.includes('Monkey Tamer')"), false);
   await cdp.wait(display, `!!document.querySelector('[aria-label="Game log"]')`);
