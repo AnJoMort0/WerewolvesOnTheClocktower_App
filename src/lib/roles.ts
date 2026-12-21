@@ -305,18 +305,17 @@ export function getExpectedWerewolfCount(playerCount: number): number {
   return Math.floor(playerCount / 4);
 }
 
-function getWerewolfRoles(playerCount: number, preferredRoles: ReadonlySet<RoleId>, allowedRoles?: ReadonlySet<RoleId>, unrestricted = playerCount): RoleId[] {
+function getWerewolfRoles(playerCount: number, seasonal: ReadonlySet<RoleId>, eligibleSpecials: RoleId[], unrestricted: number): RoleId[] {
   const wwCount = getExpectedWerewolfCount(playerCount);
   if (playerCount < 12) {
     return Array.from({ length: wwCount }, () => "e01" as RoleId);
   }
 
   // Keep at least one ordinary wolf; special wolves are unique and eligible only.
-  const eligibleSpecials = SPECIAL_WEREWOLVES.filter((id) => (!allowedRoles || allowedRoles.has(id)) && canRandomlyAssignRole(id, [], playerCount));
   const normalCount = Math.max(1, wwCount - eligibleSpecials.length);
   const specialCount = wwCount - normalCount;
   const specialRoles: RoleId[] = [];
-  for (const id of weightedShuffle(eligibleSpecials, role => preferredRoles.has(role) ? 1.25 : 1)) {
+  for (const id of weightedShuffle(eligibleSpecials, role => seasonal.has(role) ? 1.25 : 1)) {
     if (specialRoles.length === specialCount) break;
     if (!beginnerEligible(id)) {
       if (unrestricted <= 0) continue;
@@ -344,34 +343,99 @@ function weightedShuffle<T>(items: T[], weight: (item: T) => number): T[] {
     .sort((a, b) => a.priority - b.priority).map(({ item }) => item);
 }
 
-export function assignRoles(playerCount: number, advancedEnabled: boolean = false, preferredRoleIds: readonly RoleId[] = [], beginnerMode = false, date: Date = new Date()): RoleId[] {
-  return generateRoster(playerCount, advancedEnabled, preferredRoleIds, beginnerMode, date, 0)!;
+/** Build only the part of a deal needed for explicit choices. A state represents
+ * equivalent remaining seats, prerequisites and balance, not a random retry. */
+function preferredDraft(count: number, marked: number, pool: RoleId[], wolves: RoleId[], requested: Set<RoleId>): RoleId[] {
+  const slots = getExpectedWerewolfCount(count);
+  const essentials = [...ESSENTIAL_ROLES];
+  const parents = new Set(pool.flatMap(id => ROLES[id].requires ?? []));
+  // The three count-dependent roles must follow their possible supports. Spy
+  // comes last because both Drunkard and Little Girl can qualify it.
+  const late: RoleId[] = ["a01", "v01", "v21", "f02"];
+  const priority = (id: RoleId) => late.includes(id) ? 5 + late.indexOf(id)
+    : parents.has(id) ? 0 : ROLES[id].requires ? 2 : requested.has(id) ? 1 : 3;
+  const candidates = shuffle(pool).filter(id => requested.has(id)
+    || pool.some(child => requested.has(child) && ROLES[child].requires === id)
+    || INFO_ROLES.includes(id)
+    || requested.has("v01") && EXTRA_DEATH_ROLES.includes(id)
+    || requested.has("v21") && LIMITED_USE_ROLES.includes(id)
+    || requested.has("f02") && NO_UNCONDITIONAL_SCRIPT_ROLES.includes(id))
+    .sort((a, b) => priority(a) - priority(b));
+  const remaining = candidates.map((_, i) => candidates.slice(i).filter(id => requested.has(id)).length);
+  const seen = new Map<string, number>();
+  let best: RoleId[] = [], bestScore = -1;
+  const visit = (roles: RoleId[], i: number, score: number, free: number) => {
+    const space = count - roles.length;
+    if (score + Math.min(space, remaining[i] ?? 0) <= bestScore) return;
+    const info = roles.some(id => INFO_ROLES.includes(id));
+    if (info && score > bestScore) { best = roles; bestScore = score; }
+    if (!space || i === candidates.length) return;
+    const support = (list: readonly RoleId[], limit: number) => Math.min(limit, roles.filter(id => list.includes(id)).length);
+    const key = [i, space, marked ? free : 0, info, roles.filter(isRandomEvilRole).length,
+      support(RANDOM_FLEXIBLE_ROLES, count), ...[...parents].map(id => roles.includes(id)),
+      requested.has("v01") && support(EXTRA_DEATH_ROLES, 2),
+      requested.has("v21") && support(LIMITED_USE_ROLES, 3),
+      requested.has("f02") && support(NO_UNCONDITIONAL_SCRIPT_ROLES, 2)].join(",");
+    if ((seen.get(key) ?? -1) >= score) return;
+    seen.set(key, score);
+    const id = candidates[i], size = ROLES[id].groupSize ?? 1;
+    const nextFree = free - (beginnerEligible(id) ? 0 : size);
+    const wanted = requested.has(id);
+    if (!wanted) visit(roles, i + 1, score, free);
+    if (space >= size && nextFree >= 0 && canRandomlyAssignRole(id, roles, count)) {
+      visit([...roles, ...Array<RoleId>(size).fill(id)], i + 1, score + Number(wanted), nextFree);
+    }
+    if (wanted) visit(roles, i + 1, score, free);
+  };
+  // A different special wolf may supply a prerequisite or free a team slot.
+  const packs: RoleId[][] = [[]];
+  for (const wolf of shuffle(wolves)) {
+    for (const pack of [...packs]) if (pack.length < slots - 1) packs.push([...pack, wolf]);
+  }
+  const score = (pack: RoleId[]) => pack.filter(id => requested.has(id)).length;
+  packs.sort((a, b) => score(b) - score(a) || b.length - a.length);
+  for (const pack of packs) {
+    if (score(pack) + (remaining[0] ?? 0) <= bestScore) break;
+    const roles = [...essentials, ...pack, ...Array<RoleId>(slots - pack.length).fill("e01")];
+    const free = count - marked - roles.filter(id => !beginnerEligible(id)).length;
+    if (free >= 0 && isWithinRandomTeamLimit(roles, count)) visit(roles, 0, score(pack), free);
+  }
+  return best;
 }
 
-export function generateRoster(playerCount: number, advancedEnabled: boolean, preferredRoleIds: readonly RoleId[], beginnerMode: boolean, date: Date, marked: number): RoleId[] | null {
+export function assignRoles(playerCount: number, advancedEnabled: boolean = false, preferredRoleIds: readonly RoleId[] = [], beginnerMode = false, date: Date = new Date(), seasonal: readonly RoleId[] = []): RoleId[] {
+  return generateRoster(playerCount, advancedEnabled, preferredRoleIds, beginnerMode, date, 0, seasonal)!;
+}
+
+export function generateRoster(playerCount: number, advancedEnabled: boolean, preferredRoleIds: readonly RoleId[], beginnerMode: boolean, date: Date, marked: number, seasonal: readonly RoleId[] = []): RoleId[] | null {
   if (!Number.isInteger(playerCount) || playerCount < 8) throw new RangeError("Random assignment requires at least 8 players.");
   if (!Number.isInteger(marked) || marked < 0 || marked > playerCount) return null;
-  const preferredRoles = new Set(preferredRoleIds);
+  const seasonalRoles = new Set(seasonal);
   const seasonEligible = (id: RoleId) => !ROLES[id].seasonal || isChristmasSeason(date);
   const seasonalWeight = (id: RoleId) => ROLES[id].seasonal ? 3 : 1;
   const allowedRoles = beginnerMode ? BEGINNER_ROLE_SET : null;
-  const roles: RoleId[] = [];
-  // Witch, Shaman, and Fortune Teller anchor every automatically generated game.
-  roles.push(...ESSENTIAL_ROLES);
+  const pool: RoleId[] = [...ALL_ROLE_IDS.filter(id => ROLES[id].category === "x" && seasonEligible(id)), ...VILLAGER_UNIQUE, ...OTHER_UNIQUE, ...(advancedEnabled ? ADVANCED_ROLES : [])].filter((id) => !allowedRoles || allowedRoles.has(id));
+  const fallbackPool: RoleId[] = ([...LAME_SINGLES, "l03", "l04"] as RoleId[]).filter((id) => !allowedRoles || allowedRoles.has(id));
+  const specials = playerCount < 12 ? [] : SPECIAL_WEREWOLVES.filter(id => (!allowedRoles || allowedRoles.has(id)) && canRandomlyAssignRole(id, [], playerCount));
+  const requested = new Set(preferredRoleIds.filter(id => pool.includes(id) || specials.includes(id) || fallbackPool.includes(id) || id === "l01"));
+  const optional = [...pool, ...fallbackPool.filter(id => requested.has(id))];
+  if (requested.has("l01")) optional.push("l01");
+  const roles = requested.size ? preferredDraft(playerCount, marked, optional, specials, requested) : [...ESSENTIAL_ROLES];
+  if (!roles.length) return null;
 
   // Count every copy in a family. Never spend a marked seat on an ineligible card.
   const freeSeats = () => playerCount - marked - roles.filter(role => !beginnerEligible(role)).length;
   const fits = (id: RoleId) => !marked || beginnerEligible(id) || freeSeats() >= (ROLES[id].groupSize ?? 1);
-  roles.push(...getWerewolfRoles(playerCount, preferredRoles, allowedRoles ?? undefined, freeSeats()));
+  if (!requested.size) roles.push(...getWerewolfRoles(playerCount, seasonalRoles, specials, freeSeats()));
   if (marked && freeSeats() < 0) return null;
 
   const assigned = new Set<RoleId>(roles);
 
   // Balance: ensure at least one INFO character is in the villager pool.
   // Force-include one random INFO role first (if there's room).
-  if (roles.length < playerCount) {
+  if (roles.length < playerCount && !roles.some(id => INFO_ROLES.includes(id))) {
     const shuffledInfo = weightedShuffle(INFO_ROLES.filter((id) => fits(id) && (advancedEnabled || !ADVANCED_ROLES.includes(id))
-      && (!allowedRoles || allowedRoles.has(id)) && seasonEligible(id) && canRandomlyAssignRole(id, roles, playerCount)), (id) => seasonalWeight(id) * (preferredRoles.has(id) ? 1.25 : 1));
+      && (!allowedRoles || allowedRoles.has(id)) && seasonEligible(id) && canRandomlyAssignRole(id, roles, playerCount)), (id) => seasonalWeight(id) * (seasonalRoles.has(id) ? 1.25 : 1));
     if (marked && !shuffledInfo.some(id => !assigned.has(id))) return null;
     for (const id of shuffledInfo) {
       if (!assigned.has(id)) {
@@ -384,16 +448,14 @@ export function generateRoster(playerCount: number, advancedEnabled: boolean, pr
 
   // Mix villagers, flexible/solo/evil support, and enabled advanced characters
   // in one draw. Previously villagers consumed every slot before advanced mode.
-  // Lame Characters are strictly fallback options. Seasonal preference changes
+  // Unrequested Lame Characters are fallback options. Seasonal preference changes
   // odds within an eligible pool; it never moves a filler into the main draw.
-  const pool: RoleId[] = [...ALL_ROLE_IDS.filter(id => ROLES[id].category === "x" && seasonEligible(id)), ...VILLAGER_UNIQUE, ...OTHER_UNIQUE, ...(advancedEnabled ? ADVANCED_ROLES : [])].filter((id) => !allowedRoles || allowedRoles.has(id));
-  const fallbackPool: RoleId[] = ([...LAME_SINGLES, "l03", "l04"] as RoleId[]).filter((id) => !allowedRoles || allowedRoles.has(id));
   const weight = (id: RoleId) => {
     const prerequisite = ROLES[id].requires;
     // Once a parent is present, give its optional linked card a small nudge.
     // Eligibility still controls when it can enter the pool; no slot is reserved.
     return seasonalWeight(id) * (ADVANCED_ROLES.includes(id) ? 2 : 1)
-      * (preferredRoles.has(id) ? 1.25 : 1)
+      * (seasonalRoles.has(id) ? 1.25 : 1)
       * (prerequisite && assigned.has(prerequisite) ? 1.15 : 1);
   };
   const eligibleFrom = (candidates: RoleId[]) => candidates.filter((id) => fits(id) && !assigned.has(id)

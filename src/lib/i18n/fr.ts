@@ -218,7 +218,7 @@ export const fr: Translation = {
     confirmChanges: "Confirmer les Modifications",
     advancedCharacters: "Personnages Avancés",
     addPreferredRole: "Ajouter un personnage préféré",
-    preferredRoleHint: "Les personnages préférés admissibles ont plus de chances d’être tirés, sans garantie.",
+    preferredRoleHint: "Le tirage inclut autant de personnages préférés que les règles du jeu le permettent.",
     normalMode: "Normal",
     gameMode: "Mode de jeu",
     gameModeDragHint: "Faites glisser ou utilisez les flèches pour choisir une option.",

@@ -86,6 +86,7 @@ export default function CharacterGeneratorPage() {
   const [playerCount, setPlayerCount] = useState("10");
   const [advancedEnabled, setAdvancedEnabled] = useState(false);
   const [beginnerMode, setBeginnerMode] = useState(searchParams.get("mode") === "beginner");
+  const [edited, setEdited] = useState(false);
   const [roleIds, setRoleIds] = useState<RoleId[]>([]);
   const [status, setStatus] = useState(text.empty);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -137,7 +138,9 @@ export default function CharacterGeneratorPage() {
       return;
     }
 
-    setRoleIds(assignRoles(count, advancedEnabled, [...preferredRoles, ...getActiveSeasonalRoleIds(skinPackId)], beginnerMode));
+    if (roleIds.length && edited && !window.confirm(t("rerollConfirm", language))) return;
+    setRoleIds(assignRoles(count, advancedEnabled, preferredRoles, beginnerMode, new Date(), getActiveSeasonalRoleIds(skinPackId)));
+    setEdited(false);
     setColossusNightSeed(Math.random());
     setStatus("");
     setCompletedLines(new Set());
@@ -145,10 +148,12 @@ export default function CharacterGeneratorPage() {
   };
 
   const changeRole = (index: number, roleId: RoleId) => {
+    setEdited(true);
     setRoleIds((current) => current.map((value, i) => i === index ? roleId : value));
   };
 
   const fixWarnings = () => {
+    setEdited(true);
     setRoleIds((current) => autoFixRoleSelection(current));
   };
 

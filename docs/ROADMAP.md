@@ -17,7 +17,7 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Role Assignment
 
-* [ ] Trace why preferred roles appear to have no effect. Include every compatible preference whenever the whole set fits the balance rules, dependencies and Beginner restrictions. Apply the same logic to initial generation and full-roster Reroll in the app and standalone generator. Preserve confirmation before replacing manual edits.
+* [x] Trace why preferred roles appear to have no effect. Include every compatible preference whenever the whole set fits the balance rules, dependencies and Beginner restrictions. Apply the same logic to initial generation and full-roster Reroll in the app and standalone generator. Preserve confirmation before replacing manual edits.
 
 ## Card Interactions
 
