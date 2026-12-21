@@ -2,6 +2,7 @@ import { BeginnerToggle } from "@/components/game/BeginnerToggle";
 import { matchBeginnerSeats } from "@/lib/beginnerPlayers";
 import { announcementChoices, publicAtmosphere, reconcileChronicle } from "@/lib/chronicle";
 import { ChronicleControls } from "@/components/game/VillageChronicle";
+import { roomDisplayLogKey } from "@/lib/roomDisplay";
 import { generateRoomCode, isRoomClosed, resetDestination, ROOM_CLOSURE, successorRoom } from "@/lib/roomClosure";
 import { PreferredRoles } from "@/components/game/PreferredRoles";
 import { GameOverModal } from "@/components/game/GameOverModal";
@@ -101,7 +102,6 @@ import {
 import { detectAutomaticVictory, getVictoryStateSignature, playerWinsAnyVictoryGroup, type AutomaticWinKind, type VictoryPlayer } from "@/lib/victory";
 import { WinConfirmModal, WinPickerModal } from "@/components/game/WinConfirmModal";
 import { MAX_GAME_LOG_EVENTS, type GameLogEvent, type GameLogPhase, type GameLogPlayerSnapshot, type GameLogSnapshot } from "@/lib/gameLog";
-import { getRoomDisplayStorageKey, ROOM_DISPLAY_SNAPSHOT_VERSION, type RoomDisplaySnapshot } from "@/lib/roomDisplay";
 import { normalizeStatusEffectSet, type PlayerStatus, type StatusEffect } from "@/lib/effects";
 import { gmEffectGlows } from "@/lib/gmEffectGlows";
 import { GMEffectGlow } from "@/components/game/GMEffectGlow";
@@ -1250,83 +1250,28 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   }, [room?.game_over_state, navigate]);
 
   const [dismissedConclusion, setDismissedConclusion] = useState<string | null>(null);
+  // A GM-opened companion window retains its explicitly opened private log.
+  // Independent displays never request or receive this browser-local data.
+  useEffect(() => {
+    if (!roomId || !gmSnapshotLoaded) return;
+    try {
+      if (isRoomClosed(room?.game_over_state)) { localStorage.removeItem(roomDisplayLogKey(roomId)); return; }
+      const log: GameLogSnapshot = {
+        players: players.map(({ id, name, seat_position, character, is_alive }) => ({ id, name, seat_position, character, is_alive })),
+        events: gameLogEvents, roleAssignments, playerStatuses, permanentlyDead: [...permanentlyDead],
+        playerEffects: serializeEffects(playerEffects), poisonedPlayerId, poisonedPlayerIds: [...poisonedPlayerIds],
+        illusionPlayerId, illusionPlayerIds: [...illusionPlayerIds],
+      };
+      localStorage.setItem(roomDisplayLogKey(roomId), JSON.stringify(log));
+    } catch { /* The authoritative checkpoint remains usable without local storage. */ }
+  }, [roomId, gmSnapshotLoaded, room?.game_over_state, players, gameLogEvents, roleAssignments, playerStatuses,
+    permanentlyDead, playerEffects, poisonedPlayerId, poisonedPlayerIds, illusionPlayerId, illusionPlayerIds]);
   const publicConclusion = useMemo(() => {
     if (room?.status !== "finished") return null;
     const event = [...gameLogEvents].reverse().find(entry => entry.action === "game_over");
     const result = conclusion(event?.winKind, event?.tieWinnerGroups);
     return event && result ? { id: event.id, ...result } : null;
   }, [room?.status, gameLogEvents]);
-
-  useEffect(() => {
-    if (typeof window === "undefined" || !roomId || !room || !gmSnapshotLoaded) return;
-    if (isRoomClosed(room.game_over_state)) { window.localStorage.removeItem(getRoomDisplayStorageKey(roomId)); return; }
-    const effectivePhase = gameCyclePhase === "day" ? dayPhase : gameCyclePhase;
-    const displaySnapshot: RoomDisplaySnapshot = {
-      version: ROOM_DISPLAY_SNAPSHOT_VERSION,
-      updatedAt: Date.now(),
-      roomId,
-      roomCode: room.code,
-      joinUrl,
-      language: room.language ?? "pt",
-      beginnerMode,
-      status: room.status,
-      players: players.map(player => ({
-        id: player.id,
-        name: player.name,
-        seat_position: player.seat_position,
-        is_alive: player.is_alive,
-        character: null,
-        is_traveller: player.is_traveller,
-        traveller_role: player.traveller_state === "placed" && isRoleId(player.traveller_role) ? player.traveller_role : null,
-      })),
-      phase: effectivePhase,
-      phaseNumber: nightNumber,
-      timerState: syncedTimerState,
-      permanentlyDead: [...permanentlyDead],
-      chronicle: gmGameState.chronicle,
-      liveLog: {
-        players: players.map(({ id, name, seat_position, character, is_alive }) => ({ id, name, seat_position, character, is_alive })),
-        events: gameLogEvents,
-        roleAssignments,
-        playerStatuses,
-        permanentlyDead: [...permanentlyDead],
-        playerEffects: serializeEffects(playerEffects),
-        poisonedPlayerId,
-        poisonedPlayerIds: [...poisonedPlayerIds],
-        illusionPlayerId,
-        illusionPlayerIds: [...illusionPlayerIds],
-      },
-      gameOver: publicConclusion,
-    };
-    try {
-      window.localStorage.setItem(getRoomDisplayStorageKey(roomId), JSON.stringify(displaySnapshot));
-    } catch {
-      // The GM snapshot remains authoritative if browser storage is unavailable.
-    }
-  }, [
-    roomId,
-    room,
-    joinUrl,
-    publicConclusion,
-    gmSnapshotLoaded,
-    players,
-    beginnerMode,
-    gameCyclePhase,
-    dayPhase,
-    nightNumber,
-    syncedTimerState,
-    roleAssignments,
-    playerStatuses,
-    permanentlyDead,
-    playerEffects,
-    poisonedPlayerId,
-    poisonedPlayerIds,
-    illusionPlayerId,
-    illusionPlayerIds,
-    gameLogEvents,
-    gmGameState.chronicle,
-  ]);
-
 
   // Traveller alignment lives in the database row, so restore its mechanical
   // effects after a GM reload. Travellers are always visible to the Spy.
@@ -1378,6 +1323,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       const result = await executeCheckpoint(() => planChanges(() => {
         const before = getState();
         operation();
+        if (changes.roomStatus === "playing" || changes.roomStatus === "lobby") replaceState({ ...getState(), displayRoles: null });
         replaceState(convertPoisonedSisters(getState(), players));
         replaceState(reconcileDeaths(reconcileRelationships(projectSourceEffects(getState()))));
         attackTriggersRef.current();
@@ -1735,10 +1681,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     setTimeout(() => setCopiedJoinLink(false), 2000);
   }, [joinUrl, room?.language]);
 
-  const clearDisplaySnapshot = useCallback(() => {
-    if (roomId) window.localStorage.removeItem(getRoomDisplayStorageKey(roomId));
-  }, [roomId]);
-
   const cannotChangeRoomLifecycle = () => roomLifecycleInFlight.current || roleWriteInFlight.current
     || gameOverWriteInFlight.current || checkpointExecuting.current
     || characterWritesInFlight.current.size > 0 || playerActionResolutionsInFlight.current.size > 0
@@ -1758,7 +1700,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         players: [], effects: [],
       }), { resetCode: generateRoomCode() });
       if (!saved?.commandId) { toast.error(getToast("errRoomAction", lang)); return; }
-      clearDisplaySnapshot();
       navigate("/gm/" + resetDestination(saved.commandId), { replace: true });
       toast.success(getToast("okRoomReset", lang));
     } finally {
@@ -1776,7 +1717,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     } finally {
       roomLifecycleInFlight.current = false;
     }
-    clearDisplaySnapshot();
     navigate("/", { replace: true });
     toast.success(getToast("okRoomEnded", lang));
   };
@@ -1793,7 +1733,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         return;
       }
       if (outcome.current_deleted) {
-        clearDisplaySnapshot();
         navigate("/", { replace: true });
       }
       toast.success(format(getToast("okCleanupOldRooms", lang), { n: String(outcome.deleted_count) }));
@@ -4843,7 +4782,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     const width = window.screen.availWidth;
     const height = window.screen.availHeight;
     const displayWindow = window.open(
-      `/display/${roomId}`,
+      `/display/${roomId}?gmDisplay=1`,
       `wotct-room-display-${roomId}`,
       `popup=yes,width=${width},height=${height},left=${window.screenX},top=${window.screenY},resizable=yes,scrollbars=yes`,
     );
@@ -5121,6 +5060,13 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
             <GMControls language={lang} hidden={hideScreenMode} onStop={endRoom} onReset={resetRoom}
               onCleanup={cleanupOldRooms} onDisplay={openRoomDisplay} onHide={() => setHideScreenMode(value => !value)}
               onLog={() => setGameLogOpen(true)} onVictory={() => setWinPickerOpen(true)} onRulebook={() => openRulebook()} />
+            {publicConclusion && <Button type="button" variant="outline" className="min-h-11" disabled={checkpointBusy}
+              aria-pressed={gmGameState.displayRoles !== null} data-display-reveal
+              onClick={() => void executeCheckpoint(() => planChanges(() => gmSet.displayRoles(
+                getState().displayRoles ? null : { ...effectiveRoleAssignments },
+              )), {}, "display:roles")}>
+              {gmGameState.displayRoles ? getTranslation(lang).ui.roomDisplay.hideAllRoles : getTranslation(lang).ui.roomDisplay.showAllRoles}
+            </Button>}
             <button
               onClick={copyCode}
               className="flex items-center gap-2 bg-secondary px-4 py-2 rounded-lg border border-border hover:border-primary/50 transition-colors"

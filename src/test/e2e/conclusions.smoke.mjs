@@ -5,38 +5,71 @@ import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { createLanServer } from "../../../server/lan/server.mjs";
 import { closeBrowser, deliverFixtureRoles, openBrowser, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
+import { localHostedEnvironment, stopLocalHostedApp } from "./helpers/localSupabase.mjs";
 
 const temporary = await mkdtemp(resolve(tmpdir(), "wotct-conclusion-"));
-const output = resolve(".build/verification/conclusions");
+const hosted = process.argv.includes("--hosted");
+const output = resolve(".build/verification/conclusions", hosted ? "hosted" : ".");
 const errors = [], externalRequests = [];
-let base, browser, cdp;
+let base, browser, cdp, environment, vite;
 const lan = createLanServer({ distDir: resolve(".build/app"), dataDir: resolve(temporary, "data"), joinBaseUrl: () => base });
 try {
   await mkdir(output, { recursive: true });
-  await new Promise(done => lan.server.listen(0, "127.0.0.1", done));
-  base = `http://127.0.0.1:${lan.server.address().port}`;
-  ({ browser, cdp } = await openBrowser(requireBrowser(), temporary, { base, errors, externalRequests }));
+  if (hosted) {
+    environment = localHostedEnvironment(process.cwd(), 4187);
+    base = environment.base;
+    vite = await environment.start(resolve(".build/conclusions-hosted"));
+  } else {
+    await new Promise(done => lan.server.listen(0, "127.0.0.1", done));
+    base = `http://127.0.0.1:${lan.server.address().port}`;
+  }
+  ({ browser, cdp } = await openBrowser(requireBrowser(), temporary, { base, errors, externalRequests, allowedOrigins: hosted ? [environment.api] : [] }));
   const gm = await cdp.page(base);
   await cdp.evaluate(gm, "localStorage.setItem('preferred_language','en')");
   await cdp.call("Page.reload", {}, gm);
-  await cdp.click(gm, "Start LAN game");
+  await cdp.click(gm, hosted ? "Create Room" : "Start LAN game");
   await cdp.wait(gm, "!!document.querySelector('input[data-game-mode=normal]')");
   const roomId = await cdp.evaluate(gm, "location.pathname.split('/').pop()");
   const roles = ["v01", "m01", "v02", "v03", "v05", "v07", "v08", "e02"];
   const values = roles.map((_, seat_position) => ({ room_id: roomId, seat_position, name: "Guest" + seat_position }));
-  const { data } = await fetch(base + "/api/lan/query", {
+  const { data } = hosted ? { data: await environment.rest("players", { method: "POST", body: JSON.stringify(values) }) } : await fetch(base + "/api/lan/query", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ table: "players", operation: "insert", values }),
   }).then(r => r.json());
   await cdp.click(gm, "Confirm & Assign Roles");
-  await deliverFixtureRoles(cdp, gm, roomId, Object.fromEntries(data.map(p => [p.id, roles[p.seat_position]])));
+  const assignments = Object.fromEntries(data.map(p => [p.id, roles[p.seat_position]]));
+  if (hosted) {
+    await cdp.wait(gm, "!document.querySelector('[aria-busy=true]')");
+    const saved = await environment.rest("rpc/read_gm_checkpoint", { method: "POST", body: JSON.stringify({ p_room_id: roomId }) });
+    saved.checkpoint.state.roleAssignments = assignments;
+    const reply = await environment.rest("rpc/commit_gm_checkpoint", { method: "POST", body: JSON.stringify({ p_room_id: roomId,
+      p_command: { id: "fixture-roles", expectedRevision: saved.revision, checkpoint: saved.checkpoint } }) });
+    assert.equal(reply.status, "saved");
+    await cdp.call("Page.reload", {}, gm);
+    await cdp.click(gm, "Send Roles to Players");
+  } else await deliverFixtureRoles(cdp, gm, roomId, assignments);
   await cdp.wait(gm, "document.body.innerText.includes('End Night 1')");
-  const display = await cdp.page(base + "/display/" + roomId, gm);
+  const code = await cdp.evaluate(gm, "[...document.querySelectorAll('button')].map(b=>b.innerText.trim()).find(t=>/^[A-HJ-NP-Z2-9]{5}$/.test(t))");
+  const openIndependent = async () => {
+    const page = await cdp.page(base);
+    await cdp.evaluate(page, "localStorage.setItem('preferred_language','en')");
+    await cdp.call("Page.reload", {}, page);
+    await cdp.wait(page, "!!document.querySelector('#home-room-code')");
+    await cdp.evaluate(page, "document.querySelector('#home-room-code').focus()");
+    await cdp.call("Input.insertText", { text: code }, page);
+    await cdp.click(page, "Room display");
+    await cdp.wait(page, "location.pathname==='/display/" + roomId + "' && document.body.innerText.includes('Night 1')");
+    assert.equal(await cdp.evaluate(page, "!!document.querySelector('[data-display-reveal],[data-character-card]') || !!localStorage.getItem('wotct_player_session')"), false);
+    return page;
+  };
+  const display = await openIndependent(), secondDisplay = await openIndependent();
   const phones = await Promise.all([0, 1].map(i => cdp.page(base + "/play/" + data.find(p => p.seat_position === i).id)));
   for (const phone of phones) await cdp.wait(phone, "!!document.querySelector('[data-character-card]')");
+  assert.equal(await cdp.evaluate(display, "!!document.querySelector('img[alt=\"Little Girl\"]')"), false);
   await cdp.click(gm, "End Night 1");
   await cdp.wait(display, "!!document.querySelector('[role=timer]')");
   for (const phone of phones) await cdp.wait(phone, "document.body.innerText.includes('05:00')");
+  await cdp.wait(gm, "!document.querySelector('[aria-busy=true]')");
   await cdp.evaluate(gm, `document.querySelector('button[aria-label="End Game Manually"]').click()`);
   await cdp.click(gm, "Tie");
   await cdp.wait(gm, "document.querySelectorAll('[role=checkbox]').length >= 5");
@@ -74,11 +107,39 @@ try {
       }
     }
   }
+  for (const page of [display, secondDisplay]) assert.equal(await cdp.evaluate(page, "!!document.querySelector('img[alt=\"Little Girl\"]')"), false);
+  await cdp.click(gm, "Show all roles");
+  for (const page of [display, secondDisplay]) {
+    await cdp.wait(page, "!!document.querySelector('img[alt=\"Little Girl\"]')");
+    await cdp.call("Page.reload", {}, page);
+    await cdp.wait(page, "!!document.querySelector('img[alt=\"Little Girl\"]')");
+  }
+  await cdp.click(gm, "Hide all roles");
+  for (const page of [display, secondDisplay]) await cdp.wait(page, "!document.querySelector('img[alt=\"Little Girl\"]') && document.body.innerText.includes('Day 1')");
+  await cdp.click(gm, "Show all roles");
+  await cdp.wait(gm, "document.querySelector('[data-display-reveal]')?.getAttribute('aria-pressed')==='true'");
+  await cdp.call("Page.navigate", { url: base }, gm);
+  await cdp.call("Page.reload", {}, secondDisplay);
+  await cdp.wait(secondDisplay, "!!document.querySelector('img[alt=\"Little Girl\"]')");
+  await cdp.call("Page.navigate", { url: base + "/gm/" + roomId }, gm);
+  await cdp.wait(gm, "document.querySelector('[data-display-reveal]')?.getAttribute('aria-pressed')==='true'");
+  await cdp.evaluate(gm, "document.querySelector('[data-conclusion] button')?.click(); window.confirm=()=>true;document.querySelectorAll('[data-gm-controls=room] button')[1].click()");
+  await cdp.wait(gm, "location.pathname.startsWith('/gm/') && !location.pathname.endsWith('" + roomId + "') && !!document.querySelector('input[data-game-mode=normal]')");
+  const freshId = await cdp.evaluate(gm, "location.pathname.split('/').pop()");
+  const fresh = hosted ? await environment.rest("rpc/read_gm_checkpoint", { method: "POST", body: JSON.stringify({ p_room_id: freshId }) })
+    : await fetch(base + "/api/lan/rpc", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "read_gm_checkpoint", args: { p_room_id: freshId } }) }).then(r=>r.json()).then(r=>r.data);
+  assert.equal(fresh.checkpoint.state.displayRoles, null);
+  for (const page of [display, secondDisplay]) {
+    await cdp.wait(page, "document.body.innerText.includes('The Narrator has closed this room.')");
+    assert.equal(await cdp.evaluate(page, "!!document.querySelector('img[alt=\"Little Girl\"]')"), false);
+  }
   assert.deepEqual(errors, []);
   assert.deepEqual(externalRequests, []);
-  console.log("PASS manual Tie, GM/display objectives, private outcomes, dismissal and refresh");
+  console.log("PASS independent displays, manual Tie, private outcomes, durable role reveal/disable, refresh and display without GM", hosted ? "local Supabase" : "prepared LAN");
 } finally {
   await closeBrowser(cdp, browser);
-  await lan.close();
+  if (!hosted) await lan.close();
+  await stopLocalHostedApp(vite);
   await removeBrowserRunDirectory(temporary, "wotct-conclusion-");
 }

@@ -226,12 +226,13 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
     // Match the hosted JSON projection without granting phone access to the GM save.
     if (table === "gm_checkpoints") {
       const roomId = filters?.[0]?.[1];
-      if (operation !== "select" || columns !== "revision,chronicle:checkpoint->state->chronicle"
+      if (operation !== "select" || !["revision,chronicle:checkpoint->state->chronicle", "revision,chronicle:checkpoint->state->chronicle,displayRoles:checkpoint->state->displayRoles"].includes(columns)
         || cardinality !== "maybeSingle" || !Array.isArray(filters) || filters.length !== 1
         || !Array.isArray(filters[0]) || filters[0].length !== 2 || filters[0][0] !== "room_id"
         || typeof roomId !== "string" || !session.rooms.has(roomId)) throw failure("Invalid projection.", "FORBIDDEN", 403);
       const saved = state.gmCheckpoints[roomId];
-      return { data: saved ? { revision: saved.revision, chronicle: saved.checkpoint.state.chronicle } : null, error: null };
+      return { data: saved ? { revision: saved.revision, chronicle: saved.checkpoint.state.chronicle,
+        ...(columns.includes(",displayRoles:") && { displayRoles: saved.checkpoint.state.displayRoles }) } : null, error: null };
     }
     if (!["rooms", "players"].includes(table) || !["select", "insert", "update", "delete"].includes(operation)) throw failure("Unsupported query.");
     const fields = new Set(["id", "created_at", ...(table === "rooms" ? ["gm_token", "last_activity_at", "completed_at", "checkpoint_revision", ...ROOM_FIELDS] : ["player_token", ...PLAYER_FIELDS])]);

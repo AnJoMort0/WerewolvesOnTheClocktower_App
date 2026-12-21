@@ -31,6 +31,7 @@ export function createGMGameState() {
     powerAllocationIds: ({}) as Record<string, string>,
     returnActions: ([]) as ReturnAction[],
     roleAssignments: ({}) as Record<string, RoleId>,
+    displayRoles: null as Record<string, RoleId> | null,
     rolesAssigned: false,
     preferredRoles: [] as RoleId[],
     pendingChanges: false,
@@ -99,7 +100,7 @@ export function createGMGameState() {
 
 export type GMGameState = ReturnType<typeof createGMGameState>;
 
-const GM_CHECKPOINT_VERSION = 17;
+const GM_CHECKPOINT_VERSION = 18;
 const SET_FIELDS = [
   "beginnerPlayerIds",
   "permanentlyDead", "nightTargetedPlayerIds", "clothesPersistentCharredPlayerIds", "completedScriptLineKeys",
@@ -139,6 +140,7 @@ const isStringList = (value: unknown): value is string[] =>
 export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
   if (!isRecord(checkpoint) || checkpoint.version !== GM_CHECKPOINT_VERSION || !isRecord(checkpoint.state)) return null;
   const wire = checkpoint.state;
+  if (wire.displayRoles !== null && (!isRecord(wire.displayRoles) || Object.values(wire.displayRoles).some(role => !isRoleId(role)))) return null;
   if (!isPowerState(wire)) return null;
   if (!isInformationResults(wire.informationResults) || !isSavedPhoneSessions(wire.phoneSessions) || !isClothingCleanings(wire.clothingCleanings)) return null;
   if (!isRecord(wire.pendingTravellerRoles) || Object.values(wire.pendingTravellerRoles).some(role => !isRoleId(role) || !TRAVELLER_ROLES.includes(role))) return null;

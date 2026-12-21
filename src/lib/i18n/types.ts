@@ -210,6 +210,8 @@ interface GameLogStrings {
 }
 
 interface RoomDisplayStrings {
+  showAllRoles: string;
+  hideAllRoles: string;
   title: string;
   waiting: string;
   log: string;

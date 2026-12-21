@@ -165,6 +165,11 @@ try {
   const runningRevision = saved.timer_state.revision;
   await cdp.wait(phones[0], "document.body.innerText.includes('04:59') || document.body.innerText.includes('04:58')");
   await cdp.wait(phones[1], "document.body.innerText.includes('04:59') || document.body.innerText.includes('04:58')");
+  // The revision signal also touches room activity for legitimate checkpoint
+  // autosaves. Start the tick-only measurement after the 240ms save settles.
+  await cdp.wait(gm, "!document.querySelector('[aria-busy=true]')");
+  await delay(500);
+  saved = await room();
   const windowStart = Date.now();
   const baseline = { revision: saved.timer_state.revision, lastActivity: saved.last_activity_at };
   const requestsBefore = apiRequests.length;

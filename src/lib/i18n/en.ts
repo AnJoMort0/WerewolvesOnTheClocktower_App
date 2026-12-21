@@ -570,7 +570,9 @@ export const en: Translation = {
     // Public room display.
     roomDisplay: {
       title: "Room display",
-      waiting: "Open this screen from the Narrator room.",
+      waiting: "Loading the room display.",
+      showAllRoles: "Show all roles",
+      hideAllRoles: "Hide all roles",
       log: "Game log",
       rulebook: "Rulebook",
       fullscreen: "Fullscreen",
