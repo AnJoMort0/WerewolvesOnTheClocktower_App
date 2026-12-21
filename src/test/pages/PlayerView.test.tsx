@@ -103,7 +103,7 @@ it.each([false, true])("shows the seasonal receipt warning only on the private c
   const copy = getTranslation("en").ui.skinPacks.notice;
   if (hidden) expect(screen.queryByText(copy.body)).not.toBeInTheDocument();
   else {
-    expect(await screen.findByText(copy.body)).toBeVisible();
+    await waitFor(() => expect(screen.getByText(copy.body)).toBeVisible());
     const channel = Array.from(backend.channels).find(c => c.topic === "phone-room-player")!;
     const receive = channel.listeners.find(l => l.filter.event === "state")!;
     const session = { id: "current", mode: "evil-witch-poison", participantIds: ["player"], votes: {}, players: [] };
@@ -111,7 +111,7 @@ it.each([false, true])("shows the seasonal receipt warning only on the private c
     await waitFor(() => expect(document.querySelector("[data-phone-action]")).toBeInTheDocument());
     expect(screen.queryByText(copy.body)).not.toBeInTheDocument();
     act(() => receive.handler({ payload: { revision: 2, session: null, information: [] } }));
-    expect(await screen.findByText(copy.body)).toBeVisible();
+    await waitFor(() => expect(screen.getByText(copy.body)).toBeVisible());
     fireEvent.click(screen.getByRole("button", { name: "Hide Role" }));
     expect(screen.queryByText(copy.body)).not.toBeInTheDocument();
   }
@@ -129,6 +129,32 @@ beforeEach(() => {
 afterEach(() => { cleanup(); backend.channels.clear(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
 describe("player recovery and room isolation", () => {
+  it.each([false, true])("keeps the stopwatch absent after conclusion, including late timer events and recovery (hidden=%s)", async hidden => {
+    localStorage.setItem("wotct_hidden_player", hidden ? "1" : "0");
+    backend.state.phaseKind = "day";
+    const view = showPlayer();
+    await screen.findByText("05:00");
+    const outcome = { kind: "village", perPlayer: { player: "victory" } };
+    const channel = Array.from(backend.channels).find(c => c.topic === "game-over-room")!;
+    act(() => channel.listeners.find(l => l.filter.event === "game-over")!.handler({ payload: outcome }));
+    expect(screen.queryByText("05:00")).toBeNull();
+    const room = Array.from(backend.channels).find(c => c.topic === "room-room-status")!;
+    act(() => room.listeners.find(l => l.filter.event === "UPDATE")!.handler({ new: {
+      status: "playing", game_over_state: null, phase_state: { phase: "day", number: 1 },
+      timer_state: { version: 2, revision: 20, phase: "day", phaseNumber: 1,
+        status: "paused", remainingMs: 300000, deadlineAt: null, lastMutationId: "late" },
+    } }));
+    expect(screen.queryByText("05:00")).toBeNull();
+    backend.state.conclusion = outcome;
+    view.unmount();
+    showPlayer();
+    await loaded();
+    expect(screen.queryByText("05:00")).toBeNull();
+    act(() => window.dispatchEvent(new Event("online")));
+    await act(async () => {});
+    expect(screen.queryByText("05:00")).toBeNull();
+  });
+
   it.each([false, true])("keeps a stopped room closed on initial load, hidden=%s", async hidden => {
     if (hidden) localStorage.setItem("wotct_hidden_player", "1");
     backend.state.conclusion = { closed: true };

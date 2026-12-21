@@ -73,7 +73,8 @@ function RoomDisplaySession({ roomId }: { roomId: string }) {
   const totalSlots = Math.max(1, snapshot?.status === "lobby" ? snapshot.players.length : 0,
     ...(snapshot?.players.map(player => (player.seat_position ?? -1) + 1) ?? []));
   const visibleTimer = useProjectedRoomTimer(parseTimerState(snapshot?.timerState),
-    snapshot ? { phase: snapshot.phase, number: snapshot.phaseNumber } : null);
+    snapshot?.status === "playing" && !snapshot.gameOver
+      ? { phase: snapshot.phase, number: snapshot.phaseNumber } : null);
 
   if (!snapshot) {
     return (
