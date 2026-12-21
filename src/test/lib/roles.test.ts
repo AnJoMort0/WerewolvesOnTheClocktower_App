@@ -97,7 +97,7 @@ describe("random assignment eligibility", () => {
       for (const advanced of [false, true]) {
         for (const count of [8, 10, 12, 16, 24]) {
           for (let draw = 0; draw < 40; draw++) {
-            const roles = assignRoles(count, advanced, ["l02", "l03", "l04", "l05", "l06"]);
+            const roles = assignRoles(count, advanced, [], false, new Date(), ["l02", "l03", "l04", "l05", "l06"]);
             expect(roles.filter((id) => ROLES[id].category === "l")).toEqual([]);
           }
         }
@@ -205,7 +205,7 @@ describe("random assignment eligibility", () => {
       let cupid = 0;
       let secretLover = 0;
       for (let draw = 0; draw < 1500; draw++) {
-        const roles = assignRoles(12, true, preferred);
+        const roles = assignRoles(12, true, [], false, new Date(), preferred);
         if (roles.some((id) => ROLES[id].category === "a")) advanced++;
         if (roles.includes("v24")) seasonal++;
         if (roles.includes("v08")) hunter++;

@@ -57,7 +57,7 @@ try {
     await cdp.evaluate(page, "document.fonts.ready");
     await delay(500);
     await cdp.evaluate(page, control + ".scrollIntoView({block:'center',behavior:'instant'})");
-    for (const id of ["v30", "a01"]) {
+    for (const id of ["v30", "a01", "v02"]) {
       // The responsive circle above the roster can grow after the first scroll.
       const trigger = control + ".querySelector('[role=combobox]')";
       // Measure on a later frame than the scroll. Scroll anchoring can still
@@ -89,12 +89,12 @@ try {
       await cdp.evaluate(page, option(id) + ".click()");
       await cdp.wait(page, "!document.querySelector('[role=option]')");
     }
-    await cdp.wait(page, choices + ".length===2");
+    await cdp.wait(page, choices + ".length===3");
     await cdp.evaluate(page, control + ".scrollIntoView({block:'center',behavior:'instant'})");
     await cdp.wait(page, "document.documentElement.scrollWidth <= innerWidth");
     await writeFile(resolve(output, name + ".png"), Buffer.from((await cdp.call("Page.captureScreenshot", {}, page)).data, "base64"));
     await cdp.evaluate(page, choices + "[0].querySelector('button').click()");
-    await cdp.wait(page, choices + ".length===1");
+    await cdp.wait(page, choices + ".length===2");
   }
 
   async function reloadGM(ready) {
@@ -133,6 +133,7 @@ try {
   assert.ok(deal.rolesAssigned);
   const assignments = Object.values(deal.roleAssignments);
   assert.equal(assignments.length, 8);
+  assert.ok(assignments.includes("v02"));
   assert.ok(!assignments.includes("a01"), "Normal mode must exclude the preferred Drunkard");
   assert.equal(await cdp.evaluate(gm, row + ".innerText.includes('Outside the beginner list')"), false);
   await cdp.evaluate(gm, row + ".querySelector('[role=combobox]').click()");
@@ -158,7 +159,8 @@ try {
     }
     assert.ok(next.revision > before.revision);
     const state = next.checkpoint.state;
-    assert.deepEqual(state.preferredRoles, ["a01"]);
+    assert.deepEqual(state.preferredRoles, ["a01", "v02"]);
+    assert.ok(Object.values(state.roleAssignments).includes("v02"));
     assert.deepEqual(state.beginnerPlayerIds, deal.beginnerPlayerIds);
     assert.equal(Object.keys(state.roleAssignments).length, 8);
     assert.ok(!Object.values(state.roleAssignments).includes("a01"));
@@ -220,7 +222,8 @@ try {
     await cdp.evaluate(page, "document.querySelector('form button[type=submit]').click()");
     await cdp.wait(page, "document.querySelectorAll('article [role=combobox]').length===10");
     assert.equal(await cdp.evaluate(page, "[...document.querySelectorAll('article [role=combobox]')].some(e=>e.textContent.startsWith('a01.'))"), false);
-    assert.equal(await cdp.evaluate(page, choices + ".length"), 1);
+    assert.equal(await cdp.evaluate(page, choices + ".length"), 2);
+    assert.ok(await cdp.evaluate(page, "[...document.querySelectorAll('article [role=combobox]')].some(e=>e.textContent.startsWith('v02.'))"));
     const click = selector => cdp.evaluate(page, `document.querySelector(${JSON.stringify(selector)}).click()`);
     const capture = async (section, selector) => {
       await cdp.evaluate(page, `document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block:'start',behavior:'instant'})`);
@@ -236,10 +239,15 @@ try {
     await cdp.wait(page, "window.plain===document.querySelector('article details p').textContent");
     await click("article button:has(.lucide-images)");
     await cdp.wait(page, "window.rich?.includes('<img') && window.rich.includes('/rulebook/')");
-    await click("article [role=combobox]");
+    const editIndex = await cdp.evaluate(page, "[...document.querySelectorAll('article [role=combobox]')].findIndex(e=>!e.textContent.startsWith('v02.'))");
+    const edited = `document.querySelectorAll('article [role=combobox]')[${editIndex}]`;
+    await cdp.evaluate(page, edited + ".click()");
     await cdp.wait(page, "[...document.querySelectorAll('[role=option]')].some(o=>o.textContent.startsWith('v02.'))");
     await cdp.evaluate(page, "[...document.querySelectorAll('[role=option]')].find(o=>o.textContent.startsWith('v02.')).click()");
-    await cdp.wait(page, "document.querySelector('article [role=combobox]').textContent.startsWith('v02.')");
+    await cdp.wait(page, edited + ".textContent.startsWith('v02.')");
+    await cdp.evaluate(page, "window.confirm=()=>{window.cancelled=true;return false}");
+    await click("form button[type=submit]");
+    await cdp.wait(page, "window.cancelled && " + edited + ".textContent.startsWith('v02.')");
     await click("a[href='#night-script']");
     await cdp.wait(page, "location.hash==='#night-script'");
     for (let phase = 0; phase < 3; phase++) {

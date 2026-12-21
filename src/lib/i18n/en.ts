@@ -218,7 +218,7 @@ export const en: Translation = {
     confirmChanges: "Confirm Changes",
     advancedCharacters: "Advanced Characters",
     addPreferredRole: "Add Preferred Role",
-    preferredRoleHint: "Eligible preferences have a better chance in the draw. None are guaranteed.",
+    preferredRoleHint: "The draw includes as many of your preferred roles as the game rules allow.",
     normalMode: "Normal",
     gameMode: "Game mode",
     gameModeDragHint: "Drag or use arrow keys to choose a setting.",

@@ -2201,8 +2201,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     const seatedPlayers = [...players].sort((a, b) => (a.seat_position ?? 0) - (b.seat_position ?? 0));
     const marked = beginnerMode ? new Set<string>() : gmGameState.beginnerPlayerIds;
     const ids = seatedPlayers.map(p => p.id);
-    const roles = generateRoster(ids.length, advancedEnabled, [...preferredRoles, ...getActiveSeasonalRoleIds(skinPackId)],
-      beginnerMode, new Date(), ids.filter(id => marked.has(id)).length);
+    const roles = generateRoster(ids.length, advancedEnabled, preferredRoles,
+      beginnerMode, new Date(), ids.filter(id => marked.has(id)).length, getActiveSeasonalRoleIds(skinPackId));
     const assignments = roles && matchBeginnerSeats(ids, marked, roles);
     if (!assignments) {
       toast.error(getTranslation(coerceLanguage(room?.language)).ui.beginnerPlayer.conflict);

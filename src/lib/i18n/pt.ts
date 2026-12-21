@@ -218,7 +218,7 @@ export const pt: Translation = {
     confirmChanges: "Confirmar Alterações",
     advancedCharacters: "Personagens Avançadas",
     addPreferredRole: "Adicionar personagem preferida",
-    preferredRoleHint: "As personagens preferidas elegíveis têm mais hipóteses de sair, sem garantia.",
+    preferredRoleHint: "O sorteio inclui o maior número possível de personagens preferidas, respeitando as regras do jogo.",
     normalMode: "Normal",
     gameMode: "Modo de jogo",
     gameModeDragHint: "Arrasta ou usa as setas para escolher uma opção.",

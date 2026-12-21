@@ -519,7 +519,7 @@ Run `node src/test/e2e/stop-room.smoke.mjs --reset` against prepared LAN and rep
 
 ### Preferred roles
 
-Both setup screens use `PreferredRoles` and the same `assignRoles` draw. Combine the current selection with the skin pack’s seasonal preferences. The generator deduplicates these IDs and weights only eligible candidates. It never reserves a slot or promotes a fallback role. Travellers cannot enter the starting draw. Preferences are local setup inputs until generation. The resolved digital assignments follow the normal GM checkpoint and explicit send flow.
+Both setup screens and Reroll pass explicit preferences separately from seasonal artwork weights to the same roster generator. It reserves a maximum number of distinct compatible choices, including prerequisites, whole families and an information role. Ties can vary. Unselected Lame characters remain fallback draws. Seasonal artwork affects odds only. A selected seasonal character must be in season. Travellers never enter the starting draw. The GM checkpoint stores preferences and the resulting assignments. Reroll still requires confirmation before replacing manual changes and sending remains explicit.
 
 Analog setup reuses the GM mode selector and preference picker. Card titles open the role selector. Message previews and copy operations use the same payloads. Its night list stays sourced from the localized analogue instructions and selected roles. A check clears with Clear checks, a lock persists until unlocked or a new deal is generated. Run `node src/test/e2e/preferences.smoke.mjs` on a prepared LAN build for setup, editing, test clipboard payloads, phase navigation, checks and locks.
 
