@@ -7,7 +7,7 @@ import { POWER_USE_FIELDS, POWER_FLAG_FIELDS, isPowerState } from "@/lib/powerSt
 
 /** One life ending, supported by any of its independent successful attacks. */
 type DeathInstance = {
-  id: string; playerId: string; cycleId: string; nightNumber: number;
+  id: string; playerId: string; cycleId: string; nightNumber: number; phase: "night" | "day" | "tribunal";
   attackIds: string[]; role: string; ability: string; effects: string[];
   finalized: boolean; returned: boolean; revoked: boolean; exile: boolean;
   knightResolved: boolean; loverResolved: boolean;
@@ -75,6 +75,7 @@ export function isDeathLedger(v: unknown, attacks: AttackLedger, cycleId: string
   const identity = (s: unknown) => { if (!id(s) || seen.has(s)) return false; seen.add(s); return true; };
   for (const d of v.records) {
     if (!object(d) || !identity(d.id) || !id(d.playerId) || !id(d.cycleId) || !id(d.role) || !id(d.ability)
+      || (d.phase !== "night" && d.phase !== "day" && d.phase !== "tribunal")
       || !Number.isSafeInteger(d.nightNumber) || Number(d.nightNumber) < 1 || !ids(d.attackIds) || !ids(d.effects)
       || [d.finalized, d.returned, d.revoked, d.exile, d.knightResolved, d.loverResolved].some(b => typeof b !== "boolean")
       || (d.cycleId === cycleId && !d.exile && (!d.attackIds.length || !d.attackIds.every(a => attacks.events.some(e => e.id === a && e.kind === "attack" && e.targetId === d.playerId))))) return false;

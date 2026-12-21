@@ -271,10 +271,14 @@ try {
   await cdp.contextAction(gm, "execute");
   const readCheckpoint = () => rest("rpc/read_gm_checkpoint", { method: "POST", body: JSON.stringify({ p_room_id: roomId }) });
   for (let i = 0; i < 40; i++) {
-    if ((await readCheckpoint()).checkpoint?.state?.playerStatuses?.[executed.id] === "dead-this-night") break;
+    if ((await readCheckpoint()).checkpoint?.state?.playerStatuses?.[executed.id] === "dead") break;
     await delay(100);
   }
-  assert.equal((await readCheckpoint()).checkpoint?.state?.playerStatuses?.[executed.id], "dead-this-night");
+  const executedState = (await readCheckpoint()).checkpoint.state;
+  assert.equal(executedState.playerStatuses[executed.id], "dead");
+  assert.ok(executedState.permanentlyDead.includes(executed.id));
+  assert.equal((await rest(`players?id=eq.${executed.id}&select=is_alive`))[0]?.is_alive, false);
+  assert.equal(executedState.chronicle.filter(entry => entry.kind === "execution" && entry.name === executed.name).length, 1);
   const phaseCallsBefore = apiRequests.length;
   failNextPhaseRequest = true;
   await cdp.click(gm, "Next Night");

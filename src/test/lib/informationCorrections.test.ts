@@ -159,7 +159,7 @@ describe("Current-action information corrections", () => {
     const original = findInformation(s, "source", "e04")!;
     const copied = findInformation(s, "copy", "e04")!;
     s.informationResults = s.informationResults.map(r => r.id === copied.id ? { ...r, requiredDeathIds: ["idol-death"] } : r);
-    s.gameplay.deaths.records = [{ id: "idol-death", playerId: "first", cycleId: s.gameplay.cycle.id, nightNumber: 1, attackIds: [],
+    s.gameplay.deaths.records = [{ id: "idol-death", phase: "night", playerId: "first", cycleId: s.gameplay.cycle.id, nightNumber: 1, attackIds: [],
       role: "e04", ability: "e04", effects: [], finalized: true, returned: false, revoked: true, exile: false, knightResolved: false, loverResolved: false }];
     s.gameCyclePhase = "day";
     const next = reconcile(s, s);

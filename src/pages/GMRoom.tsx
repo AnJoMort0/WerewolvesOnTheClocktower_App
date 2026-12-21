@@ -1394,7 +1394,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           role => getRoleLabel(role, coerceLanguage(room?.language)));
         const sealed = sealDeathCommand(before, sealAttackCommand(before, returns, snapshot), snapshot,
           id => isRoleId(id) ? getRoleLabel(id, coerceLanguage(room?.language)) : id);
-        const next = reconcileChronicle(sealPhoneActions(before, sealInformationActions(before, sealed)), players);
+        const next = reconcileChronicle(sealPhoneActions(before, sealInformationActions(before, sealed)), players, before);
         changes.actionSync = planPlayerActionSync(next, playerActionState, players);
         replaceState(next);
         for (const conversion of next.sourceEffects.conversions ?? []) {

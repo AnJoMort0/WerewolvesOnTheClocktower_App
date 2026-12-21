@@ -462,6 +462,7 @@ export interface UIStrings {
   unknown: string;
   execution: string;
   littleGirlSoldier: string;
+  loverSuicide: string;
   littleGirlSuicide: string;
   littleGirlWerewolves: string;
   gameMaster: string;

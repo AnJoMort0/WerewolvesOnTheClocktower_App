@@ -53,6 +53,7 @@ function describeCorrection(state: GMGameState, id: string): ContextControl | nu
   if (attack && attack.kind !== "protection") {
     if (attack.kind === "save") return drag(attack.source.mechanicalRole, attack.source.playerId, "resurrect", attack.source.mechanicalRole === "e03" ? "shaman" : undefined);
     if (attack.attackKind === "execution") return { id: "execute", category: "tribunal" };
+    if (attack.source.label === "s01-suicide") return { id: "s01-suicide", category: "kill" };
     if (attack.source.kind === "manual") {
       const permanent = attack.attackKind === "permanent";
       return { id: `${permanent ? "manual-permanent" : "manual-kill"}${attack.bypassProtection ? ":override" : "::manual"}`,
@@ -131,6 +132,7 @@ export function contextControlLabel(control: ContextControl, options: {
   action: string; manual: string; override: string; roleName: (role: RoleId) => string;
   sourceName: (id: string) => string | undefined; duplicateRoles: ReadonlySet<string>; soldier?: string;
 }): string {
+  if (control.id === "s01-suicide") return options.action;
   const key = contextCharacterKey(control);
   const role = control.actingRole ?? control.role;
   const character = key === "soldier" && options.soldier ? options.soldier

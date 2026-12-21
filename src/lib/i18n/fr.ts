@@ -205,6 +205,7 @@ export const fr: Translation = {
     unknown: "Inconnu",
     execution: "Exécution",
     littleGirlSoldier: "Soldat",
+    loverSuicide: "Suicide de l’Amoureux",
     littleGirlSuicide: "Suicide",
     littleGirlWerewolves: "Loups-garous",
     gameMaster: "Maître du Jeu",

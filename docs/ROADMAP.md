@@ -12,8 +12,8 @@ Codex maintains implementation progress during development: tick an implementati
 ## Gameplay and Balance
 
 * [x] Check the game logic to determine whether the Lamplighter remains dirty after visiting the Priest.
-* [ ] Revise the room-wide Beginner Mode roster to include all intended beginner characters and remove characters unsuitable for a small selection.
-* [ ] Rebalance games with fewer than 12 players.
+* [ ] Revise the room-wide Beginner Mode roster to include all intended beginner characters and remove characters unsuitable for a small selection. Owner excluded this change from Slice 1 on 21 December 2026.
+* [ ] Rebalance games with fewer than 12 players. Owner excluded this change from Slice 1 on 21 December 2026.
 
 ## Role Assignment
 
@@ -47,14 +47,14 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Village Chronicles
 
-* [ ] Automatically publish public executions and confirmed end-of-night deaths alongside automatic Traveller arrivals. Publish each event once, reflect corrections and keep pending or private information out of the Chronicle.
-* [ ] Record the Paranoid’s Tribunal victim as “Died during Tribunal” instead of “Died overnight”. Use the phase of death even if publication happens later.
+* [x] Automatically publish public executions and confirmed end-of-night deaths alongside automatic Traveller arrivals. Publish each event once, reflect corrections and keep pending or private information out of the Chronicle.
+* [x] Record the Paranoid’s Tribunal victim as “Died during Tribunal” instead of “Died overnight”. Use the phase of death even if publication happens later.
 
 ## Player Circle
 
 * [ ] Restore clothing states to the popover’s status effect picker.
-* [ ] Show “Lover’s suicide” as the cause in the revert action when applicable, replacing the generic “Manual” label.
-* [ ] Offer **Paranoid** as a kill source in the popover when the character is in play.
+* [x] Show “Lover’s suicide” as the cause in the revert action when applicable, replacing the generic “Manual” label.
+* [x] Offer **Paranoid** as a kill source in the popover when the character is in play.
 
 ## GM Script and Modals
 

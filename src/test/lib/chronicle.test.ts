@@ -14,19 +14,23 @@ function attack(attackKind: "individual" | "execution", blocked = false) {
 }
 
 describe("Village Chronicle", () => {
-  it("waits for Dawn and an explicit announcement, then withdraws corrected deaths", () => {
+  it("publishes at Dawn once, remembers retraction and withdraws corrected deaths", () => {
     const hit = attack("individual");
     const state = finalizeDeaths(hit.state, ["target"]);
     state.lastNightDeadPlayerIds = ["target"];
     expect(announcementChoices(state, players)).toEqual([]);
     state.gameCyclePhase = "day";
-    expect(reconcileChronicle(state, players).chronicle).toEqual([]);
-    state.chronicle = announcementChoices(state, players);
+    state.chronicle = reconcileChronicle(state, players, hit.state).chronicle;
+    expect(reconcileChronicle(state, players, state).chronicle).toHaveLength(1);
+    const withdrawn = { ...state, chronicle: [] };
+    expect(reconcileChronicle(withdrawn, players, state).chronicle).toEqual([]);
+    const reloaded = decodeGMCheckpoint(encodeGMCheckpoint(withdrawn))!;
+    expect(reconcileChronicle(reloaded, players, reloaded).chronicle).toEqual([]);
     expect(state.chronicle).toEqual([{ id: expect.any(String), kind: "dawn", cycle: 1, name: "Alex" }]);
     const restored = decodeGMCheckpoint(encodeGMCheckpoint(state))!;
     expect(restored.chronicle).toEqual(state.chronicle);
     const corrected = reconcileDeaths(revertAttackEvent(restored, hit.attack.id));
-    expect(reconcileChronicle(corrected, players).chronicle).toEqual([]);
+    expect(reconcileChronicle(corrected, players, restored).chronicle).toEqual([]);
   });
 
   it("distinguishes successful executions from prevented attempts and private red Xs", () => {
@@ -34,8 +38,25 @@ describe("Village Chronicle", () => {
       const state = identifyDeaths(attack(kind, blocked).state);
       state.gameCyclePhase = "day";
       state.dayPhase = "tribunal";
-      expect(announcementChoices(state, players).map(n => n.kind)).toEqual(kind === "execution" && !blocked ? ["execution"] : []);
+      expect(announcementChoices(state, players)).toEqual([]);
+      if (kind === "execution") {
+        const committed = reconcileChronicle(finalizeDeaths(state, ["target"]), players, state);
+        expect(committed.chronicle.map(n => n.kind)).toEqual(blocked ? [] : ["execution"]);
+      }
     }
+  });
+
+  it.each(["day", "tribunal"] as const)("keeps the %s phase of a Paranoid death through later settlement", phase => {
+    const hit = attack("individual");
+    hit.state.gameCyclePhase = "day";
+    hit.state.dayPhase = phase;
+    const identified = identifyDeaths(hit.state);
+    identified.dayPhase = "tribunal";
+    const state = finalizeDeaths(identified, ["target"]);
+    state.lastNightDeadPlayerIds = ["target"];
+    const restored = decodeGMCheckpoint(encodeGMCheckpoint(state))!;
+    expect(announcementChoices(restored, players).map(n => n.kind)).toEqual([phase === "day" ? "death" : "tribunal-death"]);
+    expect(reconcileChronicle(restored, players, hit.state).chronicle).toEqual([]);
   });
 
   it("exposes only eligible anonymous gossip for publication and drops it after correction", () => {
@@ -48,7 +69,7 @@ describe("Village Chronicle", () => {
     s.chronicle = announcementChoices(s, []);
     expect(s.chronicle.map(n => [n.kind, n.name])).toEqual([["fraud", null], ["secret-lover", null]]);
     s.poisonTargetsBySource = {};
-    expect(reconcileChronicle(s, []).chronicle).toEqual([]);
+    expect(reconcileChronicle(s, [], s).chronicle).toEqual([]);
   });
 
   it("counts only published losses for this phase and cycle, beyond the visible headlines", () => {

@@ -16,6 +16,7 @@ import soloIcon from "@/assets/display/icons/solo.webp";
 /** Operation/category IDs address mechanics; visible identities use the established artwork and vocabulary. */
 export function contextActionPresentation(control: ContextControl, language: Language): { name: string; artwork?: string } {
   const translation = getTranslation(language), copy = translation.ui;
+  if (control.id === "s01-suicide") return { name: copy.loverSuicide, artwork: STATUS_EFFECT_ICONS.lover };
   if (control.pending) {
     const effect = control.effect === "coal" ? "will_coal" : control.effect === "immunity_full" ? "will_immunity_full"
       : control.category === "resurrect" ? "will_resurrect" : null;
@@ -52,6 +53,7 @@ export function contextActionPresentation(control: ContextControl, language: Lan
 export function logActionPresentation(event: GameLogEvent, language: Language): { name: string; artwork?: string } {
   const copy = getTranslation(language).ui.gameLog;
   if (event.effect) return { name: getEffectLabel(event.effect, language), artwork: STATUS_EFFECT_ICONS[event.effect] };
+  if (event.source === "s01-suicide") return contextActionPresentation({ id: event.source, category: "kill" }, language);
   if (event.attackOutcome) return contextActionPresentation({ id: event.action === "execute" ? "execute" : "kill",
     category: event.action === "execute" ? "tribunal" : "kill" }, language);
   if (event.action === "role_action" && (event.actorRole === "v18" || event.actorRole === "t09"))
