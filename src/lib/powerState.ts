@@ -3,7 +3,7 @@ import type { RoleId } from "@/lib/roles";
 /** Ordinary consumable counters. Ownership and effects stay in their mechanic modules. */
 export const CHARGE_POWERS = {
   x01: { field: "santaCoalCharges", max: 2 },
-  v30: { field: "shepherdCharges", max: 3 },
+  v30: { field: "shepherdCharges", max: 2 },
   e03: { field: "shamanCharges", max: 2 },
   v10: { field: "paranoidCharges", max: 2 },
   v18: { field: "angelCharges", max: 2 },

@@ -186,7 +186,7 @@ describe("Shepherd selection and stable information", () => {
     expect(confirm(["ghost", "traveller"]).action?.shepherdReveal).toBeTruthy(); expect(confirm(["ghost", "traveller"]).action?.shepherdReveal).toBeTruthy();
     expect(confirm(["source", "ghost"]).action).toBeUndefined(); expect(confirm(["ghost", "ghost"]).action).toBeUndefined();
     expect(applyPhoneCommand(s, "source", { id: "ignore", sessionId: s.id, sequence: 1, type: "ignore" }, w).completedSession?.ignored).toBe(true);
-    expect(getPhoneParticipants(PHONE_MODE.SHEPHERD_COMPARE, "source", world(player("source", { abilityRole: "v30", shepherdCharges: 3 })))).toEqual([]);
+    expect(getPhoneParticipants(PHONE_MODE.SHEPHERD_COMPARE, "source", world(player("source", { abilityRole: "v30", shepherdCharges: 2 })))).toEqual([]);
   });
 
   it("compares broad Solo alignments and obeys illusion before poison", () => {
@@ -204,9 +204,9 @@ describe("Shepherd selection and stable information", () => {
     expect(reconcilePhoneInformation(s, { ...w, players: [...w.players, player("unrelated", { evil: true })] })).toBe(s);
     w.players[2].effectiveObjective = { ref: { kind: "werewolves" }, supporter: false };
     expect(reconcilePhoneInformation(s, w)?.shepherdReveal?.sameAlignment).toBe(false);
-    let state = game(); state.roleAssignments.source = "v30"; state.shepherdCharges = 3;
+    let state = game(); state.roleAssignments.source = "v30"; state.shepherdCharges = 2;
     state.phoneSessions.test = { ...s, cycleId: state.gameplay.cycle.id, allocationId: null };
-    expect(revertPhoneAction(state, s.id).shepherdCharges).toBe(2);
+    expect(revertPhoneAction(state, s.id).shepherdCharges).toBe(1);
     state = resetPowerUses(state, "source", "v30"); state.shepherdCharges = 1;
     expect(revertPhoneAction(state, s.id).shepherdCharges).toBe(1);
   });

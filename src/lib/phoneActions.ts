@@ -311,6 +311,15 @@ export function isWhiteWolfSolo(sourcePlayerId: string | null, world: PhoneWorld
     && !player.dead && looksLikeWerewolf(player));
 }
 
+/** Freeze the second-night list at opening. A non-waking ally can still be shown. */
+export function isRevealedAlly(player: PhonePlayer): boolean {
+  if (player.dead) return false;
+  if (player.abilityRole === "v31") return true;
+  return player.effectiveObjective
+    ? player.effectiveObjective.ref.kind === "werewolves"
+    : countsAsEvilBeing(player);
+}
+
 function countsAsEvilBeing(player: PhonePlayer) {
   const objectiveRole = player.objectiveRole ?? player.abilityRole;
   return !player.villagerAligned && (player.evil || player.werewolfTurned || (!!objectiveRole && EVIL_ROLES.includes(objectiveRole)));
@@ -768,10 +777,10 @@ export function getPhoneView(session: PhoneSession | null, viewerId: string, wor
       redX: (session.mode === PHONE_MODE.SHAMAN_SAVE || session.mode === PHONE_MODE.GRAVE_ROBBER_SWAP
         || session.mode === PHONE_MODE.DEVOUT_SERVANT_SAVE) && p.redX,
       dead: p.dead,
-      marker: (session.mode === PHONE_MODE.WEREWOLF_HUNT || session.mode === PHONE_MODE.WEREWOLF_ALLIES
+      marker: (session.mode === PHONE_MODE.WEREWOLF_HUNT || session.mode === PHONE_MODE.WEREWOLF_ALLIES && !p.dead
         || session.mode === PHONE_MODE.WHITE_WEREWOLF_ASSASSINATION) && !viewerIsMime && looksLikeWerewolf(p)
         ? "werewolf"
-        : session.mode === PHONE_MODE.WEREWOLF_ALLIES && !p.dead && (session.allyPlayerIds ? session.allyPlayerIds.includes(p.id) : p.evil || p.abilityRole === "v31" || (!!p.objectiveRole && EVIL_ROLES.includes(p.objectiveRole)))
+        : session.mode === PHONE_MODE.WEREWOLF_ALLIES && !p.dead && (session.allyPlayerIds ? session.allyPlayerIds.includes(p.id) : isRevealedAlly(p))
         ? "evil" : null,
     })),
   };

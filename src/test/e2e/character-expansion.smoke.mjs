@@ -100,7 +100,7 @@ try {
     await wait(gm, "location.pathname.startsWith('/gm/')");
     roomId = await cdp.evaluate(gm, "location.pathname.split('/').pop()");
   }
-  const roles = { Santa: "x01", Shepherd: "v30", Fraud: "v31", Medium: "t10", Witch: "e02", Wolf: "e01", Shaman: "e03", Fortune: "e04", Judge: "v13", Investigator: "v29", Villager: "v01" };
+  const roles = { Santa: "x01", Shepherd: "v30", Fraud: "v31", Medium: "t10", Witch: "e02", Wolf: "e01", Shaman: "e03", Fortune: "e04", Judge: "v13", Investigator: "v29", Villager: "v01", Ankou: "m04" };
   const values = Object.keys(roles).map((name, seat_position) => ({ room_id: roomId, name, seat_position, is_traveller: false, traveller_state: null, traveller_role: null, traveller_alignment: null, character: null,
     ...(name === "Medium" ? { is_traveller: true, traveller_state: "placed", traveller_role: "t10", traveller_alignment: "villager", character: "t10" } : {}) }));
   let players;
@@ -223,6 +223,7 @@ try {
   await open("werewolf-allies");
   await wait(phones.Wolf, "!!document.querySelector('[data-testid=phone-action-map]')");
   const allies = await cdp.evaluate(phones.Wolf, "[...document.querySelectorAll('[data-testid=phone-action-map] button')].filter(b=>b.querySelector('img')).map(b=>({name:b.getAttribute('aria-label'),art:b.querySelector('img').src}))");
+  assert.ok(allies.some(a => a.name === "Ankou"));
   assert.ok(allies.some(a => a.name === "Fraud") && allies.some(a => a.name === "Witch"));
   assert.equal(allies.find(a => a.name === "Fraud").art, allies.find(a => a.name === "Witch").art, "Fraud looked different from the legitimate ally");
   assert.equal(await cdp.evaluate(phones.Fraud, "!!document.querySelector('[data-testid=phone-action-map]')"), false); await close();
