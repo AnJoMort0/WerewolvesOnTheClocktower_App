@@ -12,8 +12,8 @@ Codex maintains implementation progress during development: tick an implementati
 ## Gameplay and Balance
 
 * [x] Check the game logic to determine whether the Lamplighter remains dirty after visiting the Priest.
-* [ ] Revise the room-wide Beginner Mode roster to include all intended beginner characters and remove characters unsuitable for a small selection. Owner excluded this change from Slice 1 on 21 December 2026.
-* [ ] Rebalance games with fewer than 12 players. Owner excluded this change from Slice 1 on 21 December 2026.
+* [ ] Revise the room-wide Beginner Mode roster to include all intended beginner characters and remove characters unsuitable for a small selection. Owner deferred this to a future comprehensive balancing overhaul on 21 December 2026; excluded from this campaign.
+* [ ] Rebalance games with fewer than 12 players. Owner deferred this to a future comprehensive balancing overhaul on 21 December 2026; excluded from this campaign.
 
 ## Role Assignment
 
@@ -37,7 +37,7 @@ Codex maintains implementation progress during development: tick an implementati
 * [ ] Add an independent, public-only Room Display entry beside **Recover as GM**. Let a projector device connect by room code without occupying a player seat or acquiring GM access.
 * [ ] After Reset, show “Room closed” on the Room Display connected to the old room. Keep it on that message instead of following the GM to the new room.
 * [ ] Offer an optional **Show all roles** control for the Room Display circle only after the game ends. Keep roles hidden by default and clear the reveal for the next game.
-* [ ] Remove the stopwatch from both player screens and the Room Display when the game ends, including after refresh or reconnect.
+* [x] Remove the stopwatch from both player screens and the Room Display when the game ends, including after refresh or reconnect. Verified visible/hidden phone conclusion, late timer events and recovery in focused tests, plus prepared-LAN conclusion/display refresh in Chromium.
 
 ## Game Log
 

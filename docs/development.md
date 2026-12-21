@@ -501,6 +501,8 @@ After preparing the LAN app, `npm run test:seating-browser` checks waiting-room,
 
 The existing finish command saves the GM’s game-over event and the room outcome together. The event carries the objective and any Tie selections for GM recovery and the display. The phone reads its own resolved result from the room outcome through the same decoder on refresh, Realtime and broadcast. No role-based fallback or roster goes into the conclusion dialog. The existing log remains separately accessible for review. Dismissal is local to that screen and the recovered personal result remains private while the phone is hidden. Run `node src/test/e2e/conclusions.smoke.mjs` and `node src/test/e2e/objectives.smoke.mjs` after preparing LAN.
 
+Public timers disappear when the game concludes: the phone (including its hidden screen) and Room Display stop projecting the countdown. The phone retains an accepted conclusion for that room so a delayed pre-conclusion room event cannot restore its timer or alarm. Refresh and wake recover the durable conclusion; Reset mounts a new room session. GM timer controls retain their existing behavior. The conclusion browser check starts with a visible Day timer and verifies its absence on phones and the display after conclusion and refresh.
+
 ### Eligibility and room lifecycle
 
 Read the owner's current collections at the point of use. Display names, rulebook ordering and preferences do not confer eligibility. Avoid parallel lists in controls, generators, translations and storage.

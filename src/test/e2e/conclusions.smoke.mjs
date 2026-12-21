@@ -34,6 +34,9 @@ try {
   const display = await cdp.page(base + "/display/" + roomId, gm);
   const phones = await Promise.all([0, 1].map(i => cdp.page(base + "/play/" + data.find(p => p.seat_position === i).id)));
   for (const phone of phones) await cdp.wait(phone, "!!document.querySelector('[data-character-card]')");
+  await cdp.click(gm, "End Night 1");
+  await cdp.wait(display, "!!document.querySelector('[role=timer]')");
+  for (const phone of phones) await cdp.wait(phone, "document.body.innerText.includes('05:00')");
   await cdp.evaluate(gm, `document.querySelector('button[aria-label="End Game Manually"]').click()`);
   await cdp.click(gm, "Tie");
   await cdp.wait(gm, "document.querySelectorAll('[role=checkbox]').length >= 5");
@@ -65,6 +68,10 @@ try {
       if (!refresh) await writeFile(resolve(output, name + ".png"), Buffer.from((await cdp.call("Page.captureScreenshot", {}, page)).data, "base64"));
       await cdp.evaluate(page, modal + ".querySelector('button').click()");
       await cdp.wait(page, "!" + modal);
+      if (name !== "gm") {
+        assert.equal(await cdp.evaluate(page, "!!document.querySelector('[role=timer]') || document.body.innerText.includes('05:00')"), false,
+          `${name}: no stopwatch after conclusion or refresh`);
+      }
     }
   }
   assert.deepEqual(errors, []);

@@ -127,7 +127,6 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
   const phaseInfoRef = useRef<RoomPhaseInfo | null>(null);
   const [timerState, setTimerState] = useState<TimerState | null>(null);
   const timerRevisionRef = useRef(-1);
-  const projectedTimer = useProjectedRoomTimer(timerState, phaseInfo, true);
   const [playerActionState, setPlayerActionState] = useState<PlayerActionState>(() => normalizePlayerActionState(null));
   const [assassinationMode, setAssassinationMode] = useState(false);
   const [assassinationTargetId, setAssassinationTargetId] = useState<string | null>(null);
@@ -145,6 +144,8 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
   const [assassinationMessage, setAssassinationMessage] = useState<string | null>(null);
   const [language, setLanguage] = useState<Language>("pt");
   const [gameOver, setGameOver] = useState<Conclusion | null>(null);
+  const projectedTimer = useProjectedRoomTimer(timerState,
+    roomStatus === "playing" && !gameOver ? phaseInfo : null, true);
   const [gameOverDismissed, setGameOverDismissed] = useState(false);
   const [gameLogOpen, setGameLogOpen] = useState(false);
   const [gameLogSnapshot, setGameLogSnapshot] = useState<GameLogSnapshot | null>(null);
@@ -198,6 +199,9 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
     if (isRoomClosed(value)) { setClosed(true); clearPlayerSession(); return; }
     const decoded = personalConclusion(value, playerId);
     if (!decoded && value !== null) return;
+    // A conclusion is terminal for this room. Late pre-conclusion events must
+    // not restore gameplay; Reset mounts a new room session instead.
+    if (!decoded && gameOverEventRef.current !== null) return;
     const result = decoded?.result ?? null;
     const key = result ? JSON.stringify(result) : null;
     if (key === gameOverEventRef.current) return;
