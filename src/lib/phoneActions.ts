@@ -87,6 +87,7 @@ export type PhonePlayer = {
   dead: boolean;
   redX: boolean;
   huntVictim?: boolean;
+  seerVictim?: boolean;
   abilityRole?: RoleId;
   objectiveRole?: RoleId;
   effectiveObjective?: import("./objectives").EffectiveObjective;
@@ -443,7 +444,8 @@ export function isPhoneTarget(session: PhoneSession, player: PhonePlayer): boole
     if ([PHONE_MODE.WOLF_DOG_CHOOSE_OWNER, PHONE_MODE.ACTOR_CHOOSE_IDOL, PHONE_MODE.ACTOR_CHANGE_IDOL].some(mode => mode === session.mode)
       && (!isCopyableRole(player.displayRole ?? player.abilityRole) || !isCopyableRole(player.abilityRole))) return false;
     if (session.mode === PHONE_MODE.HARLOT_CONVERT) return !player.dead && !player.redX && player.id !== session.sourcePlayerId;
-    if (session.mode === PHONE_MODE.WEREWOLF_SEER_SAVE || session.mode === PHONE_MODE.VAMPIRE_WEREWOLF_TURN) return !!player.huntVictim && player.redX && !player.dead;
+    if (session.mode === PHONE_MODE.WEREWOLF_SEER_SAVE) return !!player.seerVictim && !player.dead;
+    if (session.mode === PHONE_MODE.VAMPIRE_WEREWOLF_TURN) return !!player.huntVictim && player.redX && !player.dead;
     if (session.mode === PHONE_MODE.GRAVE_ROBBER_SWAP || session.mode === PHONE_MODE.DEVOUT_SERVANT_SAVE) {
       return player.redX && player.id !== session.sourcePlayerId;
     }

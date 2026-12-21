@@ -9,7 +9,7 @@ import { hasPhoneInformation, reconcilePhoneInformation, phoneInformationInputs 
 import { resolveEyeInformation, revertEyeInformation } from "./informationResolution";
 import { writePowerState } from "./powerUsage";
 import { revertPhoneAction } from "./phoneActionCorrection";
-import { applyAttack, revertAttackEvent, makeAttackObservations } from "./attackState";
+import { applyAttack, revertAttackEvent, makeAttackObservations, seerTargets } from "./attackState";
 import { effectSource, revertSourceEffect, projectSourceEffects } from "./sourceEffects";
 import { retainedPowerPlayers } from "./gmPlayerActionSync";
 import { reconcileDeaths } from "./deathLifecycle";
@@ -22,7 +22,9 @@ export function reconcileCurrentInformation(before: GMGameState, after: GMGameSt
   let next = after;
   for (const result of after.informationResults) {
     if (result.cycleId !== after.gameplay.cycle.id) continue;
-    if (result.requiredDeathIds.some(id => next.gameplay.deaths.records.some(d => d.id === id && d.revoked))
+    const withdrawnHunt = result.role === "m02" && seerTargets(before).has(result.targetIds[0])
+      && !seerTargets(next).has(result.targetIds[0]) && !next.permanentlyDead.has(result.targetIds[0]);
+    if (withdrawnHunt || result.requiredDeathIds.some(id => next.gameplay.deaths.records.some(d => d.id === id && d.revoked))
       || result.actionIds?.some(id => [...next.sourceEffects.applications, ...next.gameplay.attacks.events].some(a => a.id === id && a.reverted))) {
       next = revertEyeInformation(next, result.id);
       continue;

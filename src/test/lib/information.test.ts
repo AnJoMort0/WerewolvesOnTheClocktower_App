@@ -3,12 +3,13 @@ import { createGMGameState, decodeGMCheckpoint, encodeGMCheckpoint, type GMGameS
 import { findInformation, captureInformationConditions, resolveObservation, type ObservationPlayer, type EyeRole } from "@/lib/information";
 import { resolveEyeInformation, revertEyeInformation, type InformationContext } from "@/lib/informationResolution";
 import { presentInformationCard } from "@/lib/informationPresentation";
-import { applyAttack, makeAttackObservations, revertAttackEvent, saveAttacks, projectAttackState } from "@/lib/attackState";
+import { seerTargets, applyAttack, makeAttackObservations, revertAttackEvent, saveAttacks, projectAttackState } from "@/lib/attackState";
 import { applySourceEffect, effectSource, projectSourceEffects, revertSourceEffect, sealSourceEffects, sourceHasHistory, transferPoison } from "@/lib/sourceEffects";
 import { toggleLover, revertRelationship } from "@/lib/relationships";
 import { cleanClothes } from "@/lib/observations";
 import { EMPTY_POWER_STATE } from "@/lib/powerState";
 import { createDogWolfState } from "@/lib/dogWolf";
+import { clothingNumbers } from "@/lib/washerwoman";
 import { resolveFoxReveal, resolveInvestigatorReveal, resolveMonkeyReveal, resolveWasherwomanReveal, resolveGypsyReveal, reconcilePhoneInformation, type PhoneWorld, type PhoneSession } from "@/lib/phoneActions";
 import { PHONE_MODE } from "@/lib/phoneActionModes";
 import type { RoleId } from "@/lib/roles";
@@ -285,6 +286,37 @@ describe("information from resolved contributions", () => {
     s = projectSourceEffects(revertRelationship(hit.state, relationship));
     expect(s.playerEffects.second.has("clothes_damaged")).toBe(true);
     s = revertAttackEvent(s, hit.attack.id); expect(s.playerEffects.second.has("clothes_damaged")).toBe(false);
+  });
+
+  it("projects only damage for poisoned hunts, preserving independent clothes and correcting each attempt", () => {
+    const s = game(); s.roleAssignments.copy = "m02";
+    const source = effectSource(s, "first", "e01");
+    s.playerEffects.second = new Set(["clothes_stained"]);
+    const input = { source, attackKind: "group-hunt" as const, targetId: "second", selectedTargetId: "second", blocked: true,
+      intrinsicProtection: false, bypassProtection: false, observations: makeAttackObservations("second", source, "group-hunt", [], ["first", "copy"], true) };
+    const a = applyAttack(s, input), b = applyAttack(a.state, input);
+    const after = projectAttackState(restored(revertAttackEvent(b.state, a.attack.id)));
+    for (const id of ["first", "copy"]) {
+      expect(after.playerEffects[id].has("clothes_damaged")).toBe(true);
+      expect(after.playerEffects[id].has("clothes_bloodied")).toBe(false);
+    }
+    expect([...after.playerEffects.second].filter(e => e.startsWith("clothes_"))).toEqual(["clothes_stained"]);
+    expect(clothingNumbers(after.playerEffects.first)).toEqual([4]);
+    expect(seerTargets(after).size).toBe(0);
+    expect(revertAttackEvent(after, b.attack.id).playerEffects.first?.has("clothes_damaged")).toBeFalsy();
+  });
+
+  it.each([[true, false], [false, true], [true, true]])("keeps a Seer choice through immunity=%s and save=%s", (immune, save) => {
+    const s = game(); s.roleAssignments.source = "m02";
+    const a = applyAttack(s, { source: effectSource(s, "first", "e01"), attackKind: "group-hunt", targetId: "second",
+      selectedTargetId: "second", blocked: false, intrinsicProtection: immune, bypassProtection: false, observations: [] });
+    const before = save ? saveAttacks(a.state, "second", effectSource(s, "copy", "e03")) : a.state;
+    expect(seerTargets(restored(before))).toEqual(new Set(["second"]));
+    const after = resolveEyeInformation(before, "source", "m02", { ...context(before), seerTargetId: "second" });
+    expect(findInformation(after, "source", "m02")?.cards[0].roleId).toBe("v02");
+    expect(after.playerStatuses.second).not.toBe("dead-this-night");
+    expect(after.gameplay.attacks.events).toEqual(before.gameplay.attacks.events);
+    expect(seerTargets(revertAttackEvent(before, a.attack.id)).size).toBe(0);
   });
 
   it("keeps Bunny's group-hunt attempt through prevention and save, excluding individual attacks and Vintner poison", () => {

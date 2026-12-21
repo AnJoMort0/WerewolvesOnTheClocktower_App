@@ -93,6 +93,13 @@ export function paranoidVictimIds(state: GMGameState): string[] {
     .map(a => a.targetId))];
 }
 
+/** Protection and saves change the outcome, never the pack's choice. */
+export function seerTargets(state: GMGameState): Set<string> {
+  return new Set(state.gameplay.attacks.events.flatMap(event =>
+    event.kind === "attack" && event.attackKind === "group-hunt" && !event.blocked && !event.reverted
+      && !state.permanentlyDead.has(event.targetId) ? [event.targetId] : []));
+}
+
 export function saveAttacks(state: GMGameState, targetId: string, source: AttackSource, groupOnly = false, clothes = false): GMGameState {
   const attackIds = replayAttacks(state.gameplay.attacks).successful
     .filter(a => a.targetId === targetId && a.attackKind !== "tetanus" && (!groupOnly || a.attackKind === "group-hunt")).map(a => a.id);
@@ -237,12 +244,16 @@ function adjustAttackCosts(state: GMGameState, event: Attack | AttackSave, direc
 }
 
 export function makeAttackObservations(targetId: string, source: AttackSource, kind: Attack["attackKind"],
-  supporterIds: string[] = [], actorIds: string[] = source.playerId ? [source.playerId] : [], healthyHuntActorIds = actorIds): AttackObservation[] {
+  supporterIds: string[] = [], actorIds: string[] = source.playerId ? [source.playerId] : [], poisonedHunt = false): AttackObservation[] {
   if (kind === "suicide" || kind === "execution" || kind === "permanent" || kind === "tetanus") return [];
   const observations: AttackObservation[] = kind === "group-hunt" ? [{ playerId: targetId, effect: "targeted" }, { playerId: targetId, effect: "alert" }] : [];
   observations.push(...actorIds.map(playerId => ({ playerId, effect: "acted_tonight" as const })));
   // Retain facts even before a Washerwoman is acquired. Only the GM projection gates visibility.
-  if (kind === "group-hunt") for (const playerId of healthyHuntActorIds) observations.push({ playerId, effect: "clothes_bloodied" }, { playerId, effect: "clothes_damaged" });
+  if (kind === "group-hunt" && poisonedHunt) {
+    for (const playerId of actorIds) observations.push({ playerId, effect: supporterIds.includes(playerId) ? "clothes_bloodied" : "clothes_damaged" });
+    return observations;
+  }
+  if (kind === "group-hunt") for (const playerId of actorIds) observations.push({ playerId, effect: "clothes_bloodied" }, { playerId, effect: "clothes_damaged" });
   if (kind === "fire" && source.playerId) observations.push({ playerId: source.playerId, effect: "clothes_charred" });
   observations.push({ playerId: targetId, effect: "clothes_damaged" });
   observations.push({ playerId: targetId, effect: "clothes_bloodied", requiresSuccess: true });
