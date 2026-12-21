@@ -4102,21 +4102,21 @@ export const RULEBOOK_CHARACTER_TYPES = {
                 `Um Viajante alinhado com as Criaturas Malvadas descobre quem são os Lobisomens.`,
                 `Nenhuma personagem pode copiar um Viajante.`,
                 `Durante o Tribunal, qualquer jogador vivo ou Fantasma pode nomear um Viajante para exílio. Para o exilar, são necessários os votos de metade de todos os jogadores, vivos ou mortos, com o resultado arredondado para cima. Os Viajantes não podem ser executados; o exílio ignora todas as imunidades.`,
-                `Um Viajante exilado perde o poder e continua a jogar como **Fantasma**. O exílio não conta como assassinato nem como execução.`
+                `Um Viajante exilado perde o poder. Para efeitos de participação e votação no Tribunal, continua a ser Fantasma, mas nunca conta como Fantasma para os poderes das personagens. O exílio não conta como assassinato nem como execução.`
             ],
             fr: [
                 `Personnages puissants et simples, destinés aux joueurs qui arrivent en retard ou rejoignent la partie plus tard. Tout le Village connaît le personnage du Voyageur, mais pas son alignement : chaque Voyageur a 50 % de chances de rejoindre les **Villageois** ou les **Créatures Maléfiques**.`,
                 `Un Voyageur aligné avec les Créatures Maléfiques découvre qui sont les Loups-garous.`,
                 `Aucun personnage ne peut copier un Voyageur.`,
                 `Pendant le Tribunal, tout joueur vivant ou Fantôme peut nommer un Voyageur pour l'exil. Pour l'exiler, il faut un nombre de voix égal à la moitié de tous les joueurs, vivants ou morts, arrondie à l'entier supérieur. Les Voyageurs ne peuvent pas être exécutés ; l'exil ignore toutes les immunités.`,
-                `Un Voyageur exilé perd son pouvoir et continue à jouer comme **Fantôme**. L'exil ne compte ni comme assassinat ni comme exécution.`
+                `Un Voyageur exilé perd son pouvoir. Il reste un Fantôme pour la participation et le vote au Tribunal, mais jamais pour les pouvoirs des personnages. L'exil ne compte ni comme assassinat ni comme exécution.`
             ],
             en: [
                 `Powerful, simple characters designed for players who arrive late or join the game after it has begun. The entire Village knows the Traveller's character, but not the Traveller's alignment: each Traveller has a 50% chance of joining the **Villagers** or the **Evil Beings**.`,
                 `A Traveller aligned with the Evil Beings learns who the Werewolves are.`,
                 `No character may copy a Traveller.`,
                 `During the Tribunal, any living player or Ghost may nominate a Traveller for exile. Exile requires votes from half of all players, living or dead, rounded up. Travellers cannot be executed; exile ignores all immunity.`,
-                `An exiled Traveller loses the character's power and continues playing as a **Ghost**. Exile does not count as assassination or execution.`
+                `An exiled Traveller loses their power. They remain a Ghost for Tribunal participation and voting but never count as a Ghost for character powers. Exile does not count as assassination or execution.`
             ]
         },
         details: [],

@@ -1,3 +1,4 @@
+import { isAbilityGhost, type TravellerState } from "./travellers";
 import { CHARGE_POWERS } from "@/lib/powerState";
 import { broadAlignment, resolveSantaReveal, resolveShepherdReveal, type SantaReveal, type ShepherdReveal } from "./characterInformation";
 import { EVIL_ROLES, ROLES, WEREWOLF_ROLES, isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
@@ -88,6 +89,7 @@ export type PhonePlayer = {
   redX: boolean;
   huntVictim?: boolean;
   seerVictim?: boolean;
+  travellerState?: TravellerState | null;
   abilityRole?: RoleId;
   objectiveRole?: RoleId;
   effectiveObjective?: import("./objectives").EffectiveObjective;
@@ -438,6 +440,7 @@ export function getPhoneParticipants(mode: PhoneMode, sourcePlayerId: string | n
 }
 
 export function isPhoneTarget(session: PhoneSession, player: PhonePlayer): boolean {
+  if (player.dead && !isAbilityGhost(player.dead, player.travellerState)) return false;
   if (session.completed || session.excludedHuntTargets?.includes(player.id)) return false;
   if (isRoleActionPhoneMode(session.mode)) {
     if (session.approvalResult) return false;

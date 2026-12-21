@@ -4,6 +4,11 @@ import { TRAVELLER_ROLES, type RoleId } from "@/lib/roles";
 export type TravellerAlignment = "villager" | "evil";
 export type TravellerState = "requested" | "assigning" | "revealing" | "ready" | "placed" | "denied" | "exiled";
 
+/** Exile retains its Tribunal rules but is never a Ghost for character powers. */
+export function isAbilityGhost(dead: boolean, travellerState?: TravellerState | null): boolean {
+  return dead && travellerState !== "exiled";
+}
+
 export function pickTravellerRole(usedRoles: Iterable<RoleId>, random = Math.random): RoleId {
   return drawTraveller(TRAVELLER_ROLES, usedRoles, random);
 }

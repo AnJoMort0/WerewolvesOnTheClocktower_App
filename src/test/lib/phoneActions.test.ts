@@ -35,6 +35,13 @@ it.each([PHONE_MODE.GAMBLER_GUESS, PHONE_MODE.MONKEY_TAMER_REVEAL, PHONE_MODE.EV
   expect(result.session).toBe(closed); expect(result.action).toBeUndefined();
 });
 
+it.each([PHONE_MODE.PRIEST_CONFESSION, PHONE_MODE.SHEPHERD_COMPARE])("distinguishes Ghosts from exiled Travellers for %s", mode => {
+  const session = { ...hunt(), mode };
+  const ghost = phonePlayer("ghost", "t01", { dead: true });
+  expect(isPhoneTarget(session, ghost)).toBe(true);
+  expect(isPhoneTarget(session, { ...ghost, travellerState: "exiled" })).toBe(false);
+});
+
 it("lets only the Seer select an already protected group victim", () => {
   const target = phonePlayer("saved", "v02", { seerVictim: true });
   const seer = { ...hunt(), mode: PHONE_MODE.WEREWOLF_SEER_SAVE };

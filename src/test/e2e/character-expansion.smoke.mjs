@@ -320,6 +320,10 @@ try {
 
   // A successful execution is eligible, but stays private until publication.
   await row("Judge"); await cdp.contextAction(gm, "execute");
+  await waitForSaved(state => state.permanentlyDead.includes(id("Judge")) && state.killSources[id("Judge")] === "executado",
+    "Execution must finalize immediately and preserve its source");
+  await reload(gm, "!!document.querySelector('[data-testid=tribunal-script]')");
+  assert.equal(await cdp.evaluate(gm, judgeLines), 0, "An executed Judge has no double vote");
   const execution = "document.querySelector('[data-chronicle]')?.textContent.includes('Executed · Judge')";
   const button = action => `document.querySelector('[data-chronicle-controls] button[aria-label="${action} · Executed · Judge"]')`;
   await wait(gm, "!!" + button("Publish"));

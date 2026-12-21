@@ -1,3 +1,4 @@
+import { isAbilityGhost, type TravellerState } from "./travellers";
 import type { GMGameState } from "./gmGameState";
 import type { CheckpointCommand } from "./gmCheckpointClient";
 import { getPlayerActionRole, getPowerUseChanges, type PlayerActionState } from "./playerActions";
@@ -28,12 +29,12 @@ export function playerActionUses(state: GMGameState): Partial<Record<RoleId, Rec
   return result;
 }
 
-export function planPlayerActionSync(state: GMGameState, queue: PlayerActionState): CheckpointCommand["actionSync"] | undefined {
+export function planPlayerActionSync(state: GMGameState, queue: PlayerActionState, roster: readonly { id: string; traveller_state: TravellerState | null }[] = []): CheckpointCommand["actionSync"] | undefined {
   const ghosts = retainedPowerPlayers(state), roles = powerRoles(state, ghosts);
   const removeRequestIds = queue.requests.filter(request => {
     if (roles[request.actorPlayerId] !== getPlayerActionRole(request.kind) || state.permanentlyDead.has(request.actorPlayerId) && !ghosts.has(request.actorPlayerId)) return true;
     const targetDead = state.permanentlyDead.has(request.targetPlayerId) || state.playerStatuses[request.targetPlayerId] === "dead" || state.playerStatuses[request.targetPlayerId] === "dead-this-night";
-    return request.kind === "v18-resurrect" ? !state.permanentlyDead.has(request.targetPlayerId)
+    return request.kind === "v18-resurrect" ? !isAbilityGhost(state.permanentlyDead.has(request.targetPlayerId), roster.find(p => p.id === request.targetPlayerId)?.traveller_state)
       : request.kind === "v10-assassinate" || request.kind === "v23-web" ? targetDead : false;
   }).map(r => r.id);
   const powerUses = getPowerUseChanges(queue.powerUses, playerActionUses(state));
