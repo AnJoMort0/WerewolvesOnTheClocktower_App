@@ -1136,13 +1136,13 @@ export const RULEBOOK_CHARACTERS = {
         name: { pt: "Pastor", fr: "Berger", en: "Shepherd" },
         mainDescription: {
             pt: [
-                `<red>Três vezes por jogo</red>, o Pastor pode escolher dois outros jogadores, vivos ou mortos, e perguntar ao Narrador se têm o mesmo alinhamento.`,
+                `<red>Duas vezes por jogo</red>, o Pastor pode escolher dois outros jogadores, vivos ou mortos, e perguntar ao Narrador se têm o mesmo alinhamento.`,
             ],
             fr: [
-                `<red>Trois fois par partie</red>, le Berger peut choisir deux autres joueurs, vivants ou morts, et demander au Narrateur s’ils ont le même alignement.`,
+                `<red>Deux fois par partie</red>, le Berger peut choisir deux autres joueurs, vivants ou morts, et demander au Narrateur s’ils ont le même alignement.`,
             ],
             en: [
-                `<red>Three times per game</red>, the Shepherd may choose two other players, dead or alive, and ask the Narrator whether they have the same alignment.`,
+                `<red>Twice per game</red>, the Shepherd may choose two other players, dead or alive, and ask the Narrator whether they have the same alignment.`,
             ],
         },
         details: [{
@@ -4442,9 +4442,9 @@ export const RULEBOOK_NIGHT_SCRIPT = {
             id: "first-v30",
             refs: ["v30"],
             text: {
-                pt: "O {Pastor} acorda e pode indicar dois outros jogadores, vivos ou mortos. O Narrador indica com o polegar se têm o mesmo alinhamento. Pode usar este poder três vezes por jogo.",
-                fr: "Le {Berger} se réveille et peut désigner deux autres joueurs, vivants ou morts. Le Narrateur indique du pouce s’ils ont le même alignement. Il peut utiliser ce pouvoir trois fois par partie.",
-                en: "The {Shepherd} wakes up and may point at two other players, dead or alive. The Narrator indicates with a thumb signal whether they have the same alignment. He may use this power three times per game."
+                pt: "O {Pastor} acorda e pode indicar dois outros jogadores, vivos ou mortos. O Narrador indica com o polegar se têm o mesmo alinhamento. Pode usar este poder duas vezes por jogo.",
+                fr: "Le {Berger} se réveille et peut désigner deux autres joueurs, vivants ou morts. Le Narrateur indique du pouce s’ils ont le même alignement. Il peut utiliser ce pouvoir deux fois par partie.",
+                en: "The {Shepherd} wakes up and may point at two other players, dead or alive. The Narrator indicates with a thumb signal whether they have the same alignment. He may use this power twice per game."
             }
         },
         {
@@ -4889,9 +4889,9 @@ export const RULEBOOK_NIGHT_SCRIPT = {
             id: "normal-v30",
             refs: ["v30"],
             text: {
-                pt: "O {Pastor} acorda e pode indicar dois outros jogadores, vivos ou mortos. O Narrador indica com o polegar se têm o mesmo alinhamento. Pode usar este poder três vezes por jogo.",
-                fr: "Le {Berger} se réveille et peut désigner deux autres joueurs, vivants ou morts. Le Narrateur indique du pouce s’ils ont le même alignement. Il peut utiliser ce pouvoir trois fois par partie.",
-                en: "The {Shepherd} wakes up and may point at two other players, dead or alive. The Narrator indicates with a thumb signal whether they have the same alignment. He may use this power three times per game."
+                pt: "O {Pastor} acorda e pode indicar dois outros jogadores, vivos ou mortos. O Narrador indica com o polegar se têm o mesmo alinhamento. Pode usar este poder duas vezes por jogo.",
+                fr: "Le {Berger} se réveille et peut désigner deux autres joueurs, vivants ou morts. Le Narrateur indique du pouce s’ils ont le même alignement. Il peut utiliser ce pouvoir deux fois par partie.",
+                en: "The {Shepherd} wakes up and may point at two other players, dead or alive. The Narrator indicates with a thumb signal whether they have the same alignment. He may use this power twice per game."
             }
         },
         {

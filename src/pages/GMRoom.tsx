@@ -26,7 +26,7 @@ import { sealInformationActions, revertEyeInformation, resolveEyeInformation } f
 import { activeEffectTarget, applySourceEffect, currentApplications, endSourceEffect, projectSourceEffects, removeSourceEffect, expireSourceEffects, transferPoison, revertSourceEffect, sourceHasHistory, enemyDiedSinceLastNight, effectSource, sealSourceEffects } from "@/lib/sourceEffects";
 import { toggleLover, replaceLover, protectCouple, reconcileRelationships, revertRelationship, sealRelationships } from "@/lib/relationships";
 import { pendingAngelTargetIds, queueAngelReturn, resolveAngelReturns, convertVampireTarget, conversionFor, conversionDisablesPower, setConversionRetention, revertReturnAction, reconcileReturnActions, sealReturnActions } from "@/lib/returnActions";
-import { readPowerState, writePowerState, powerRoles } from "@/lib/powerUsage";
+import { readPowerState, powerRoles } from "@/lib/powerUsage";
 import { resolveObjectives, objectiveRole } from "@/lib/objectives";
 import { changeObjective, applyHarlotObjective, revertObjectiveAction, sealObjectiveActions, reconcileObjectiveActions } from "@/lib/objectiveActions";
 import { getAlignmentOptions, type AlignmentObjective } from "@/lib/alignment";
@@ -4164,7 +4164,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     }
     if (action === PHONE_MODE.SHEPHERD_COMPARE && sourcePlayerId && shepherdReveal) {
       const power = readPowerState(getState(), sourcePlayerId);
-      if (roleAssignments[sourcePlayerId] !== "a03") replaceState(writePowerState(getState(), sourcePlayerId, { shepherdCharges: power.shepherdCharges + 1 }));
+      if (roleAssignments[sourcePlayerId] !== "a03") replaceState(setLimitedInformationUses(getState(), sourcePlayerId, "v30", power.shepherdCharges + 1));
       for (const id of shepherdReveal.playerIds) handleDragAction("__catch__", id, sourcePlayerId);
       recordGameEvent({ action: "role_action", actor: getPlayerLogSnapshot(sourcePlayerId), actorRole: "v30", participants: [sourcePlayerId, ...shepherdReveal.playerIds],
         detail: phoneInformationLogDetail({ shepherdReveal }, coerceLanguage(room?.language), id => players.find(p => p.id === id)?.name) });

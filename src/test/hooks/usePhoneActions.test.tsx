@@ -62,6 +62,21 @@ const world: PhoneWorld = { packBlocked: false, players: [
 beforeEach(() => { vi.useFakeTimers(); window.localStorage.clear(); bus.dropStates(false); bus.sent.length = 0; });
 afterEach(() => { cleanup(); bus.receivers.clear(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
+it("captures living allies independently of wake eligibility and hides dead players", () => {
+  const players = [...world.players, { ...player("ankou", "m04"), canWake: false },
+    player("cupid", "m05"), player("illusionist", "a06"),
+    { ...player("converted", "v01"), effectiveObjective: { ref: { kind: "werewolves" as const }, supporter: false } },
+    { ...player("former", "m04"), evil: true, effectiveObjective: { ref: { kind: "village" as const }, supporter: false } },
+    { ...player("ghost", "e01"), dead: true, canWake: false }, { ...player("pending", "m04"), redX: true }];
+  const gm = renderHook(() => useGMPhoneActions({ roomId: "room", contextKey: "night:2", enabled: true, world: { ...world, players }, onAction: vi.fn() }));
+  const phone = renderHook(() => usePlayerPhoneActions("room", "wolf"));
+  act(() => gm.result.current.toggle(PHONE_MODE.WEREWOLF_ALLIES, "allies", null));
+  const view = phone.result.current.session!;
+  expect(view.players.filter(p => p.marker === "evil").map(p => p.id)).toEqual(["witch", "ankou", "cupid", "illusionist", "converted", "pending"]);
+  expect(view.players.find(p => p.id === "ghost")?.marker).toBeNull();
+  expect(gm.result.current.session?.participantIds).not.toContain("ankou");
+});
+
 it("reconciles a deliberate reveal through sync without consuming a hidden action or reopening a missed closure", () => {
   const onAction = vi.fn();
   const gm = renderHook(() => useGMPhoneActions({ roomId: "room", contextKey: "night:2", enabled: true, world, onAction }));

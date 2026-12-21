@@ -254,6 +254,13 @@ describe("information from resolved contributions", () => {
     expect(s.playerEffects.first.has("clothes_stained")).toBe(true);
   });
 
+  it("allows the later Lamplighter call to char clothes after an earlier confession", () => {
+    let s = game(); s.roleAssignments.source = "v21";
+    s = cleanClothes(s, "source", "confession");
+    s = resolveEyeInformation(s, "source", "v21", { ...context(s), abilities: { first: "e03" } });
+    expect(projectSourceEffects(restored(s)).playerEffects.source.has("clothes_charred")).toBe(true);
+  });
+
   it("keeps Lamp and Monkey observations durable through manual counter edits and cleans them without restaining on resend", () => {
     let s = game(); s.roleAssignments.source = "v21";
     s = resolveEyeInformation(s, "source", "v21", { ...context(s), abilities: { first: "e03" } });

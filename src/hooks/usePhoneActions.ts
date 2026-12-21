@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { createPlayerActionRequestId } from "@/lib/playerActions";
 import { createRandomId } from "@/lib/randomId";
 import {
-  applyPhoneCommand, getHuntConsensus, getPhoneMinimumTargetCount, getPhoneParticipants, getPhoneTargetCount, getPhoneView, hasPhoneInformation, isPhoneTarget, isWhiteWolfSolo, reconcilePhoneSession,
+  applyPhoneCommand, isRevealedAlly, getHuntConsensus, getPhoneMinimumTargetCount, getPhoneParticipants, getPhoneTargetCount, getPhoneView, hasPhoneInformation, isPhoneTarget, isWhiteWolfSolo, reconcilePhoneSession,
   type PhoneAction, type PhoneCommand, type PhoneSession, type PhoneView, type PhoneWorld,
 } from "@/lib/phoneActions";
 import { PHONE_MODE, type PhoneMode } from "@/lib/phoneActionModes";
@@ -253,7 +253,7 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
     const next = {
       id: createRandomId(), lineKey, mode, sourcePlayerId, progressOrder, participantIds, visible: true,
       ...(mode === PHONE_MODE.WEREWOLF_HUNT && lineKey.endsWith(":cubSecondHunt") ? { excludedHuntTargets: current.current.world.packHuntTargets } : {}),
-      ...(mode === PHONE_MODE.WEREWOLF_ALLIES ? { allyPlayerIds: current.current.world.players.filter(p => !p.dead && (p.evil || p.abilityRole === "v31")).map(p => p.id) } : {}),
+      ...(mode === PHONE_MODE.WEREWOLF_ALLIES ? { allyPlayerIds: current.current.world.players.filter(isRevealedAlly).map(p => p.id) } : {}),
       votes: {}, sequences: {}, minTargetCount: getPhoneMinimumTargetCount(mode),
       targetCount: getPhoneTargetCount(mode, sourcePlayerId, current.current.world),
       ...(mode === PHONE_MODE.WHITE_WEREWOLF_ASSASSINATION ? { whiteWolfSolo: isWhiteWolfSolo(sourcePlayerId, current.current.world) } : {}),
