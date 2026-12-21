@@ -81,6 +81,7 @@ export type Database = {
       }
       rooms: {
         Row: {
+          checkpoint_revision: number
           code: string
           completed_at: string | null
           created_at: string
@@ -96,6 +97,7 @@ export type Database = {
           timer_state: Json | null
         }
         Insert: {
+          checkpoint_revision?: number
           code: string
           completed_at?: string | null
           created_at?: string
@@ -111,6 +113,7 @@ export type Database = {
           timer_state?: Json | null
         }
         Update: {
+          checkpoint_revision?: number
           code?: string
           completed_at?: string | null
           created_at?: string

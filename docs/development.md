@@ -433,6 +433,15 @@ Never commit or paste any of the following into the repository:
 
 The GM resolves mechanics and randomness once in the browser. `useGMGameState.planChanges` stages the checkpoint, related roster/phase/timer/action projections and linked logs; `useGMCheckpoint.execute`/`runGameCommand` persists the resolved command before publishing or acknowledging it. Postgres serializes transactions behind the room lock; LAN durably replaces its save before sending events. Read the confirmed checkpoint revision and command identity to reconcile an uncertain response before retrying the same payload. An older GM tab cannot silently overwrite newer progress.
 
+The Slice 2 storage prerequisite adds `rooms.checkpoint_revision` as a revision-only
+invalidation signal on the existing room subscription. Every successful checkpoint,
+including private-only changes, updates it in the same transaction/save; duplicates,
+stale commands and failed writes produce no new signal. Reset signals both rooms.
+No checkpoint payload enters Realtime. Consumers must recover the authoritative
+checkpoint rather than infer gameplay from the notification. This prerequisite
+does not yet replace the GM hook's existing stale-writer block. See the owner-applied
+SQL and read-only verification in `docs/database.md` before dependent delivery.
+
 Phones read their own intended information and public phase/roster projections. GM checkpoint contents stay outside ordinary room/player Realtime subscriptions. Refresh, visible wake, reconnect and server restart recover current-version state. The countdown projects durable deadlines locally rather than broadcasting per-second state. A regular timer operation may update only the timer; commands that change private state and public projections commit them together.
 
 The player's public hidden screen takes precedence over phone actions and private information, Traveller alignment and personal outcome dialogs. Its existing per-player browser preference survives refresh. Hiding changes presentation only: the same phone-session hook continues receiving authoritative GM openings, closures, resolutions and corrections. A deliberate 1.8-second hold requests one explicit sync before displaying current private session content; disconnected or unreconciled session views remain withheld. No action queue, acknowledgement, checkpoint or backend write is created by switching screens. Hiding removes private content immediately, including exit animations. Mouse, touch and Enter/Space holds reset on release, movement, cancellation, scrolling, additional touches, blur or browser interruption, while ordinary scrolling and pinch zoom remain available.

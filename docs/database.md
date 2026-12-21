@@ -32,6 +32,24 @@ The checkpoint RPC holds the same room lock as timer and player-action changes. 
 
 ## Permissions
 
+### Slice 2 checkpoint revision prerequisite
+
+Before deploying frontend code that relies on multi-GM checkpoint invalidation, apply
+[`20261221213452_checkpoint_revision_signal.sql`](../supabase/migrations/20261221213452_checkpoint_revision_signal.sql)
+once in each existing database's SQL Editor. This is the complete owner-applied
+transaction; do not replay the baseline or change migration history. It adds
+`rooms.checkpoint_revision`, backfills it from the current checkpoint and installs
+an invoker trigger that changes only that numeric signal when a checkpoint commits.
+It preserves table ACLs and keeps private checkpoints outside Realtime. Room activity
+timestamps may advance during the backfill through the existing activity trigger.
+
+Run [`verify_checkpoint_revision_signal.sql`](../supabase/tests/verify_checkpoint_revision_signal.sql)
+afterward: expect one non-null bigint column with default zero, zero mismatches,
+one enabled invoker trigger with an empty search path, `rooms` in the publication
+and `gm_checkpoints` absent. This read-only check changes no game data or history.
+The protocol prerequisite alone does not implement simultaneous GM management.
+
+
 RLS is enabled on all three application tables. Table grants and RLS policies are separate requirements. The trusted physical-table application uses anonymous browser calls and `SECURITY INVOKER` RPCs; it has no service-role browser client.
 
 The owner-supplied production ACL profile is identical in both projects:
