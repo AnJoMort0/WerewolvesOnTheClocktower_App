@@ -187,6 +187,16 @@ describe("Current-action information corrections", () => {
     expect(findInformation(resolve(corrected, "source", "f02"), "source", "f02")?.id).not.toBe(old.id);
   });
 
+  it("withdraws the Seer result when the protected hunt is corrected, without needing a save", () => {
+    const s = game(); s.roleAssignments.source = "m02";
+    const hunt = applyAttack(s, { source: effectSource(s, "first", "e01"), targetId: "first", selectedTargetId: "first", attackKind: "group-hunt", blocked: false,
+      intrinsicProtection: true, bypassProtection: false, observations: [] });
+    const shown = resolve(hunt.state, "source", "m02");
+    const corrected = reconcile(shown, revertAttackEvent(shown, hunt.attack.id));
+    expect(corrected.werewolfSeerUsed).toBe(false);
+    expect(corrected.informationResults).toHaveLength(0);
+  });
+
   it("keeps the Seer's legitimate save stable and withdraws use/result with its erroneous save", () => {
     let s = game(); s.roleAssignments.source = "m02";
     s = applyAttack(s, { source: effectSource(s, "first", "e01"), targetId: "first", selectedTargetId: "first", attackKind: "group-hunt", blocked: false,

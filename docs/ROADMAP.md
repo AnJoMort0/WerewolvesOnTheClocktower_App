@@ -21,11 +21,11 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Card Interactions
 
-* [ ] When Group Hunt is poisoned, mark every Werewolf’s clothes as damaged but unbloodied. The hunt itself must leave the target’s clothes untouched. Preserve unrelated clothing effects.
+* [x] When Group Hunt is poisoned, mark every Werewolf’s clothes as damaged but unbloodied. The hunt itself must leave the target’s clothes untouched. Preserve unrelated clothing effects.
 * [ ] Make manual Execution apply permanent death immediately, including in all connected views and after refresh.
 * [ ] Exclude exiled Travellers from Ghost eligibility for Angel, Archangel and every other power that checks for Ghosts. Share this rule with future abilities and update the rulebook in all languages. Keep ordinary Ghosts eligible under each power’s existing rules and preserve separate exile voting rules.
 * [ ] Use the new **Appears Good** icon for the (Were)wolf Tamer’s effect.
-* [ ] Allow the Werewolf Seer to use their power when the victim is immune, saved or both. Keep protection against the kill intact.
+* [x] Allow the Werewolf Seer to use their power when the victim is immune, saved or both. Keep protection against the kill intact.
 
 ## GM Screen
 

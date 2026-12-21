@@ -109,7 +109,7 @@ import { PlayerEffectIcons } from "@/components/game/PlayerEffectIcons";
 import { WASHERWOMAN_CLOTHES, type ClothingEffect } from "@/lib/washerwoman";
 import { resolveGangsterTarget } from "@/lib/gangster";
 import { hasIntrinsicProtection } from "@/lib/immunity";
-import { applyAttack, syncAttackProtection, saveAttacks, sealAttackCommand, revertAttackEvent, paranoidVictimIds, makeAttackObservations } from "@/lib/attackState";
+import { applyAttack, syncAttackProtection, saveAttacks, sealAttackCommand, revertAttackEvent, paranoidVictimIds, seerTargets, makeAttackObservations } from "@/lib/attackState";
 import { replayAttacks, type AttackKind, type AttackSource } from "@/lib/attackResolution";
 import { brotherRescueTargets, currentDeath, identifyDeaths, finalizeDeaths, returnFromDeath, exilePlayer, reconcileDeaths, reconcileLovers,
   resolveKnightTriggers, resolveTetanus, linkDeathConsequence, powerDeathSupport, sealDeathCommand, inheritActorAfterDeath, collectDeadPower, settleGraveExchanges } from "@/lib/deathLifecycle";
@@ -886,12 +886,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       return changed ? next : previous;
     });
   }, [dogWolfStates, permanentlyDead, setPlayerEffects]);
-  const isWerewolfAttackSource = useCallback((source: string, sourcePlayerId?: string | null) => (
-    source === "e01"
-    || WEREWOLF_ROLES.includes(source as RoleId)
-    || (source === "a04" && !!effectiveActorCopiedRole && WEREWOLF_ROLES.includes(effectiveActorCopiedRole))
-    || (!!sourcePlayerId && WEREWOLF_ROLES.includes(abilityRoleAssignments[sourcePlayerId]))
-  ), [abilityRoleAssignments, effectiveActorCopiedRole]);
   // Derived states
 
 
@@ -2368,7 +2362,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       const { state: resolved, attack } = applyAttack(state, { ...attackOptions, attackKind: kind, source: actualSource,
         targetId: playerId, selectedTargetId: attackOptions.selectedTargetId ?? playerId,
         blocked: attackOptions.blocked ?? false, intrinsicProtection, bypassProtection: attackOptions.bypassProtection ?? kind === "override",
-        observations: makeAttackObservations(playerId, actualSource, kind, supporterIds, state.gameCyclePhase === "night" ? actorIds : [], actorIds.filter(id => !isPlayerActingPoisoned(id))),
+        observations: makeAttackObservations(playerId, actualSource, kind, supporterIds, state.gameCyclePhase === "night" ? actorIds : [], attackOptions.blocked),
         requiredDeathIds: sourcePlayerId ? powerDeathSupport(state, sourcePlayerId) : [] });
       replaceState(resolved);
       const outcome = replayAttacks(resolved.gameplay.attacks).outcomes[attack.id];
@@ -4022,6 +4016,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     else void runGameCommand(() => applyDragAction(...args), {}, originalParanoid ? `paranoid:${args[2] ?? getRolePlayerId("v10")}:${args[1]}` : `drag:${args[0]}:${args[2] ?? "pack"}:${args[1]}`);
   }, [applyDragAction, planning, runGameCommand, roleAssignments, getRolePlayerId]);
 
+  const seerVictims = useMemo(() => seerTargets(gmGameState), [gmGameState]);
   const phoneWorld = useMemo<PhoneWorld>(() => ({
     packHuntTargets,
     packBlocked: astronomerBlocksWerewolvesTonight,
@@ -4033,6 +4028,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       return {
         id: player.id, name: player.name, seat_position: player.seat_position, travellerAlignment: player.traveller_alignment,
         dead, redX: playerStatuses[player.id] === "dead-this-night",
+        seerVictim: seerVictims.has(player.id),
         huntVictim: replayAttacks(gmGameState.gameplay.attacks).successful.some(a => a.targetId === player.id && a.attackKind === "group-hunt"),
         abilityRole: abilityRoleAssignments[player.id], objectiveRole, effectiveObjective: effectiveObjectives[player.id],
         // Information powers see the card a player was dealt. Copying changes
@@ -4063,7 +4059,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         powerless: powerlessPlayerIds.has(player.id),
       };
     }),
-  }), [gmGameState, actedTonightPlayerIds, effectiveObjectives, alignmentOverrides, usedTravellerPowerIds, packHuntTargets, astronomerBlocksWerewolvesTonight, colossusReadyPlayerIds, abilityRoleAssignments, dogWolfStates, foxDisabled, illusionPlayerIds, independentPowerStates, isPlayerActingPoisoned, mimePlayerId, monkeyDisabled, nightNumber, objectiveRoleAssignments, permanentlyDead, playerEffects, playerStatuses, players, poisonedPlayerIds, powerlessPlayerIds, prophecyGhostPlayerIds, roleAssignments, sourcedEffectTargets]);
+  }), [gmGameState, seerVictims, actedTonightPlayerIds, effectiveObjectives, alignmentOverrides, usedTravellerPowerIds, packHuntTargets, astronomerBlocksWerewolvesTonight, colossusReadyPlayerIds, abilityRoleAssignments, dogWolfStates, foxDisabled, illusionPlayerIds, independentPowerStates, isPlayerActingPoisoned, mimePlayerId, monkeyDisabled, nightNumber, objectiveRoleAssignments, permanentlyDead, playerEffects, playerStatuses, players, poisonedPlayerIds, powerlessPlayerIds, prophecyGhostPlayerIds, roleAssignments, sourcedEffectTargets]);
   reconcileInformationRef.current = (before, after) => reconcileCurrentInformation(before, after, phoneWorld,
     session => phoneInformationLogDetail(session, coerceLanguage(room?.language), id => players.find(p => p.id === id)?.name));
   const contextualActions = useCallback((targetId: string): ContextAction[] => {
@@ -4487,10 +4483,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const getMimeCopyCandidates = useCallback((mimeId: string): MimeCopyCandidate[] => {
     const travellerPlayerIds = new Set(players.filter((player) => player.is_traveller).map((player) => player.id));
     const hasRedX = Object.values(playerStatuses).some((status) => status === "dead-this-night");
-    const hasWerewolfRedX = Object.entries(playerStatuses).some(([playerId, status]) => (
-      status === "dead-this-night"
-      && isWerewolfAttackSource(killSources[playerId], killSourcePlayerIds[playerId])
-    ));
     const hasInnocentPlayer = Object.values(playerEffects).some((effects) => effects.has("acquitted"));
     const hasAliveLover = Object.entries(playerEffects).some(([playerId, effects]) => (
       effects.has("lover")
@@ -4523,7 +4515,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       if ((role === "e03" || role === "a05" || role === "l06" || role === "v01") && !hasRedX) return [];
       if ((role === "v20" || role === "v12") && poisonedPlayerIds.size === 0) return [];
       if (role === "e04" && lastNightDeadPlayerIds.length === 0) return [];
-      if (role === "m02" && !hasWerewolfRedX) return [];
+      if (role === "m02" && !seerVictims.size) return [];
       if (role === "v18" && permanentlyDead.size === 0) return [];
       if (role === "v15" && !hasInnocentPlayer) return [];
       if (role === "s01" && !hasAliveLover) return [];
@@ -4544,9 +4536,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     dogWolfStates,
     drunkardReplacementRole,
     effectiveRoleAssignments,
-    isWerewolfAttackSource,
-    killSourcePlayerIds,
-    killSources,
+    seerVictims,
     illusionPlayerIds,
     lastNightDeadPlayerIds,
     permanentlyDead,
@@ -4788,7 +4778,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       mimeMechanicalRole === "m03" || !vampireWolfUsed || Object.entries(independentPowerStates)
         .some(([playerId, state]) => abilityRoleAssignments[playerId] === "m03" && !state.vampireWolfUsed)
     );
-    keys["werewolfSeerHasCharges"] = hasWerewolfVictim || gmGameState.informationResults.some(r => r.role === "m02");
+    keys["werewolfSeerHasCharges"] = seerVictims.size > 0 || gmGameState.informationResults.some(r => r.role === "m02");
 
     // v23 Domador da Aranha — webbed target became perma-dead (need to choose a new one)
     keys["spiderWebbedDied"] = spiderWebbedDied;
@@ -4800,7 +4790,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     keys["spyHasUnseen"] = gmGameState.informationResults.some(r => r.role === "f02") || Object.entries(abilityRoleAssignments).some(([source, role]) => role === "f02" && inGamePlayerIds.some(pid => pid !== source && !permanentlyDead.has(pid) && !players.find(p => p.id === pid)?.is_traveller && !sourceHasHistory(gmGameState, source, pid, ["spied_on"])));
 
     return keys;
-  }, [gmGameState, cubSecondHunt, abilityRoleAssignments, astronomerBlocksWerewolvesTonight, deathTriggeredSourcePlayerIds, effectiveRoleAssignments, getRolePlayerId, independentPowerStates, playerStatuses, lastNightDeadPlayerIds, permanentlyDead, killSources, playerEffects, nightNumber, poisonedPlayerIds, cupidCharges, bigBadWolfCharges, vampireWolfUsed, hasHuntVictims, players, mimeMechanicalRole, spiderWebbedDied]);
+  }, [gmGameState, seerVictims, cubSecondHunt, abilityRoleAssignments, astronomerBlocksWerewolvesTonight, deathTriggeredSourcePlayerIds, effectiveRoleAssignments, getRolePlayerId, independentPowerStates, playerStatuses, lastNightDeadPlayerIds, permanentlyDead, killSources, playerEffects, nightNumber, poisonedPlayerIds, cupidCharges, bigBadWolfCharges, vampireWolfUsed, hasHuntVictims, players, mimeMechanicalRole, spiderWebbedDied]);
 
   const lang = coerceLanguage(room?.language);
   const roleLabel = useCallback((id: RoleId) => getRoleLabel(id, lang), [lang]);

@@ -4,7 +4,7 @@ import { getScripts } from "@/lib/i18n";
 import type { RoleId } from "@/lib/roles";
 import {
   applyPhoneCommand, getCompletedPhoneActionParticipants, getHuntConsensus, getPhoneMinimumTargetCount, getPhoneParticipants,
-  getPhoneTargetCount, getPhoneView, getRoleActionPhoneConfig, getScriptPhoneMode,
+  isPhoneTarget, getPhoneTargetCount, getPhoneView, getRoleActionPhoneConfig, getScriptPhoneMode,
   reconcilePhoneSession, resolveFoxReveal, resolveGypsyReveal, resolveInvestigatorReveal, resolveWasherwomanReveal,
   type PhonePlayer, type PhoneSession, type PhoneWorld,
 } from "@/lib/phoneActions";
@@ -33,6 +33,14 @@ it.each([PHONE_MODE.GAMBLER_GUESS, PHONE_MODE.MONKEY_TAMER_REVEAL, PHONE_MODE.EV
   const closed = { ...session, visible: false };
   const result = applyPhoneCommand(closed, "source", { id: "stale-confirm", sessionId: closed.id, sequence: 2, type: "confirm", targetPlayerId: "villager" }, currentWorld);
   expect(result.session).toBe(closed); expect(result.action).toBeUndefined();
+});
+
+it("lets only the Seer select an already protected group victim", () => {
+  const target = phonePlayer("saved", "v02", { seerVictim: true });
+  const seer = { ...hunt(), mode: PHONE_MODE.WEREWOLF_SEER_SAVE };
+  expect(isPhoneTarget(seer, target)).toBe(true);
+  expect(isPhoneTarget(seer, { ...target, dead: true })).toBe(false);
+  expect(isPhoneTarget({ ...hunt(), mode: PHONE_MODE.VAMPIRE_WEREWOLF_TURN }, target)).toBe(false);
 });
 
 describe("Harlot phone choice", () => {
