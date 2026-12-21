@@ -70,6 +70,8 @@ try {
     assert.deepEqual(checks.split(/\r?\n/).sort(), ["anon|t|t|t", "authenticated|t|t|t"]);
     sql(database, read("supabase/migrations/20261221213452_checkpoint_revision_signal.sql"));
     sql(database, read("supabase/tests/checkpoint_revision_signal.sql"));
+    const signalChecks = sql(database, read("supabase/tests/verify_checkpoint_revision_signal.sql"));
+    assert.ok(signalChecks.split(/\r?\n/).includes("t|0|t|t|t"), "Owner revision verification did not pass.");
     contracts(database);
   }
   report.expirationContracts = "PASS";
