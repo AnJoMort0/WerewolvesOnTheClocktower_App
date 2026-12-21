@@ -76,6 +76,8 @@ try {
   await cdp.click(gm, "Send Roles to Players");
   await cdp.wait(gm, "document.body.innerText.includes('End Night 1')");
   const room = await row("rooms", roomId);
+  const displays = await Promise.all([cdp.page(base + "/display/" + roomId, gm), cdp.page(base + "/display/" + roomId)]);
+  await cdp.wait(displays[0], "!!document.querySelector('.player-circle') || document.body.innerText.includes('Night 1')");
   const read = () => rpc("read_gm_checkpoint", { p_room_id: roomId });
   const commit = command => rpc("commit_gm_checkpoint", { p_room_id: roomId, p_command: command });
   const phones = await Promise.all([0,1].map(async i => {
@@ -239,6 +241,17 @@ try {
     await cdp.evaluate(gm,"window.confirm=()=>true;document.querySelector('[data-gm-controls=room] button').click()");
     await cdp.wait(gm,"location.pathname==='/'");
     await cdp.wait(secondGM,"location.pathname==='/'");
+  }
+  for (const display of displays) {
+    await cdp.call("Page.bringToFront", {}, display);
+    await cdp.wait(display, "document.body.innerText.includes('The Narrator has closed this room.')");
+    assert.equal(await cdp.evaluate(display, "location.pathname"), "/display/" + roomId);
+    for (const event of ["refresh", "reconnect"]) {
+      if (event === "refresh") await cdp.call("Page.reload", {}, display);
+      else await cdp.evaluate(display, "window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('focus'))");
+      await cdp.wait(display, "document.body.innerText.includes('The Narrator has closed this room.')");
+      assert.equal(await cdp.evaluate(display, "!!document.querySelector('[role=timer],[data-conclusion]')"), false);
+    }
   }
   assert.deepEqual(errors,[]);
   assert.deepEqual(externalRequests,[]);

@@ -1,7 +1,9 @@
 import { VillageChronicle } from "@/components/game/VillageChronicle";
 import { VillageClock } from "@/components/game/VillageClock";
+import { ClosedRoom } from "@/components/game/ClosedRoom";
+import { useRoomDisplayLifecycle } from "@/hooks/useRoomDisplayLifecycle";
 import { useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { AnimatePresence, motion } from "framer-motion";
 import { BookOpen, Maximize, Minimize, Moon, Scale, ScrollText, Sun, X } from "lucide-react";
@@ -12,7 +14,7 @@ import { GameLogModal } from "@/components/game/GameLogModal";
 import { GameOverModal } from "@/components/game/GameOverModal";
 import { RulebookModal } from "@/components/game/RulebookModal";
 import { SkinPackSelectButton } from "@/components/game/SkinPackSelector";
-import { LanguageContext, coerceLanguage, getTranslation } from "@/lib/i18n";
+import { LanguageContext, coerceLanguage, getTranslation, t } from "@/lib/i18n";
 import { getRoomDisplayStorageKey, readRoomDisplaySnapshot, type RoomDisplaySnapshot } from "@/lib/roomDisplay";
 import { normalizeStatusEffectSet } from "@/lib/effects";
 import type { StatusEffect } from "@/lib/effects";
@@ -28,6 +30,8 @@ export default function RoomDisplay() {
 }
 
 function RoomDisplaySession({ roomId }: { roomId: string }) {
+  const navigate = useNavigate();
+  const lifecycle = useRoomDisplayLifecycle(roomId);
   const [snapshot, setSnapshot] = useState<RoomDisplaySnapshot | null>(() => readRoomDisplaySnapshot(roomId));
   const [gameLogOpen, setGameLogOpen] = useState(false);
   const [rulebookOpen, setRulebookOpen] = useState(false);
@@ -60,7 +64,7 @@ function RoomDisplaySession({ roomId }: { roomId: string }) {
     }
   };
 
-  const language = coerceLanguage(snapshot?.language);
+  const language = lifecycle.language ?? coerceLanguage(snapshot?.language);
   const ui = getTranslation(language).ui;
   const copy = ui.roomDisplay;
   const actions = ui.actions;
@@ -73,17 +77,21 @@ function RoomDisplaySession({ roomId }: { roomId: string }) {
   const totalSlots = Math.max(1, snapshot?.status === "lobby" ? snapshot.players.length : 0,
     ...(snapshot?.players.map(player => (player.seat_position ?? -1) + 1) ?? []));
   const visibleTimer = useProjectedRoomTimer(parseTimerState(snapshot?.timerState),
-    snapshot?.status === "playing" && !snapshot.gameOver
+    lifecycle.status === "ready" && snapshot?.status === "playing" && !snapshot.gameOver
       ? { phase: snapshot.phase, number: snapshot.phaseNumber } : null);
 
-  if (!snapshot) {
+  if (lifecycle.status === "closed") return <ClosedRoom language={language} />;
+
+  if (!snapshot || lifecycle.status !== "ready") {
     return (
       <LanguageContext.Provider value={language}>
         <div className="flex min-h-screen items-center justify-center p-6 text-center">
           <div className="space-y-3">
             <ScrollText className="mx-auto h-8 w-8 text-muted-foreground" />
             <h1 className="font-display text-2xl text-foreground">{copy.title}</h1>
-            <p className="text-muted-foreground">{copy.waiting}</p>
+            <p role="status" className="text-muted-foreground">{lifecycle.status === "connection" ? t("roomLoadError", language) : copy.waiting}</p>
+            {lifecycle.status === "connection" && <Button onClick={lifecycle.retry}>{t("retry", language)}</Button>}
+            <Button variant="secondary" onClick={() => navigate("/")}>{t("backHome", language)}</Button>
           </div>
         </div>
       </LanguageContext.Provider>

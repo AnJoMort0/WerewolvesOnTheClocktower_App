@@ -37,9 +37,14 @@ try {
   await cdp.evaluate(gm, "window.confirm=text=>{window.warning=text;return false};" + button + ".click()");
   assert.match(await cdp.evaluate(gm,"window.warning"),/created more than 24 hours.*playing/);
   assert.equal(JSON.parse(await readFile(file,"utf8")).rooms.length, 1);
+  const display = await cdp.page(base + "/display/" + data.rooms[0].id);
   await cdp.evaluate(gm, "window.confirm=()=>true;" + button + ".click()");
   await cdp.wait(gm,"location.pathname==='/'");
   assert.deepEqual(JSON.parse(await readFile(file,"utf8")).rooms, []);
+  await cdp.call("Page.bringToFront", {}, display);
+  await cdp.wait(display, "document.body.innerText.includes('The Narrator has closed this room.')");
+  await cdp.call("Page.reload", {}, display);
+  await cdp.wait(display, "document.body.innerText.includes('The Narrator has closed this room.') || document.body.innerText.includes('O Narrador encerrou esta sala.')");
   assert.deepEqual(errors, []);
   assert.deepEqual(externalRequests, []);
   console.log("PASS cancellation, confirmed cleanup and return home");

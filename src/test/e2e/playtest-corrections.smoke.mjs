@@ -42,7 +42,7 @@ try {
   for (const [code, label] of [["EN", "Close seasonal skin notice"], ["PT", "Fechar aviso de skin sazonal"], ["FR", "Fermer l'avertissement de skin saisonnier"]]) {
     await cdp.click(skins, code);
     // The translated notice and selector share exactly the same active language.
-    await cdp.wait(skins, "!!document.querySelector('button[aria-label]')");
+    await cdp.wait(skins, `!![...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')===${JSON.stringify(label)})`);
     assert.ok(await cdp.evaluate(skins, `!![...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')===${JSON.stringify(label)})`));
   }
   console.log("PASS: skin notice languages");
