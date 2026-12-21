@@ -52,7 +52,7 @@ try {
         if (!blockedApprovalWrites) return false;
         blockedApprovalWrites -= 1;
       } else {
-        if (command?.phase?.number !== 2 || !command.players?.some(player => player.is_alive === false)) return false;
+        if (command?.phase?.number !== 2) return false;
         rosterWrites++;
         if (!blockedRosterWrites) return false;
         blockedRosterWrites -= 1;
@@ -339,13 +339,13 @@ try {
   })()`);
   await cdp.contextAction(gm, "execute");
   const monkeyId = roster.find(player => player.name === "Monkey").id;
-  const redX = `(${readCheckpoint}).then(saved => saved?.checkpoint?.state?.playerStatuses?.[${JSON.stringify(monkeyId)}] === 'dead-this-night')`;
+  const redX = `(${readCheckpoint}).then(saved => saved?.checkpoint?.state?.playerStatuses?.[${JSON.stringify(monkeyId)}] === 'dead')`;
   await cdp.wait(gm, redX);
   const writesBefore = rosterWrites;
   blockedRosterWrites = 2;
   await cdp.click(gm, "Next Night");
   await cdp.wait(gm, "document.body.innerText.includes('The room could not be updated.')");
-  assert.ok(await cdp.evaluate(gm, redX), "The uncommitted transition replaced the GM's red X");
+  assert.ok(await cdp.evaluate(gm, redX), "The uncommitted transition replaced the executed player's permanent death");
   assert.equal((await query({ table: "rooms", filters: [["id", roomId]], cardinality: "single" })).phase_state.phase, "tribunal");
   await cdp.evaluate(gm, `(() => {
     const next = [...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Next Night');

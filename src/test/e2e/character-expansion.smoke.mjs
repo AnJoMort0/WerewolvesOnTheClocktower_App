@@ -309,7 +309,12 @@ try {
   await wait(gm, "!document.querySelector('img[alt=Coal]')");
   await waitForSaved(state => !state.playerEffects[id("Wolf")].includes("coal"), "Santa expiry depended on a visible Santa action");
   await close();
-  await cdp.click(gm, "End Night 4"); await cdp.click(gm, "Start Tribunal");
+  await row("Investigator"); await cdp.contextAction(gm, "manual-kill::manual");
+  const overnight = "document.querySelector('[data-chronicle]')?.textContent.includes('Died overnight · Investigator')";
+  assert.equal(await cdp.evaluate(hidden, overnight), false);
+  await cdp.click(gm, "End Night 4");
+  for (const page of [display, hidden]) await wait(page, overnight);
+  await cdp.click(gm, "Start Tribunal");
   const judgeLines = "[...document.querySelectorAll('[data-testid=tribunal-script] > div')].filter(row=>/Judge.*has a double vote/.test(row.textContent)).length";
   assert.equal(await cdp.evaluate(gm, judgeLines), 0);
   await row("Judge"); await cdp.contextAction(gm, "manual-permanent::manual");
@@ -318,7 +323,7 @@ try {
   await row("Judge"); await cdp.contextAction(gm, "manual-resurrect::manual");
   await wait(gm, `(${judgeLines})===0`);
 
-  // A successful execution is eligible, but stays private until publication.
+  // Publication is atomic with the execution. Manual retraction survives refresh.
   await row("Judge"); await cdp.contextAction(gm, "execute");
   await waitForSaved(state => state.permanentlyDead.includes(id("Judge")) && state.killSources[id("Judge")] === "executado",
     "Execution must finalize immediately and preserve its source");
@@ -326,13 +331,10 @@ try {
   assert.equal(await cdp.evaluate(gm, judgeLines), 0, "An executed Judge has no double vote");
   const execution = "document.querySelector('[data-chronicle]')?.textContent.includes('Executed · Judge')";
   const button = action => `document.querySelector('[data-chronicle-controls] button[aria-label="${action} · Executed · Judge"]')`;
-  await wait(gm, "!!" + button("Publish"));
-  for (const page of [display, hidden]) {
-    await wait(page, "!!document.querySelector('[data-chronicle]')");
-    assert.equal(await cdp.evaluate(page, execution), false);
-    assert.equal(await cdp.evaluate(page, "document.querySelector('[data-public-mood]')===null"), true);
-  }
-  for (const action of ["Publish", "Retract"]) {
+  await wait(gm, "!!" + button("Retract"));
+  for (const page of [display, hidden]) await wait(page, execution);
+  assert.equal((await read()).checkpoint.state.chronicle.filter(n => n.kind === "execution" && n.name === "Judge").length, 1);
+  for (const action of ["Retract", "Publish", "Retract"]) {
     await wait(gm, button(action) + "?.disabled===false");
     await cdp.evaluate(gm, button(action) + ".click()");
     for (const page of [display, hidden]) await wait(page, execution + "===" + (action === "Publish"));
@@ -340,11 +342,13 @@ try {
     for (const page of [display, hidden, gm]) await wait(page, mood + (action === "Publish" ? "==='somber'" : "===undefined"));
     if (action === "Publish") await reload(hidden, mood + "==='somber'");
   }
+  await reload(gm, "!!" + button("Publish"));
   await row("Medium"); await cdp.contextAction(gm, "exile");
   const departure = "document.querySelector('[data-chronicle] li')?.textContent.includes('Left the village · Medium')";
   await wait(display, departure);
   await wait(hidden, departure);
   await reload(hidden, departure);
+  assert.equal(await cdp.evaluate(hidden, execution), false);
   }
   assert.deepEqual(externalRequests, []); assert.deepEqual(errors, [], errors.join("\n"));
   console.log(santaSync

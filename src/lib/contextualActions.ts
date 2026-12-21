@@ -52,6 +52,11 @@ export function contextualIntents(state: GMGameState, world: PhoneWorld, targetI
       || state.gameplay.deaths.records.some(d => d.playerId === id && d.ability === "v08b" && d.finalized && !d.revoked));
     const soldier = !!source.soldier && source.dead && state.lastNightDeadPlayerIds.includes(source.id);
     if (night && soldier && !target.dead && source.id !== targetId) add("kill", "drag", source.id, "v09", "role-soldier-kill");
+    // Day powers do not require a night wake. Keep the same life, retained
+    // power, target and usage restrictions as a phone assassination.
+    if (!night && role === "v10" && source.id !== targetId && !target.dead && !target.redX
+      && !source.redX && (!source.dead || source.canWake) && !state.playerEffects[source.id]?.has("burned")
+      && (mime || power.paranoidCharges < CHARGE_POWERS.v10.max)) add("kill", "drag", source.id, role, "role-v10");
     if (!(source.canWake || night && dyingHunter) || night && source.host) continue;
     const drag = (category: ContextCategory, action = `role-${role}`, effect?: EffectKind) => add(category, "drag", source.id, role, action, effect);
     const own = source.id === targetId;
@@ -64,7 +69,6 @@ export function contextualIntents(state: GMGameState, world: PhoneWorld, targetI
       if (night && role === "v24") drag("poison");
       if (night && role === "a06" && !source.actingPoisoned) drag("effect", "illusion", "illusion");
       if (night && dyingHunter) drag("kill");
-      if (!night && role === "v10" && !own && (mime || power.paranoidCharges < CHARGE_POWERS.v10.max)) drag("kill");
       if (night && role === "s02" && state.nightNumber % 3 === 0 && canWhiteWolfTarget(world.players.map(p => ({
         id: p.id, role: p.abilityRole, alive: !p.dead, werewolfTurned: p.werewolfTurned,
       })), source.id, targetId)) drag("kill");

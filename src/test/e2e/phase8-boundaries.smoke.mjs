@@ -266,7 +266,7 @@ try {
   }
   await cdp.click(gamblerPhone, 'I understand');
   await wait(gm, "document.body.innerText.includes('Drag this Traveller between two players to seat them.')");
-  await cdp.evaluate(gm, `(()=>{const source=[...document.querySelectorAll('[draggable=true]')].find(e=>e.title?.startsWith('Gambler'));const target=document.querySelector('[aria-label="Insert after seat 3"]');const dataTransfer=new DataTransfer();source.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer}));target.dispatchEvent(new DragEvent('dragenter',{bubbles:true,dataTransfer}));target.dispatchEvent(new DragEvent('dragover',{bubbles:true,dataTransfer}));target.dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer}));})()`);
+  await cdp.evaluate(gm, `(async()=>{const source=[...document.querySelectorAll('[draggable=true]')].find(e=>e.title?.startsWith('Gambler'));const dataTransfer=new DataTransfer();source.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer}));await new Promise(resolve=>requestAnimationFrame(resolve));const target=document.querySelector('[aria-label="Insert after seat 3"]');target.dispatchEvent(new DragEvent('dragenter',{bubbles:true,dataTransfer}));target.dispatchEvent(new DragEvent('dragover',{bubbles:true,dataTransfer}));target.dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer}));})()`);
   await wait(gm, "!document.querySelector('[draggable=true][title^=Gambler]') && !!document.querySelector('[data-phone-mode=gambler-guess]')");
   await cdp.evaluate(gm, "document.querySelector('[data-phone-mode=gambler-guess]').click()");
   await wait(gamblerPhone, "!!document.querySelector('[data-testid=gambler-player-circle] button[aria-label=Other]:not(:disabled)')");

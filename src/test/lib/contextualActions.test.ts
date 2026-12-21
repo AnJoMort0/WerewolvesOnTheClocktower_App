@@ -33,6 +33,16 @@ function recover(g: GMGameState) {
 }
 
 describe("contextual source eligibility", () => {
+  it("offers daytime Paranoid despite a night wake restriction, excluding pending victims and exhausted powers", () => {
+    const g = game({ source: "v10", target: "v01" });
+    g.gameCyclePhase = "day"; g.dayPhase = "tribunal";
+    const w = world(g); w.players[0].canWake = false;
+    const available = () => contextualIntents(g, w, "target").some(a => a.action === "role-v10");
+    expect(available()).toBe(true);
+    w.players[1].redX = true; expect(available()).toBe(false);
+    w.players[1].redX = false; g.paranoidCharges = 2; expect(available()).toBe(false);
+  });
+
   it("retains GM correction but excludes exiles from Angel and Archangel powers", () => {
     const s = game({ angel: "v18", archangel: "t09", traveller: "t01" });
     s.gameCyclePhase = "day"; s.permanentlyDead.add("traveller");

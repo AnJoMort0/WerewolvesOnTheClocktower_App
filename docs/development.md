@@ -281,7 +281,7 @@ The [database guide](database.md) describes the authoritative fresh-install base
 
 Gameplay schemas and checkpoint versions belong to the application. Hosted and LAN storage validate only the stable `{ version, state }` envelope, safe JSON, resource bounds and transaction metadata. Ordinary character/effect/checkpoint fields and structurally valid role-prefixed action identifiers need no database migration. Schema, permission or transaction/protocol changes require the affected backend contracts and a genuine database change. Keep room/actor/target checks, revisions, deduplication, locking and atomic commits.
 
-The app strictly decodes checkpoint v13. Updates happen between games, so there are no historical gameplay-save readers or conversions. Current-version reconnect, refresh, GM recovery, uncertain-write handling and LAN server restart recovery remain required. An incompatible save is rejected without deleting unrelated browser preferences or user data.
+The app strictly decodes checkpoint v17. Updates happen between games, so there are no historical gameplay-save readers or conversions. Current-version reconnect, refresh, GM recovery, uncertain-write handling and LAN server restart recovery remain required. An incompatible save is rejected without deleting unrelated browser preferences or user data.
 
 The focused character expansion browser checks are `npm run test:characters-lan` (after `npm run lan:prepare`) and `npm run test:characters-hosted-local` (against the disposable local Supabase configured through `LOCAL_SUPABASE_WORKDIR`). They seed a fixed roster, then exercise the ordinary GM and phone action controls, private results, failed-write retry, Dawn, current-poison announcements, Medium participation and recovery. They do not access production databases or replace physical multi-device acceptance.
 
@@ -535,7 +535,7 @@ Run `node src/test/e2e/preferences.smoke.mjs` after preparing LAN. Repeat with `
 
 ### Village Chronicle
 
-The Narrator publishes or withdraws a public headline independently of the Tribunal checklist. Reconciliation may withdraw an invalid headline but cannot publish a newly eligible one. Traveller arrival follows confirmed placement, and exile is recorded in its GM command. A placement and its subsequent checkpoint are separate writes. After reload the GM reconciles seated, placed Travellers against their stable arrival IDs and saves any missing public arrival and log entry together.
+Successful public executions and confirmed night deaths publish automatically in the same GM checkpoint command. Each death retains its phase of occurrence. The Narrator can retract or republish a headline independently of the Tribunal checklist. Retraction persists through other commands and recovery. Correcting a death removes its headline. Traveller arrival and exile retain their existing publication paths.
 
 The current checkpoint retains the public records independently from the shared log. Phones request only revision and the chronicle JSON path on the existing checkpoint table. The LAN query adapter accepts only this narrow read for a joined room. A post-commit notice on the player sync channel prompts a fresh read. Subscription, wake, reconnect and hidden phase changes also recover the projection. Run the character expansion browser suite on LAN and disposable hosted storage to test publication and withdrawal.
 

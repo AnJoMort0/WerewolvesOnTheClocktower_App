@@ -30,6 +30,17 @@ function world(state: ReturnType<typeof game>): PhoneWorld {
   })) };
 }
 
+it("retains the named Lover suicide in Revert without labelling it Manual or Cupid", () => {
+  const { state, attack } = applyAttack(createGMGameState(), { attackKind: "suicide", targetId: "partner", selectedTargetId: "partner",
+    source: { kind: "manual", playerId: null, powerId: "lover", mechanicalRole: "s01", label: "s01-suicide" },
+    observations: [], blocked: false, intrinsicProtection: false, bypassProtection: false });
+  const control = correctionControl(state, attack.id)!;
+  const action = contextActionPresentation(control, "en").name;
+  expect(contextControlLabel(control, { action, manual: "Manual", override: "Override", roleName: () => "Cupid",
+    sourceName: () => undefined, duplicateRoles: new Set() })).toBe("Lover’s suicide");
+  expect(contextGroup(control)).toBe("kill");
+});
+
 describe("contextual apply/correction slots", () => {
   it("groups the full effect families semantically, including Dog/Mime aliases, without catch-all groups", () => {
     const families = {

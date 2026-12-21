@@ -5,11 +5,11 @@ import { recentNotices, type Notice } from "@/lib/chronicle";
 
 const copy = {
   en: { title: "Village Chronicle", cycle: "Cycle", publish: "Publish", retract: "Retract", empty: "No recent announcements",
-    dawn: "Died overnight", death: "Died", execution: "Executed", arrival: "Arrived", departure: "Left the village" },
+    dawn: "Died overnight", death: "Died during the day", "tribunal-death": "Died during Tribunal", execution: "Executed", arrival: "Arrived", departure: "Left the village" },
   pt: { title: "Crónica da Aldeia", cycle: "Ciclo", publish: "Publicar", retract: "Retirar", empty: "Sem anúncios recentes",
-    dawn: "Morreu durante a noite", death: "Morreu", execution: "Execução", arrival: "Chegou", departure: "Partiu da aldeia" },
+    dawn: "Morreu durante a noite", death: "Morreu durante o dia", "tribunal-death": "Morreu durante o Tribunal", execution: "Execução", arrival: "Chegou", departure: "Partiu da aldeia" },
   fr: { title: "Chronique du village", cycle: "Cycle", publish: "Publier", retract: "Retirer", empty: "Aucune annonce récente",
-    dawn: "Décès dans la nuit", death: "Décès", execution: "Exécution", arrival: "Arrivée", departure: "Départ du village" },
+    dawn: "Décès dans la nuit", death: "Décès dans la journée", "tribunal-death": "Décès pendant le Tribunal", execution: "Exécution", arrival: "Arrivée", departure: "Départ du village" },
 };
 
 function headline(entry: Notice, language: Language) {

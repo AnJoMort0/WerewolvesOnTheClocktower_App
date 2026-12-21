@@ -4,7 +4,7 @@ import { replayAttacks } from "./attackResolution";
 import { hasPoisonedLivingPower, hasPoisonedSecretLover } from "./gameRules";
 import { powerRoles } from "./powerUsage";
 
-const kinds = ["dawn", "death", "execution", "arrival", "departure", "fraud", "secret-lover"] as const;
+const kinds = ["dawn", "death", "tribunal-death", "execution", "arrival", "departure", "fraud", "secret-lover"] as const;
 export type Notice = {
   id: string;
   cycle: number;
@@ -32,7 +32,7 @@ export function publicAtmosphere(entries: readonly Notice[], phase?: TimerPhaseS
   let count = 0;
   for (const entry of entries) {
     if (entry.cycle !== cycle) continue;
-    if (phase === "day" ? entry.kind === "dawn" || entry.kind === "death" : entry.kind === "execution") {
+    if (phase === "day" ? entry.kind === "dawn" || entry.kind === "death" : entry.kind === "execution" || entry.kind === "tribunal-death") {
       if (++count === 3) return "severe";
     }
   }
@@ -45,7 +45,7 @@ export function recentNotices(entries: readonly Notice[], cycle: number) {
   return entries.filter(entry => entry.cycle === cycle || entry.cycle === cycle - 1).slice(-8).reverse();
 }
 
-// Only the GM sees candidates. Eligibility never publishes a notice by itself.
+// The GM can change publication independently of the Tribunal checklist.
 export function announcementChoices(state: GMGameState, players: readonly { id: string; name: string }[]): Notice[] {
   if (state.gameCyclePhase === "night") return [];
   const cycle = state.nightNumber;
@@ -57,9 +57,12 @@ export function announcementChoices(state: GMGameState, players: readonly { id: 
     if (!name) continue;
     const execution = state.gameplay.attacks.events.some(a => a.kind === "attack" && a.attackKind === "execution"
       && death.attackIds.includes(a.id) && outcomes[a.id] === "successful");
-    const dawn = death.finalized && state.lastNightDeadPlayerIds.includes(death.playerId);
-    if (!death.finalized && !execution && !state.dayKilledPlayerIds.includes(death.playerId)) continue;
-    choices.push({ id: death.id, cycle, kind: execution ? "execution" : dawn ? "dawn" : "death", name });
+    const tribunal = state.gameCyclePhase === "tribunal" || state.dayPhase === "tribunal";
+    // The public Tribunal call can include an identified Paranoid victim before
+    // settlement. Never surface a pending private night or daytime attack.
+    if (!death.finalized && !(tribunal && death.phase === "tribunal" && state.dayKilledPlayerIds.includes(death.playerId))) continue;
+    const kind = execution ? "execution" : death.phase === "night" ? "dawn" : death.phase === "tribunal" ? "tribunal-death" : "death";
+    choices.push({ id: death.id, cycle, kind, name });
   }
   if (state.dayPhase === "tribunal" || state.gameCyclePhase === "tribunal") {
     const abilities = powerRoles(state);
@@ -74,11 +77,21 @@ export function announcementChoices(state: GMGameState, players: readonly { id: 
   return choices;
 }
 
-export function reconcileChronicle(state: GMGameState, players: readonly { id: string; name: string }[]) {
-  if (!state.chronicle.length || state.gameCyclePhase === "night") return state;
+/** Publish only on the transition into eligibility. A GM retraction remains
+ * withdrawn on subsequent commands, including after checkpoint recovery. */
+export function reconcileChronicle(state: GMGameState, players: readonly { id: string; name: string }[], before: GMGameState) {
+  if (state.gameCyclePhase === "night") return state;
   const choices = announcementChoices(state, players);
+  const previous = announcementChoices(before, players);
   const chronicle = state.chronicle.filter(entry => entry.cycle !== state.nightNumber
     || entry.kind === "arrival" || entry.kind === "departure"
     || choices.some(choice => choice.id === entry.id && choice.kind === entry.kind));
-  return chronicle.length === state.chronicle.length ? state : { ...state, chronicle };
+  const removed = chronicle.length !== state.chronicle.length;
+  for (const choice of choices) {
+    if (choice.kind !== "dawn" && choice.kind !== "execution") continue;
+    if (previous.some(entry => entry.id === choice.id && entry.kind === choice.kind)
+      || chronicle.some(entry => entry.id === choice.id)) continue;
+    chronicle.push(choice);
+  }
+  return removed || chronicle.length !== state.chronicle.length ? { ...state, chronicle } : state;
 }

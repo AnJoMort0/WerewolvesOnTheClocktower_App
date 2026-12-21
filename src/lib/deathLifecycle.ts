@@ -148,6 +148,7 @@ export function identifyDeaths(state: GMGameState, abilities: Record<string, Rol
       || d.cycleId === state.gameplay.cycle.id && d.attackIds.some(id => state.gameplay.attacks.events.some(e => e.id === id && (!e.reverted || e.kind === "attack" && e.unsupported)))));
     if (!death) {
       death = { id: createRandomId(), playerId: a.targetId, cycleId: state.gameplay.cycle.id, nightNumber: state.nightNumber,
+        phase: state.gameCyclePhase === "day" ? state.dayPhase : state.gameCyclePhase,
         attackIds: [], role: state.roleAssignments[a.targetId] ?? "unknown", ability: abilities[a.targetId] ?? "unknown",
         effects: [...new Set([...(state.playerEffects[a.targetId] ?? []), ...(poisoned(a.targetId) ? ["poisoned"] : [])])], finalized: false, returned: false, revoked: false, exile: false,
         knightResolved: false, loverResolved: false };
