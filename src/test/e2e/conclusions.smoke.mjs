@@ -6,9 +6,11 @@ import { resolve } from "node:path";
 import { createLanServer } from "../../../server/lan/server.mjs";
 import { closeBrowser, deliverFixtureRoles, openBrowser, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
 import { localHostedEnvironment, stopLocalHostedApp } from "./helpers/localSupabase.mjs";
+import { recoverIndependentGM } from "./helpers/multiGM.mjs";
 
 const temporary = await mkdtemp(resolve(tmpdir(), "wotct-conclusion-"));
 const hosted = process.argv.includes("--hosted");
+const multiGM = process.argv.includes("--multi-gm");
 const output = resolve(".build/verification/conclusions", hosted ? "hosted" : ".");
 const errors = [], externalRequests = [];
 let base, browser, cdp, environment, vite;
@@ -50,6 +52,7 @@ try {
   } else await deliverFixtureRoles(cdp, gm, roomId, assignments);
   await cdp.wait(gm, "document.body.innerText.includes('End Night 1')");
   const code = await cdp.evaluate(gm, "[...document.querySelectorAll('button')].map(b=>b.innerText.trim()).find(t=>/^[A-HJ-NP-Z2-9]{5}$/.test(t))");
+  const gmB = multiGM ? await recoverIndependentGM(cdp, base, code, roomId) : null;
   const openIndependent = async () => {
     const page = await cdp.page(base);
     await cdp.evaluate(page, "localStorage.setItem('preferred_language','en')");
@@ -66,15 +69,34 @@ try {
   const phones = await Promise.all([0, 1].map(i => cdp.page(base + "/play/" + data.find(p => p.seat_position === i).id)));
   for (const phone of phones) await cdp.wait(phone, "!!document.querySelector('[data-character-card]')");
   assert.equal(await cdp.evaluate(display, "!!document.querySelector('img[alt=\"Little Girl\"]')"), false);
-  await cdp.click(gm, "End Night 1");
+  if (gmB) {
+    // Both initial intents name Night 1; no stale command may create a second phase.
+    await Promise.all([gm, gmB].map(page => cdp.evaluate(page, "[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='End Night 1').click()")));
+    for (const page of [gm, gmB]) await cdp.wait(page, "document.body.innerText.includes('Start Tribunal') && !document.querySelector('[aria-busy=true]')");
+    await cdp.evaluate(gmB, "document.querySelector('button[aria-label=Rulebook]').click()");
+    await cdp.wait(gmB, "!!document.querySelector('[role=dialog] article')");
+  } else await cdp.click(gm, "End Night 1");
   await cdp.wait(display, "!!document.querySelector('[role=timer]')");
   for (const phone of phones) await cdp.wait(phone, "document.body.innerText.includes('05:00')");
   await cdp.wait(gm, "!document.querySelector('[aria-busy=true]')");
+  if (gmB) {
+    assert.equal(await cdp.evaluate(gmB, "!!document.querySelector('[role=dialog] article')"), true);
+    await cdp.evaluate(gmB, "document.querySelector('[role=dialog] button[aria-label=Close]').click()");
+    await cdp.call("Network.enable", {}, gmB);
+    await cdp.call("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, gmB);
+  }
   await cdp.evaluate(gm, `document.querySelector('button[aria-label="End Game Manually"]').click()`);
   await cdp.click(gm, "Tie");
   await cdp.wait(gm, "document.querySelectorAll('[role=checkbox]').length >= 5");
   await cdp.evaluate(gm, `[...document.querySelectorAll('label')].filter(e=>['Village Victory',"Lovers' Victory"].includes(e.textContent.trim())).forEach(e=>e.click())`);
   await cdp.click(gm, "Yes, end it");
+  if (gmB) {
+    await cdp.wait(gm, "!!document.querySelector('[data-display-reveal]')");
+    await cdp.call("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, gmB);
+    await cdp.evaluate(gmB, "window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('focus'))");
+    await cdp.wait(gmB, "!!document.querySelector('[data-display-reveal]') && !document.querySelector('[aria-busy=true]')");
+    await cdp.evaluate(gmB, "document.querySelector('[data-conclusion] button')?.click()");
+  }
 
   const modal = "document.querySelector('[data-conclusion]')";
   for (const [name, page, title, width, height] of [
@@ -114,7 +136,8 @@ try {
     await cdp.call("Page.reload", {}, page);
     await cdp.wait(page, "!!document.querySelector('img[alt=\"Little Girl\"]')");
   }
-  await cdp.click(gm, "Hide all roles");
+  await cdp.click(gmB ?? gm, "Hide all roles");
+  await cdp.wait(gm, "document.querySelector('[data-display-reveal]')?.getAttribute('aria-pressed')==='false'");
   for (const page of [display, secondDisplay]) await cdp.wait(page, "!document.querySelector('img[alt=\"Little Girl\"]') && document.body.innerText.includes('Day 1')");
   await cdp.click(gm, "Show all roles");
   await cdp.wait(gm, "document.querySelector('[data-display-reveal]')?.getAttribute('aria-pressed')==='true'");
@@ -136,7 +159,7 @@ try {
   }
   assert.deepEqual(errors, []);
   assert.deepEqual(externalRequests, []);
-  console.log("PASS independent displays, manual Tie, private outcomes, durable role reveal/disable, refresh and display without GM", hosted ? "local Supabase" : "prepared LAN");
+  console.log("PASS independent displays, manual Tie, private outcomes, durable role reveal/disable, refresh and display without GM", hosted ? "local Supabase" : "prepared LAN", multiGM ? "with independent GM recovery, conflicting phase commands and offline GM conclusion recovery" : "");
 } finally {
   await closeBrowser(cdp, browser);
   if (!hosted) await lan.close();

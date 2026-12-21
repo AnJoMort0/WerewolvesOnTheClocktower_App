@@ -84,7 +84,7 @@ import { useGMCheckpoint } from "@/hooks/useGMCheckpoint";
 import { createGMGameState, type GMGameState } from "@/lib/gmGameState";
 import { finishParanoidAction, planParanoidAction } from "@/lib/gameplayActions";
 import { projectGMCharacters } from "@/lib/gmRosterProjection";
-import type { CheckpointCommand, CheckpointPlayerPatch } from "@/lib/gmCheckpointClient";
+import type { CheckpointCommand, CheckpointPlayerPatch, readGMAuthority } from "@/lib/gmCheckpointClient";
 import { buildJoinUrl, getDefaultJoinBaseUrl, normalizeJoinBaseUrl } from "@/lib/joinUrl";
 import { getLanConfig } from "@/lib/lanMode";
 import { createRandomId } from "@/lib/randomId";
@@ -201,6 +201,7 @@ function isPoisonedDayActionTarget(player: Player, role: "v10" | "v18", actorId:
 }
 
 type Room = {
+  checkpoint_revision?: number;
   id: string;
   code: string;
   status: string;
@@ -576,8 +577,12 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const announceChronicle = useCallback((revision: number) => {
     if (roomId) void broadcastNotification(`player-sync-${roomId}`, "chronicle", { revision });
   }, [roomId]);
+  const checkpointRecovery = useRef<(result: Awaited<ReturnType<typeof readGMAuthority>>) => void>(() => undefined);
   const { loaded: gmSnapshotLoaded, problem: checkpointProblem, busy: checkpointBusy,
-    execute: executeCheckpoint, executing: checkpointExecuting } = useGMCheckpoint(roomId, room?.status, gmGameState, getState, replaceState, projectPlayers, publishPlayers, announceChronicle);
+    execute: executeCheckpoint, executing: checkpointExecuting, ready: checkpointReady,
+    recover: recoverCheckpoint, observeRevision: observeCheckpointRevision, getRevision: getCheckpointRevision,
+    currentRevision: checkpointRevision } = useGMCheckpoint(roomId, room?.status, gmGameState, getState, replaceState, projectPlayers, publishPlayers, announceChronicle,
+      result => checkpointRecovery.current(result), () => toast.info(getTranslation(coerceLanguage(room?.language)).ui.gmRoom.checkpointUpdated));
 
   const gameRuntime = useGameRuntime(roomId, room?.status, gmSnapshotLoaded);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -1308,6 +1313,24 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     syncedTimerRef.current = acceptTimerRevision(syncedTimerRef.current, parsed);
     setSyncedTimerState(syncedTimerRef.current);
   }, []);
+  checkpointRecovery.current = result => {
+    previousGameLogStateRef.current = null;
+    gameLogDiffReadyRef.current = false;
+    suppressedRoleLogIdsRef.current.clear();
+    suppressedPoisonLogAddsRef.current.clear();
+    suppressedEffectLogAddsRef.current.clear();
+    suppressedStatusLogAddsRef.current.clear();
+    pendingRoleChangeSourcesRef.current.clear();
+    pendingGameActionLogSourcesRef.current.clear();
+    const recovered = result.room as unknown as Room;
+    durablePhaseRef.current = recovered.phase_state;
+    applyDurableTimer(recovered.timer_state);
+    applyPlayerActionState(recovered.player_action_state);
+    setTimerDefaults(normalizeTimerDefaults(recovered.timer_defaults));
+    setPlayers(result.players as Player[]);
+    setRoom({ ...recovered, timer_state: syncedTimerRef.current });
+    setRoomTimerLoaded(roomId ?? null);
+  };
 
   const writeRoster = useCallback((patches: CheckpointPlayerPatch[]) => {
     if (!stagePlayers(patches)) throw new Error("A roster change needs a GM command.");
@@ -1318,7 +1341,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const reconcileInformationRef = useRef<(before: GMGameState, after: GMGameState) => GMGameState>((_before, after) => after);
   const runGameCommand = useCallback(async (operation: () => void,
     changes: Omit<CheckpointCommand, "id" | "expectedRevision" | "checkpoint" | "players"> = {}, intentId?: string) => {
-    if (checkpointExecuting.current) return null;
+    if ((checkpointExecuting.current || !checkpointReady.current)) return null;
     try {
       const result = await executeCheckpoint(() => planChanges(() => {
         const before = getState();
@@ -1406,12 +1429,12 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       toast.error(getToast("errRoomAction", coerceLanguage(room?.language)));
       return null;
     }
-  }, [checkpointExecuting, executeCheckpoint, planChanges, applyDurableTimer, applyPlayerActionState, room?.language, getState, replaceState, players, afterCommit, writeRoster, playerActionState]);
+  }, [checkpointReady, checkpointExecuting, executeCheckpoint, planChanges, applyDurableTimer, applyPlayerActionState, room?.language, getState, replaceState, players, afterCommit, writeRoster, playerActionState]);
   useEffect(() => {
-    if (!gmSnapshotLoaded || room?.status !== "playing" || checkpointExecuting.current || resolvingPlayerAction || roomLifecycleInFlight.current) return;
+    if (!gmSnapshotLoaded || room?.status !== "playing" || (checkpointExecuting.current || !checkpointReady.current) || resolvingPlayerAction || roomLifecycleInFlight.current) return;
     if (!planPlayerActionSync(getState(), playerActionState, players)) return;
     void runGameCommand(() => undefined);
-  }, [gmSnapshotLoaded, room?.status, checkpointExecuting, resolvingPlayerAction, getState, playerActionState, players, gmGameState, runGameCommand]);
+  }, [gmSnapshotLoaded, room?.status, checkpointReady, checkpointExecuting, resolvingPlayerAction, getState, playerActionState, players, gmGameState, runGameCommand]);
   attackCommandRef.current = (operation, intentId) => { void runGameCommand(operation, {}, intentId); };
 
   const phaseChange = (phase: "night" | "day" | "tribunal", number: number) => ({
@@ -1456,7 +1479,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     duration?: number,
     mode?: boolean,
   ) => {
-    if (!roomId || roomTimerLoaded !== roomId || timerUncertain || timerTransitionBusy.current || checkpointExecuting.current) return;
+    if (!roomId || roomTimerLoaded !== roomId || timerUncertain || timerTransitionBusy.current || (checkpointExecuting.current || !checkpointReady.current)) return;
     timerTransitionBusy.current = true;
     setTimerPending(true);
     const send = async () => supabase.rpc("transition_room_timer", {
@@ -1503,7 +1526,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     }
     timerTransitionBusy.current = false;
     setTimerPending(false);
-  }, [roomId, roomTimerLoaded, timerUncertain, checkpointExecuting, recoverTimer, applyDurableTimer, setBeginnerMode, setNightNumber, setGameCyclePhase, setDayPhase, room?.language, getState]);
+  }, [roomId, roomTimerLoaded, timerUncertain, checkpointReady, checkpointExecuting, recoverTimer, applyDurableTimer, setBeginnerMode, setNightNumber, setGameCyclePhase, setDayPhase, room?.language, getState]);
 
   const effectiveTimerPhase = gameCyclePhase === "day" ? dayPhase : "night";
   const projectedTimer = useProjectedRoomTimer(syncedTimerState,
@@ -1514,12 +1537,12 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   }, [effectiveTimerPhase, projectedTimer, timerPending, timerUncertain, runTimerTransition, nightNumber]);
 
   useEffect(() => {
-    if (!gmSnapshotLoaded || roomTimerLoaded !== roomId || room?.status !== "lobby" || timerPending || timerUncertain || checkpointExecuting.current) return;
+    if (!gmSnapshotLoaded || roomTimerLoaded !== roomId || room?.status !== "lobby" || timerPending || timerUncertain || (checkpointExecuting.current || !checkpointReady.current)) return;
     const durable = room?.phase_state;
     if (durable?.phase === effectiveTimerPhase && durable.number === nightNumber
       && !!durable.beginnerMode === beginnerMode && syncedTimerRef.current) return;
     void runTimerTransition("set_phase", effectiveTimerPhase, nightNumber, undefined, beginnerMode);
-  }, [gmSnapshotLoaded, roomId, roomTimerLoaded, timerPending, timerUncertain, room?.status, room?.phase_state, effectiveTimerPhase, nightNumber, beginnerMode, runTimerTransition, checkpointExecuting]);
+  }, [gmSnapshotLoaded, roomId, roomTimerLoaded, timerPending, timerUncertain, room?.status, room?.phase_state, effectiveTimerPhase, nightNumber, beginnerMode, runTimerTransition, checkpointReady, checkpointExecuting]);
 
   // Fetch room
   useEffect(() => {
@@ -1531,7 +1554,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     const fetchRoom = async () => {
       const { data, error } = await supabase
         .from("rooms")
-        .select("id, code, status, language, player_action_state, phase_state, timer_state, timer_defaults, game_over_state")
+        .select("id, code, status, language, player_action_state, phase_state, timer_state, timer_defaults, game_over_state, checkpoint_revision")
         .eq("id", roomId)
         .maybeSingle();
       if (!active) return;
@@ -1583,6 +1606,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     let active = true;
     const applyRoomUpdate = (nextRoom: Partial<Room>) => {
       if (!active) return;
+      if (nextRoom.checkpoint_revision !== undefined) observeCheckpointRevision(nextRoom.checkpoint_revision);
       const incomingTimer = parseTimerState(nextRoom.timer_state);
       if (incomingTimer && syncedTimerRef.current && incomingTimer.revision < syncedTimerRef.current.revision) return;
       if ("player_action_state" in nextRoom) applyPlayerActionState(nextRoom.player_action_state);
@@ -1592,6 +1616,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         ...current,
         status: typeof nextRoom.status === "string" ? nextRoom.status : current.status,
         language: nextRoom.language ?? current.language,
+        checkpoint_revision: Math.max(current.checkpoint_revision ?? 0, nextRoom.checkpoint_revision ?? 0),
         player_action_state: "player_action_state" in nextRoom ? nextRoom.player_action_state ?? null : current.player_action_state,
         phase_state: nextRoom.phase_state ?? current.phase_state,
         timer_defaults: nextRoom.timer_defaults ?? current.timer_defaults,
@@ -1605,7 +1630,10 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         { event: "UPDATE", schema: "public", table: "rooms", filter: `id=eq.${roomId}` },
         (payload) => applyRoomUpdate(payload.new as Partial<Room>),
       )
-      .subscribe((status) => {
+      .on("system", {}, (event: { extension?: string; status?: string }) => {
+        if (event.extension === "postgres_changes" && event.status === "ok") void recoverCheckpoint();
+      }).subscribe((status) => {
+        if (status === "SUBSCRIBED") void recoverCheckpoint();
         if (getLanConfig() && status === "SUBSCRIBED") {
           void supabase.from("rooms").select().eq("id", roomId).single().then(({ data }) => {
             if (data) applyRoomUpdate(data as unknown as Partial<Room>);
@@ -1614,7 +1642,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       });
 
     return () => { active = false; supabase.removeChannel(channel); };
-  }, [applyPlayerActionState, roomId, applyDurableTimer]);
+  }, [applyPlayerActionState, roomId, applyDurableTimer, observeCheckpointRevision, recoverCheckpoint]);
 
   // Fetch & subscribe to players
   useEffect(() => {
@@ -1682,7 +1710,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   }, [joinUrl, room?.language]);
 
   const cannotChangeRoomLifecycle = () => roomLifecycleInFlight.current || roleWriteInFlight.current
-    || gameOverWriteInFlight.current || checkpointExecuting.current
+    || gameOverWriteInFlight.current || (checkpointExecuting.current || !checkpointReady.current)
     || characterWritesInFlight.current.size > 0 || playerActionResolutionsInFlight.current.size > 0
     || mirroredSubmissionInFlight.current;
 
@@ -4202,15 +4230,20 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const phone = useGMPhoneActions({
     roomId, contextKey: `${room?.status}:${gameCyclePhase}:${nightNumber}`,
     enabled: gmSnapshotLoaded && room?.status === "playing" && gameCyclePhase === "night",
-    canAcceptCommand: () => !checkpointExecuting.current,
+    canAcceptCommand: () => !(checkpointExecuting.current || !checkpointReady.current),
+    checkpointRevision: getCheckpointRevision, authorityRevision: checkpointRevision,
     savedSessions: gmGameState.phoneSessions, informationResults: gmGameState.informationResults,
     world: phoneWorld, onAction: applyPhoneAction, onComplete: completePhoneLine,
-    commitSession: async session => !!await runGameCommand(() => {
+    commitSession: async (session, intent) => !!await runGameCommand(() => {
+      if (intent === "progress") {
+        if (session) gmSet.phoneSessions(previous => ({ ...previous, [`${session.mode}:${session.sourcePlayerId ?? "pack"}`]: session }));
+        return;
+      }
       if (session?.progressOrder !== null && session?.progressOrder !== undefined) clearEffectsFromDeadSources(session.progressOrder);
       if (session?.mode === PHONE_MODE.WEREWOLF_ALLIES) completePhoneLine(session);
       gmSet.phoneSessions(previous => ({ ...Object.fromEntries(Object.entries(previous).map(([key, saved]) => [key, { ...saved, visible: false }])),
         ...(session ? { [`${session.mode}:${session.sourcePlayerId ?? "pack"}`]: { ...session, visible: true } } : {}) }));
-    }, {}, `phone-visibility:${session?.id ?? "close"}`),
+    }, {}, intent === "progress" ? `phone-progress:${JSON.stringify(session)}` : `phone-visibility:${session?.id ?? "close"}`),
     commitAction: async (action, session) => {
       const id = phoneCompletionKey(session);
       const key = `${session.mode}:${session.sourcePlayerId ?? "pack"}`;
@@ -4254,7 +4287,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
   const resolvePlayerActionRequest = useCallback(async (request: PlayerActionRequest, accepted: boolean) => {
     if (!roomId || resolvedPlayerActionRequestIdsRef.current.has(request.id)
-      || roomLifecycleInFlight.current || checkpointExecuting.current || gameOverWriteInFlight.current || playerActionResolutionsInFlight.current.size > 0) return null;
+      || roomLifecycleInFlight.current || (checkpointExecuting.current || !checkpointReady.current) || gameOverWriteInFlight.current || playerActionResolutionsInFlight.current.size > 0) return null;
     playerActionResolutionsInFlight.current.add(request.id);
     setResolvingPlayerAction(true);
     const actorExists = players.some((player) => player.id === request.actorPlayerId);
@@ -4338,7 +4371,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       playerActionResolutionsInFlight.current.delete(request.id);
       setResolvingPlayerAction(false);
     }
-  }, [roomId, checkpointExecuting, players, abilityGhosts, abilityRoleAssignments, permanentlyDead, playerStatuses, prophecyPowerPlayerIds, powerlessPlayerIds, lastNightDeadPlayerIds, travellerUses, collectorCopies, usedTravellerPowerIds, playerActionPowerUsesByRole, spiderWebbedDiedSourcePlayerIds, independentPowerStates, getStoredDogWolfFallbackState, mimePlayerId, mimeMechanicalRole, playerActionState.powerUses, isPlayerActingPoisoned, runGameCommand, handleDragAction, getState, roleAssignments, beginBoneCollectorCopy]);
+  }, [roomId, checkpointReady, checkpointExecuting, players, abilityGhosts, abilityRoleAssignments, permanentlyDead, playerStatuses, prophecyPowerPlayerIds, powerlessPlayerIds, lastNightDeadPlayerIds, travellerUses, collectorCopies, usedTravellerPowerIds, playerActionPowerUsesByRole, spiderWebbedDiedSourcePlayerIds, independentPowerStates, getStoredDogWolfFallbackState, mimePlayerId, mimeMechanicalRole, playerActionState.powerUses, isPlayerActingPoisoned, runGameCommand, handleDragAction, getState, roleAssignments, beginBoneCollectorCopy]);
 
   const getListDragProps = (playerId: string) => {
     if (!isPlaying) return {};
@@ -4835,7 +4868,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
   if (isRoomClosed(room?.game_over_state)) return null;
 
-  if (!room || !gmSnapshotLoaded || checkpointProblem) {
+  if (!room || !gmSnapshotLoaded || checkpointProblem === "incompatible") {
     const problem = checkpointProblem === "incompatible" ? gmRoomCopy.checkpointIncompatible
       : checkpointProblem === "stale" ? gmRoomCopy.checkpointStale : checkpointProblem ? tt("roomLoadError") : null;
     return (
@@ -4901,14 +4934,18 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     <div className="min-h-screen p-4" aria-busy={checkpointBusy} data-phase={room?.phase_state?.phase}
       data-public-mood={isPlaying ? publicAtmosphere(gmGameState.chronicle, room?.phase_state?.phase, room?.phase_state?.number) : undefined}
       onClickCapture={event => {
-        if (checkpointExecuting.current) { event.preventDefault(); event.stopPropagation(); }
+        if ((checkpointExecuting.current || !checkpointReady.current) && !(event.target instanceof Element && event.target.closest("[data-checkpoint-retry]"))) { event.preventDefault(); event.stopPropagation(); }
       }}
       onKeyDownCapture={event => {
-        if (checkpointExecuting.current) { event.preventDefault(); event.stopPropagation(); }
+        if ((checkpointExecuting.current || !checkpointReady.current) && !(event.target instanceof Element && event.target.closest("[data-checkpoint-retry]"))) { event.preventDefault(); event.stopPropagation(); }
       }}
       onDropCapture={event => {
-        if (checkpointExecuting.current) { event.preventDefault(); event.stopPropagation(); }
+        if ((checkpointExecuting.current || !checkpointReady.current)) { event.preventDefault(); event.stopPropagation(); }
       }}>
+      {checkpointProblem && !hideScreenMode && <div role="status" className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-primary bg-card p-3">
+        <p>{checkpointProblem === "stale" ? gmRoomCopy.checkpointUpdated : tt("roomLoadError")}</p>
+        <Button data-checkpoint-retry type="button" onClick={() => void recoverCheckpoint()}>{tt("retry")}</Button>
+      </div>}
       {!hideScreenMode && gmGameState.relationships.corrections.length > 0 && (
         <p role="status" className="mb-3 rounded-lg border border-primary bg-card p-3 text-sm">{getTranslation(lang).ui.relationshipCorrectionNeeded}</p>
       )}

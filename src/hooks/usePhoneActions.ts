@@ -43,24 +43,26 @@ function restorePhoneSession(value: unknown, world: PhoneWorld) {
   return reconcilePhoneSession(value as PhoneSession, world);
 }
 
-export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptCommand, world, onAction, onComplete, commitAction, commitSession, savedSessions = EMPTY_SAVED_SESSIONS, informationResults = [] }: {
+export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptCommand, checkpointRevision, authorityRevision, world, onAction, onComplete, commitAction, commitSession, savedSessions = EMPTY_SAVED_SESSIONS, informationResults = [] }: {
   roomId?: string;
   contextKey: string;
   enabled: boolean;
   canAcceptCommand?: () => boolean;
+  checkpointRevision?: () => number;
+  authorityRevision?: number;
   world: PhoneWorld;
   onAction: (action: PhoneAction) => void;
   onComplete?: (session: PhoneSession) => void;
   /** Complete/acknowledge only after the resolved gameplay command is durable. */
   commitAction?: (action: PhoneAction | undefined, session: PhoneSession) => Promise<boolean | PhoneSession>;
   /** GM authorization/closure uses the same checkpoint boundary as completion. */
-  commitSession?: (session: PhoneSession | null) => Promise<boolean>;
+  commitSession?: (session: PhoneSession | null, intent?: "progress") => Promise<boolean>;
   savedSessions?: Record<string, PhoneSession>;
   informationResults?: InformationResult[];
 }) {
   const [session, setSession] = useState<PhoneSession | null>(null);
-  const current = useRef({ session, world, onAction, onComplete, commitAction, commitSession, enabled, canAcceptCommand, contextKey, savedSessions, informationResults });
-  current.current = { ...current.current, world, onAction, onComplete, commitAction, commitSession, enabled, canAcceptCommand, contextKey, savedSessions, informationResults };
+  const current = useRef({ session, world, onAction, onComplete, commitAction, commitSession, enabled, canAcceptCommand, checkpointRevision, contextKey, savedSessions, informationResults });
+  current.current = { ...current.current, world, onAction, onComplete, commitAction, commitSession, enabled, canAcceptCommand, checkpointRevision, contextKey, savedSessions, informationResults };
   const actionInFlight = useRef(false);
   const pendingAuthorization = useRef<{ session: PhoneSession | null } | null>(null);
   const savedSessionsKey = JSON.stringify(savedSessions);
@@ -74,6 +76,7 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
 
   const publish = useCallback((playerId?: string, force = false) => {
     const state = current.current;
+    if (state.canAcceptCommand?.() === false) return;
     for (const [id, channel] of channels.current) {
       if (playerId && id !== playerId) continue;
       if (!canBroadcast(channel)) continue;
@@ -88,6 +91,7 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
       revision.current = Math.max(Date.now(), revision.current + 1);
       void broadcastOnSubscription(channel, "state", {
         revision: revision.current,
+        ...(state.checkpointRevision && { checkpointRevision: state.checkpointRevision() }),
         ...view,
       });
     }
@@ -118,6 +122,19 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
     publish();
   }, [publish, storageKey]);
 
+  const saveProgress = useCallback(async (next: PhoneSession | null) => {
+    if (actionInFlight.current || current.current.canAcceptCommand?.() === false) return false;
+    if (JSON.stringify(next) === JSON.stringify(current.current.session)) return true;
+    if (!current.current.commitSession) { commit(next); return true; }
+    actionInFlight.current = true;
+    try {
+      const saved = await current.current.commitSession(next, "progress");
+      if (saved) commit(next);
+      return saved;
+    } catch { return false; }
+    finally { actionInFlight.current = false; }
+  }, [commit]);
+
   const authorize = useCallback((next: PhoneSession | null): boolean | Promise<boolean> => {
     if (actionInFlight.current || current.current.canAcceptCommand?.() === false) return false;
     if (pendingAuthorization.current && pendingAuthorization.current.session?.id !== next?.id) return false;
@@ -131,6 +148,8 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
     }).catch(() => false).finally(() => { actionInFlight.current = false; });
   }, [commit]);
 
+  useEffect(() => { if (authorityRevision !== undefined) pendingAuthorization.current = null; }, [authorityRevision]);
+
   useEffect(() => {
     // A checkpoint can arrive before the roster on refresh. Do not replace a
     // recoverable authorization with an empty local snapshot while it loads.
@@ -138,7 +157,7 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
     let restored: PhoneSession | null = null;
     let hasLocalSnapshot = false;
     revealCache.current.clear();
-    if (storageKey && enabled) {
+    if (storageKey && enabled && !current.current.commitSession) {
       try {
         const stored: unknown = JSON.parse(window.localStorage.getItem(storageKey) ?? "null");
         if (isRecord(stored) && stored.contextKey === contextKey) {
@@ -187,6 +206,7 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
     if (next !== current.current.session) commit(next);
     else publish();
   }, [commit, enabled, publish, world, informationResults]);
+  useEffect(() => { publish(); }, [authorityRevision, publish]);
 
   useEffect(() => {
     if (!roomId) return;
@@ -207,6 +227,8 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
             if (!saved) return;
             acknowledge(); commit(typeof saved === "object" ? saved : result.session);
           }).catch(() => undefined).finally(() => { actionInFlight.current = false; });
+        } else if (current.current.commitSession) {
+          void saveProgress(result.session).then(saved => { if (saved) { acknowledge(); publish(playerId, true); } });
         } else {
           acknowledge(); commit(result.session);
           if (result.action) current.current.onAction(result.action);
@@ -224,7 +246,7 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
       activeChannels.clear();
       activePublishedViews.clear();
     };
-  }, [commit, playerIdsKey, publish, roomId]);
+  }, [commit, playerIdsKey, publish, roomId, saveProgress]);
 
   const toggle = useCallback((mode: PhoneMode, lineKey: string, sourcePlayerId: string | null, progressOrder: number | null = null) => {
     if (!current.current.enabled) return false;
@@ -270,7 +292,7 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
     const latest = reconcilePhoneSession(current.current.session, current.current.world);
     if (actionInFlight.current) return;
     if (!latest || latest.completed || latest.id !== sessionId || getHuntConsensus(latest) !== targetPlayerId) { commit(latest); return; }
-    if (!accepted) { commit({ ...latest, votes: {} }); return; }
+    if (!accepted) { void saveProgress({ ...latest, votes: {} }); return; }
     const completed = { ...latest, pendingTargetPlayerId: targetPlayerId, completed: true };
     const action: PhoneAction = { action: "kill", targetPlayerId, sourcePlayerId: latest.sourcePlayerId };
     if (current.current.commitAction) {
@@ -280,7 +302,7 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
     } else {
       current.current.onAction(action); commit(completed); current.current.onComplete?.(completed);
     }
-  }, [commit]);
+  }, [commit, saveProgress]);
 
   const active = enabled ? reconcilePhoneSession(session, world) : null;
   const sendGM = useCallback((type: PhoneCommand["type"], targetPlayerId?: string, targetPlayerIds?: string[], targetRoleId?: PhoneCommand["targetRoleId"]) => {
@@ -313,12 +335,14 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
       actionInFlight.current = true;
       void current.current.commitAction(result.action, result.completedSession ?? result.session).then(saved => { if (saved) commit(typeof saved === "object" ? saved : result.session); })
         .catch(() => undefined).finally(() => { actionInFlight.current = false; });
+    } else if (current.current.commitSession) {
+      void saveProgress(result.session);
     } else {
       commit(result.session);
       if (result.action) current.current.onAction(result.action);
       if (result.completedSession) current.current.onComplete?.(result.completedSession);
     }
-  }, [commit]);
+  }, [commit, saveProgress]);
   const confirmMonkey = useCallback((targetPlayerId: string) => {
     if (current.current.session?.mode === PHONE_MODE.MONKEY_TAMER_REVEAL) sendGM("confirm", targetPlayerId);
   }, [sendGM]);
@@ -338,7 +362,7 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
     if (actionInFlight.current) return;
     const latest = reconcilePhoneSession(current.current.session, current.current.world);
     if (!latest || latest.completed || latest.mode !== PHONE_MODE.COLOSSUS_RETALIATION || latest.id !== sessionId || latest.pendingTargetPlayerId !== targetPlayerId) { commit(latest); return; }
-    if (!accepted) { commit({ ...latest, pendingTargetPlayerId: undefined }); return; }
+    if (!accepted) { void saveProgress({ ...latest, pendingTargetPlayerId: undefined }); return; }
     const completed = { ...latest, completed: true };
     const action: PhoneAction = { action: PHONE_MODE.COLOSSUS_RETALIATION, targetPlayerId, sourcePlayerId: latest.sourcePlayerId };
     if (current.current.commitAction) {
@@ -348,7 +372,7 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
     } else {
       current.current.onAction(action); commit(completed); current.current.onComplete?.(completed);
     }
-  }, [commit]);
+  }, [commit, saveProgress]);
   const resolvePriest = useCallback((sessionId: string, targetPlayerId: string, accepted: boolean) => {
     const latest = reconcilePhoneSession(current.current.session, current.current.world);
     if (!latest || latest.mode !== PHONE_MODE.PRIEST_CONFESSION || latest.id !== sessionId || latest.pendingTargetPlayerId !== targetPlayerId) {
@@ -356,13 +380,13 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
       return;
     }
     if (!accepted) {
-      commit({ ...latest, pendingTargetPlayerId: undefined });
+      void saveProgress({ ...latest, pendingTargetPlayerId: undefined });
       return;
     }
     const target = current.current.world.players.find((player) => player.id === targetPlayerId);
     const roleId = target?.illusion ? "a06" : target?.displayRole ?? target?.abilityRole;
     if (!roleId) {
-      commit({ ...latest, pendingTargetPlayerId: undefined });
+      void saveProgress({ ...latest, pendingTargetPlayerId: undefined });
       return;
     }
     const revealed = { ...latest, pendingTargetPlayerId: undefined, priestReveal: { targetPlayerId, roleId } };
@@ -375,7 +399,7 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
     } else {
       current.current.onAction(action); current.current.onComplete?.(revealed); commit(revealed);
     }
-  }, [commit]);
+  }, [commit, saveProgress]);
   const close = useCallback(() => { void authorize(null); }, [authorize]);
   const reset = useCallback(() => {
     revealCache.current.clear();
@@ -395,6 +419,7 @@ export function usePlayerPhoneActions(roomId?: string, playerId?: string) {
   const pendingCommand = useRef<PhoneCommand | null>(null);
   const sequence = useRef(0);
   const lastRevision = useRef(0);
+  const lastCheckpointRevision = useRef(-1);
   const lastResponse = useRef(0);
   const activeSession = useRef<PhoneView | null>(null);
   const nextSyncAt = useRef(0);
@@ -406,6 +431,7 @@ export function usePlayerPhoneActions(roomId?: string, playerId?: string) {
     setPending(false);
     pendingCommand.current = null;
     lastRevision.current = 0;
+    lastCheckpointRevision.current = -1;
     lastResponse.current = 0;
     activeSession.current = null;
     nextSyncAt.current = 0;
@@ -427,7 +453,11 @@ export function usePlayerPhoneActions(roomId?: string, playerId?: string) {
     // An explicit disclosure must first reconcile closures/corrections missed while hidden.
     requestSync.current = () => { setConnected(false); sync(true); };
     channel.on("broadcast", { event: "state" }, ({ payload }) => {
-      if (typeof payload?.revision !== "number" || payload.revision <= lastRevision.current) return;
+      if (typeof payload?.revision !== "number") return;
+      if (typeof payload.checkpointRevision === "number" && Number.isSafeInteger(payload.checkpointRevision) && payload.checkpointRevision >= 0) {
+        if (payload.checkpointRevision < lastCheckpointRevision.current) return;
+        lastCheckpointRevision.current = payload.checkpointRevision;
+      } else if (lastCheckpointRevision.current >= 0 || payload.revision <= lastRevision.current) return;
       lastRevision.current = payload.revision;
       lastResponse.current = Date.now();
       setConnected(true);

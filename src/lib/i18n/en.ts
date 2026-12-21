@@ -652,6 +652,7 @@ export const en: Translation = {
       roomDisplay: "Room display",
       checkpointIncompatible: "This room has no compatible GM checkpoint. Start a new room to play.",
       checkpointStale: "The room changed on another screen. Reload the latest saved game before continuing.",
+      checkpointUpdated: "Another Narrator updated the game. Review the current state and try again.",
       recoverGM: "Recover as GM",
     },
   },

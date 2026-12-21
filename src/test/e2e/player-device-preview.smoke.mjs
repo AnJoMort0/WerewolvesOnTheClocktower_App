@@ -9,6 +9,7 @@ import { build, preview } from "vite";
 import { createLanServer } from "../../../server/lan/server.mjs";
 import { closeBrowser, openBrowser, readLanCheckpoint, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
 import { localHostedEnvironment } from "./helpers/localSupabase.mjs";
+import { recoverIndependentGM } from "./helpers/multiGM.mjs";
 
 const hosted=process.argv.includes("--hosted");
 const temporary=await mkdtemp(resolve(tmpdir(),"wotct-player-preview-"));
@@ -53,6 +54,7 @@ try {
   const enable=async()=>{for(let i=0;i<7;i++)await cdp.evaluate(gm,"document.querySelector('.gm-layout h1').previousElementSibling.click()");};
   await enable();await cdp.click(gm,"+8 Test Players");await cdp.wait(gm,"document.body.innerText.includes('8 players in the room')");
   const code=(await room()).code;
+  const gmB = process.argv.includes("--multi-gm") ? await recoverIndependentGM(cdp,base,code,roomId) : null;
   async function join(name, recover = false) {
     const page=await cdp.page(`${base}/join/${code}`);
     await cdp.wait(page,"!!document.querySelector('input')");
@@ -223,6 +225,7 @@ try {
       await writeFile(resolve(captures,`${language}-${width}-menu.png`),Buffer.from((await cdp.call("Page.captureScreenshot",{format:"png"},gm)).data,"base64"));
     }
   }
+  if(gmB) await cdp.wait(gmB,"!!document.querySelector('.gm-layout') && !document.querySelector('[aria-busy=true],[data-checkpoint-retry]')");
   assert.deepEqual(errors,[]);assert.deepEqual(externalRequests,[]);
   console.log(`PASS ${hosted?"hosted local":"prepared LAN"}: real preview tabs, connected/test players, concurrent submissions/deduplication, night/day actions, corrections, identity/seats/tokens, offline/reconnect, refresh, name rejoin and GM${hosted?"":"/server restart"} recovery.`);
 }finally {

@@ -263,6 +263,7 @@ interface GMRoomStrings {
   roomDisplay: string;
   checkpointIncompatible: string;
   checkpointStale: string;
+  checkpointUpdated: string;
   recoverGM: string;
 }
 

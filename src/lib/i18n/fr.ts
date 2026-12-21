@@ -652,6 +652,7 @@ export const fr: Translation = {
       roomDisplay: "Écran de salle",
       checkpointIncompatible: "Cette salle n’a pas de sauvegarde MJ compatible. Créez une nouvelle salle pour jouer.",
       checkpointStale: "La salle a changé sur un autre écran. Rechargez la dernière sauvegarde avant de continuer.",
+      checkpointUpdated: "Un autre Meneur de Jeu a modifié la partie. Vérifiez l’état actuel et réessayez.",
       recoverGM: "Reprendre en tant que MJ",
     },
   },

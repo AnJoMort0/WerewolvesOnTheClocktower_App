@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRandomId } from "@/lib/randomId";
-import { commitGMCheckpoint, readGMCheckpoint, type CheckpointCommand } from "@/lib/gmCheckpointClient";
+import { commitGMCheckpoint, readGMCheckpoint, readGMAuthority, type CheckpointCommand } from "@/lib/gmCheckpointClient";
 import { decodeGMCheckpoint, encodeGMCheckpoint, type GMGameState } from "@/lib/gmGameState";
 
 type CheckpointProblem = "connection" | "incompatible" | "stale";
@@ -17,6 +17,8 @@ export function useGMCheckpoint(
   projectPlayers: (state: GMGameState, changes: CommandChanges) => NonNullable<CheckpointCommand["players"]>,
   publishPlayers: (patches: NonNullable<CheckpointCommand["players"]>) => void,
   onChronicleSaved?: (revision: number) => void,
+  onRecovered?: (result: Awaited<ReturnType<typeof readGMAuthority>>) => void,
+  onConflict?: () => void,
 ) {
   const [loaded, setLoaded] = useState(false);
   const [problem, setProblem] = useState<CheckpointProblem | null>(null);
@@ -29,6 +31,95 @@ export function useGMCheckpoint(
   const executing = useRef(false);
   const saving = useRef<Promise<Projections | null> | null>(null);
   const pending = useRef<{ intentId: string; base: GMGameState; transaction: Transaction; command: CheckpointCommand } | null>(null);
+  const ready = useRef(false);
+  const requestedRevision = useRef(0);
+  const recovering = useRef<Promise<boolean> | null>(null);
+  const unresolved = useRef<CheckpointCommand | null>(null);
+  const stale = useRef(false);
+  const current = useRef({ onRecovered, onConflict });
+  current.current = { onRecovered, onConflict };
+  const [currentRevision, setCurrentRevision] = useState(0);
+  const getRevision = useCallback(() => revision.current, []);
+
+  const recover = useCallback((): Promise<boolean> => {
+    ready.current = false;
+    if (recovering.current) return recovering.current;
+    if (!roomId || executing.current || saving.current) return Promise.resolve(false);
+    setBusy(true);
+    const recovery = (async () => {
+      try {
+        let result = await readGMAuthority(roomId);
+        // Reconcile an uncertain write before allowing a different command.
+        if (unresolved.current && result.revision === unresolved.current.expectedRevision) {
+          const retried = await commitGMCheckpoint(roomId, unresolved.current);
+          if (retried.kind === "uncertain") throw new Error("Recovery incomplete");
+          result = await readGMAuthority(roomId);
+        }
+        const restored = decodeGMCheckpoint(result.checkpoint);
+        if (!restored && result.revision !== 0) {
+          blocked.current = true; setProblem("incompatible"); return false;
+        }
+        if (result.revision < revision.current) throw new Error("Recovery incomplete");
+        if (result.revision > revision.current) {
+          const accepted = pending.current && result.commandId === pending.current.command.id ? pending.current.transaction.effects : [];
+          const conflict = result.commandId !== unresolved.current?.id
+            && (pending.current !== null || JSON.stringify(encodeGMCheckpoint(getState())) !== saved.current);
+          pending.current = null;
+          if (restored) { replaceState(restored); published.current = restored.chronicle; }
+          revision.current = result.revision;
+          setCurrentRevision(result.revision);
+          saved.current = JSON.stringify(encodeGMCheckpoint(restored ?? getState()));
+          for (const effect of accepted) effect();
+          if (conflict) current.current.onConflict?.();
+        }
+        if (stale.current) {
+          pending.current = null;
+          if (restored && result.revision === revision.current) {
+            replaceState(restored);
+            saved.current = JSON.stringify(encodeGMCheckpoint(restored));
+          }
+          stale.current = false;
+          current.current.onConflict?.();
+        }
+        unresolved.current = null;
+        current.current.onRecovered?.(result);
+        blocked.current = false; setProblem(null);
+        ready.current = requestedRevision.current <= revision.current;
+        return ready.current;
+      } catch {
+        blocked.current = true; setProblem(previous => previous === "stale" ? "stale" : "connection"); return false;
+      } finally { setBusy(false); }
+    })();
+    recovering.current = recovery;
+    void recovery.finally(() => {
+      if (recovering.current === recovery) recovering.current = null;
+      if (!blocked.current && requestedRevision.current > revision.current) void recover();
+    });
+    return recovery;
+  }, [roomId, getState, replaceState]);
+
+  const observeRevision = useCallback((value: number) => {
+    if (!Number.isSafeInteger(value) || value <= revision.current) return;
+    requestedRevision.current = Math.max(requestedRevision.current, value);
+    ready.current = false;
+    void recover();
+  }, [recover]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    const wake = () => { if (!document.hidden) void recover(); };
+    const offline = () => { ready.current = false; };
+    window.addEventListener("focus", wake);
+    window.addEventListener("online", wake);
+    window.addEventListener("offline", offline);
+    document.addEventListener("visibilitychange", wake);
+    return () => {
+      window.removeEventListener("focus", wake);
+      window.removeEventListener("online", wake);
+      window.removeEventListener("offline", offline);
+      document.removeEventListener("visibilitychange", wake);
+    };
+  }, [loaded, recover]);
 
   useEffect(() => {
     if (!roomId || !roomStatus || loaded || loading.current || blocked.current) return;
@@ -36,6 +127,7 @@ export function useGMCheckpoint(
     loading.current = true;
     void readGMCheckpoint(roomId).then(result => {
       if (!active) return;
+      if (result.revision < revision.current) { setLoaded(true); return; }
       const restored = decodeGMCheckpoint(result.checkpoint);
       if (!restored && (result.revision !== 0 || roomStatus === "playing")) {
         blocked.current = true;
@@ -44,6 +136,8 @@ export function useGMCheckpoint(
       }
       if (restored) { replaceState(restored); published.current = restored.chronicle; }
       revision.current = result.revision;
+      setCurrentRevision(result.revision);
+      ready.current = true;
       saved.current = JSON.stringify(encodeGMCheckpoint(restored ?? getState()));
       setLoaded(true);
     }).catch(() => {
@@ -55,16 +149,21 @@ export function useGMCheckpoint(
   }, [roomId, roomStatus, loaded, getState, replaceState]);
 
   const persist = useCallback(async (next: GMGameState, changes: CommandChanges, ordinary: boolean, resolvedCommand?: CheckpointCommand) => {
-    if (!roomId || blocked.current) return null;
+    if (!roomId || blocked.current || !ready.current) return null;
     const checkpoint = encodeGMCheckpoint(next);
     const signature = JSON.stringify(checkpoint);
     if (ordinary && signature === saved.current) return null;
     const players = resolvedCommand?.players ?? projectPlayers(next, changes);
-    const result = await commitGMCheckpoint(roomId, resolvedCommand ?? {
+    const command = resolvedCommand ?? {
       ...changes, players, id: createRandomId(), expectedRevision: revision.current, checkpoint,
-    });
+    };
+    unresolved.current = command;
+    const result = await commitGMCheckpoint(roomId, command);
     if (result.kind === "committed") {
       revision.current = result.result.revision;
+      ready.current = requestedRevision.current <= revision.current;
+      setCurrentRevision(revision.current);
+      unresolved.current = null;
       saved.current = signature;
       publishPlayers(players);
       if (published.current !== next.chronicle) {
@@ -77,11 +176,13 @@ export function useGMCheckpoint(
       blocked.current = true;
       setProblem(result.kind === "stale" ? "stale" : "connection");
     }
+    if (result.kind !== "uncertain") unresolved.current = null;
+    if (result.kind === "stale") stale.current = true;
     return null;
   }, [roomId, projectPlayers, publishPlayers, onChronicleSaved]);
 
   const execute = useCallback(async (plan: () => Transaction, changes: CommandChanges = {}, intentId?: string) => {
-    if (!loaded || blocked.current || executing.current) return null;
+    if (!loaded || blocked.current || !ready.current || executing.current) return null;
     // A confirmed failed write retains its resolved randomness and command identity.
     // Other intents must wait so they cannot overtake that staged operation.
     if (pending.current && pending.current.intentId !== intentId) return null;
@@ -90,6 +191,12 @@ export function useGMCheckpoint(
     try {
       if (saving.current) await saving.current;
       if (blocked.current) return null;
+      const latest = await readGMCheckpoint(roomId!);
+      if (latest.revision !== revision.current) {
+        requestedRevision.current = Math.max(requestedRevision.current, latest.revision);
+        ready.current = false;
+        return null;
+      }
       if (pending.current && pending.current.base !== getState()) {
         // Do not overwrite an intervening local edit with a retained draft.
         blocked.current = true;
@@ -111,17 +218,24 @@ export function useGMCheckpoint(
       replaceState(transaction.state);
       for (const effect of transaction.effects) effect();
       return result;
+    } catch {
+      ready.current = false;
+      blocked.current = true;
+      setProblem("connection");
+      return null;
     } finally {
       executing.current = false;
       setBusy(false);
+      if (blocked.current || requestedRevision.current > revision.current || !ready.current) void recover();
+      else ready.current = true;
     }
-  }, [loaded, persist, replaceState, projectPlayers, getState]);
+  }, [loaded, persist, replaceState, projectPlayers, getState, roomId, recover]);
 
   useEffect(() => {
     if (!loaded || (roomStatus !== "playing" && roomStatus !== "lobby") || blocked.current || busy) return;
     let active = true;
     const flush = () => {
-      if (!active || executing.current || blocked.current || pending.current) return;
+      if (!active || executing.current || blocked.current || !ready.current || pending.current) return;
       if (saving.current) {
         void saving.current.then(flush);
         return;
@@ -132,11 +246,14 @@ export function useGMCheckpoint(
         return null;
       });
       saving.current = save;
-      void save.finally(() => { if (saving.current === save) saving.current = null; });
+      void save.finally(() => {
+        if (saving.current === save) saving.current = null;
+        if (blocked.current || requestedRevision.current > revision.current || !ready.current) void recover();
+      });
     };
     const timer = window.setTimeout(flush, 240);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [loaded, roomStatus, state, busy, getState, persist]);
+  }, [loaded, roomStatus, state, busy, getState, persist, recover]);
 
-  return { loaded, problem, execute, busy, executing };
+  return { loaded, problem, execute, busy, executing, ready, recover, observeRevision, currentRevision, getRevision };
 }
