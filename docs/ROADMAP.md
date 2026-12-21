@@ -35,7 +35,7 @@ Codex maintains implementation progress during development: tick an implementati
 ## Room Display
 
 * [ ] Add an independent, public-only Room Display entry beside **Recover as GM**. Let a projector device connect by room code without occupying a player seat or acquiring GM access.
-* [ ] After Reset, show “Room closed” on the Room Display connected to the old room. Keep it on that message instead of following the GM to the new room.
+* [x] After Reset, show “Room closed” on the Room Display connected to the old room. Keep it on that message instead of following the GM to the new room. Verified original-room closure, refresh/reconnect and LAN restart in prepared-LAN and disposable-Supabase browser checks; Stop and confirmed deletion also close the display. Independent entry remains a separate pending requirement.
 * [ ] Offer an optional **Show all roles** control for the Room Display circle only after the game ends. Keep roles hidden by default and clear the reveal for the next game.
 * [x] Remove the stopwatch from both player screens and the Room Display when the game ends, including after refresh or reconnect. Verified visible/hidden phone conclusion, late timer events and recovery in focused tests, plus prepared-LAN conclusion/display refresh in Chromium.
 
