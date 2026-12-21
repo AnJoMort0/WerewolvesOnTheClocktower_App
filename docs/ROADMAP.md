@@ -87,7 +87,7 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Player Reconnection
 
-* [ ] Reduce reliance on browser-specific `localStorage` when a player joins through the iPhone Camera app and reconnects in another browser context. Consider a recoverable player token, reconnect code or equivalent mechanism.
+* [ ] Reduce reliance on browser-specific `localStorage` when a player joins through the iPhone Camera app and reconnects in another browser context. Consider a recoverable player token, reconnect code or equivalent mechanism. Slice 2: explicit same-name recovery reuses the existing player ID/token without shared storage, rejects missing/ambiguous matches and confirms identity before opening private information. Prepared-LAN and disposable-Supabase multi-context checks cover private actions, retained uses, reconnect and Reset migration; physical iPhone Camera handoff remains unverified.
 
 ## Development Mode
 

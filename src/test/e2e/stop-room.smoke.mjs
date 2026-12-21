@@ -85,6 +85,8 @@ try {
     await cdp.evaluate(page, "document.querySelector('form input').focus()");
     await cdp.call("Input.insertText", { text: data[i].name }, page);
     await cdp.evaluate(page, "document.querySelector('form').requestSubmit()");
+    await cdp.wait(page, "!!document.querySelector('[role=dialog]')");
+    await cdp.evaluate(page, "[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent.trim()==='Return to my player').click()");
     return page;
   }));
   for (const phone of phones) await cdp.wait(phone, "!!document.querySelector('[data-character-card]')");
@@ -170,6 +172,20 @@ try {
       const joined = await cdp.page(base + "/join/" + next.code, phone);
       await cdp.wait(joined, waiting);
     }
+    // A browser with no saved identity recovers the migrated seat by its
+    // original name in the new room; the old room stays closed to joins.
+    const fresh = await cdp.page(base + "/join/" + next.code);
+    await cdp.wait(fresh, "!!document.querySelector('form input')");
+    await cdp.click(fresh, "Return to my player");
+    await cdp.evaluate(fresh, "document.querySelector('form input').focus()");
+    await cdp.call("Input.insertText", { text: data[0].name }, fresh);
+    await cdp.evaluate(fresh, "document.querySelector('form').requestSubmit()");
+    await cdp.wait(fresh, "!!document.querySelector('[role=dialog]')");
+    await cdp.evaluate(fresh, "[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent.trim()==='Return to my player').click()");
+    await cdp.wait(fresh, waiting);
+    assert.equal(await cdp.evaluate(fresh, "location.pathname"), "/play/" + data[0].id);
+    const oldJoin = await cdp.page(base + "/join/" + room.code);
+    await cdp.wait(oldJoin, "document.body.innerText.includes('The Narrator has closed this room.')");
     const recovered = await cdp.page(base+"/gm/"+roomId,gm);
     await cdp.wait(recovered,lobby);
     assert.equal(await cdp.evaluate(recovered,"location.pathname"), "/gm/"+destination);

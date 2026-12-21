@@ -34,6 +34,8 @@ The player interface is intentionally narrower. During normal play, a player sho
 
 **Player flow:** join through a room code or QR link, enter a display name, keep the same browser available for the session, and use the phone interface for private role information and public game state.
 
+Returning players can use **Return to my player** on the room's name-entry screen when browser storage is unavailable in a different browser context. The existing case-insensitive name lookup reuses the original ID/token; an explicit confirmation precedes navigation to private information. Recovery mode never inserts a player for an unknown name, rejects ambiguous matches, and rechecks the room and identity when confirmed. It does not rotate tokens or mutate gameplay. Existing saved-session navigation remains automatic. Reset moves the actual players; storage-independent recovery uses their original names with the new room code. Run `node src/test/e2e/player-device-preview.smoke.mjs` and `node src/test/e2e/stop-room.smoke.mjs --reset` after LAN preparation; both accept `--hosted` for disposable local Supabase. Physical iPhone Camera/browser handoff still requires device verification.
+
 ### Implementation history
 
 The project began in Lovable and is now maintained directly from this repository with local code changes. Lovable is not required to build, run, deploy, or maintain the application.

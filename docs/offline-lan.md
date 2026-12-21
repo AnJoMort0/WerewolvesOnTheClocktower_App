@@ -103,6 +103,8 @@ The page and QR links then use 8081. `--no-open` suppresses automatic browser op
 
 Keep the same IP and port between sessions if you want phones to reuse their browser identity. A router reservation for the host's IP can help. If the address changes, have players join using the new QR and **the same name** to recover their existing seat, including after the game has started.
 
+If a player changes browsers (including leaving a QR scanner's browser), open the room code, choose **Return to my player**, enter the original name and confirm it. Recovery keeps the existing player ID, token, seat, character and game state; it does not disconnect the original view. A missing name creates no player in recovery mode. Ambiguous names must be made unique by the GM before retrying. After Reset, use the new room code; the old room is closed. This flow is verified with independent Chromium storage contexts, not physical iPhone Camera handoff.
+
 ## Saving, restarting, and backups
 
 Update the application only between games, then create a new game using that version. Same-version refresh, reconnect, brief interruption and server restart recovery remain supported. Historical checkpoints and games from a previous application version are not converted or resumed after an update; keep backups intact rather than editing them to force compatibility.

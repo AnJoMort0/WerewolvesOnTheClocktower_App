@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { motion } from "framer-motion";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import villagerIcon from "@/assets/display/icons/villager.webp";
 import { t, getToast, getTranslation, type Language } from "@/lib/i18n";
@@ -22,6 +23,8 @@ function JoinRoomSession({ code }: { code: string }) {
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
+  const [recovering, setRecovering] = useState(false);
+  const [rejoin, setRejoin] = useState<{ id: string; name: string } | null>(null);
   const [closed, setClosed] = useState(false);
   const [roomId, setRoomId] = useState<string | null>(null);
   const [roomStatus, setRoomStatus] = useState<string>("lobby");
@@ -29,6 +32,7 @@ function JoinRoomSession({ code }: { code: string }) {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [lang, setLang] = useState<Language>("pt");
   const travellerCopy = getTranslation(lang).ui.travellers;
+  const recoveryCopy = getTranslation(lang).ui.playerRecovery;
 
   useEffect(() => {
     if (!code) return;
@@ -69,16 +73,16 @@ function JoinRoomSession({ code }: { code: string }) {
   }, [code, loadAttempt, navigate]);
 
   const joining = useRef(false);
-  const joinGame = async () => {
+  const joinGame = async (confirmedId?: string) => {
     const playerName = name.trim();
     if (!roomId || !playerName || joining.current) return;
     joining.current = true;
     setLoading(true);
 
     try {
-      const current = await supabase.from("rooms").select("game_over_state").eq("id", roomId).single();
+      const current = await supabase.from("rooms").select("status, game_over_state").eq("id", roomId).maybeSingle();
       if (current.error) { toast.error(t("roomLoadError", lang)); return; }
-      if (isRoomClosed(current.data?.game_over_state)) { setClosed(true); return; }
+      if (!current.data || isRoomClosed(current.data.game_over_state)) { setRejoin(null); setClosed(true); return; }
       const { data: existing, error: lookupError } = await supabase
         .from("players")
         .select("id, name, player_token")
@@ -89,8 +93,11 @@ function JoinRoomSession({ code }: { code: string }) {
         return;
       }
 
-      const existingPlayer = existing?.find((player) => player.name.toLowerCase() === playerName.toLowerCase());
+      const matches = existing?.filter(player => player.name.trim().toLowerCase() === playerName.toLowerCase()) ?? [];
+      if (matches.length > 1) { setRejoin(null); toast.error(recoveryCopy.ambiguous); return; }
+      const existingPlayer = matches[0];
       if (existingPlayer) {
+        if (confirmedId !== existingPlayer.id) { setRejoin({ id: existingPlayer.id, name: existingPlayer.name }); return; }
         savePlayerSession({
           playerId: existingPlayer.id, playerToken: existingPlayer.player_token, roomId, roomCode: code,
         });
@@ -98,14 +105,16 @@ function JoinRoomSession({ code }: { code: string }) {
         return;
       }
 
-      if (roomStatus !== "lobby" && roomStatus !== "playing") {
+      if (recovering || confirmedId) { setRejoin(null); toast.error(recoveryCopy.notFound); return; }
+
+      if (current.data.status !== "lobby" && current.data.status !== "playing") {
         toast.error(t("gameAlreadyStarted", lang));
         return;
       }
 
       const { data, error } = await supabase
         .from("players")
-        .insert(roomStatus === "playing"
+        .insert(current.data.status === "playing"
           ? { room_id: roomId, name: playerName, is_traveller: true, traveller_state: "requested" }
           : { room_id: roomId, name: playerName })
         .select()
@@ -176,12 +185,15 @@ function JoinRoomSession({ code }: { code: string }) {
           )}
         </div>
 
-        {(roomStatus === "lobby" || roomStatus === "playing") && <form className="space-y-4" onSubmit={(event) => {
+        <form className="space-y-4" onSubmit={(event) => {
           event.preventDefault();
           if (!loading) void joinGame();
         }}>
+          {recovering && <p id="player-recovery-help" className="text-sm text-muted-foreground">{recoveryCopy.instructions}</p>}
           <Input
             aria-label={t("yourName", lang)}
+            aria-describedby={recovering ? "player-recovery-help" : undefined}
+            autoComplete="nickname"
             placeholder={t("yourName", lang)}
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -193,11 +205,28 @@ function JoinRoomSession({ code }: { code: string }) {
             disabled={!roomId || !name.trim() || loading}
             className="w-full h-14 text-lg font-display tracking-wider bg-primary hover:bg-blood-glow glow-blood"
           >
-            {roomStatus === "playing"
+            {recovering ? recoveryCopy.returnPlayer : roomStatus === "playing"
               ? travellerCopy.requestJoin
               : getTranslation(lang).ui.actions.enter}
           </Button>
-        </form>}
+          <Button type="button" variant="ghost" className="min-h-11 h-auto whitespace-normal text-muted-foreground"
+            aria-pressed={recovering}
+            onClick={() => setRecovering(value => !value)}>
+            {recovering ? recoveryCopy.newPlayer : recoveryCopy.returnPlayer}
+          </Button>
+        </form>
+        <Dialog open={!!rejoin} onOpenChange={open => { if (!open) setRejoin(null); }}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{recoveryCopy.confirmTitle.replace("{name}", rejoin?.name ?? "")}</DialogTitle>
+              <DialogDescription>{recoveryCopy.confirmDescription}</DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="secondary" autoFocus onClick={() => setRejoin(null)}>{getTranslation(lang).ui.home.cancel}</Button>
+              <Button disabled={loading} onClick={() => void joinGame(rejoin?.id)}>{recoveryCopy.returnPlayer}</Button>
+            </div>
+          </DialogContent>
+        </Dialog>
         {roomStatus !== "lobby" && roomStatus !== "playing" && (
           <p className="text-destructive">{t("gameAlreadyStarted", lang)}</p>
         )}
