@@ -30,6 +30,7 @@ Codex maintains implementation progress during development: tick an implementati
 ## GM Screen
 
 * [ ] Allow simultaneous GM sessions on multiple devices, reusing **Recover as GM** where possible. Joining must leave the first GM connected. Synchronize changes and prevent duplicate actions or stale overwrites when both devices act or reconnect.
+  * In progress: revision-only room invalidation is implemented for private checkpoint commits on LAN and hosted storage. The hosted prerequisite is `20261221213452_checkpoint_revision_signal.sql`, to be applied manually to both databases before dependent frontend delivery. GM hydration, phone-session concurrency and integrated browser acceptance remain pending; this does not yet enable simultaneous management.
 * [ ] Add a discreet notification icon for Secret Mode that conveys no private details.
 
 ## Room Display

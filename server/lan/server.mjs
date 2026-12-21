@@ -234,7 +234,7 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
       return { data: saved ? { revision: saved.revision, chronicle: saved.checkpoint.state.chronicle } : null, error: null };
     }
     if (!["rooms", "players"].includes(table) || !["select", "insert", "update", "delete"].includes(operation)) throw failure("Unsupported query.");
-    const fields = new Set(["id", "created_at", ...(table === "rooms" ? ["gm_token", "last_activity_at", "completed_at", ...ROOM_FIELDS] : ["player_token", ...PLAYER_FIELDS])]);
+    const fields = new Set(["id", "created_at", ...(table === "rooms" ? ["gm_token", "last_activity_at", "completed_at", "checkpoint_revision", ...ROOM_FIELDS] : ["player_token", ...PLAYER_FIELDS])]);
     if (!Array.isArray(filters) || filters.some(filter => {
       if (!Array.isArray(filter) || !fields.has(filter[0])) return true;
       if (filter.length === 2) return false;
@@ -415,7 +415,7 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
   }
 
   function newLobby(values, now) {
-    return { id: randomUUID(), code: values.code, language: "pt", status: "lobby", gm_token: randomBytes(24).toString("hex"), created_at: now, last_activity_at: now, completed_at: null, phase_state: null, timer_state: null, game_over_state: null, player_action_state: null, timer_defaults: { ...DEFAULT_TIMER_SECONDS }, ...values };
+    return { id: randomUUID(), code: values.code, language: "pt", status: "lobby", gm_token: randomBytes(24).toString("hex"), created_at: now, last_activity_at: now, completed_at: null, checkpoint_revision: 0, phase_state: null, timer_state: null, game_over_state: null, player_action_state: null, timer_defaults: { ...DEFAULT_TIMER_SECONDS }, ...values };
   }
 
   function commitGMCheckpoint(room, command, reset = false) {
@@ -513,6 +513,10 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
         player_action_state: null, game_over_state: successor ? { closed: true, successor: successor.id } : null };
     } else if (roomStatus !== undefined) nextRoom = { ...nextRoom, status: roomStatus,
       ...(gameOver !== undefined && { game_over_state: gameOver }) };
+    // Persist and notify in the same save, including private-only commands.
+    // Duplicate/stale commands return above without producing another signal.
+    nextRoom = { ...nextRoom, checkpoint_revision: revision + 1 };
+    if (successor) successor = { ...successor, checkpoint_revision: 1 };
     const hasRoomChanges = nextRoom !== room;
     if (hasRoomChanges) nextRoom = { ...nextRoom, last_activity_at: new Date().toISOString() };
     save({

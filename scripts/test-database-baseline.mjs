@@ -68,9 +68,15 @@ try {
     assert.deepEqual(cleanup.split(/\r?\n/).sort(), ["anon|t|t|t", "authenticated|t|t|t"]);
     const checks = sql(database, read("supabase/tests/verify_reset_game_room.sql"));
     assert.deepEqual(checks.split(/\r?\n/).sort(), ["anon|t|t|t", "authenticated|t|t|t"]);
+    sql(database, read("supabase/migrations/20261221213452_checkpoint_revision_signal.sql"));
+    sql(database, read("supabase/tests/checkpoint_revision_signal.sql"));
+    const signalChecks = sql(database, read("supabase/tests/verify_checkpoint_revision_signal.sql"));
+    assert.ok(signalChecks.split(/\r?\n/).includes("t|0|t|t|t"), "Owner revision verification did not pass.");
+    contracts(database);
   }
   report.expirationContracts = "PASS";
   report.resetContracts = "PASS";
+  report.checkpointRevisionSignalContracts = "PASS";
   assert.deepEqual(catalog(acl).tablePrivileges, before, "Contracts changed the production-profile table ACLs.");
   report.productionProfileContractsAndAclPreservation = "PASS";
   console.log(JSON.stringify(report, null, 2));

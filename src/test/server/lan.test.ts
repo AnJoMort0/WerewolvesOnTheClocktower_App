@@ -76,6 +76,35 @@ afterEach(async () => {
 });
 
 describe("offline LAN server", () => {
+  it("signals private-only commits to independent devices once, after durable storage", async () => {
+    const gmA = await device(true), gmB = await device(true), display = await device();
+    const game = await room(gmA);
+    for (const client of [gmB, display]) await client.query({ table: "rooms", filters: [["id", game.id]] });
+    const messages = await listen(display, "d".repeat(32));
+    const command = { id: "private-only", expectedRevision: 0, checkpoint: { version: 1, state: { private: "never broadcast" } } };
+    const commit = (sender = gmA, planned = command) => sender.request("rpc", {
+      name: "commit_gm_checkpoint", args: { p_room_id: game.id, p_command: planned },
+    });
+    const temporaryFile = `${lan.databaseFile}.tmp`;
+    mkdirSync(temporaryFile);
+    try { expect((await commit()).status).toBe(503); }
+    finally { rmdirSync(temporaryFile); }
+    expect(messages).toHaveLength(0);
+    const results = await Promise.all([commit(), commit(gmB, { ...command, id: "conflict" })]);
+    expect(results.map(result => result.data.status).sort()).toEqual(["saved", "stale"]);
+    await expect.poll(() => messages.length).toBe(1);
+    expect(messages[0]).toMatchObject({ table: "rooms", eventType: "UPDATE", new: { checkpoint_revision: 1 } });
+    expect(JSON.stringify(messages)).not.toContain("never broadcast");
+    const winner = results[0].data.status === "saved" ? command : { ...command, id: "conflict" };
+    expect((await commit(gmA, winner)).data.status).toBe("duplicate");
+    expect(messages).toHaveLength(1);
+    await lan.close();
+    await start();
+    const recovered = await device(true);
+    expect((await recovered.query({ table: "rooms", columns: "checkpoint_revision", filters: [["id", game.id]], cardinality: "single" })).data)
+      .toEqual({ checkpoint_revision: 1 });
+  });
+
   it("deletes by creation time across all statuses, including associated offline state", async () => {
     const gm = await device(true), phone = await device();
     const games = [];
