@@ -33,6 +33,17 @@ function recover(g: GMGameState) {
 }
 
 describe("contextual source eligibility", () => {
+  it("retains GM correction but excludes exiles from Angel and Archangel powers", () => {
+    const s = game({ angel: "v18", archangel: "t09", traveller: "t01" });
+    s.gameCyclePhase = "day"; s.permanentlyDead.add("traveller");
+    const w = world(s), traveller = w.players.find(p => p.id === "traveller")!;
+    traveller.travellerState = "placed";
+    const returns = () => contextualIntents(s, w, "traveller").filter(a => a.category === "resurrect").map(a => a.sourceId);
+    expect(returns()).toEqual([undefined, "angel", "archangel"]);
+    traveller.travellerState = "exiled";
+    expect(returns()).toEqual([undefined]);
+  });
+
   it("uses the script's first-night power availability without hiding Manual correction controls", () => {
     const g = game({ wolf: "e01", witch: "e02", elder: "v11", target: "v02" });
     g.nightNumber = 1; g.gameplay.cycle.nightNumber = 1;

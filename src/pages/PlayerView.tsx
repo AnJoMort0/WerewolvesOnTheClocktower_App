@@ -54,7 +54,7 @@ import { TravellerAlignmentModal } from "@/components/game/TravellerAlignmentMod
 import { usePlayerActionMirror } from "@/hooks/usePlayerActionMirrors";
 import { normalizeGameLogSnapshot, type GameLogSnapshot } from "@/lib/gameLog";
 import { isProphecyRetentionActive } from "@/lib/prophecy";
-import type { TravellerAlignment, TravellerState } from "@/lib/travellers";
+import { isAbilityGhost, type TravellerAlignment, type TravellerState } from "@/lib/travellers";
 
 type RoomPlayer = {
   id: string;
@@ -65,6 +65,8 @@ type RoomPlayer = {
   traveller_state: TravellerState | null;
   traveller_role: string | null;
 };
+
+const isGhostTarget = (p: RoomPlayer) => isAbilityGhost(!p.is_alive, p.traveller_state);
 
 type CurrentPlayer = {
   name: string;
@@ -705,7 +707,7 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
     && roomStatus === "playing"
     && (!playerIsDead || hasRetainedProphecyPower)
     && !visiblePendingV18Request
-    && (isArchangelPower || roomPlayers.some((roomPlayer) => !roomPlayer.is_alive));
+    && (isArchangelPower || roomPlayers.some(isGhostTarget));
   const canStartWebChange = isSpiderPower
     && roomStatus === "playing"
     && (!playerIsDead || hasRetainedProphecyPower)
@@ -716,7 +718,7 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
     && phaseInfo?.phase === "day"
     && !playerIsDead
     && !pendingT05Request
-    && roomPlayers.some((roomPlayer) => !roomPlayer.is_alive);
+    && roomPlayers.some(isGhostTarget);
 
   useEffect(() => {
     if (!isParanoidPower) {
@@ -858,6 +860,7 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
 
   const sendResurrectionRequest = useCallback(async () => {
     if (!resurrectionTargetId || !isAngelPower) return;
+    if (!isArchangelPower && !roomPlayers.some(p => p.id === resurrectionTargetId && isGhostTarget(p))) return;
     setResurrectionSubmitting(true);
     try {
       await sendPlayerActionRequest({
@@ -875,7 +878,7 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
     } finally {
       setResurrectionSubmitting(false);
     }
-  }, [isArchangelPower, isAngelPower, resurrectionTargetId, sendPlayerActionRequest, v18HasUnlimitedUses, v18Uses]);
+  }, [roomPlayers, isArchangelPower, isAngelPower, resurrectionTargetId, sendPlayerActionRequest, v18HasUnlimitedUses, v18Uses]);
 
   const sendWebRequest = useCallback(async () => {
     if (!webTargetId || !isSpiderPower) return;
@@ -1029,7 +1032,7 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
   };
   const isActionTargetSelectable = (targetPlayer: RoomPlayer) => {
     const targetIsDead = !targetPlayer.is_alive;
-    if (actionMode === "v18") return targetIsDead;
+    if (actionMode === "v18") return isGhostTarget(targetPlayer);
     if (actionMode === "v23") return !targetIsDead;
     return targetPlayer.id !== playerId && !targetIsDead;
   };

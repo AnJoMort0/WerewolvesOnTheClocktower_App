@@ -1,3 +1,4 @@
+import { isAbilityGhost } from "./travellers";
 import { CHARGE_POWERS } from "@/lib/powerState";
 import type { GMGameState } from "./gmGameState";
 import { readPowerState } from "./powerUsage";
@@ -118,7 +119,7 @@ export function contextualIntents(state: GMGameState, world: PhoneWorld, targetI
       }
       if (night && role === "l02" && !own && !(state.dogWolfStates[source.id]?.adoptiveDadPlayerId
         ?? applications.find(a => a.source.playerId === source.id && a.effect === "adoptive_dad"))) drag("relationship", undefined, "adoptive_dad");
-    } else {
+    } else if (isAbilityGhost(target.dead, target.travellerState)) {
       if (!night && role === "v18" && (mime || power.angelCharges < CHARGE_POWERS.v18.max)
         && !pendingAngelTargetIds(state).includes(targetId)) drag("resurrect");
       if (!night && role === "t09" && (state.travellerUses[source.id] ?? 0) < 2) drag("resurrect");
