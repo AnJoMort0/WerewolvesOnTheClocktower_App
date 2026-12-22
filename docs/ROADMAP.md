@@ -84,7 +84,7 @@ Codex maintains implementation progress during development: tick an implementati
 * [ ] Update asset discovery and lookup for seasonal variants moved into the `seasonals` folder. Check both hosted and offline builds, including standalone rulebook artwork.
 * [ ] Add a recurring Valentine’s season from 7 through 21 February inclusive, using the shared calendar.
 * [ ] Resolve skins per character. An enabled, in-season variant takes priority over both Miller’s Hollow (Thiercelieux) and flexible variants. Otherwise, with Flex enabled, prefer the matching Good, Evil or Solo variant within the selected pack over that pack’s base skin.
-* [ ] Support future Miller’s Hollow flexible artwork automatically when added. Until then, fall back to the regular Miller’s Hollow skin where available. Preserve default-pack fallback for missing artwork and respect both toggles independently.
+* [ ] Support Miller’s Hollow flexible artwork automatically. Fall back to the regular Miller’s Hollow skin where available. Preserve default-pack fallback for missing artwork and respect both toggles independently.
 * [ ] Limit new icon use to **Inspect**, the optional pointed hand, **Flexible**, **Appears Good** and the specified **Clean Clothes** result. Leave unrelated assets reserved for future characters.
 
 ## Victory and Game Conclusion Presentation
