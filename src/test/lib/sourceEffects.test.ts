@@ -9,12 +9,36 @@ import type { EffectKind } from "@/lib/sourceEffects";
 import type { RoleId } from "@/lib/roles";
 import { resolveEyeInformation, sealInformationActions } from "@/lib/informationResolution";
 import type { GameLogEvent } from "@/lib/gameLog";
+import { cleanClothes, toggleClothing } from "@/lib/observations";
 
 const apply = (s: GMGameState, owner: string, role: RoleId, effect: EffectKind, targetId = "a") => applySourceEffect(s, { source: effectSource(s, owner, role), targetId, effect });
 const hit = (s: GMGameState, targetId = "a") => applyAttack(s, { attackKind: "manual", source: { kind: "manual", playerId: null, powerId: "manual", mechanicalRole: "manual", label: "manual" }, targetId, selectedTargetId: targetId, blocked: false, bypassProtection: false, intrinsicProtection: false, observations: [] });
 const nextNight = (s: GMGameState): GMGameState => ({ ...s, nightNumber: s.nightNumber + 1, gameplay: startGameplayCycle(s.gameplay, s.nightNumber + 1) });
 
 describe("source application lifecycle", () => {
+  it("persists manual clothing corrections, preserving unrelated tags and later independent causes", () => {
+    let s = createGMGameState(); s.roleAssignments = { a: "v02", visitor: "v16", cupid: "s01" };
+    s = apply(s, "cupid", "s01", "immunity_cupid");
+    const sourceId = s.sourceEffects.applications[0].id;
+    s = toggleClothing(s, "a", "clothes_bloodied");
+    s = toggleClothing(s, "a", "clothes_damaged");
+    s = projectSourceEffects(s);
+    expect(s.playerEffects.a.has("clothes_damaged")).toBe(false);
+    expect(s.playerEffects.a.has("clothes_bloodied")).toBe(true);
+    s = decodeGMCheckpoint(encodeGMCheckpoint(s))!;
+    expect(s).not.toBeNull();
+    s = toggleClothing(s, "a", "clothes_damaged");
+    s = revertSourceEffect(s, sourceId);
+    expect(s.playerEffects.a.has("clothes_damaged")).toBe(true);
+    s = cleanClothes(s, "a");
+    s = toggleClothing(s, "a", "clothes_damaged");
+    s = projectSourceEffects(s);
+    expect(s.playerEffects.a.has("clothes_damaged")).toBe(true);
+    expect(s.playerEffects.a.has("clothes_bloodied")).toBe(false);
+    s = toggleClothing(s, "a", "clothes_damaged");
+    s = apply(s, "cupid", "s01", "immunity_cupid");
+    expect(s.playerEffects.a.has("clothes_damaged")).toBe(true);
+  });
   it.each([false, true])("logs a resolved Spy once, retaining the sole generic record when poisoned=%s", poisoned => {
     const before = createGMGameState(); before.roleAssignments = { spy: "f02", target: "v02", other: "v01" };
     let next = resolveEyeInformation(before, "spy", "f02", { players: [{ id: "spy", name: "Spy", seat_position: 0 },

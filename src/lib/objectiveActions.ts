@@ -76,7 +76,7 @@ export function sealObjectiveActions(before: GMGameState, next: GMGameState, sna
     phase: next.gameCyclePhase === "night" ? "night" as const : next.dayPhase, phaseNumber: next.nightNumber,
     action: "role_action" as const, actorRole: a.source && isRoleId(a.source.mechanicalRole) ? a.source.mechanicalRole : null, actor: a.source?.playerId ? snapshot(a.source.playerId) : null,
     effect: a.after.role === "e02" ? "evil_being" as const : a.after.role === "v01" ? "villager_aligned" as const : undefined,
-    target: snapshot(a.targetId), detail: a.after.role ? [label(a.after.role),
+    target: snapshot(a.targetId), detail: a.after.role && a.after.role !== "e02" && a.after.role !== "v01" ? [label(a.after.role),
       a.after.supportedPlayerId ? snapshot(a.after.supportedPlayerId)?.name : null].filter(Boolean).join(" · ") : undefined }));
   if (!added.length) return next;
   const owner = added[0];

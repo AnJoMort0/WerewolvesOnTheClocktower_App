@@ -1,0 +1,24 @@
+# Interface campaign — 2026-12-23
+
+Boundary A restores all four existing clothing tags and Clean clothes in the GM
+context picker. Corrections commit through the existing checkpoint command and
+use the observation baseline/cleaning receipts. Effect-specific cleaning preserves
+unrelated clothes, while later independent causes can dirty clothes again. Clothing
+remains an observation in log snapshots rather than creating duplicate power events.
+
+Secret Mode now displays a highlighted crossed-eye control while active. Visibility
+remains local to each GM screen; this does not modify the shared game or checkpoint.
+Faction-choice logs keep the existing icon and localized faction name without using
+the internal objective ID as a misleading character subtitle. Actual character
+participants keep their role labels.
+
+Verification: 63 focused tests passed, followed by 41 source-effect/objective tests
+including two additional faction-log cases. TypeScript and standard ESLint passed.
+Lint configuration now excludes temporary `.worktrees/**` checkouts while retaining
+all project source coverage. Prepared LAN built successfully. Real Chromium passed the new
+`gm-interface.smoke.mjs` against both prepared offline LAN and disposable local
+Supabase (`LOCAL_SUPABASE_WORKDIR=.build/s1db`), covering two GM screens, independent
+clothing tags, remote correction, refresh and cleaning. No storage protocol or SQL
+change was required. Physical devices were not tested.
+
+Script, modal, player interaction and phase-theme boundaries remain pending.

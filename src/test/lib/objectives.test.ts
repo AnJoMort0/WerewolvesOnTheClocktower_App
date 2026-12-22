@@ -172,6 +172,14 @@ describe("objective correction and suggestion recovery", () => {
     expect(game.gameLogEvents).toHaveLength(0);
   });
 
+  it.each(["e02", "v01"] as const)("logs faction %s without a misleading character subtitle", role => {
+    const before = fixture(); before.roleAssignments.a = "f01";
+    const next = sealObjectiveActions(before, changeObjective(before, "a", role, undefined, "a", "a", "f01"),
+      () => null, () => "Character name must not appear");
+    expect(next.gameLogEvents[0].effect).toBe(role === "e02" ? "evil_being" : "villager_aligned");
+    expect(next.gameLogEvents[0].detail).toBeUndefined();
+  });
+
   it("changes declined-victory signatures for ability identity, support target and supporter state, preserving order stability", () => {
     let game = changeObjective(fixture(), "harlot", "s02", "white");
     const players = victory(game), signature = getVictoryStateSignature(players, "day:1");

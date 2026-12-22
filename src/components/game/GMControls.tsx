@@ -31,9 +31,9 @@ export function GMControls({ language, hidden, onStop, onReset, onCleanup, onDis
       <div role="group" aria-label={labels.presentation} className={groupClass} data-gm-controls="presentation">
         <Button type="button" variant="secondary" size="icon" className={iconClass}
           onClick={onDisplay} aria-label={getTranslation(language).ui.gmRoom.roomDisplay} title={getTranslation(language).ui.gmRoom.roomDisplay}><MonitorUp aria-hidden="true" /></Button>
-        <Button type="button" variant="secondary" size="icon" className={iconClass} onClick={onHide}
+        <Button type="button" variant="secondary" size="icon" className={`${iconClass} ${hidden ? "ring-1 ring-blue-400 text-blue-300" : ""}`} onClick={onHide}
           aria-pressed={hidden} aria-label={t("hideScreen", language)} title={t(hidden ? "showSensitiveScreen" : "hideScreen", language)}>
-          {hidden ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
+          {hidden ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
         </Button>
         <Button type="button" variant="secondary" size="icon" className={iconClass}
           onClick={onLog} aria-label={getTranslation(language).ui.gmRoom.gameLog} title={getTranslation(language).ui.gmRoom.gameLog}><ScrollText aria-hidden="true" /></Button>

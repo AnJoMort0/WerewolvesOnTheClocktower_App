@@ -1,6 +1,6 @@
 import type { GMGameState } from "./gmGameState";
 import { replayAttacks, type AttackObservation } from "./attackResolution";
-import { WASHERWOMAN_CLOTHES } from "./washerwoman";
+import { WASHERWOMAN_CLOTHES, type ClothingEffect } from "./washerwoman";
 import { getNightActors } from "./scriptActionTracking";
 import { currentApplications, isSupportedEffect } from "./sourceEffects";
 import type { PoisonTransfer } from "./sourceEffects";
@@ -25,7 +25,7 @@ export function observedActors(state: GMGameState): Set<string> {
 /** Observation markers are projections of actions, never separate log events. */
 export const isObservationEffect = (effect: string): boolean => effect === "acted_tonight" || effect === "alert" || effect.startsWith("clothes_");
 
-export type ClothingCleaning = { playerId: string; contributionIds: string[]; actionId?: string; cycleId?: string; restoresPersistentCharred?: boolean };
+export type ClothingCleaning = { playerId: string; contributionIds: string[]; effects?: ClothingEffect[]; actionId?: string; cycleId?: string; restoresPersistentCharred?: boolean };
 export function transferObservations(transfer: PoisonTransfer): AttackObservation[] {
   return [{ playerId: transfer.to, effect: "clothes_stained" }, ...(transfer.source.playerId ? [{ playerId: transfer.source.playerId, effect: "acted_tonight" as const }] : [])];
 }
@@ -66,7 +66,30 @@ export function resolvedObservationContributions(state: GMGameState): { id: stri
 }
 export function observationSurvivesCleaning(state: Pick<GMGameState, "clothingCleanings">, contributionId: string, observation: AttackObservation): boolean {
   return !WASHERWOMAN_CLOTHES.some(e => e === observation.effect)
-    || !state.clothingCleanings.some(c => c.playerId === observation.playerId && c.contributionIds.includes(contributionId));
+    || !state.clothingCleanings.some(c => c.playerId === observation.playerId && c.contributionIds.includes(contributionId)
+      && (!c.effects || c.effects.some(effect => effect === observation.effect)));
+}
+
+/** Manual corrections use the same observation baseline and cleaning receipts as powers. */
+export function toggleClothing(state: GMGameState, playerId: string, effect: ClothingEffect): GMGameState {
+  if (state.playerEffects[playerId]?.has(effect)) {
+    const cleaned = cleanClothes(state, playerId);
+    const cleaning = cleaned.clothingCleanings[cleaned.clothingCleanings.length - 1];
+    const effects = new Set(state.playerEffects[playerId]); effects.delete(effect);
+    return { ...cleaned, playerEffects: { ...state.playerEffects, [playerId]: effects },
+      clothesPersistentCharredPlayerIds: effect === "clothes_charred" ? cleaned.clothesPersistentCharredPlayerIds : state.clothesPersistentCharredPlayerIds,
+      clothingCleanings: [...state.clothingCleanings, { ...cleaning, effects: [effect] }] };
+  }
+  const clothingCleanings = state.clothingCleanings.flatMap(cleaning => {
+    if (cleaning.playerId !== playerId || !cleaning.contributionIds.includes("baseline")) return [cleaning];
+    const effects = (cleaning.effects ?? [...WASHERWOMAN_CLOTHES]).filter(e => e !== effect);
+    return [{ ...cleaning, contributionIds: cleaning.contributionIds.filter(id => id !== "baseline") },
+      ...(effects.length ? [{ ...cleaning, contributionIds: ["baseline"], effects }] : [])];
+  });
+  const baseline = state.gameplay.attacks.observationBaseline;
+  return { ...state, clothingCleanings, playerEffects: { ...state.playerEffects, [playerId]: new Set([...state.playerEffects[playerId] ?? [], effect]) },
+    gameplay: { ...state.gameplay, attacks: { ...state.gameplay.attacks, observationBaseline:
+      baseline.some(o => o.playerId === playerId && o.effect === effect) ? baseline : [...baseline, { playerId, effect }] } } };
 }
 
 /** Confession cleans existing clothes; later independent actions can stain again. */
@@ -94,6 +117,7 @@ export function isClothingCleanings(value: unknown): value is ClothingCleaning[]
     && (c.actionId === undefined || typeof c.actionId === "string" && c.actionId.length > 0 && c.actionId.length <= 300)
     && (c.cycleId === undefined || typeof c.cycleId === "string" && c.cycleId.length > 0 && c.cycleId.length <= 200)
     && (c.restoresPersistentCharred === undefined || typeof c.restoresPersistentCharred === "boolean")
+    && (c.effects === undefined || Array.isArray(c.effects) && c.effects.every((effect: unknown) => WASHERWOMAN_CLOTHES.some(e => e === effect)))
     && Array.isArray(c.contributionIds) && c.contributionIds.length <= 10000
     && c.contributionIds.every((id: unknown) => typeof id === "string" && id.length > 0 && id.length <= 200));
 }
