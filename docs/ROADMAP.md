@@ -12,8 +12,6 @@ Codex maintains implementation progress during development: tick an implementati
 ## Gameplay and Balance
 
 * [x] Check the game logic to determine whether the Lamplighter remains dirty after visiting the Priest.
-* [ ] Revise the room-wide Beginner Mode roster to include all intended beginner characters and remove characters unsuitable for a small selection. Owner deferred this to a future comprehensive balancing overhaul on 21 December 2026; excluded from this campaign.
-* [ ] Rebalance games with fewer than 12 players. Owner deferred this to a future comprehensive balancing overhaul on 21 December 2026; excluded from this campaign.
 
 ## Role Assignment
 
@@ -80,19 +78,12 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Skin Selection and Assets
 
+* [ ] Change the skin menu to instead have two packs: Default and Miller's Hollow, as well as two toggles activated by default: "seasonals" and "flexible alignement".
 * [ ] Update asset discovery and lookup for seasonal variants moved into the `seasonals` folder. Check both hosted and offline builds, including standalone rulebook artwork.
 * [ ] Add a recurring Valentine’s season from 7 through 21 February inclusive, using the shared calendar.
 * [ ] Resolve skins per character. An enabled, in-season variant takes priority over both Miller’s Hollow (Thiercelieux) and flexible variants. Otherwise, with Flex enabled, prefer the matching Good, Evil or Solo variant within the selected pack over that pack’s base skin.
-* [ ] Support future Miller’s Hollow flexible artwork automatically when added. Until then, fall back to the regular Miller’s Hollow skin where available. Preserve default-pack fallback for missing artwork and respect both toggles independently.
+* [ ] Support Miller’s Hollow flexible artwork automatically. Fall back to the regular Miller’s Hollow skin where available. Preserve default-pack fallback for missing artwork and respect both toggles independently.
 * [ ] Limit new icon use to **Inspect**, the optional pointed hand, **Flexible**, **Appears Good** and the specified **Clean Clothes** result. Leave unrelated assets reserved for future characters.
-
-## Player Reconnection
-
-* [ ] Reduce reliance on browser-specific `localStorage` when a player joins through the iPhone Camera app and reconnects in another browser context. Consider a recoverable player token, reconnect code or equivalent mechanism. Slice 2: explicit same-name recovery reuses the existing player ID/token without shared storage, rejects missing/ambiguous matches and confirms identity before opening private information. Prepared-LAN and disposable-Supabase multi-context checks cover private actions, retained uses, reconnect and Reset migration; physical iPhone Camera handoff remains unverified.
-
-## Development Mode
-
-* [ ] Deferred: Allow the GM to inspect unavailable contextual actions only if existing data and selectors can support this without a parallel action system. Current menus retain only available actions. Keep inspection read-only and GM-only; never enable invalid actions or change gameplay or public information.
 
 ## Victory and Game Conclusion Presentation
 
@@ -109,3 +100,17 @@ Codex maintains implementation progress during development: tick an implementati
   * Give the Shared Display a more theatrical, potentially full-screen victory presentation.
   * Preserve correct personal victory and defeat messaging on player devices.
   * If the artwork is not yet available, leave the visual redesign pending and continue with unrelated visual improvements.
+
+## Future projects
+
+* [ ] Masive random role assignement rebalance
+  * Go through every character in game and establish if they need a limited pool, condition, etc.
+  * Revise the room-wide Beginner Mode roster to include all intended beginner characters and remove characters unsuitable for a small selection.
+  * Heavily balance games with fewer than 12 players.
+  * Review artificial odds values (advanced, lame in beginner mode, seasonals, dependables).
+* [ ] Make a Miller's Hollow version of the app
+  * Default to Miller's Hollow skin automatically while that mode is on
+  * Only Miller's Hollow's characters.
+  * Miller's Hollow's rules
+  * Miller's Hollow's script.
+  * Miller's Hollow's adapted in-app actions.
