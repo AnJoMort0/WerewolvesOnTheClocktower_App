@@ -80,19 +80,12 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Skin Selection and Assets
 
+* [ ] Change the skin menu to instead have two packs: Default and Miller's Hollow, as well as two toggles activated by default: "seasonals" and "flexible alignement".
 * [ ] Update asset discovery and lookup for seasonal variants moved into the `seasonals` folder. Check both hosted and offline builds, including standalone rulebook artwork.
 * [ ] Add a recurring Valentine’s season from 7 through 21 February inclusive, using the shared calendar.
 * [ ] Resolve skins per character. An enabled, in-season variant takes priority over both Miller’s Hollow (Thiercelieux) and flexible variants. Otherwise, with Flex enabled, prefer the matching Good, Evil or Solo variant within the selected pack over that pack’s base skin.
 * [ ] Support future Miller’s Hollow flexible artwork automatically when added. Until then, fall back to the regular Miller’s Hollow skin where available. Preserve default-pack fallback for missing artwork and respect both toggles independently.
 * [ ] Limit new icon use to **Inspect**, the optional pointed hand, **Flexible**, **Appears Good** and the specified **Clean Clothes** result. Leave unrelated assets reserved for future characters.
-
-## Player Reconnection
-
-* [ ] Reduce reliance on browser-specific `localStorage` when a player joins through the iPhone Camera app and reconnects in another browser context. Consider a recoverable player token, reconnect code or equivalent mechanism. Slice 2: explicit same-name recovery reuses the existing player ID/token without shared storage, rejects missing/ambiguous matches and confirms identity before opening private information. Prepared-LAN and disposable-Supabase multi-context checks cover private actions, retained uses, reconnect and Reset migration; physical iPhone Camera handoff remains unverified.
-
-## Development Mode
-
-* [ ] Deferred: Allow the GM to inspect unavailable contextual actions only if existing data and selectors can support this without a parallel action system. Current menus retain only available actions. Keep inspection read-only and GM-only; never enable invalid actions or change gameplay or public information.
 
 ## Victory and Game Conclusion Presentation
 

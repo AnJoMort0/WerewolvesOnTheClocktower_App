@@ -1,24 +1,56 @@
 import { beginnerEligible } from "./beginnerPlayers";
 import { CHARGE_POWERS } from "@/lib/powerState";
 import { isChristmasSeason } from "@/lib/seasonalCalendar";
+import a01Img from "@/assets/display/roles/a01.webp";
+import a02Img from "@/assets/display/roles/a02.webp";
+import a03Img from "@/assets/display/roles/a03.webp";
+import a04Img from "@/assets/display/roles/a04.webp";
+import a05Img from "@/assets/display/roles/a05.webp";
+import a06Img from "@/assets/display/roles/a06.webp";
+import a07Img from "@/assets/display/roles/a07.webp";
+import as01bImg from "@/assets/display/roles/as01b.webp";
 import e01Img from "@/assets/display/roles/e01.webp";
 import e02Img from "@/assets/display/roles/e02.webp";
 import e03Img from "@/assets/display/roles/e03.webp";
 import e04Img from "@/assets/display/roles/e04.webp";
+import f01Img from "@/assets/display/roles/f01.webp";
+import f02Img from "@/assets/display/roles/f02.webp";
+import l01Img from "@/assets/display/roles/l01.webp";
+import l02Img from "@/assets/display/roles/l02.webp";
+import l03Img from "@/assets/display/roles/l03.webp";
+import l04Img from "@/assets/display/roles/l04.webp";
+import l05Img from "@/assets/display/roles/l05.webp";
+import l06Img from "@/assets/display/roles/l06.webp";
+import m01Img from "@/assets/display/roles/m01.webp";
+import m02Img from "@/assets/display/roles/m02.webp";
+import m03Img from "@/assets/display/roles/m03.webp";
+import m04Img from "@/assets/display/roles/m04.webp";
+import m05Img from "@/assets/display/roles/m05.webp";
+import m06Img from "@/assets/display/roles/m06.webp";
+import m07Img from "@/assets/display/roles/m07.webp";
+import m08Img from "@/assets/display/roles/m08.webp";
+import s01Img from "@/assets/display/roles/s01.webp";
+import s02Img from "@/assets/display/roles/s02.webp";
+import t01Img from "@/assets/display/roles/t01.webp";
+import t02Img from "@/assets/display/roles/t02.webp";
+import t03Img from "@/assets/display/roles/t03.webp";
+import t04Img from "@/assets/display/roles/t04.webp";
+import t05Img from "@/assets/display/roles/t05.webp";
+import t06Img from "@/assets/display/roles/t06.webp";
+import t07Img from "@/assets/display/roles/t07.webp";
+import t08Img from "@/assets/display/roles/t08.webp";
+import t09Img from "@/assets/display/roles/t09.webp";
+import t10Img from "@/assets/display/roles/t10.webp";
 import v01Img from "@/assets/display/roles/v01.webp";
 import v02Img from "@/assets/display/roles/v02.webp";
 import v03Img from "@/assets/display/roles/v03.webp";
-import v28Img from "@/assets/display/roles/v28.webp";
-import v29Img from "@/assets/display/roles/v29.webp";
 import v04Img from "@/assets/display/roles/v04.webp";
 import v05Img from "@/assets/display/roles/v05.webp";
-import v26Img from "@/assets/display/roles/v26.webp";
 import v06Img from "@/assets/display/roles/v06.webp";
 import v07Img from "@/assets/display/roles/v07.webp";
 import v08Img from "@/assets/display/roles/v08.webp";
 import v08bImg from "@/assets/display/roles/v08b.webp";
 import v09Img from "@/assets/display/roles/v09.webp";
-import v27Img from "@/assets/display/roles/v27.webp";
 import v10Img from "@/assets/display/roles/v10.webp";
 import v11Img from "@/assets/display/roles/v11.webp";
 import v12Img from "@/assets/display/roles/v12.webp";
@@ -35,46 +67,13 @@ import v22Img from "@/assets/display/roles/v22.webp";
 import v23Img from "@/assets/display/roles/v23.webp";
 import v24Img from "@/assets/display/roles/v24.webp";
 import v25Img from "@/assets/display/roles/v25.webp";
-import l01Img from "@/assets/display/roles/l01.webp";
-import l02Img from "@/assets/display/roles/l02.webp";
-import l03Img from "@/assets/display/roles/l03.webp";
-import l04Img from "@/assets/display/roles/l04.webp";
-import l05Img from "@/assets/display/roles/l05.webp";
-import l06Img from "@/assets/display/roles/l06.webp";
-import m01Img from "@/assets/display/roles/m01.webp";
-import m02Img from "@/assets/display/roles/m02.webp";
-import m03Img from "@/assets/display/roles/m03.webp";
-import m04Img from "@/assets/display/roles/m04.webp";
-import m05Img from "@/assets/display/roles/m05.webp";
-import m06Img from "@/assets/display/roles/m06.webp";
-import m08Img from "@/assets/display/roles/m08.webp";
-import m07Img from "@/assets/display/roles/m07.webp";
-import s01Img from "@/assets/display/roles/s01.webp";
-import s02Img from "@/assets/display/roles/s02.webp";
-import f01Img from "@/assets/display/roles/f01.webp";
-import f02Img from "@/assets/display/roles/f02.webp";
-import a01Img from "@/assets/display/roles/a01.webp";
-import a02Img from "@/assets/display/roles/a02.webp";
-import a03Img from "@/assets/display/roles/a03.webp";
-import a04Img from "@/assets/display/roles/a04.webp";
-import a05Img from "@/assets/display/roles/a05.webp";
-import a06Img from "@/assets/display/roles/a06.webp";
-import a07Img from "@/assets/display/roles/a07.webp";
-import as01bImg from "@/assets/display/roles/as01b.webp";
-import t01Img from "@/assets/display/roles/t01.webp";
-import t02Img from "@/assets/display/roles/t02.webp";
-import t03Img from "@/assets/display/roles/t03.webp";
-import t04Img from "@/assets/display/roles/t04.webp";
-import t05Img from "@/assets/display/roles/t05.webp";
-import t08Img from "@/assets/display/roles/t08.webp";
-import t09Img from "@/assets/display/roles/t09.webp";
-import t07Img from "@/assets/display/roles/t07.webp";
-import t06Img from "@/assets/display/roles/t06.webp";
-
-import x01Img from "@/assets/display/roles/x01.webp";
+import v26Img from "@/assets/display/roles/v26.webp";
+import v27Img from "@/assets/display/roles/v27.webp";
+import v28Img from "@/assets/display/roles/v28.webp";
+import v29Img from "@/assets/display/roles/v29.webp";
 import v30Img from "@/assets/display/roles/v30.webp";
 import v31Img from "@/assets/display/roles/v31.webp";
-import t10Img from "@/assets/display/roles/t10.webp";
+import x01Img from "@/assets/display/roles/x01.webp";
 
 export type RoleCategory = "e" | "v" | "m" | "s" | "f" | "a" | "l" | "t" | "x";
 
@@ -86,28 +85,56 @@ type RoleDefinition = {
   | { category: Exclude<RoleCategory, "x">; seasonal?: never; alignment?: never });
 
 const ROLE_DEFINITIONS = {
-  x01: { image: x01Img, category: "x", seasonal: "christmas", alignment: "villager" },
-  v30: { image: v30Img, category: "v" },
-  v31: { image: v31Img, category: "v" },
-  t10: { image: t10Img, category: "t" },
+  a01: { image: a01Img, category: "a" },
+  a02: { image: a02Img, category: "a" },
+  a03: { image: a03Img, category: "a" },
+  a04: { image: a04Img, category: "a" },
+  a05: { image: a05Img, category: "a" },
+  a06: { image: a06Img, category: "a" },
+  a07: { image: a07Img, category: "a" },
+  as01b: { image: as01bImg, category: "a", requires: "s01" },
   e01: { image: e01Img, category: "e" },
   e02: { image: e02Img, category: "e" },
   e03: { image: e03Img, category: "e" },
   e04: { image: e04Img, category: "e" },
+  f01: { image: f01Img, category: "f" },
+  f02: { image: f02Img, category: "f" },
+  l01: { image: l01Img, category: "l" },
+  l02: { image: l02Img, category: "l" },
+  l03: { image: l03Img, category: "l", groupSize: 2 },
+  l04: { image: l04Img, category: "l", groupSize: 3 },
+  l05: { image: l05Img, category: "l" },
+  l06: { image: l06Img, category: "l" },
+  m01: { image: m01Img, category: "m" },
+  m02: { image: m02Img, category: "m" },
+  m03: { image: m03Img, category: "m" },
+  m04: { image: m04Img, category: "m" },
+  m05: { image: m05Img, category: "m" },
+  m06: { image: m06Img, category: "m" },
+  m07: { image: m07Img, category: "m" },
+  m08: { image: m08Img, category: "m" },
+  s01: { image: s01Img, category: "s" },
+  s02: { image: s02Img, category: "s" },
+  t01: { image: t01Img, category: "t" },
+  t02: { image: t02Img, category: "t" },
+  t03: { image: t03Img, category: "t" },
+  t04: { image: t04Img, category: "t" },
+  t05: { image: t05Img, category: "t" },
+  t06: { image: t06Img, category: "t" },
+  t07: { image: t07Img, category: "t" },
+  t08: { image: t08Img, category: "t" },
+  t09: { image: t09Img, category: "t" },
+  t10: { image: t10Img, category: "t" },
   v01: { image: v01Img, category: "v" },
   v02: { image: v02Img, category: "v" },
   v03: { image: v03Img, category: "v" },
-  v28: { image: v28Img, category: "v" },
-  v29: { image: v29Img, category: "v" },
   v04: { image: v04Img, category: "v" },
   v05: { image: v05Img, category: "v" },
-  v26: { image: v26Img, category: "v" },
   v06: { image: v06Img, category: "v" },
   v07: { image: v07Img, category: "v" },
   v08: { image: v08Img, category: "v" },
   v08b: { image: v08bImg, category: "v", requires: "v08" },
   v09: { image: v09Img, category: "v" },
-  v27: { image: v27Img, category: "v" },
   v10: { image: v10Img, category: "v" },
   v11: { image: v11Img, category: "v" },
   v12: { image: v12Img, category: "v" },
@@ -124,41 +151,13 @@ const ROLE_DEFINITIONS = {
   v23: { image: v23Img, category: "v" },
   v24: { image: v24Img, category: "v" },
   v25: { image: v25Img, category: "v" },
-  m01: { image: m01Img, category: "m" },
-  m02: { image: m02Img, category: "m" },
-  m03: { image: m03Img, category: "m" },
-  m04: { image: m04Img, category: "m" },
-  m05: { image: m05Img, category: "m" },
-  m06: { image: m06Img, category: "m" },
-  m08: { image: m08Img, category: "m" },
-  m07: { image: m07Img, category: "m" },
-  s01: { image: s01Img, category: "s" },
-  s02: { image: s02Img, category: "s" },
-  f01: { image: f01Img, category: "f" },
-  f02: { image: f02Img, category: "f" },
-  a01: { image: a01Img, category: "a" },
-  a02: { image: a02Img, category: "a" },
-  a03: { image: a03Img, category: "a" },
-  a04: { image: a04Img, category: "a" },
-  a05: { image: a05Img, category: "a" },
-  a06: { image: a06Img, category: "a" },
-  a07: { image: a07Img, category: "a" },
-  as01b: { image: as01bImg, category: "a", requires: "s01" },
-  l01: { image: l01Img, category: "l" },
-  l02: { image: l02Img, category: "l" },
-  l03: { image: l03Img, category: "l", groupSize: 2 },
-  l04: { image: l04Img, category: "l", groupSize: 3 },
-  l05: { image: l05Img, category: "l" },
-  l06: { image: l06Img, category: "l" },
-  t01: { image: t01Img, category: "t" },
-  t02: { image: t02Img, category: "t" },
-  t03: { image: t03Img, category: "t" },
-  t04: { image: t04Img, category: "t" },
-  t05: { image: t05Img, category: "t" },
-  t08: { image: t08Img, category: "t" },
-  t09: { image: t09Img, category: "t" },
-  t07: { image: t07Img, category: "t" },
-  t06: { image: t06Img, category: "t" },
+  v26: { image: v26Img, category: "v" },
+  v27: { image: v27Img, category: "v" },
+  v28: { image: v28Img, category: "v" },
+  v29: { image: v29Img, category: "v" },
+  v30: { image: v30Img, category: "v" },
+  v31: { image: v31Img, category: "v" },
+  x01: { image: x01Img, category: "x", seasonal: "christmas", alignment: "villager" },
 } as const satisfies Record<string, RoleDefinition>;
 
 /** Playable role IDs are derived from the registry so a new role is declared only once. */
@@ -199,15 +198,15 @@ export function getRoleMaximumCount(id: RoleId): number {
 /** The owner's Beginner Mode selection; the rulebook keeps its own display order. */
 export const BEGINNER_ROLE_SET: ReadonlySet<RoleId> = new Set([
   "e01", "e02", "e03", "e04",
-  "v01", "v02", "v03", "v06", "v07", "v08", "v10", "v11", "v13", "v14", "v17", "v18",
-  "m01", "m02", "m04", "s01", "s02", "f01", "f02",
-  "l01", "l02", "l04", "l05", "l06",
+  "f01", "f02", "l01", "l02", "l04", "l05", "l06", "m01", "m02", "m04", "s01", "s02",
+  "v01", "v02", "v03", "v06", "v07", "v08", "v10",
+  "v11", "v13", "v14", "v17", "v18",
 ]);
 
-export const EVIL_ROLES: RoleId[] = ["e01", "e02", "s02", "a06", "m01", "m02", "m03", "m04", "m05", "m07", "m08"];
+export const EVIL_ROLES: RoleId[] = ["a06", "e01", "e02", "m01", "m02", "m03", "m04", "m05", "m07", "m08", "s02"];
 
 /** Setup balance is separate from detectable Evil and from acquired objectives. */
-export const RANDOM_FLEXIBLE_ROLES: readonly RoleId[] = ["f01", "f02", "a02", "a04", "a05", "l02", "l03"];
+export const RANDOM_FLEXIBLE_ROLES: readonly RoleId[] = ["a02", "a04", "a05", "f01", "f02", "l02", "l03"];
 export function isRandomEvilRole(role: RoleId): boolean {
   return ROLES[role].alignment === "evil" || ROLES[role].category === "m" || role === "e01" || role === "e02" || role === "a06";
 }
@@ -236,29 +235,29 @@ export function isDetectableWerewolfRole(roleId: RoleId): boolean {
 
 export const WEB_IMMUNE_ROLES: RoleId[] = ["v10", "v18", "v22"];
 
-export const MIME_COPY_ROLES: RoleId[] = ["x01", "v30",
-  "e01",  "e02",  "e03",  "e04",  "v01",  "v02",  "v03", "v28", "v29",  "v04",  "v05", "v26",  "v08",  "v09", "v27",  "v10",  "v11",  "v12",  "v15",  "v17",  "v18",  "v20",  "v21",  "v24",  "m01",  "m02", "m07",  "f01",  "f02",  "s01",  "a01",  "a02",  "a05",  "a06", "a07", "l06"
+export const MIME_COPY_ROLES: RoleId[] = ["a01", "a02",
+  "a05",  "a06",  "a07",  "e01",  "e02",  "e03",  "e04", "f01", "f02",  "l06",  "m01", "m02",  "m07",  "s01", "v01",  "v02",  "v03",  "v04",  "v05",  "v08",  "v09",  "v10",  "v11",  "v12",  "v15",  "v17", "v18",  "v20",  "v21",  "v24",  "v26",  "v27",  "v28",  "v29", "v30", "x01"
 ];
 
 /** Information characters — randomizer tries to include at least one of these. */
-export const INFO_ROLES: RoleId[] = ["x01", "v30", "v02", "v03", "v28", "v04", "v05", "v26", "v23", "v06", "v22", "v25"];
+export const INFO_ROLES: RoleId[] = ["v02", "v03", "v04", "v05", "v06", "v22", "v23", "v25", "v26", "v28", "v30", "x01"];
 
 export const ESSENTIAL_ROLES: readonly RoleId[] = ["e02", "e03", "e04"];
 const SPECIAL_WEREWOLVES: RoleId[] = ["m01", "m02", "m03", "m06", "m07", "m08", "s02"];
 const VILLAGER_UNIQUE: RoleId[] = [
-  "v30", "v31", "v01", "v02", "v03", "v28", "v29", "v04", "v05", "v26", "v06", "v07", "v08", "v08b", "v09", "v27", "v10", "v11", "v12", "v13", "v14", "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25"
+  "v01", "v02", "v03", "v04", "v05", "v06", "v07", "v08", "v08b", "v09", "v10", "v11", "v12", "v13", "v14", "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29", "v30", "v31"
 ];
 const ADVANCED_ROLES: RoleId[] = ["a01", "a02", "a03", "a04", "a05", "a06", "a07", "as01b"];
-const OTHER_UNIQUE: RoleId[] = ["m04", "m05", "s01", "f01", "f02"];
+const OTHER_UNIQUE: RoleId[] = ["f01", "f02", "m04", "m05", "s01"];
 const LAME_SINGLES: RoleId[] = ["l02", "l05", "l06"];
 
 /** Alternate deaths: tetanus, Hunter/Soldier/Colossus revenge, Paranoid assassination,
  * Lovers' suicide, White Wolf's solo kill, the Servant's sacrifice, and the
  * Pyromaniac's fire when it hits a Werewolf. */
-export const EXTRA_DEATH_ROLES: RoleId[] = ["v07", "v08", "v09", "v27", "v10", "v15", "s01", "s02", "l06"];
+export const EXTRA_DEATH_ROLES: RoleId[] = ["l06", "s01", "s02", "v07", "v08", "v09", "v10", "v15", "v27"];
 
 /** Keep this shared with the Lamplighter reveal: these powers have finite uses. */
-export const LIMITED_USE_ROLES: RoleId[] = [...Object.keys(CHARGE_POWERS) as RoleId[], "m03", "m07", "v23", "a04"];
+export const LIMITED_USE_ROLES: RoleId[] = [...Object.keys(CHARGE_POWERS) as RoleId[], "a04", "m03", "m07", "v23"];
 
 /** Copy eligibility is about the acquired role, not the copier's category. */
 export function isCopyableRole(role: unknown): role is RoleId {
@@ -267,9 +266,9 @@ export function isCopyableRole(role: unknown): role is RoleId {
 
 /** Roles with no unconditional recurring night line. First-night introductions
  * do not expose them throughout the game; conditional wakeups remain hidden. */
-export const NO_UNCONDITIONAL_SCRIPT_ROLES: RoleId[] = ["v31",
-  "e03", "v01", "v27", "v07", "v08", "v08b", "v10", "v12", "v13", "v14", "v15", "v18", "v19", "v20", "v23",
-  "m04", "m05", "s01", "l01", "l02", "l03", "l04", "l05", "l06", "a01", "a02", "a05",
+export const NO_UNCONDITIONAL_SCRIPT_ROLES: RoleId[] = ["a01",
+  "a02", "a05", "e03", "l01", "l02", "l03", "l04", "l05", "l06", "m04", "m05", "s01", "v01", "v07", "v08",
+  "v08b", "v10", "v12", "v13", "v14", "v15", "v18", "v19", "v20", "v23", "v27", "v31",
 ];
 
 /** Eligibility depends on the lot already selected, so dependent roles are
