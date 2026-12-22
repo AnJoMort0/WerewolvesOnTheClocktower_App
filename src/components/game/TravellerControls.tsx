@@ -70,9 +70,9 @@ export function TravellerAssignmentCard({ beginnerControl, player, roleId, align
 }) {
   const ui = getTranslation(language).ui;
   const copy = ui.travellers;
-  const { skinPackId } = useSkinPack();
+  const { skinPackId, seasonalEnabled = true, flexibleEnabled = true } = useSkinPack();
   const roleImage = resolveRoleImage(roleId, {
-    skinPackId,
+    skinPackId, seasonalEnabled, flexibleEnabled,
     flexible: { effects: alignment === "evil" ? ["evil_being"] : [] },
   }).src;
   return <section className="space-y-3 rounded-lg border border-gold/50 bg-gold/5 p-3">
@@ -110,9 +110,9 @@ export function TravellerPlacementToken({ player, roleId, alignment, language }:
   language: Language;
 }) {
   const copy = getTranslation(language).ui.travellers;
-  const { skinPackId } = useSkinPack();
+  const { skinPackId, seasonalEnabled = true, flexibleEnabled = true } = useSkinPack();
   const roleImage = resolveRoleImage(roleId, {
-    skinPackId,
+    skinPackId, seasonalEnabled, flexibleEnabled,
     flexible: { effects: alignment === "evil" ? ["evil_being"] : [] },
   }).src;
   return <div className="flex max-w-44 flex-col items-center gap-2 rounded-xl border border-dashed border-gold bg-card/95 p-3 text-center shadow-xl">

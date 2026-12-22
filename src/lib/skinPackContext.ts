@@ -2,6 +2,10 @@ import { createContext, useContext } from "react";
 import { SKIN_PACK_STORAGE_KEY, type SkinPackId } from "@/lib/skinPacks";
 
 export interface SkinPackContextValue {
+  seasonalEnabled?: boolean;
+  flexibleEnabled?: boolean;
+  setSeasonalEnabled?: (enabled: boolean) => void;
+  setFlexibleEnabled?: (enabled: boolean) => void;
   skinPackId: SkinPackId;
   setSkinPackId: (skinPackId: SkinPackId) => void;
   isDeviceChoiceSaved: boolean;

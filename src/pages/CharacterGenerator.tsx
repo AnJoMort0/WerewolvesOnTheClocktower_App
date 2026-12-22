@@ -42,9 +42,9 @@ function rulebookUrl(roleId: RoleId, language: Language, beginnerMode = false): 
   return `${origin}/rulebook/${roleId}?lang=${language}${beginnerMode ? "&mode=beginner" : ""}`;
 }
 
-function richPayload(roleId: RoleId, language: Language, skinPackId: SkinPackId, beginnerMode = false): { html: string; text: string } {
+function richPayload(roleId: RoleId, language: Language, skinPackId: SkinPackId, beginnerMode = false, seasonalEnabled = true, flexibleEnabled = true): { html: string; text: string } {
   const label = getRoleLabel(roleId, language);
-  const roleImage = resolveRoleImage(roleId, { skinPackId }).src;
+  const roleImage = resolveRoleImage(roleId, { skinPackId, seasonalEnabled, flexibleEnabled }).src;
   const url = rulebookUrl(roleId, language, beginnerMode);
   const copy = getTranslation(language).ui.characterGenerator;
   const text = format(copy.messageWithRulebook, { id: roleId, name: label, url });
@@ -79,7 +79,7 @@ async function copyRich(html: string, text: string): Promise<"rich" | "text" | "
 export default function CharacterGeneratorPage() {
   const [searchParams] = useSearchParams();
   const [language] = useState<Language>(() => getInitialLanguage(searchParams.get("lang")));
-  const { skinPackId } = useSkinPack();
+  const { skinPackId, seasonalEnabled = true, flexibleEnabled = true } = useSkinPack();
   const text = getTranslation(language).ui.characterGenerator;
   const copyFailure = getToast("errClipboard", language);
   const [preferredRoles, setPreferredRoles] = useState<RoleId[]>([]);
@@ -95,7 +95,7 @@ export default function CharacterGeneratorPage() {
   const [colossusNightSeed, setColossusNightSeed] = useState(Math.random);
   const [lockedLines, setLockedLines] = useState<Set<string>>(new Set());
 
-  const payloads = useMemo(() => roleIds.map((roleId) => richPayload(roleId, language, skinPackId, beginnerMode)), [roleIds, language, skinPackId, beginnerMode]);
+  const payloads = useMemo(() => roleIds.map((roleId) => richPayload(roleId, language, skinPackId, beginnerMode, seasonalEnabled, flexibleEnabled)), [roleIds, language, skinPackId, beginnerMode, seasonalEnabled, flexibleEnabled]);
   const warnings = useMemo(() => roleIds.length > 0 ? validateRoleSelection(roleIds, language) : [], [roleIds, language]);
   const seatConflict = roleIds.length > 0 ? getRoleSeatConflict(roleIds) : null;
   const activeRoles = useMemo(() => new Set(roleIds), [roleIds]);
@@ -139,7 +139,7 @@ export default function CharacterGeneratorPage() {
     }
 
     if (roleIds.length && edited && !window.confirm(t("rerollConfirm", language))) return;
-    setRoleIds(assignRoles(count, advancedEnabled, preferredRoles, beginnerMode, new Date(), getActiveSeasonalRoleIds(skinPackId)));
+    setRoleIds(assignRoles(count, advancedEnabled, preferredRoles, beginnerMode, new Date(), getActiveSeasonalRoleIds(skinPackId, new Date(), seasonalEnabled)));
     setEdited(false);
     setColossusNightSeed(Math.random());
     setStatus("");
@@ -309,7 +309,7 @@ export default function CharacterGeneratorPage() {
                   const payload = payloads[index];
                   const keyPrefix = `${index}-${roleId}`;
                   const url = rulebookUrl(roleId, language, beginnerMode);
-                  const roleImage = resolveRoleImage(roleId, { skinPackId }).src;
+                  const roleImage = resolveRoleImage(roleId, { skinPackId, seasonalEnabled, flexibleEnabled }).src;
 
                   return (
                     <article key={`${index}-${roleId}`} className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-3">

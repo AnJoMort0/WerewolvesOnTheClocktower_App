@@ -445,7 +445,7 @@ describe("NightScript phone controls", () => {
       onPhoneToggle={onPhoneToggle} />);
     const eyes = getAllByRole("button", { name: getRoleLabel("v26", "pt") });
     expect(eyes).toHaveLength(2);
-    eyes.forEach((eye) => { expect(eye.querySelector(".lucide-eye")).toBeInTheDocument(); fireEvent.click(eye); });
+    eyes.forEach((eye) => { expect(eye.querySelector('img[src$="/inspect.webp"]')).toBeInTheDocument(); fireEvent.click(eye); });
     expect(onPhoneToggle).toHaveBeenCalledWith(PHONE_MODE.MONKEY_TAMER_REVEAL, expect.any(String), "monkey", expect.any(Number));
     expect(onPhoneToggle).toHaveBeenCalledWith(PHONE_MODE.MONKEY_TAMER_REVEAL, expect.any(String), "actor", expect.any(Number));
     expect(container.querySelector(phoneModeSelector(PHONE_MODE.MONKEY_TAMER_REVEAL))).not.toBeInTheDocument();
@@ -1327,7 +1327,7 @@ describe("NightScript Bone Collector copy", () => {
       </LanguageContext.Provider>,
     );
 
-    const revealButton = container.querySelector<HTMLButtonElement>("button .lucide-eye")?.closest("button") ?? null;
+    const revealButton = container.querySelector<HTMLImageElement>('button img[src$="/inspect.webp"]')?.closest("button") ?? null;
     expect(revealButton).toBeInTheDocument();
     fireEvent.click(revealButton!);
     expect(onFortuneTellerReveal).toHaveBeenCalledWith("collector");
@@ -1441,7 +1441,7 @@ describe("NightScript Dog-Wolf copy", () => {
     );
 
     const eyeButtons = Array.from(container.querySelectorAll("button"))
-      .filter((button) => button.querySelector("svg.lucide-eye"));
+      .filter((button) => button.querySelector('img[src$="/inspect.webp"]'));
     expect(eyeButtons).toHaveLength(1);
     fireEvent.click(eyeButtons[0]);
     expect(onSpiderReveal).toHaveBeenCalledWith("dog");

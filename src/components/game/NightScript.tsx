@@ -5,6 +5,7 @@ import type { SourceEffects } from "@/lib/sourceEffects";
 import { useEffect, useMemo, useCallback, useRef, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { Eye, Moon, Sun } from "lucide-react";
+import inspectIcon from "@/assets/display/icons/inspect.webp";
 import { getScriptPhoneMode } from "@/lib/phoneActions";
 import { PHONE_MODE, type PhoneMode } from "@/lib/phoneActionModes";
 import { PHONE_ACTION_PRESENTATION } from "@/lib/phoneActionPresentation";
@@ -352,7 +353,7 @@ function ScriptLineDisplay({
   phoneControl?: ReactNode;
 }) {
   const lang = useLanguage();
-  const { skinPackId } = useSkinPack();
+  const { skinPackId, seasonalEnabled = true, flexibleEnabled = true } = useSkinPack();
   const originalText = dynamicText ?? line.text;
   const rawDisplayText = dogWolfLine
     ? `${dogWolfStandalone ? "" : "("}${replaceRoleWithDog(originalText, lang, dogWolfCopiedRole)}${dogWolfStandalone ? "" : ")"}`
@@ -484,31 +485,31 @@ function ScriptLineDisplay({
                 aria-label={t("revealFortuneTellerTitle", lang)}
                 title={t("revealFortuneTellerTitle", lang)}
               >
-                <Eye className="h-4 w-4" />
+                <img src={inspectIcon} alt="" className="h-4 w-4 object-contain" />
               </button>
             )}
             {isLittleGirlLine && onLittleGirlReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onLittleGirlReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealLittleGirlTitle", lang)} title={t("revealLittleGirlTitle", lang)}><Eye className="h-4 w-4" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onLittleGirlReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealLittleGirlTitle", lang)} title={t("revealLittleGirlTitle", lang)}><img src={inspectIcon} alt="" className="h-4 w-4 object-contain" /></button>
             )}
             {isLamplighterLine && onLamplighterReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onLamplighterReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealLamplighterTitle", lang)} title={t("revealLamplighterTitle", lang)}><Eye className="h-4 w-4" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onLamplighterReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealLamplighterTitle", lang)} title={t("revealLamplighterTitle", lang)}><img src={inspectIcon} alt="" className="h-4 w-4 object-contain" /></button>
             )}
             {isWerewolfSeerLine && onWerewolfSeerReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onWerewolfSeerReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealVampireWolfTitle", lang)} title={t("revealVampireWolfTitle", lang)}><Eye className="h-4 w-4" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onWerewolfSeerReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealVampireWolfTitle", lang)} title={t("revealVampireWolfTitle", lang)}><img src={inspectIcon} alt="" className="h-4 w-4 object-contain" /></button>
             )}
             {isMimeRevealLine && onMimeReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onMimeReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={getRoleLabel("a03", lang)} title={getRoleLabel("a03", lang)}><Eye className="h-4 w-4" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onMimeReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={getRoleLabel("a03", lang)} title={getRoleLabel("a03", lang)}><img src={inspectIcon} alt="" className="h-4 w-4 object-contain" /></button>
             )}
             {isSpiderCaughtLine && !dynamicText && onSpiderReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onSpiderReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("spiderEyeReveal", lang)} title={t("spiderEyeReveal", lang)}><Eye className="h-4 w-4" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onSpiderReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("spiderEyeReveal", lang)} title={t("spiderEyeReveal", lang)}><img src={inspectIcon} alt="" className="h-4 w-4 object-contain" /></button>
             )}
             {isSpyLine && onSpyReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onSpyReveal(sourcePlayerId); }} data-information-control data-information-role="f02" data-information-source={sourcePlayerId ?? "original"} className={revealButtonClass} aria-label={t("spyEyeReveal", lang)} title={t("spyEyeReveal", lang)}><Eye className="h-4 w-4" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onSpyReveal(sourcePlayerId); }} data-information-control data-information-role="f02" data-information-source={sourcePlayerId ?? "original"} className={revealButtonClass} aria-label={t("spyEyeReveal", lang)} title={t("spyEyeReveal", lang)}><img src={inspectIcon} alt="" className="h-4 w-4 object-contain" /></button>
             )}
             {isMonkeyLine && onMonkeyReveal && (
               <button type="button" onClick={(event) => { event.stopPropagation(); onMonkeyReveal(sourcePlayerId); }}
                 data-information-control className={revealButtonClass} aria-label={getRoleLabel("v26", lang)} title={getRoleLabel("v26", lang)}>
-                <Eye className="h-4 w-4" />
+                <img src={inspectIcon} alt="" className="h-4 w-4 object-contain" />
               </button>
             )}
           </div>
@@ -517,7 +518,7 @@ function ScriptLineDisplay({
         <div className="min-w-0 break-words sm:col-start-1 sm:row-start-1">
         {drunkardLine && (
           <img
-            src={resolveRoleImage("a01", { skinPackId }).src}
+            src={resolveRoleImage("a01", { skinPackId, seasonalEnabled, flexibleEnabled }).src}
             alt={getRoleLabel("a01", lang)}
             title={getRoleLabel("a01", lang)}
             className="mb-1 mr-2 inline-block h-7 w-7 rounded border border-green-400 object-cover align-middle shadow"
@@ -525,7 +526,7 @@ function ScriptLineDisplay({
         )}
         {mimeLine && (
           <img
-            src={resolveRoleImage("a03", { skinPackId }).src}
+            src={resolveRoleImage("a03", { skinPackId, seasonalEnabled, flexibleEnabled }).src}
             alt={getRoleLabel("a03", lang)}
             title={getRoleLabel("a03", lang)}
             className="mb-1 mr-2 inline-block h-7 w-7 rounded border border-cyan-300 object-cover align-middle shadow"

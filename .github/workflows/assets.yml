@@ -1,0 +1,19 @@
+name: Verify artwork inventory
+on:
+  pull_request:
+    paths: ['src/assets/**', 'scripts/optimize-assets.mjs', '.github/workflows/assets.yml']
+  push:
+    branches: [main]
+    paths: ['src/assets/**', 'scripts/optimize-assets.mjs', '.github/workflows/assets.yml']
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      # Hash verification uses only Node builtins; no install or image processing.
+      - run: node scripts/optimize-assets.mjs --check

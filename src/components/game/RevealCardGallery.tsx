@@ -20,16 +20,16 @@ export function RevealCardGallery({ cards, language, onRoleClick }: {
   language: Language;
   onRoleClick?: (roleId: RoleId) => void;
 }) {
-  const { skinPackId } = useSkinPack();
+  const { skinPackId, seasonalEnabled = true, flexibleEnabled = true } = useSkinPack();
   const single = cards.length === 1;
   return <div className={cn("grid gap-3 sm:gap-4", single ? "grid-cols-1" : "grid-cols-2", cards.length >= 3 && cards.length !== 4 && "sm:grid-cols-3")}>
     {cards.map((card, index) => {
-      const image = card.roleId ? resolveRoleImage(card.roleId, { skinPackId }).src : card.image;
+      const image = card.roleId ? resolveRoleImage(card.roleId, { skinPackId, seasonalEnabled, flexibleEnabled }).src : card.image;
       const cornerRole = card.cornerRoleId ? ROLES[card.cornerRoleId] : null;
       const imageBlock = <div className={cn("relative aspect-square max-w-full overflow-hidden rounded-lg border-2 border-primary/40 bg-background/30 shadow-md",
         single ? "w-[min(16rem,45dvh)]" : "w-28 sm:w-36")}>
         <img src={image} alt={card.label} className="h-full w-full object-contain" />
-        {cornerRole && <img src={resolveRoleImage(card.cornerRoleId!, { skinPackId }).src}
+        {cornerRole && <img src={resolveRoleImage(card.cornerRoleId!, { skinPackId, seasonalEnabled, flexibleEnabled }).src}
           alt={getRoleLabel(card.cornerRoleId!, language)}
           className={cn("absolute bottom-1 right-1 rounded border border-cyan-300 object-contain shadow",
             single ? "h-12 w-12" : "h-8 w-8")} />}

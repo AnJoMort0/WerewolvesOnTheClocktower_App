@@ -29,7 +29,7 @@ export function Fixture() {
   const session: PhoneView = { id: "selection", mode: selectionMode, participantIds: ["source"], sourcePlayerId: "source", votes: {}, players,
     targetCount: selectionMode === PHONE_MODE.SHEPHERD_COMPARE ? 2 : 1, minTargetCount: 1 };
   return <MemoryRouter initialEntries={["/play/fixture"]}><LanguageContext.Provider value={language}>
-    <SkinPackContext.Provider value={{ skinPackId: mode === "skins" ? "seasonal" : "default", setSkinPackId: () => undefined, isDeviceChoiceSaved: true }}>
+    <SkinPackContext.Provider value={{ skinPackId: mode === "skins" ? "default" : "default", setSkinPackId: () => undefined, isDeviceChoiceSaved: true }}>
       <Toaster closeButton />
       <main className="mx-auto max-w-lg space-y-4 p-4">
         <nav className="flex gap-3">{(["en", "pt", "fr"] as const).map(code => <button key={code} onClick={() => setLanguage(code)}>{code.toUpperCase()}</button>)}</nav>

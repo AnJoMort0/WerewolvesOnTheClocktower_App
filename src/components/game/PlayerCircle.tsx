@@ -224,7 +224,7 @@ export const PlayerCircle = ({
   const roleLabel = useRoleLabel();
   const t = useT();
   const lang = useLanguage();
-  const { skinPackId } = useSkinPack();
+  const { skinPackId, seasonalEnabled = true, flexibleEnabled = true } = useSkinPack();
   const seatedPlayers = players.filter((p) => p.seat_position !== null);
   const seatsRef = useRef<HTMLDivElement>(null);
   const [draggedPlayerId, setDraggedPlayerId] = useState<string | null>(null);
@@ -352,7 +352,7 @@ export const PlayerCircle = ({
   };
 
   const getRoleImage = (roleId: RoleId, playerId?: string): string => resolveRoleImage(roleId, {
-    skinPackId,
+    skinPackId, seasonalEnabled, flexibleEnabled,
     flexible: playerId && allowFlexibleRoleSkins && !hideSensitiveInfo
       ? {
         objectiveRoleId: objectiveRoleAssignments?.[playerId] ?? baseRoleAssignments?.[playerId] ?? roleAssignments?.[playerId] ?? null,

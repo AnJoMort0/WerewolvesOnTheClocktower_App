@@ -1,44 +1,42 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { useLocation } from "react-router-dom";
-import {
-  SKIN_PACK_STORAGE_KEY,
-  getDefaultSkinPackForPath,
-  isSkinPackId,
-  type SkinPackId,
-} from "@/lib/skinPacks";
+import { SKIN_PACK_STORAGE_KEY, isSkinPackId, type SkinPackId } from "@/lib/skinPacks";
 import { SkinPackContext, type SkinPackContextValue } from "@/lib/skinPackContext";
 
-function readStoredSkinPack(): SkinPackId | null {
-  if (typeof window === "undefined") return null;
+const SEASONAL_KEY = "seasonal_skins_enabled";
+const FLEXIBLE_KEY = "flexible_skins_enabled";
+function readPreferences() {
   const stored = window.localStorage.getItem(SKIN_PACK_STORAGE_KEY);
-  return isSkinPackId(stored) ? stored : null;
+  return {
+    skinPackId: isSkinPackId(stored) ? stored : "default" as SkinPackId,
+    seasonalEnabled: window.localStorage.getItem(SEASONAL_KEY) !== "false",
+    flexibleEnabled: window.localStorage.getItem(FLEXIBLE_KEY) !== "false",
+    isDeviceChoiceSaved: isSkinPackId(stored),
+  };
 }
 
 export function SkinPackProvider({ children }: { children: ReactNode }) {
-  const location = useLocation();
-  const [storedSkinPackId, setStoredSkinPackId] = useState<SkinPackId | null>(() => readStoredSkinPack());
-  const defaultSkinPackId = getDefaultSkinPackForPath(location.pathname);
-
+  const [preferences, setPreferences] = useState(readPreferences);
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
-      if (event.key === SKIN_PACK_STORAGE_KEY) setStoredSkinPackId(readStoredSkinPack());
+      if (event.key === null || [SKIN_PACK_STORAGE_KEY, SEASONAL_KEY, FLEXIBLE_KEY].includes(event.key)) setPreferences(readPreferences());
     };
     window.addEventListener("storage", handleStorage);
     return () => window.removeEventListener("storage", handleStorage);
   }, []);
-
   const value = useMemo<SkinPackContextValue>(() => ({
-    skinPackId: storedSkinPackId ?? defaultSkinPackId,
-    setSkinPackId: (skinPackId) => {
+    ...preferences,
+    setSkinPackId: skinPackId => {
       window.localStorage.setItem(SKIN_PACK_STORAGE_KEY, skinPackId);
-      setStoredSkinPackId(skinPackId);
+      setPreferences(current => ({ ...current, skinPackId, isDeviceChoiceSaved: true }));
     },
-    isDeviceChoiceSaved: storedSkinPackId !== null,
-  }), [defaultSkinPackId, storedSkinPackId]);
-
-  return (
-    <SkinPackContext.Provider value={value}>
-      {children}
-    </SkinPackContext.Provider>
-  );
+    setSeasonalEnabled: seasonalEnabled => {
+      window.localStorage.setItem(SEASONAL_KEY, String(seasonalEnabled));
+      setPreferences(current => ({ ...current, seasonalEnabled }));
+    },
+    setFlexibleEnabled: flexibleEnabled => {
+      window.localStorage.setItem(FLEXIBLE_KEY, String(flexibleEnabled));
+      setPreferences(current => ({ ...current, flexibleEnabled }));
+    },
+  }), [preferences]);
+  return <SkinPackContext.Provider value={value}>{children}</SkinPackContext.Provider>;
 }

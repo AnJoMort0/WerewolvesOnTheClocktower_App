@@ -102,6 +102,6 @@ describe("Colossus retaliation", () => {
     expect(getLittleGirlAnswerKind("v27")).toBe("colossus");
     expect(LITTLE_GIRL_POISONED_ANSWERS).toContainEqual({ kind: "colossus", roleId: "v27" });
     expect(resolveRoleImage("v27", { skinPackId: "thiercelieux" }).src).not.toBe(ROLES.v27.image);
-    expect(getActiveSeasonalRoleIds("seasonal", new Date(2026, 9, 31))).toContain("v27");
+    expect(getActiveSeasonalRoleIds("default", new Date(2026, 9, 31))).toContain("v27");
   });
 });

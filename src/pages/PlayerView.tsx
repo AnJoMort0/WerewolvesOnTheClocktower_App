@@ -104,7 +104,7 @@ function PlayerView() {
 
 function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveToRoom: (id: string) => void }) {
   const navigate = useNavigate();
-  const { skinPackId } = useSkinPack();
+  const { skinPackId, seasonalEnabled = true, flexibleEnabled = true } = useSkinPack();
   const [player, setPlayer] = useState<CurrentPlayer | null>(null);
   const [closed, setClosed] = useState(false);
   const [removed, setRemoved] = useState(false);
@@ -617,7 +617,7 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
   const canUseFlexibleSkin = !!displayRole && (parsedCharacter.baseRole === displayRole || isMimeCopying || isBoneCollectorCopying);
   const displayedRoleImage = displayRole
     ? resolveRoleImage(displayRole, {
-      skinPackId,
+      skinPackId, seasonalEnabled, flexibleEnabled,
       flexible: canUseFlexibleSkin
         ? {
           objectiveRoleId: characterMetadata.objectiveRole ?? characterMetadata.ownerRole,
@@ -627,7 +627,7 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
         : undefined,
     }).src
     : null;
-  const getSkinImage = (roleId: RoleId) => resolveRoleImage(roleId, { skinPackId }).src;
+  const getSkinImage = (roleId: RoleId) => resolveRoleImage(roleId, { skinPackId, seasonalEnabled, flexibleEnabled }).src;
   const objectiveIndicators = (() => {
     const indicators: Array<{ id: string; image: string; label: string }> = [];
     const objective = characterMetadata.effectiveObjective;

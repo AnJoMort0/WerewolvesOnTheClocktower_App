@@ -320,7 +320,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const [inspectObservations, setInspectObservations] = useState(false);
   const addingTestPlayers = useRef(false);
   const [testPlayersPending, setTestPlayersPending] = useState(false);
-  const { skinPackId } = useSkinPack();
+  const { skinPackId, seasonalEnabled = true, flexibleEnabled = true } = useSkinPack();
   const [room, setRoom] = useState<Room | null>(null);
   const [roomLoadError, setRoomLoadError] = useState<"missing" | "connection" | null>(null);
   const [roomLoadAttempt, setRoomLoadAttempt] = useState(0);
@@ -2169,7 +2169,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     const marked = beginnerMode ? new Set<string>() : gmGameState.beginnerPlayerIds;
     const ids = seatedPlayers.map(p => p.id);
     const roles = generateRoster(ids.length, advancedEnabled, preferredRoles,
-      beginnerMode, new Date(), ids.filter(id => marked.has(id)).length, getActiveSeasonalRoleIds(skinPackId));
+      beginnerMode, new Date(), ids.filter(id => marked.has(id)).length, getActiveSeasonalRoleIds(skinPackId, new Date(), seasonalEnabled));
     const assignments = roles && matchBeginnerSeats(ids, marked, roles);
     if (!assignments) {
       toast.error(getTranslation(coerceLanguage(room?.language)).ui.beginnerPlayer.conflict);
@@ -5722,7 +5722,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                               <GMEffectGlow categories={playerEffectGlows[player.id] ?? []} />
                               <img
                                 src={resolveRoleImage(roleId, {
-                                  skinPackId,
+                                  skinPackId, seasonalEnabled, flexibleEnabled,
                                   flexible: {
                                     objectiveRoleId,
                                     effects,
@@ -5743,22 +5743,22 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                 />
                               )}
                                {isActor && roleId !== "a04" && (
-                                 <img src={resolveRoleImage("a04", { skinPackId }).src} alt={roleLabel("a04")} className="absolute -bottom-1 -left-1 h-4 w-4 rounded-sm border border-primary object-cover" />
+                                 <img src={resolveRoleImage("a04", { skinPackId, seasonalEnabled, flexibleEnabled }).src} alt={roleLabel("a04")} className="absolute -bottom-1 -left-1 h-4 w-4 rounded-sm border border-primary object-cover" />
                                )}
                                {isActor && effectiveActorCopiedRole === "a01" && roleId !== "a01" && (
-                                 <img src={resolveRoleImage("a01", { skinPackId }).src} alt={roleLabel("a01")} className="absolute -left-1 -top-1 h-4 w-4 rounded-sm border border-green-400 object-cover" />
+                                 <img src={resolveRoleImage("a01", { skinPackId, seasonalEnabled, flexibleEnabled }).src} alt={roleLabel("a01")} className="absolute -left-1 -top-1 h-4 w-4 rounded-sm border border-green-400 object-cover" />
                                )}
                                {isDrunkard && roleId !== "a01" && (
-                                 <img src={resolveRoleImage("a01", { skinPackId }).src} alt={roleLabel("a01")} className="absolute -bottom-1 -left-1 h-4 w-4 rounded-sm border border-green-400 object-cover" />
+                                 <img src={resolveRoleImage("a01", { skinPackId, seasonalEnabled, flexibleEnabled }).src} alt={roleLabel("a01")} className="absolute -bottom-1 -left-1 h-4 w-4 rounded-sm border border-green-400 object-cover" />
                                )}
                                {isMime && roleId !== "a03" && (
-                                 <img src={resolveRoleImage("a03", { skinPackId }).src} alt={roleLabel("a03")} className="absolute -bottom-1 -left-1 h-4 w-4 rounded-sm border border-cyan-300 object-cover" />
+                                 <img src={resolveRoleImage("a03", { skinPackId, seasonalEnabled, flexibleEnabled }).src} alt={roleLabel("a03")} className="absolute -bottom-1 -left-1 h-4 w-4 rounded-sm border border-cyan-300 object-cover" />
                                )}
                                {isBoneCollector && roleId !== "t05" && (
-                                 <img src={resolveRoleImage("t05", { skinPackId }).src} alt={roleLabel("t05")} className="absolute -bottom-1 -left-1 h-4 w-4 rounded-sm border border-amber-300 object-cover" />
+                                 <img src={resolveRoleImage("t05", { skinPackId, seasonalEnabled, flexibleEnabled }).src} alt={roleLabel("t05")} className="absolute -bottom-1 -left-1 h-4 w-4 rounded-sm border border-amber-300 object-cover" />
                                )}
                                {dogWolfOwnerRoles[player.id] && (
-                                 <img src={resolveRoleImage(dogWolfOwnerRoles[player.id], { skinPackId }).src} alt={roleLabel(dogWolfOwnerRoles[player.id])} className="absolute -bottom-1 -right-1 h-4 w-4 rounded-sm border border-amber-400 object-cover" />
+                                 <img src={resolveRoleImage(dogWolfOwnerRoles[player.id], { skinPackId, seasonalEnabled, flexibleEnabled }).src} alt={roleLabel(dogWolfOwnerRoles[player.id])} className="absolute -bottom-1 -right-1 h-4 w-4 rounded-sm border border-amber-400 object-cover" />
                                )}
                             </div>
                           )}
@@ -5959,7 +5959,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                           className={`gm-roster-row flex flex-wrap items-center gap-2 bg-card border rounded-lg p-2 ${isDuplicate ? "border-yellow-500" : "border-border"}`}
                         >
                           {roleDef && (
-                            <img src={resolveRoleImage(roleId, { skinPackId }).src} alt={roleLabel(roleId)} className="w-8 h-8 rounded flex-shrink-0" />
+                            <img src={resolveRoleImage(roleId, { skinPackId, seasonalEnabled, flexibleEnabled }).src} alt={roleLabel(roleId)} className="w-8 h-8 rounded flex-shrink-0" />
                           )}
                           <span className="font-body text-sm min-w-[6rem] flex-1 break-words">
                             {player.name}

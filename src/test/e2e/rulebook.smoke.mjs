@@ -1,7 +1,7 @@
 // Verify the actual Pages artifact, without SPA fallbacks or a game backend.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -76,15 +76,34 @@ try {
   // Both build roots must resolve the checked-in skin packs, including the notice's seasonal condition.
   const skinsPage = await cdp.page(`${base}${prefix}?lang=en`);
   await cdp.call("Page.addScriptToEvaluateOnNewDocument", { source: "const CalendarDate = Date; globalThis.Date = class extends CalendarDate { constructor(...args) { super(...(args.length ? args : [2026,11,8,12])); } };" }, skinsPage);
-  await cdp.evaluate(skinsPage, "localStorage.setItem('preferred_skin_pack','seasonal');sessionStorage.clear()");
+  await cdp.evaluate(skinsPage, "localStorage.setItem('preferred_skin_pack','default');sessionStorage.clear()");
   await cdp.call("Page.reload", {}, skinsPage);
   await cdp.wait(skinsPage, "!!document.querySelector('[data-seasonal-skin-notice]')");
   assert.ok(await cdp.evaluate(skinsPage, "(()=>{const image=document.querySelector('[data-rulebook-role-image=v25]'),option=document.querySelector('#v25 option[value=\"seasonal:advent\"]');return !!option && image?.getAttribute('src')===option.dataset.previewImage})()"), "standalone seasonal artwork follows the active variant (identical files may share a built URL)");
   await cdp.evaluate(skinsPage, "document.querySelector('[data-seasonal-skin-notice] button').click()");
-  await cdp.evaluate(skinsPage, "localStorage.setItem('preferred_skin_pack','thiercelieux')");
+  await cdp.evaluate(skinsPage, "localStorage.setItem('preferred_skin_pack','thiercelieux');localStorage.setItem('seasonal_skins_enabled','false')");
   await cdp.call("Page.reload", {}, skinsPage);
   await cdp.wait(skinsPage, "[...document.images].some(img=>img.src.includes('e04_thiercelieux'))");
   assert.equal(await cdp.evaluate(skinsPage, "!!document.querySelector('[data-seasonal-skin-notice]')"), false);
+  // The actual device menu works at phone width, independently persists both toggles,
+  // and uses native labelled controls with keyboard focus.
+  await cdp.call("Emulation.setDeviceMetricsOverride", { width: 320, height: 844, deviceScaleFactor: 1, mobile: false }, skinsPage);
+  await cdp.evaluate(skinsPage, "document.querySelector('button[aria-label^=\"Choose skinpack:\"]').click()");
+  await cdp.wait(skinsPage, "document.querySelectorAll('[role=dialog] input[type=checkbox]').length === 2");
+  assert.deepEqual(await cdp.evaluate(skinsPage, "[...document.querySelectorAll('[role=dialog] input')].map(input=>input.checked)"), [false, true]);
+  assert.equal(await cdp.evaluate(skinsPage, "(()=>{const menu=document.querySelector('[role=dialog]'),r=menu.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth && [...menu.querySelectorAll('input,select')].every(input=>!!document.querySelector('label[for=\"'+CSS.escape(input.id)+'\"]'))})()"), true);
+  await cdp.evaluate(skinsPage, "document.querySelector('[role=dialog] input[id$=\"-flexible\"]').click()");
+  assert.equal(await cdp.evaluate(skinsPage, "localStorage.getItem('flexible_skins_enabled')"), "false");
+  await cdp.evaluate(skinsPage, "document.querySelector('[role=dialog] input[id$=\"-seasonal\"]').click()");
+  assert.equal(await cdp.evaluate(skinsPage, "localStorage.getItem('flexible_skins_enabled')"), "false");
+  mkdirSync(resolve(root, ".build/verification/skin-selector"), { recursive: true });
+  await cdp.wait(skinsPage, "getComputedStyle(document.querySelector('[role=dialog]')).opacity === '1'");
+  const capture = await cdp.call("Page.captureScreenshot", { format: "png" }, skinsPage);
+  writeFileSync(resolve(root, ".build/verification/skin-selector/menu-320.png"), Buffer.from(capture.data, "base64"));
+  await cdp.evaluate(skinsPage, "sessionStorage.clear()");
+  await cdp.call("Page.reload", {}, skinsPage);
+  await cdp.wait(skinsPage, "!!document.querySelector('[data-seasonal-skin-notice]')");
+  assert.equal(await cdp.evaluate(skinsPage, "localStorage.getItem('flexible_skins_enabled')"), "false");
   await cdp.click(beginnerPage, "Français");
   await cdp.wait(beginnerPage, "!!document.querySelector('article[lang=fr]')");
   assert.equal(await cdp.evaluate(beginnerPage, "new URLSearchParams(location.search).get('mode')"), "beginner");
