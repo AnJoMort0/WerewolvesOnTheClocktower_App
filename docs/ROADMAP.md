@@ -12,8 +12,6 @@ Codex maintains implementation progress during development: tick an implementati
 ## Gameplay and Balance
 
 * [x] Check the game logic to determine whether the Lamplighter remains dirty after visiting the Priest.
-* [ ] Revise the room-wide Beginner Mode roster to include all intended beginner characters and remove characters unsuitable for a small selection. Owner deferred this to a future comprehensive balancing overhaul on 21 December 2026; excluded from this campaign.
-* [ ] Rebalance games with fewer than 12 players. Owner deferred this to a future comprehensive balancing overhaul on 21 December 2026; excluded from this campaign.
 
 ## Role Assignment
 
@@ -102,3 +100,17 @@ Codex maintains implementation progress during development: tick an implementati
   * Give the Shared Display a more theatrical, potentially full-screen victory presentation.
   * Preserve correct personal victory and defeat messaging on player devices.
   * If the artwork is not yet available, leave the visual redesign pending and continue with unrelated visual improvements.
+
+## Future projects
+
+* [ ] Masive random role assignement rebalance
+  * Go through every character in game and establish if they need a limited pool, condition, etc.
+  * Revise the room-wide Beginner Mode roster to include all intended beginner characters and remove characters unsuitable for a small selection.
+  * Heavily balance games with fewer than 12 players.
+  * Review artificial odds values (advanced, lame in beginner mode, seasonals, dependables).
+* [ ] Make a Miller's Hollow version of the app
+  * Default to Miller's Hollow skin automatically while that mode is on
+  * Only Miller's Hollow's characters.
+  * Miller's Hollow's rules
+  * Miller's Hollow's script.
+  * Miller's Hollow's adapted in-app actions.
