@@ -32,7 +32,7 @@ export const fr: Translation = {
   ui: {
     beginnerPlayer: { toggle: "Joueur débutant", warning: "Hors liste des débutants", conflict: "Trop peu de personnages admissibles. Modifiez la sélection ou les débutants, ou attribuez les personnages manuellement." },
     gmControls: { room: "Gestion de la salle", presentation: "Présentation", victory: "Fin de partie", reference: "Référence", pendingAssignments: "Les changements de personnages n’ont pas encore été envoyés aux joueurs", playerDevice: "Voir l’appareil du joueur" },
-    information: { nonePoisoned: "Aucun joueur empoisonné", confused: "Information confuse" },
+    information: { cleanClothes: "Vêtements propres", nonePoisoned: "Aucun joueur empoisonné", confused: "Information confuse" },
     actions,
     travellers: {
       joinTitle: "Rejoindre comme Voyageur ?",
@@ -584,6 +584,8 @@ export const fr: Translation = {
 
     // Skinpacks, skins saisonniers et variantes flexibles.
     skinPacks: {
+      seasonalToggle: "Saisonniers",
+      flexibleToggle: "Alignement flexible",
       notice: {
         title: "Skin saisonnier",
         body: "Ceci est un skin saisonnier, pas une carte différente. Tu peux changer les skins avec le bouton de skins.",
@@ -591,11 +593,11 @@ export const fr: Translation = {
         selector: "Choisir le skinpack",
       },
       packs: {
-        seasonal: "Défaut (saisonnier)",
         default: "Défaut",
         thiercelieux: "Thiercelieux",
       },
       seasonals: {
+        valentines: "Saint-Valentin",
         gaudete: "Dimanche de Gaudete",
         laetare: "Dimanche de Laetare",
         advent: "Avent",

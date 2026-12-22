@@ -160,7 +160,8 @@ describe("contextual apply/correction slots", () => {
       for (const language of ["en", "pt", "fr"] as const) {
         const presentation = contextActionPresentation(control, language);
         expect(presentation.name).toBe(getRoleLabel(mechanicalRole, language));
-        expect(presentation.artwork).toBeUndefined();
+        if (control.presentation?.kind === "information") expect(presentation.artwork).toContain("/inspect.webp");
+        else expect(presentation.artwork).toBeUndefined();
         expect(contextControlLabel(control, { action: presentation.name, manual: "Manual", override: "Override",
           roleName: role => getRoleLabel(role, language), sourceName: () => "Player B", duplicateRoles: new Set() }))
           .toBe(`${getRoleLabel(mechanicalRole, language)} – ${getRoleLabel(actingRole, language)}`);

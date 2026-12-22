@@ -12,7 +12,7 @@ it("keeps ordinary selectors quiet and shows a notice only in an explicit contex
   vi.setSystemTime(new Date("2026-12-08T12:00:00Z"));
   sessionStorage.clear();
   const page = (showSeasonalNotice: boolean) => <MemoryRouter>
-    <SkinPackContext.Provider value={{ skinPackId: "seasonal", setSkinPackId: vi.fn(), isDeviceChoiceSaved: true }}>
+    <SkinPackContext.Provider value={{ skinPackId: "default", setSkinPackId: vi.fn(), isDeviceChoiceSaved: true }}>
       <SkinPackSelectButton language="en" showSeasonalNotice={showSeasonalNotice} />
     </SkinPackContext.Provider>
   </MemoryRouter>;
@@ -30,7 +30,7 @@ it("follows the active page language rather than an older device preference, ret
   vi.setSystemTime(new Date("2026-12-08T12:00:00Z"));
   sessionStorage.clear(); localStorage.setItem("preferred_language", "pt");
   const page = (language: Language) => <MemoryRouter initialEntries={["/play/notice"]}>
-    <SkinPackContext.Provider value={{ skinPackId: "seasonal", setSkinPackId: vi.fn(), isDeviceChoiceSaved: true }}>
+    <SkinPackContext.Provider value={{ skinPackId: "default", setSkinPackId: vi.fn(), isDeviceChoiceSaved: true }}>
       <SkinPackSelectButton language={language} showSeasonalNotice />
     </SkinPackContext.Provider>
   </MemoryRouter>;

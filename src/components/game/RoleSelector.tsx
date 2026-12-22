@@ -36,7 +36,7 @@ type RoleSelectorProps = ({
 export const RoleSelector = ({ value, preferences, cardTitle, onChange, advancedEnabled = true, travellerOnly = false, beginnerMode = false, accentTextClass, disabled = false }: RoleSelectorProps) => {
   const roleLabel = useRoleLabel();
   const t = useT();
-  const { skinPackId } = useSkinPack();
+  const { skinPackId, seasonalEnabled = true, flexibleEnabled = true } = useSkinPack();
   const filteredIds = preferences ? RULEBOOK_ORDERED_ROLE_IDS : travellerOnly
     ? RULEBOOK_ORDERED_ROLE_IDS.filter((id) => TRAVELLER_ROLES.includes(id))
     : RULEBOOK_ORDERED_ROLE_IDS.filter((id) => (
@@ -57,7 +57,7 @@ export const RoleSelector = ({ value, preferences, cardTitle, onChange, advanced
           <SelectItem key={id} value={id} disabled={preferences && (preferences.includes(id) || TRAVELLER_ROLES.includes(id))}
             className="text-xs font-display">
             <div className="flex min-w-0 items-center gap-2 text-left">
-              <img src={resolveRoleImage(id, { skinPackId }).src} alt="" className="w-5 h-5 shrink-0 rounded" />
+              <img src={resolveRoleImage(id, { skinPackId, seasonalEnabled, flexibleEnabled }).src} alt="" className="w-5 h-5 shrink-0 rounded" />
               <span className="whitespace-normal break-words">{id}. {roleLabel(id)}</span>
             </div>
           </SelectItem>

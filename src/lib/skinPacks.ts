@@ -1,33 +1,12 @@
-/*
- * Skin packs:
- * - default: original artwork, all year.
- * - seasonal: default artwork with active seasonal overrides, all year.
- * - thiercelieux: Miller's Hollow artwork, all year.
- * - dynamic_flexibles: alignment variants (good / evil / solo), no date restriction.
- *
- * Seasons (inclusive dates, using the device's local calendar):
- * - new_years: December 25–January 8.
- * - christmas: Advent start–January 6 (start = Sunday on/before December 24 minus 21 days).
- * - easter: Palm Sunday–49 days after Easter Sunday (Easter Sunday minus 7 / plus 49 days).
- * - mayforth: May 4 only.
- * - halloween: October 24–November 7.
- * - carnival: 54–40 days before Easter Sunday (Shrove Tuesday minus/plus 7 days).
- * - advent: Advent start through December 24 (purple Priest).
- * - lent: Ash Wednesday through Holy Thursday (Easter minus 46 through minus 3 days).
- * - passion: Palm Sunday and Good Friday (Easter minus 7 and minus 2 days).
- * - pentecost: Easter Sunday plus 49 days.
- * - Priest white/gold uses christmas and easter outside the above overrides.
- * - gaudete: Third Sunday of Advent (Advent start plus 14 days; rose Priest).
- * - laetare: Fourth Sunday of Lent (Easter minus 21 days; rose Priest).
- * - Overlap priority: gaudete > laetare > passion > pentecost > advent > lent > new_years > christmas > easter > mayforth > halloween > carnival.
- */
-import { getAdventStart, isChristmasSeason } from "@/lib/seasonalCalendar";
+/** Per-character artwork: active season, selected-pack flexible variant, pack base, default. */
+import { getAdventStart, isChristmasSeason, isValentinesSeason } from "@/lib/seasonalCalendar";
 import { isRoleId, ROLES, TRAVELLER_ROLES, type RoleId } from "@/lib/roles";
 import { getTranslation, type Language } from "@/lib/i18n";
 import { normalizeStatusEffectSet } from "@/lib/effects";
 import { hasEvilObjective, hasEvilObjectiveMarker } from "@/lib/gameRules";
+import { isSoloObjective } from "@/lib/alignment";
 
-export const SKIN_PACK_ORDER = ["seasonal", "default", "thiercelieux"] as const;
+export const SKIN_PACK_ORDER = ["default", "thiercelieux"] as const;
 export type SkinPackId = typeof SKIN_PACK_ORDER[number];
 const SKIN_PACK_IDS = new Set<string>(SKIN_PACK_ORDER);
 
@@ -36,7 +15,7 @@ type FlexibleSkinVariant = typeof FLEXIBLE_VARIANTS[number];
 const FLEXIBLE_VARIANT_IDS = new Set<string>(FLEXIBLE_VARIANTS);
 
 const SEASONAL_EVENT_ORDER = [
-  "gaudete", "laetare", "passion", "pentecost", "advent", "lent",
+  "valentines", "gaudete", "laetare", "passion", "pentecost", "advent", "lent",
   "new_years", "christmas", "easter", "mayforth", "halloween", "carnival",
 ] as const;
 export type SeasonalEventId = typeof SEASONAL_EVENT_ORDER[number];
@@ -62,6 +41,8 @@ export interface ResolvedRoleImage {
 export interface ResolveRoleImageOptions {
   skinPackId?: SkinPackId;
   date?: Date;
+  seasonalEnabled?: boolean;
+  flexibleEnabled?: boolean;
   flexible?: {
     objectiveRoleId?: RoleId | null;
     effects?: Iterable<string> | null;
@@ -71,7 +52,7 @@ export interface ResolveRoleImageOptions {
 
 export const SKIN_PACK_STORAGE_KEY = "preferred_skin_pack";
 const DEFAULT_GM_SKIN_PACK: SkinPackId = "default";
-const DEFAULT_PLAYER_SKIN_PACK: SkinPackId = "seasonal";
+const DEFAULT_PLAYER_SKIN_PACK: SkinPackId = "default";
 
 const SKIN_PACK_IMAGE_MODULES = import.meta.glob<string>(
   "../assets/display/roles/skin_packs/**/*.webp",
@@ -81,6 +62,7 @@ const SKIN_PACK_IMAGE_MODULES = import.meta.glob<string>(
 const seasonalImages: Partial<Record<SeasonalEventId, RoleImageMap>> = {};
 const thiercelieuxImages: RoleImageMap = {};
 const flexibleImages: FlexibleRoleImageMap = {};
+const thiercelieuxFlexibleImages: FlexibleRoleImageMap = {};
 
 for (const [path, src] of Object.entries(SKIN_PACK_IMAGE_MODULES)) {
   const parts = path.split("/");
@@ -97,9 +79,10 @@ for (const [path, src] of Object.entries(SKIN_PACK_IMAGE_MODULES)) {
     thiercelieuxImages[roleId] = src;
   } else if (folder === "dynamic_flexibles") {
     if (isFlexibleSkinVariant(variant)) {
-      flexibleImages[roleId] = { ...flexibleImages[roleId], [variant]: src };
+      const images = parts.includes("thiercelieux") ? thiercelieuxFlexibleImages : flexibleImages;
+      images[roleId] = { ...images[roleId], [variant]: src };
     }
-  } else if (isSeasonalEventId(folder)) {
+  } else if (parts.includes("seasonals") && isSeasonalEventId(folder)) {
     const images = seasonalImages[folder] ??= {};
     images[roleId] = src;
   }
@@ -122,7 +105,6 @@ export function getSkinPackLabel(skinPackId: SkinPackId, language: Language): st
 }
 
 export function getSkinPackIcon(skinPackId: SkinPackId): string {
-  if (skinPackId === "seasonal") return seasonalImages.halloween?.e04 ?? ROLES.e04.image;
   if (skinPackId === "thiercelieux") return thiercelieuxImages.e04 ?? ROLES.e04.image;
   return ROLES.e04.image;
 }
@@ -138,6 +120,7 @@ export function getActiveSeasonalEvents(date: Date = new Date()): SeasonalEventI
   const year = day.getFullYear();
   const events: SeasonalEventId[] = [];
 
+  if (isValentinesSeason(day)) events.push("valentines");
   const easter = getEasterSunday(year);
   if (+day === +addDays(getAdventStart(year), 14)) events.push("gaudete");
   if (+day === +addDays(easter, -21)) events.push("laetare");
@@ -161,8 +144,8 @@ export function hasActiveSeasonalSkins(date: Date = new Date()): boolean {
 }
 
 /** Prefer only cards whose seasonal artwork is actually active on this device. */
-export function getActiveSeasonalRoleIds(skinPackId: SkinPackId, date: Date = new Date()): RoleId[] {
-  if (skinPackId !== "seasonal") return [];
+export function getActiveSeasonalRoleIds(_skinPackId: SkinPackId, date: Date = new Date(), seasonalEnabled = true): RoleId[] {
+  if (!seasonalEnabled) return [];
   return Array.from(new Set(getActiveSeasonalEvents(date)
     .flatMap((eventId) => Object.keys(seasonalImages[eventId] ?? {}).filter(isRoleId))));
 }
@@ -171,42 +154,40 @@ export function resolveRoleImage(roleId: RoleId, options: ResolveRoleImageOption
   const skinPackId = options.skinPackId ?? "default";
   const fallback = ROLES[roleId].image;
 
-  if (skinPackId === "thiercelieux") {
-    const image = thiercelieuxImages[roleId];
-    return image
-      ? { src: image, source: "skinpack", variant: "thiercelieux" }
-      : { src: fallback, source: "default" };
-  }
-
-  if (skinPackId === "seasonal") {
+  if (options.seasonalEnabled !== false) {
     for (const eventId of getActiveSeasonalEvents(options.date)) {
       const image = seasonalImages[eventId]?.[roleId];
       if (image) return { src: image, source: "seasonal", variant: eventId };
     }
   }
 
-  const flexibleVariant = resolveFlexibleVariant(roleId, options.flexible);
+  const flexibleVariant = options.flexibleEnabled === false ? null : resolveFlexibleVariant(roleId, options.flexible);
   if (flexibleVariant) {
-    const image = flexibleImages[roleId]?.[flexibleVariant];
+    const image = (skinPackId === "thiercelieux" ? thiercelieuxFlexibleImages : flexibleImages)[roleId]?.[flexibleVariant];
     if (image) return { src: image, source: "dynamic", variant: flexibleVariant };
   }
 
-  return { src: fallback, source: "default" };
+  if (skinPackId === "thiercelieux" && thiercelieuxImages[roleId]) {
+    return { src: thiercelieuxImages[roleId], source: "skinpack", variant: "thiercelieux" };
+  }
+  const defaultFlexible = flexibleVariant && flexibleImages[roleId]?.[flexibleVariant];
+  return defaultFlexible ? { src: defaultFlexible, source: "dynamic", variant: flexibleVariant! } : { src: fallback, source: "default" };
 }
 
 export function resolveRulebookRoleImage(
   roleId: RoleId,
   skinPackId: SkinPackId,
   previewValue: RulebookSkinPreviewValue = "device",
+  preferences: Pick<ResolveRoleImageOptions, "seasonalEnabled" | "flexibleEnabled"> = {},
 ): ResolvedRoleImage {
-  if (previewValue === "device") return resolveRoleImage(roleId, { skinPackId });
-  if (previewValue === "thiercelieux") return resolveRoleImage(roleId, { skinPackId: previewValue });
+  if (previewValue === "device") return resolveRoleImage(roleId, { skinPackId, ...preferences });
+  if (previewValue === "thiercelieux") return resolveRoleImage(roleId, { skinPackId: previewValue, seasonalEnabled: false, flexibleEnabled: false });
   const [kind, variant] = previewValue.split(":");
   if (kind === "seasonal" && isSeasonalEventId(variant)) {
     const src = seasonalImages[variant]?.[roleId];
     if (src) return { src, source: "seasonal", variant };
   } else if (kind === "dynamic" && isFlexibleSkinVariant(variant)) {
-    const src = flexibleImages[roleId]?.[variant];
+    const src = (skinPackId === "thiercelieux" ? thiercelieuxFlexibleImages : flexibleImages)[roleId]?.[variant] ?? flexibleImages[roleId]?.[variant];
     if (src) return { src, source: "dynamic", variant };
   }
   return { src: ROLES[roleId].image, source: "default" };
@@ -224,7 +205,7 @@ export function getRulebookSkinOptions(
       value: `seasonal:${eventId}`,
       label: labels.seasonals[eventId],
     }));
-  const flexibleOptions = Object.keys(flexibleImages[roleId] ?? {}).filter(isFlexibleSkinVariant)
+  const flexibleOptions = Object.keys({ ...flexibleImages[roleId], ...(skinPackId === "thiercelieux" ? thiercelieuxFlexibleImages[roleId] : {}) }).filter(isFlexibleSkinVariant)
     .map<RulebookSkinOption>((variant) => ({
       value: `dynamic:${variant}`,
       label: labels.flexible[variant],
@@ -243,10 +224,11 @@ function resolveFlexibleVariant(
   roleId: RoleId,
   flexible: ResolveRoleImageOptions["flexible"],
 ): FlexibleSkinVariant | null {
-  if (!flexible || !flexibleImages[roleId]) return null;
+  if (!flexible) return null;
   const effects = normalizeStatusEffectSet(flexible.effects);
   const objectiveRoleId = flexible.objectiveRoleId ?? null;
   const isEvil = hasEvilObjective(objectiveRoleId, effects);
+  if (isSoloObjective(objectiveRoleId)) return "solo";
 
   // Traveller alignment is private. A dynamic card is therefore returned only
   // when the caller deliberately supplies private flexible-role context.
@@ -259,9 +241,13 @@ function resolveFlexibleVariant(
   const hasGoodObjective = !!objectiveRoleId && !isPendingObjective;
 
   if (roleId === "a02") {
-    if (objectiveRoleId === "s02") return "solo";
     if (isEvil) return "evil";
     return hasGoodObjective ? "good" : null;
+  }
+
+  if (roleId === "a04") {
+    if (isEvil) return "evil";
+    return hasGoodObjective || effects.has("villager_aligned") ? "good" : null;
   }
 
   if (roleId === "f01" || roleId === "f02") {

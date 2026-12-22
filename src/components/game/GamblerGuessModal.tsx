@@ -41,7 +41,7 @@ export function GamblerGuessModal({ session, language, pending = false, connecte
   const ui = getTranslation(language).ui;
   const text = ui.phoneActions;
   const actions = ui.actions;
-  const { skinPackId } = useSkinPack();
+  const { skinPackId, seasonalEnabled = true, flexibleEnabled = true } = useSkinPack();
   const [endpoints, setEndpoints] = useState<string[]>([]);
   const [longerPath, setLongerPath] = useState(false);
   const [lastRemoved, setLastRemoved] = useState<{ id: string; anchor: string; previousPathKey: string } | null>(null);
@@ -162,7 +162,7 @@ export function GamblerGuessModal({ session, language, pending = false, connecte
               className={`min-w-0 rounded-md border p-2 text-center transition-colors ${selected
                 ? "border-violet-300 bg-violet-500/20 ring-1 ring-violet-300/40"
                 : "border-border bg-card/60 hover:border-violet-400/60"}`}>
-              <img src={resolveRoleImage(roleId, { skinPackId }).src} alt="" draggable={false}
+              <img src={resolveRoleImage(roleId, { skinPackId, seasonalEnabled, flexibleEnabled }).src} alt="" draggable={false}
                 className="mx-auto aspect-square w-full max-w-20 rounded object-cover" />
               <span className="mt-1 block truncate text-[10px] text-muted-foreground">{roleId}</span>
               <strong className="block text-xs leading-tight text-foreground">{getRoleLabel(roleId, language)}</strong>

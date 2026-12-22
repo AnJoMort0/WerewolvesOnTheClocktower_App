@@ -1,3 +1,11 @@
+# Delivered Slice 2 and skin campaign
+
+PR #51 merged as `fe74d7d`; both Cloudflare deployments and GitHub Pages passed.
+The asset exclusion and missing-display gate below are superseded by the owner’s current authorization.
+See [asset campaign verification](asset-campaign-verification.md) for subsequent implementation and checks.
+
+<details><summary>Historical continuation evidence</summary>
+
 # Slice 2 continuation — resumed 2026-12-22
 
 The owner explicitly resumed this work on 2026-12-22. The stop instruction below
@@ -65,3 +73,5 @@ Owner urgently requested stopping to conserve usage. Do not continue until a new
 4. Complete proportional integrated verification on BOTH backends, update ROADMAP only with proven acceptance, then create/merge a verified PR and verify deployments. No production SQL execution or migration-history reconciliation. Physical devices have NOT been tested.
 
 Runtime: prepend `.build/runtime/node-v26.13.1-win-x64` to PATH and use `npm.cmd`. Local Supabase: `LOCAL_SUPABASE_WORKDIR=C:/Users/andre/Documents/GitHub/WerewolvesOnTheClocktower_App/.build/s1db`, Docker project `slice1local1221`. Elevated execution was needed for browser/build/Docker/Git network tooling. Never use production databases for destructive tests.
+
+</details>

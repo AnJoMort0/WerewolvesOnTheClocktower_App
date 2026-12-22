@@ -36,10 +36,10 @@ export function TravellerAlignmentModal({
   onAcknowledge: () => void;
 }) {
   const copy = getTranslation(language).ui.travellers;
-  const { skinPackId } = useSkinPack();
+  const { skinPackId, seasonalEnabled = true, flexibleEnabled = true } = useSkinPack();
   const evil = alignment === "evil";
   const roleImage = resolveRoleImage(roleId, {
-    skinPackId,
+    skinPackId, seasonalEnabled, flexibleEnabled,
     flexible: { effects: evil ? ["evil_being"] : [] },
   }).src;
   const total = Math.max(players.length, 1);

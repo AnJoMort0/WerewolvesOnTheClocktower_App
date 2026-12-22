@@ -128,11 +128,16 @@ npm test
 npm run build
 ```
 
-After adding or editing owner-provided PNG/JPG/JPEG artwork under `src/assets`, run
-`npm run assets:optimize`. Use `npm run assets:optimize -- --force` if timestamps do not
-reflect the change. Commit the matching WebP files under `src/assets/display` with the
-originals. Development, tests, and builds for the app, rulebook, and LAN read the checked-in
-copies. `npm run assets:check` reports missing copies and path collisions without writing files.
+After adding, editing or reorganizing owner-provided PNG/JPG/JPEG artwork under `src/assets`, run
+`npm run assets:optimize`, then `npm run assets:check`. Commit originals, matching WebP files and
+`src/assets/display/inventory.json` together. The inventory records source/output content hashes and
+the conversion recipe; timestamps are irrelevant. Unchanged images are skipped, including after a
+Git checkout. `--force` explicitly rebuilds everything. Missing or stale copies list their paths and
+the regeneration command; CI checks the inventory without processing images. For a directory move,
+remove the obsolete display paths alongside the old source paths. Originals are never rewritten.
+If Sharp cannot load, run `npm ci` with the pinned Node/npm versions. On Windows, close this
+repository's dev/build processes if npm reports a locked `esbuild.exe`, then retry installation.
+Development, tests and all three builds read checked-in display copies.
 The app and README use the optimised copies. The optimiser preserves
 aspect ratios and transparency, avoids enlarging small images, and caps each
 edge at 512 pixels for cards and 128 pixels for icons. No image processing runs in a player's browser.
@@ -585,3 +590,15 @@ The current checkpoint retains the public records independently from the shared 
 Stop records `{ closed: true }` in the existing terminal result field through `commit_gm_checkpoint`. The status, marker and checkpoint share the existing atomic boundary and retry identity. Room and player records remain for cleanup under the eventual owner-approved retention policy. Player refresh/Realtime, Join and GM entry check closure before presenting gameplay.
 
 Run `node src/test/e2e/stop-room.smoke.mjs` after LAN preparation. For the independent hosted run, set `LOCAL_SUPABASE_WORKDIR` to the isolated local stack and run `node src/test/e2e/stop-room.smoke.mjs --hosted`. The hosted path uses the existing loopback-only helper. Both modes exercise a rejected transaction, interrupted request, lost successful response, revision and command identity, stale and duplicate requests, Join, GM tabs and disconnected phones. Only LAN restarts the server.
+
+### Device skin preferences
+
+Default and Miller's Hollow are the two packs. Seasonals and Flexible alignment are independent,
+enabled-by-default device preferences and synchronize across tabs. The shared local calendar includes
+Valentine's Day on February 7–21 inclusive. Artwork resolves per character: active seasonal art,
+then the selected pack's applicable Good/Evil/Solo flexible art, then its base art, then default
+flexible/base artwork when that pack has no art. Public views supply no private alignment context.
+Seasonal originals live under `roles/skin_packs/seasonals/<event>`; pack flexible art lives under
+`roles/skin_packs/thiercelieux/dynamic_flexibles`. Add matching owner files and optimize; no
+catalogue edit is needed for supported characters/variants. Rulebook previews can deliberately show
+an out-of-season variant independently of device preferences.

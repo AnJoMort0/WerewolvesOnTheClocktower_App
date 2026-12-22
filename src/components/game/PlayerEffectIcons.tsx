@@ -3,7 +3,7 @@ import type { StatusEffect } from "@/lib/effects";
 import { getEffectLabel, getTranslation, type Language } from "@/lib/i18n";
 import { isPendingEffect, PENDING_EFFECT_CLASS, STATUS_EFFECT_ICONS, visiblePlayerIndicators } from "@/lib/effectPresentation";
 import poisonedIcon from "@/assets/display/icons/poisoned.webp";
-import illusionIcon from "@/assets/display/icons/illusion.webp";
+import illusionIcon from "@/assets/display/icons/appears_good.webp";
 
 /** GM-only condition strip. Death stays anchored on the portrait; copy portraits stay with identity. */
 export function PlayerEffectIcons({ baseRole, effects, poisoned, illusion, language, label, compact = false }: {

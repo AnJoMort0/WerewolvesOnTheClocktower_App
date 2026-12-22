@@ -13,7 +13,7 @@ import { orderStatusIndicators, STATUS_EFFECT_ICONS, type PlayerStatusIndicator 
 import { PlayerCircle } from "@/components/game/PlayerCircle";
 import { formatGameRuntime } from "@/lib/gameRuntime";
 import poisonedIcon from "@/assets/display/icons/poisoned.webp";
-import illusionIcon from "@/assets/display/icons/illusion.webp";
+import illusionIcon from "@/assets/display/icons/appears_good.webp";
 import ghostIcon from "@/assets/display/icons/ghost.webp";
 import villagerIcon from "@/assets/display/icons/villager.webp";
 import cardSwitchIcon from "@/assets/display/icons/card_switch.webp";
@@ -83,14 +83,14 @@ function ParticipantCell({
   label?: string;
   onSelect?: (playerId: string) => void;
 }) {
-  const { skinPackId } = useSkinPack();
+  const { skinPackId, seasonalEnabled = true, flexibleEnabled = true } = useSkinPack();
   const displayRole = player?.role ?? role ?? null;
   const primaryLabel = player?.name ?? label ?? roleLabel(displayRole, language, noRoleLabel);
   const content = (
     <>
       <div className="h-7 w-7 shrink-0 overflow-hidden rounded-sm border border-border/70 bg-muted xl:h-10 xl:w-10">
         {displayRole ? (
-          <img src={resolveRoleImage(displayRole, { skinPackId }).src} alt="" className="h-full w-full object-cover" />
+          <img src={resolveRoleImage(displayRole, { skinPackId, seasonalEnabled, flexibleEnabled }).src} alt="" className="h-full w-full object-cover" />
         ) : (
           <img src={villagerIcon} alt="" className="h-full w-full object-cover opacity-40" />
         )}

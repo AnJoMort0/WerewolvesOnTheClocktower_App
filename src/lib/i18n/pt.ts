@@ -32,7 +32,7 @@ export const pt: Translation = {
   ui: {
     beginnerPlayer: { toggle: "Jogador principiante", warning: "Fora da lista de principiantes", conflict: "Não há personagens elegíveis suficientes. Altera a seleção ou os principiantes, ou atribui as personagens manualmente." },
     gmControls: { room: "Gestão da sala", presentation: "Apresentação", victory: "Conclusão do jogo", reference: "Consulta", pendingAssignments: "As alterações de personagens ainda não foram enviadas aos jogadores", playerDevice: "Ver dispositivo do jogador" },
-    information: { nonePoisoned: "Nenhum jogador envenenado", confused: "Informação confusa" },
+    information: { cleanClothes: "Roupa limpa", nonePoisoned: "Nenhum jogador envenenado", confused: "Informação confusa" },
     actions,
     travellers: {
       joinTitle: "Entrar como Viajante?",
@@ -584,6 +584,8 @@ export const pt: Translation = {
 
     // Skinpacks, skins sazonais e variantes flexíveis.
     skinPacks: {
+      seasonalToggle: "Sazonais",
+      flexibleToggle: "Alinhamento flexível",
       notice: {
         title: "Skin sazonal",
         body: "Esta é uma skin sazonal, não uma carta diferente. Podes mudar as skins no botão de skins.",
@@ -591,11 +593,11 @@ export const pt: Translation = {
         selector: "Escolher skinpack",
       },
       packs: {
-        seasonal: "Padrão (com sazonais)",
         default: "Padrão",
         thiercelieux: "Aldeia Velha",
       },
       seasonals: {
+        valentines: "Dia dos Namorados",
         gaudete: "Domingo Gaudete",
         laetare: "Domingo Laetare",
         advent: "Advento",

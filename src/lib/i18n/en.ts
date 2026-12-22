@@ -32,7 +32,7 @@ export const en: Translation = {
   ui: {
     beginnerPlayer: { toggle: "Beginner player", warning: "Outside the beginner list", conflict: "Too few eligible roles. Change the roster or beginner settings, or assign roles manually." },
     gmControls: { room: "Room management", presentation: "Presentation", victory: "Game conclusion", reference: "Reference", pendingAssignments: "Character changes have not been sent to players", playerDevice: "See Player's Device" },
-    information: { nonePoisoned: "No poisoned players", confused: "Confused information" },
+    information: { cleanClothes: "Clean clothes", nonePoisoned: "No poisoned players", confused: "Confused information" },
     actions,
     travellers: {
       joinTitle: "Join as a Traveller?",
@@ -584,6 +584,8 @@ export const en: Translation = {
 
     // Skinpacks, seasonal skins, and flexible variants.
     skinPacks: {
+      seasonalToggle: "Seasonals",
+      flexibleToggle: "Flexible alignment",
       notice: {
         title: "Seasonal skin",
         body: "This is a seasonal skin, not a different card. You can change skins with the skins button.",
@@ -591,11 +593,11 @@ export const en: Translation = {
         selector: "Choose skinpack",
       },
       packs: {
-        seasonal: "Default (with seasonals)",
         default: "Default",
         thiercelieux: "Miller's Hollow",
       },
       seasonals: {
+        valentines: "Valentine’s Day",
         gaudete: "Gaudete Sunday",
         laetare: "Laetare Sunday",
         advent: "Advent",

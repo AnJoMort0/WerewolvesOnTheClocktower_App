@@ -34,6 +34,8 @@ export const RULEBOOK_SUMMARY_ID = "rulebook-summary";
 export interface RulebookRenderOptions {
   beginnerMode?: boolean;
   skinPackId?: SkinPackId;
+  seasonalEnabled?: boolean;
+  flexibleEnabled?: boolean;
   skinPreviewOverrides?: Partial<Record<RulebookCharacterId, RulebookSkinPreviewValue>>;
 }
 
@@ -110,6 +112,7 @@ function roleImage(characterId: RulebookCharacterId, options: RulebookRenderOpti
     characterId,
     options.skinPackId ?? "default",
     options.skinPreviewOverrides?.[characterId] ?? "device",
+    options,
   ).src;
 }
 
@@ -374,7 +377,7 @@ function renderSkinPreviewSelect(roleId: RulebookCharacterId, lang: Language, op
       <span>${renderInline(getTranslation(lang).ui.rulebookUi.skinPreviewLabel)}</span>
       <select data-rulebook-skin-select="${escapeAttribute(roleId)}">
         ${skinOptions.map((skinOption) => `
-          <option value="${escapeAttribute(skinOption.value)}" data-preview-image="${escapeAttribute(resolveRulebookRoleImage(roleId, options.skinPackId ?? "default", skinOption.value).src)}"${skinOption.value === value ? " selected" : ""}>
+          <option value="${escapeAttribute(skinOption.value)}" data-preview-image="${escapeAttribute(resolveRulebookRoleImage(roleId, options.skinPackId ?? "default", skinOption.value, options).src)}"${skinOption.value === value ? " selected" : ""}>
             ${renderInline(skinOption.label)}
           </option>
         `).join("")}

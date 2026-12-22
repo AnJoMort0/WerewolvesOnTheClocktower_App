@@ -22,7 +22,7 @@ Codex maintains implementation progress during development: tick an implementati
 * [x] When Group Hunt is poisoned, mark every Werewolf’s clothes as damaged but unbloodied. The hunt itself must leave the target’s clothes untouched. Preserve unrelated clothing effects.
 * [x] Make manual Execution apply permanent death immediately, including in all connected views and after refresh.
 * [x] Exclude exiled Travellers from Ghost eligibility for Angel, Archangel and every other power that checks for Ghosts. Share this rule with future abilities and update the rulebook in all languages. Keep ordinary Ghosts eligible under each power’s existing rules and preserve separate exile voting rules.
-* [ ] Use the new **Appears Good** icon for the (Were)wolf Tamer’s effect.
+* [x] Use the new **Appears Good** icon for the (Were)wolf Tamer’s effect.
 * [x] Allow the Werewolf Seer to use their power when the victim is immune, saved or both. Keep protection against the kill intact.
 
 ## GM Screen
@@ -40,8 +40,8 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Game Log
 
-* [ ] Use the new **Inspect** eye for inspection and information entries currently labelled “Character action”. Use the pointed hand only where it clarifies an actual pointing or targeting action.
-* [ ] Use the **Flexible** class hat for “Traveller Joined”.
+* [x] Use the new **Inspect** eye for inspection and information entries currently labelled “Character action”. Use the pointed hand only where it clarifies an actual pointing or targeting action.
+* [x] Use the **Flexible** class hat for “Traveller Joined”.
 * [ ] Correct the Thief’s choice of Evil Being. Keep the icon and “Evil Being” label and remove the misleading “Evil Witch” subtitle unless that is the actual role.
 
 ## Village Chronicles
@@ -62,7 +62,7 @@ Codex maintains implementation progress during development: tick an implementati
 * [ ] Remove parentheses around the poisoned Group Hunt call because Werewolves still wake. Render **Werewolves** in blue without visible braces.
 * [ ] Provide a consistent minimise button on every GM modal opened from the script. Restore the same action and selections without submitting or dismissing it.
 * [ ] Rename **Confirm** to **Kill Manually** in the GM Group Hunt modal. Keep **Deny** and **Accept** distinct.
-* [ ] Show Washerwoman results as an icon and number only, without trailing punctuation or explanation. Show **Clean Clothes** for zero.
+* [x] Show Washerwoman results as an icon and number only, without trailing punctuation or explanation. Show **Clean Clothes** for zero.
 * [ ] Give Santa’s **Nice Kid** text and result box the blue positive styling. Keep **Naughty Kid** visually distinct.
 
 ## Player Screen
@@ -78,12 +78,14 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Skin Selection and Assets
 
-* [ ] Change the skin menu to instead have two packs: Default and Miller's Hollow, as well as two toggles activated by default: "seasonals" and "flexible alignement".
-* [ ] Update asset discovery and lookup for seasonal variants moved into the `seasonals` folder. Check both hosted and offline builds, including standalone rulebook artwork.
-* [ ] Add a recurring Valentine’s season from 7 through 21 February inclusive, using the shared calendar.
-* [ ] Resolve skins per character. An enabled, in-season variant takes priority over both Miller’s Hollow (Thiercelieux) and flexible variants. Otherwise, with Flex enabled, prefer the matching Good, Evil or Solo variant within the selected pack over that pack’s base skin.
-* [ ] Support Miller’s Hollow flexible artwork automatically. Fall back to the regular Miller’s Hollow skin where available. Preserve default-pack fallback for missing artwork and respect both toggles independently.
-* [ ] Limit new icon use to **Inspect**, the optional pointed hand, **Flexible**, **Appears Good** and the specified **Clean Clothes** result. Leave unrelated assets reserved for future characters.
+Verified in the skin/assets delivery: independent persisted toggles, per-pack Good/Evil/Solo resolution and fallbacks, seasonal precedence and Valentine boundaries, moved/new owner artwork, 305 content-hashed display copies, hosted/LAN/rulebook builds and Chromium rulebook/phone-notice checks. The optional pointed-hand icon remains unused; unrelated artwork remains reserved. Original artwork bytes are preserved. Physical-device validation was not performed.
+
+* [x] Change the skin menu to instead have two packs: Default and Miller's Hollow, as well as two toggles activated by default: "seasonals" and "flexible alignement".
+* [x] Update asset discovery and lookup for seasonal variants moved into the `seasonals` folder. Check both hosted and offline builds, including standalone rulebook artwork.
+* [x] Add a recurring Valentine’s season from 7 through 21 February inclusive, using the shared calendar.
+* [x] Resolve skins per character. An enabled, in-season variant takes priority over both Miller’s Hollow (Thiercelieux) and flexible variants. Otherwise, with Flex enabled, prefer the matching Good, Evil or Solo variant within the selected pack over that pack’s base skin.
+* [x] Support Miller’s Hollow flexible artwork automatically. Fall back to the regular Miller’s Hollow skin where available. Preserve default-pack fallback for missing artwork and respect both toggles independently.
+* [x] Limit new icon use to **Inspect**, the optional pointed hand, **Flexible**, **Appears Good** and the specified **Clean Clothes** result. Leave unrelated assets reserved for future characters.
 
 ## Victory and Game Conclusion Presentation
 

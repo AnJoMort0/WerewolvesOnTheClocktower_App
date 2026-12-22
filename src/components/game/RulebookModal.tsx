@@ -27,10 +27,10 @@ export function RulebookModal({ open, onOpenChange, language, roleId = null, beg
   const [articleElement, setArticleElement] = useState<HTMLElement | null>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const expandedLoreIds = useRef(new Set<string>());
-  const { skinPackId } = useSkinPack();
+  const { skinPackId, seasonalEnabled = true, flexibleEnabled = true } = useSkinPack();
   const html = useMemo(
-    () => getRulebookHtml(language, viewRoleId, { skinPackId, skinPreviewOverrides, beginnerMode }),
-    [language, viewRoleId, skinPackId, skinPreviewOverrides, beginnerMode],
+    () => getRulebookHtml(language, viewRoleId, { skinPackId, seasonalEnabled, flexibleEnabled, skinPreviewOverrides, beginnerMode }),
+    [language, viewRoleId, skinPackId, seasonalEnabled, flexibleEnabled, skinPreviewOverrides, beginnerMode],
   );
   const title = viewRoleId ? getRoleLabel(viewRoleId, language) : t("rulebook", language);
 

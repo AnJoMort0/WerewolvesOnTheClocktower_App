@@ -223,11 +223,13 @@ interface RoomDisplayStrings {
   tribunal: string;
 }
 
-type SkinPackLabelKey = "seasonal" | "default" | "thiercelieux";
-type SeasonalLabelKey = "gaudete" | "laetare" | "advent" | "lent" | "passion" | "pentecost" | "carnival" | "christmas" | "easter" | "mayforth" | "halloween" | "new_years";
+type SkinPackLabelKey = "default" | "thiercelieux";
+type SeasonalLabelKey = "valentines" | "gaudete" | "laetare" | "advent" | "lent" | "passion" | "pentecost" | "carnival" | "christmas" | "easter" | "mayforth" | "halloween" | "new_years";
 type FlexibleSkinLabelKey = "good" | "evil" | "solo";
 
 interface SkinPackStrings {
+  seasonalToggle: string;
+  flexibleToggle: string;
   notice: {
     title: string;
     body: string;
@@ -321,7 +323,7 @@ export interface CommonActionStrings {
 export interface UIStrings {
   beginnerPlayer: { toggle: string; warning: string; conflict: string };
   gmControls: { room: string; presentation: string; victory: string; reference: string; pendingAssignments: string; playerDevice: string };
-  information: { confused: string; nonePoisoned: string };
+  information: { cleanClothes: string; confused: string; nonePoisoned: string };
   actions: CommonActionStrings;
   monkeyReveal: { noCard: string };
   foxReveal: {

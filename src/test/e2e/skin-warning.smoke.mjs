@@ -19,7 +19,7 @@ try {
   const freezeCalendar="const CalendarDate = Date; globalThis.Date = class extends CalendarDate { constructor(...args) { super(...(args.length ? args : [2026,11,8,12])); } };";
   async function configure(page) {
     await cdp.call("Page.addScriptToEvaluateOnNewDocument",{source:freezeCalendar},page);
-    await cdp.evaluate(page,"localStorage.setItem('preferred_language','en');localStorage.setItem('preferred_skin_pack','seasonal');sessionStorage.clear()");
+    await cdp.evaluate(page,"localStorage.setItem('preferred_language','en');localStorage.setItem('preferred_skin_pack','default');sessionStorage.clear()");
     await cdp.call("Page.reload",{},page);
   }
   const gm=await cdp.page(base);await configure(gm);

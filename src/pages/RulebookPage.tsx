@@ -24,12 +24,12 @@ export default function RulebookPage({ standalone = false }: { standalone?: bool
   const [searchParams] = useSearchParams();
   const language = getInitialLanguage(searchParams.get("lang"));
   const beginnerMode = searchParams.get("mode") === "beginner";
-  const { skinPackId } = useSkinPack();
+  const { skinPackId, seasonalEnabled = true, flexibleEnabled = true } = useSkinPack();
   const [skinPreviewOverrides, setSkinPreviewOverrides] = useState<Partial<Record<RulebookCharacterId, RulebookSkinPreviewValue>>>({});
   const [articleElement, setArticleElement] = useState<HTMLElement | null>(null);
   const html = useMemo(
-    () => getRulebookHtml(language, null, { skinPackId, skinPreviewOverrides, beginnerMode }),
-    [language, skinPackId, skinPreviewOverrides, beginnerMode],
+    () => getRulebookHtml(language, null, { skinPackId, seasonalEnabled, flexibleEnabled, skinPreviewOverrides, beginnerMode }),
+    [language, skinPackId, seasonalEnabled, flexibleEnabled, skinPreviewOverrides, beginnerMode],
   );
 
   useEffect(() => {

@@ -1,0 +1,1225 @@
+{
+  "recipe": "sharp-0.35.6:webp-82-alpha100-effort6:cards512-icons128",
+  "images": {
+    "extras/betrayed_card.png": {
+      "source": "2deb8e2155e04ef2eadc9f81e8421e60fb95ba436e951a169c4e1e76972fc7a7",
+      "display": "e10cf4ad9567444b81626a3f50bc976c0288d3274dc32bb8999340b7843023bd"
+    },
+    "extras/enemy_card.png": {
+      "source": "6b936cb769b87c8296e990e3ae75109c10ce1532c96bcd22d2a7b67653259f2b",
+      "display": "09256bb45aa68c346a432a6f50cb9755e8874b00bea5e016ef03bb3cefa64f39"
+    },
+    "extras/evil_being_card.png": {
+      "source": "26ac71b68fc815ce2cb47d1dd550bcc5d9a23a6f45a0eb7e691abf400b154f08",
+      "display": "00b9a261567dbb58d77ff54785911659deeaf7e016d83abeea2ae7267f8dc44a"
+    },
+    "extras/ghost_card.png": {
+      "source": "4649e3f9d0cebc3f80766cd90077801521fd87d012f0f85f3d54a9b8e5434a8d",
+      "display": "05a05be54318a570901199b5b8a74d1dd72db31ec72c96e090ff9413d2b7f865"
+    },
+    "extras/lover_card.png": {
+      "source": "f064bd2d3d3dd6e68dc1271e27109e35acc567a647b3db4cf10719b68ab2cbd0",
+      "display": "e19170e51f8dcf423cb4a4c8b8d26898d6dc1416ae268d121bac22d87f940734"
+    },
+    "extras/soldier_card.png": {
+      "source": "6df09529bab4e65c89ca792bb7afd40453f45ea9aee0f0be1a2f20a66a1a7e3a",
+      "display": "0caaecef8539f4caa7c3c1af38e8739c04d350f2516418a3fe39cb7a2db9460d"
+    },
+    "extras/traitor_card.png": {
+      "source": "c60f0197b4e0d90b7239a5f90a2fa5a95279cbd5f0d83513c0fe2913f2af994b",
+      "display": "2f93c30cf11b4fbe7fe863c96c9319265b94050d51f98df34899c034d1fee544"
+    },
+    "extras/traveller_card.png": {
+      "source": "6ca8e8e81fdb5d63ca39d4fd1f8837973a59edc7a305242a9f11c6f9d4e718c6",
+      "display": "814595dff846004b4937b53ebf0e8f40db2a6d3ce86d438cf8dcd29f6384b3cd"
+    },
+    "extras/villager_card.png": {
+      "source": "dcd2b13fca803aad57b053a9fe05385aa3e2b9e5da005bfca2b5db291598648a",
+      "display": "9057af539dda47e68d2424bcaed9b2ff522b441890c86b7e88ca0561db032ba9"
+    },
+    "extras/werewolf_card.png": {
+      "source": "8334d5448c247cffd312d456a9292d425d146ad0858f875c5096d5d82eb42fe0",
+      "display": "357f9d3b60c4380e2fba5fb90486ee8880a2a60d1a5a56e7f22a9abd88ea1372"
+    },
+    "icons/acted_tonight.png": {
+      "source": "632ace95dd1cb9d041ff456bc8e9c4cf808b961cf87b0fc9f67bc8c9a20fbf89",
+      "display": "056a59f30b1958a81d9eb4cc7ae6a3ecb58c8df078157db05afc0d7bd3f32485"
+    },
+    "icons/adoptive_dad.png": {
+      "source": "cfbaf0272095a610c66cc1107fc738301d6280dc169be5c84fd84cf2cbf33290",
+      "display": "580026c9836b0d15e0ba60d1abd478b97c1867b458472285a09c3b9bdc0ae20b"
+    },
+    "icons/adoptive_dad_dog.png": {
+      "source": "ed3a450d901074b977f6902d2091f0c70478da4d86fb8327fd443a9a1243ca30",
+      "display": "9356242b3a7901051bef6d7453da73fbd3006823451a056114cf02b818bc345f"
+    },
+    "icons/alert.png": {
+      "source": "0d51d1575640142e7798490e79b6119a3d22fd8bfc97e4d53d41c969a2f53ea2",
+      "display": "8bdcaf964168a35006f91f57decb48499e308af89ed34f0769f166f7ff714886"
+    },
+    "icons/appears_evil.png": {
+      "source": "29730a5ceb9a2829e9ce6e3ac676ccb51c066715de827424c7621b92430e66f4",
+      "display": "0491da688ee2e11b070e798cad8e06c2e7eeb3499bb01fef7eac8d38fadafdec"
+    },
+    "icons/appears_good.png": {
+      "source": "e7d8ce24c34a8a0b2d4e9af709d00d41cce1cc16c3e75590bc8a6bbd3f1da175",
+      "display": "5ee6ce2e2df4cd270b814ceceda79b3f914ff7cdb27928b0819f01771375f46a"
+    },
+    "icons/asleep.png": {
+      "source": "93bff62a52d95e293f0e891d32b37f401a18eacdd79d6fef28ac738b432fb90c",
+      "display": "ebb0c7c252e063dd12d8e411fa81ec50fbdb19a977945369a4303a2feb1c2a13"
+    },
+    "icons/burned.png": {
+      "source": "b62021cb0a402bafaef0fada1214c16c07e3432ea5d06ffac7bebab488a24b2e",
+      "display": "2c340ef4bbc4da5cff834aa56d96ba333a2603812519b8e363277888268c831f"
+    },
+    "icons/card_switch.png": {
+      "source": "d3898214bde3b4247ed3b51a6d9a650cf8eb2b3717501f80238639f7d04eb13a",
+      "display": "bcc0770780850ce3802ac04e5d97a590088df33528f042091ac9d492c00d20b2"
+    },
+    "icons/caught.png": {
+      "source": "f106afb8dc0c9c2a1cfc90e38781df172f048eafb28f6dedffbb151dd6267abe",
+      "display": "e282df7c6e116b78a1497c4c1046ba0a6e19ed473536f66ac1efde672cfc13b1"
+    },
+    "icons/caught_dog.png": {
+      "source": "947f696c6c5712d341a1771951414e7569029b60cae90dcf58b497f3870476c3",
+      "display": "c2ea29a1652b0a11fbfd4c26df92f216fe25f0e871550b36148a8dadb42660b2"
+    },
+    "icons/clothes_bloodied.png": {
+      "source": "5b61d942621d59b171067c168fcc8888fe2cee19fda5d9845bf9faef1269e8d7",
+      "display": "306b4ddb164ef41478cf14eccef11db71dc4470192bf04924e787ae6d45226a0"
+    },
+    "icons/clothes_charred.png": {
+      "source": "4d8b249880625d49b13b1b769fdc235a4c866ac157360c8611bd73257c971dcb",
+      "display": "c29f3e46122083567723753e62bda527d0d283e700adfa102fff86eb8d6cdad8"
+    },
+    "icons/clothes_clean.png": {
+      "source": "6a64d95fc19550cf180e1d365562d71ed48c191f4e299e01d485e89aeed38e0e",
+      "display": "99ec3f65b1feb8022bb90787d41f34bb177f85d2be7410afc762990794e7f61c"
+    },
+    "icons/clothes_damaged.png": {
+      "source": "6b049bb09b17bd294a1f76b4daf2e36c4a6201a957f9ac10a1e9a96315cf2b2e",
+      "display": "b3e5f934ae278a8739b8a73d37cd4e7725c6766a6f6f5014f54fea344e12cdaa"
+    },
+    "icons/clothes_stained.png": {
+      "source": "6a202079ce24fea97d78ebee39597f60c93fe7ca5a1026cc1f0e6144cb3bcfaa",
+      "display": "dd68d2a2c7b27f6196b3fc9c932c5ad307e7f64f3ae682e1fd5cd3cd6a43bba4"
+    },
+    "icons/coal.png": {
+      "source": "a37b9eacea4ccc907a39039ef8678d2daf00dfc80bf8a00ca955806587d519e1",
+      "display": "cd9551f1304adf3c926e2ea11b868e27e09bfe1c9e8f07b9c08acff452a472ea"
+    },
+    "icons/cursed.png": {
+      "source": "e372beffa17d03de215dccea8a1822e2478f8c446df3765be753faaa87e41fb1",
+      "display": "56492915f389cc12a52bf8b5953a13c65f2360d21c70eddc36f1707059524752"
+    },
+    "icons/devil_advocate_used.png": {
+      "source": "e607006aaf68ceffc00f755105ecca8342473c29368cad2cbf96ea61036426de",
+      "display": "541fee39d32f95e4946d2775aaad8d0e35409d50456375f2e6feba51ae7a4c22"
+    },
+    "icons/devil_advocate_used_dog.png": {
+      "source": "49ce2905dd490a5deba65c1f26641c8a105588b6804d4c515841cfba119400d1",
+      "display": "d71badc0cd1efa4e315b849b31f446aa851bbc2b08b3cceec4b4056d1c5558ed"
+    },
+    "icons/disguise.png": {
+      "source": "0a7a4b3e3b34b21c1657fdb9463f7c0a74e94355a08f1facf3e1d255ccbfea93",
+      "display": "67e6673a8bfaeb50b15f455102302ad19ccb7cfcf083b2f0e86303ad3da7056a"
+    },
+    "icons/dug_up.png": {
+      "source": "3f53bf009db4bb7bafcfd5a83ddfe5aed7b137450067380611187e39886c1009",
+      "display": "6b51b4a915d0c6a7c539f559aa5367a1d59e1a9f0e7596fbcc540d9114cbf15a"
+    },
+    "icons/dug_up_dog.png": {
+      "source": "7a852ee8dc7fb0cf6e87809e8ff1f7e4a0de3f1e00a809dba1e2025e85f52811",
+      "display": "77a8cb82166a9fe6b39eefeaf30ccfd1957d1f2f41f6a813969d10b142d2d285"
+    },
+    "icons/dug_up_mime.png": {
+      "source": "27a6b6e7ab719d5e05174256061bf49cbe6e3874414566589874fb41c7eb85f0",
+      "display": "e335c634edfa13ec8680dd5710d01c5ccb605df0b035d39ca7f32cf6fa215137"
+    },
+    "icons/enemy.png": {
+      "source": "54662a13d420cbba99f9b3e83c56d90a73b5a5688a177a44d07c1e5a1f5addf9",
+      "display": "8d97fe69f90e2b687a5dd414843351aa344b0de3928584233c448aaee18e5bee"
+    },
+    "icons/enemy_dog.png": {
+      "source": "85008c590a2d348f58ac6e03c3a8387f03d0f99ce3ba0100f3b66679279e250e",
+      "display": "178c1b7afd634f633e75482de9dc6d77c1b3e1334b8b819b5cdd5799e1a43b6e"
+    },
+    "icons/evil_being.png": {
+      "source": "881f1aaef8c720f6ae4fd6b9b495748bd937a0e456f1b5b65eb1e5b13f93acf8",
+      "display": "4fdef8ba77a49434524a1ad0bdd901df6a4499e714c4fad62df51b39a6a25843"
+    },
+    "icons/evil_being_red.png": {
+      "source": "64702ae83280db6cf046a5f10157ff5ccb6cda7c233c35841b23543acf7b470c",
+      "display": "b25d7e4b486aec65991186c8131c51341b9fe70ac34f559d23cc0702ad1897ce"
+    },
+    "icons/flexible.png": {
+      "source": "5e13a6187eb3960c11ceadf1a9fd36d998b2867702108a8f7fd469152af96687",
+      "display": "78198e30c06534538b89a1328e954c23339b5a53422e45c74fb25602d3db73f2"
+    },
+    "icons/ghost.png": {
+      "source": "3a779fe6a4013b0a65443d065149e77263737653c48fd320b18cd4d33a6400e2",
+      "display": "0127c4b29e273ed81c930b4c7b7cb655b097ce5693983dcb472e56d0912fba11"
+    },
+    "icons/ghost_executed.png": {
+      "source": "1ce738b45d52224e083a1ff635e63f80354be5f3f6f20e2c7f28a923f16a8ad4",
+      "display": "e15d71faaa5ea99e3d7a9f77aa8e4d4d11bc1bf09b10f5ad17056db14f29b3db"
+    },
+    "icons/ghost_exiled.png": {
+      "source": "212d3446061931176aa3569231cb4681edc163f5023c486ab9d7b0dcbf1d9dcf",
+      "display": "743d314c92b09c92144d8c5007b80f5e909bfd6945f42f4c933492726c3b61c2"
+    },
+    "icons/ghost_latest_execution.png": {
+      "source": "94abf78b94524cd99ffd644968def7f0766474695b3171ab0b1105efe7d1fdf1",
+      "display": "1142a4539be9f133887aa2d50dae4220ebc2c005f53a405ecbba562b74efcc71"
+    },
+    "icons/ghost_prophecy.png": {
+      "source": "5e0323ea4c3f71100e7d281dfdc866d8a21bd7a7cadfd1e583cca384733f940e",
+      "display": "a380990fa283f84e8fc8b2ab83b4a6213c800ee8177c5fd5c2acddb619e52b38"
+    },
+    "icons/ghost_resurrect.png": {
+      "source": "778c6ae2a33d3e21147669b83544de866f99a8a22f38ba7d7884a88be278b0af",
+      "display": "dea4c66382bf7afd707927f0fa5abee1f3124ca9fdce1ba93190512716ee9240"
+    },
+    "icons/ghost_tonight_victim.png": {
+      "source": "febffe12f3fbafcedc1aa8e824b51f4c964e1231171b251bae260518fdc2ac6a",
+      "display": "d807c4aa6550865564ef2391e8afb4ae7b960fcfbf74838666d6f4d36bc05e24"
+    },
+    "icons/idol.png": {
+      "source": "2d513537ee47884318e481616302f5ea1e4439aed4468c5dbd04d53917789a23",
+      "display": "f1c9d29b77b78bedde1a76c028aba9ceb45149ba3296a5dc2230aabca15b5895"
+    },
+    "icons/idol_dog.png": {
+      "source": "b361768b6f1d354a82f601bb24b3631c5bd6175871edbb481707fe93a567444a",
+      "display": "67694aca45a6ce532f38c8e37f47e0ad4553a4264f5e5d3f77a32b7dbf13cada"
+    },
+    "icons/illusion.png": {
+      "source": "62e71d860cd24042216924b87d8bd513c6e9480f2d62edf94bc9fe84fbb37470",
+      "display": "0d1727044edf1f3c0e3e82dcbbcdd9acab090e7a9b79ad88268dfc07807614af"
+    },
+    "icons/immunity_assassination.png": {
+      "source": "c2bb048302b0f2588655979559f97eafe7bab26450b8891e82fce33dd9d2a096",
+      "display": "1e11459595b99da044c505b3ffb4a5ff2fc252794f2cc868539ca419533e1f5e"
+    },
+    "icons/immunity_cupid.png": {
+      "source": "dcf40538ab7d1a831c0addd6134c073b01a04504ce1dec0c9cba82280fe111ff",
+      "display": "b22823b88824c4f4260f51920c4f7f80a7329a848a4a86ab792e44356ae3bc9c"
+    },
+    "icons/immunity_execution.png": {
+      "source": "322fd3507c5e36b79c4e47eedcf17d293cca2cfbd676c557ba3e7b261ebd4f0c",
+      "display": "4f2fff2e5c24bcc85cbb73b6dfb4883ed70ae1d797fb44839d5853604669fbb0"
+    },
+    "icons/immunity_full.png": {
+      "source": "f28aac49cb70dbd6489600e1b636f3e6a8abf446123a1e78ee30f662edd4b1b8",
+      "display": "81c7279c45def56b0beae80f99aa92b60ba5007c7874afcf335c99432980d70e"
+    },
+    "icons/immunity_onetime.png": {
+      "source": "9f0dea21468ef4058f228c8a3ad8df759dec6a069f5f02eb508fab622712ada8",
+      "display": "6bd321a8d29f8a38fde70300039d5fc5d4a02674c96584d4abfde2c828a59e74"
+    },
+    "icons/immunity_werewolf.png": {
+      "source": "47cb63dc76d70f859fbfdf093c2a3c7a63955d1c80af955993dd3906324bc60e",
+      "display": "ad89a194d349f9ffea34ad3ac824f768ddd46cee629ef7817d50441008ce1170"
+    },
+    "icons/inspect.png": {
+      "source": "3304b1d554b65c6b32bd14e7280edebda8ad057346d8b26edc67e5d2dfdbb12d",
+      "display": "367e0f0a562536c83dc49768e2a803fe5936dbb61338a0439baddd26c6917cd4"
+    },
+    "icons/inspired.png": {
+      "source": "7e431a4610a6f39c264c0636b36f166a5630e1b283905f7877f3d6ae59bc8a01",
+      "display": "6257b97e6d919173796ed7159a61dea4636012ff8e5a516ae105ee9bc80c2f41"
+    },
+    "icons/lover.png": {
+      "source": "143277b4fa89ab103ec297b2942ffffe1234b2a3916b3596fde62caa0948cbd1",
+      "display": "1eeb9d2d9817cf6a3ce6bbf19b1bfd984b9f35198b2ade5275856dcc497903f6"
+    },
+    "icons/lover_betrayed.png": {
+      "source": "18467a2d3d0fa3ca96b3860a862d4f819a56e2f934ae9632faca370d4e2ed1c1",
+      "display": "4c1b395b7631068cd05f3d6150520f170dd076b44e89d650071361e9cb3a6cc6"
+    },
+    "icons/lover_traitor.png": {
+      "source": "2295fede6d8868bbc49c1f5bfb891124027ba2f112385b1513ddae2b71d110b4",
+      "display": "bbec8318fe2ac6f2b0a2e035a11e31bf87f8bfeaea30f958681ae43c70a882d1"
+    },
+    "icons/master.png": {
+      "source": "3d501525b8062c30818a31aac58d0db7e3930ff7cb80114d814536df0b63f33e",
+      "display": "dc46c6f930c520603b9b58925cdacc9c7645efc60c1fbe7686089b221402386b"
+    },
+    "icons/owner.png": {
+      "source": "3e3b44b729d1d7eb9ea39fc40eac1a2efc56cc5180ec6e6ab332c80bbdb341ed",
+      "display": "c03803bf57dc44fbff759abfe094cc9654e36fb30c7ea7a3c7cb6afec1ce81a6"
+    },
+    "icons/point.png": {
+      "source": "7c6f283082d22422b9203811261a54ae2a8e3bc1c83793d2025dc7b88f05e7fd",
+      "display": "e83d82ba057d2d9426c0638794d17b71ada62642ed048a2be0e19a26f9804fd0"
+    },
+    "icons/poisoned.png": {
+      "source": "8a4ce9822c15acc1dd5944f994f7069a379dd500a0a7b0be9a39b7e5e76911f0",
+      "display": "b326c2162e160cab6d8b750888bce5529efdb47d7d7b8e099dcdb26736ca6de5"
+    },
+    "icons/publicly_announced.png": {
+      "source": "9912dd684f18571350b4a71f3e15e6487a0851989a1181243db89d42729baf61",
+      "display": "9191df75b8351005ee29e4f3f8714fac18a5f57ac9c8c1b17a3b4425756d9d9f"
+    },
+    "icons/soldier.png": {
+      "source": "f86344ad9d4343cf3a35f405725f6043b97077bc693b9c1feef3a2326eae68cb",
+      "display": "d4110ba8839b10145fc32dfd808245f15d04f144c722376c1c9910f4509a98e4"
+    },
+    "icons/solo.png": {
+      "source": "ed9337c09d0aed9e5a66f63a53a71345e54349d01585204dc5bb41c48c05cbb1",
+      "display": "e5c099ad98826e04300db82d5ba1610e170881b3fb746c83b113d52004e47305"
+    },
+    "icons/spied_on.png": {
+      "source": "b69ba4cb69cba67415e1645038923733b65916169f08aec7a447a33c6591cc0d",
+      "display": "007887047ae5b7b155794b0b3bbd9453d4abfdce3d9bf2174a45338b43bcef67"
+    },
+    "icons/tetanus.png": {
+      "source": "6a37730d682e78e841e8f9345f66bc7bdf6048ace6dfb55768a2b3e2c5109ed0",
+      "display": "9c4e70c95463388abf3203a4abbce063f9d7a1d0f71668713cbab2b9dda75256"
+    },
+    "icons/villager.png": {
+      "source": "d6a469b2dc9bd155b08f537d1265477a90d0c7582f631d439425cb48f66a6f1c",
+      "display": "e0f33dc3e04be7b29602c5fba7c4be5f66667bbf39bb7b972e9f902bda5a9893"
+    },
+    "icons/vote_accused.png": {
+      "source": "70dc57eb675e73a0f7354fcc978faa6561f44c7bf14358e9c20acb67d6a79922",
+      "display": "e165d109292c1def28d0481f9a5213e36b2cd63c6af70e6bdf8c1e124f08be60"
+    },
+    "icons/vote_accused_dog.png": {
+      "source": "52bc0e4ba16e869f7784493f44b325835cd3c237ecf955c2ab675c4a42496c1c",
+      "display": "4d974c1ff7c472889cf1340c745986e721b055ec553c99e5af149affa4cfcbef"
+    },
+    "icons/vote_accused_last_tribunal.png": {
+      "source": "cae858bf3cbc84b76b43c7bea074874a54c41aca9bb4c0fbb001f88218f50010",
+      "display": "e421b561eec7c501203092e435d273da65b777cdea84d7bd8c8f1e98b1d9a222"
+    },
+    "icons/vote_accused_last_tribunal_dog.png": {
+      "source": "ef68317d3ef92698a716d218d5b1aee5b4276956585c75a3cd5c738a55dd8973",
+      "display": "46e02dd9d94be6b9c9a13fe8a984dfdff7be42da9bf41020a2b8fc4d1125fe6a"
+    },
+    "icons/vote_against.png": {
+      "source": "03cffa9618c0d25d219a3bfd10d86cbc4ff75b1b712db71ab6267d57eca021a8",
+      "display": "4b0baccf6a283e4e1f67b96c60c429d8d8e3ee8eba304b0f1c7bcc622220510d"
+    },
+    "icons/vote_censored.png": {
+      "source": "07d52432531c5d32ecff31d8098c8f2e0db122a4446f7ebb6f4e1ef1c06fc1ed",
+      "display": "4dc4f2b6231cd3a815ce6fdb8fb52a1d4f8223de4137afa87b85db7c5beedcbb"
+    },
+    "icons/vote_double.png": {
+      "source": "c42befc979cb032596ff00bd97b8abc131e39fdfeeade6abc19ad9f6a20d00dd",
+      "display": "8920b4a1d943b9d994f9d98d507f9d82251a6e4a3826b0476e5bc612b521eea8"
+    },
+    "icons/vote_innocent.png": {
+      "source": "3e4d22499f6789c466fa30e4fc3cf4422741c2e8bc7e70d51b857156f8e89503",
+      "display": "a24fb192405db748902577493a08ba8b4d5fe3c92c2af5747244577a4678b9c9"
+    },
+    "icons/vote_jester.png": {
+      "source": "4e170c703e35254c8f1ed86b8f02ae5d58308173e922b24e78f6217b7fe41e0c",
+      "display": "c7d045048829c43b67597c35e9f1b3d6ddfd0c751268db434c5d9155b4f79c89"
+    },
+    "icons/vote_revoked.png": {
+      "source": "e326e546a20e976f90147b5e49c21e6c0886f65ed4fe6151440251a67661b8da",
+      "display": "d26ba0757fce3182dace875b06ea793d392d8878ee7fd5664fee793adad2be22"
+    },
+    "icons/vote_triple.png": {
+      "source": "bc9b2e3c45d3f7b66ebc155f96bba3644e7cbde0a282791d8c8f77c7da8b6dd8",
+      "display": "5565b8cf53aba98a12915ac29e2f79cb182d9cc2459dc7434871da7aaa5c7f55"
+    },
+    "icons/webbed.png": {
+      "source": "39009d2d694587419ec5f665636d7dfdfbbc310cd09cfe1995d840a39625b01a",
+      "display": "26c65b395a2dca18bb4da17e700643fb6a37ed8899e6a91d4f8b9938b1ffab0d"
+    },
+    "icons/webbed_dog.png": {
+      "source": "fd5846c24f2218399674b4f68eeca16935bf9e44dd77505db6c77f2170d1a697",
+      "display": "b42884f4938e99636a6bcc33892e0f564a80ef80e7f843dab27f340bc44ae23f"
+    },
+    "icons/werewolf.png": {
+      "source": "6e8d1436d446121813e7996b09f52930713b8db7f865249edbf00465a3ce9851",
+      "display": "6430a23954fe3f1c42875f6f1cd92c9876515811969c9815492c9f288a22a04d"
+    },
+    "icons/werewolf_red.png": {
+      "source": "7cbdbbdb71294ace44895ef771c9ab627a1294d54b2e3181fd310a824f95b8ce",
+      "display": "58a60a755f8b283449d327a75a4beeaa68bf0284de5e747f6be12140fe47de29"
+    },
+    "roles/a01.png": {
+      "source": "5826f7feb2cda48ab950bf8f2c628bbf699eb4d974ccb0f8cde56c7fe3cfb528",
+      "display": "07e70573122c3ffac443eac2983ba01be0e9b01918ff3e78ed29c433eb74caa1"
+    },
+    "roles/a02.png": {
+      "source": "e017ae141994a3f980521f4f06338b05fe7fc0554e0456a8c5cdea9df6f85603",
+      "display": "742b836119524204f2a0f5596cc53b9d2507223a9d8bf672bc5d62bb22276360"
+    },
+    "roles/a03.png": {
+      "source": "ff8bf1c87f053637c29b1911bd0e7dfc14a638f5709f6fab9fc0937ec2391e62",
+      "display": "a7f22c4226aebbd800631a53e65693716eb1018966180723bdd6d20a9c2cdd1c"
+    },
+    "roles/a04.png": {
+      "source": "cda77b4587fa45d21b7eff58cd3643e135eee5fd2492b85419d5ac3dae79da5e",
+      "display": "e7b39f8df9d2c921978b38857c2e92c33c74269f3358173340959e0a43024321"
+    },
+    "roles/a05.png": {
+      "source": "d525e286e2c8b25fdf29ae63c860308bf1eecd00a24c8870b55b4812d1940e05",
+      "display": "607fdf8b42445f16fffe8b1a52b1607da1b21c9a9dbf9ee65e9891a90e88ad19"
+    },
+    "roles/a06.png": {
+      "source": "ef3e1992df19b30d68dbaeefaf522b98b9ce716abcff7937f7542670aabdc2f3",
+      "display": "70d5e4e8fcef528062a34ee02c9ad406175a073fa57280abd512e0fcb0006e5f"
+    },
+    "roles/a07.png": {
+      "source": "9b81e31043a66abdcabfd884beefa850e73e84a6cb695855fbad3487aceca23a",
+      "display": "65053f57bdbaed8664907fb185da40e64a8f302597f0f902a8baa5fde96c8a22"
+    },
+    "roles/as01b.png": {
+      "source": "b3942bf0cddb9bfdcf2e1d1efc7c8839d971c95a46d5a16f1267456cce2ff05d",
+      "display": "e897d0087177a9cea0dc98621cd8aa47f867cd6b051693247467baa732769234"
+    },
+    "roles/e01.png": {
+      "source": "e38acbb7dfa759dbfc65da01c75285eb61478415dea110bc7517c7703daa44d2",
+      "display": "736990a3c1b1baeb066fe6f4a22d30d74ec706a8c55d3a091a31582f0ed26428"
+    },
+    "roles/e02.png": {
+      "source": "b221dba5c8712ad046f89d742a52d1907149ddde83d987eec91df3897fe533f5",
+      "display": "9570e3c1e723fdcb4e6d8ef4cc3088acb2874b0b030ef29343f44f6be4156cdd"
+    },
+    "roles/e03.png": {
+      "source": "6f716689b919ddd2de908134c9b8f83c0f7aae90338cca1b176175b9548989c7",
+      "display": "5d5f1995869c7cab752cc29f6b0d5102fbe22088b25c77a10799e4558bb7fa73"
+    },
+    "roles/e04.png": {
+      "source": "04be379ee38337b7af4e32ba96f6a2059278e94dfdf67b6a949da9bfed6fb83e",
+      "display": "9c170726f2a1b1598f959c0feb0afe5d268f6b595cdf304d428accbb4a2300f7"
+    },
+    "roles/f01.png": {
+      "source": "60a85600ff690cb8d070db5a449d2f94f5e4c8d2622a4881402bd2e4ab5cd0ea",
+      "display": "58af165b92c842157ad96d6fe6f38447e15a175c9dd522c5776d7704ed47ccd5"
+    },
+    "roles/f02.png": {
+      "source": "03df61ee627a030e06c3f814279f6d146b9e970b1654e51ebc948d37d11d54c0",
+      "display": "35ffb26e95aadb35026350c8a24e9d98011dc0c9451f0d79799013c380b1db27"
+    },
+    "roles/l01.png": {
+      "source": "b72fe2be22a66c7df682c51f0a76c15c1a6ed7ea5e6605634af0d243e3aba90f",
+      "display": "45dc9cafb15e801131069c3886a7060635e4237b49a534024f1f2fce0c384bf4"
+    },
+    "roles/l02.png": {
+      "source": "e516b0380f37d04a80c7bcde88c66a9abbbe7328aee3d7bdf85fa29023dee8e3",
+      "display": "e58ede3c34fa7e303fb2905c0f6aa015cdb73da8efdf5980f65a730cf591e3c0"
+    },
+    "roles/l03.png": {
+      "source": "2e3e564119ab302f857e74aef32eaa6385a7a3a76cef6305ac4590c6b81a6826",
+      "display": "f0b77cb0eb7a66df5a76a02786fbe46a874f245525f43a1e41b77393d6ddfc57"
+    },
+    "roles/l04.png": {
+      "source": "97fe2734237f785858e713585964bbea45e8943f62ccce000c772cb0a5c1a629",
+      "display": "560ff6e01e9f49939d47844808227da10b13c0b520b437b182a35466d7c84441"
+    },
+    "roles/l05.png": {
+      "source": "d40e0794d8a9a759b38b9811906a343987d07fee063609f9e16a858a21560d47",
+      "display": "e21572246c0fd8502d4fbc94a53fd44450f5e97034341425fa49ac5940a07d06"
+    },
+    "roles/l06.png": {
+      "source": "65cbbef44f79db4c3f8cdb79b39f97ed5fdd70e244e0d7b2a2e175c7a82d3877",
+      "display": "f052ec5a9c114b35bf08db4facc67297710a75191ce84af1cb62b08dcbb88edd"
+    },
+    "roles/m01.png": {
+      "source": "85e86536cd1cdaeb351d232e2fea77f2a06aa34cc574d87c4b578de69ded1190",
+      "display": "c3b1b930ddcf6ba412abcbd819bc11e833313a6733be4e9025cd044915fefbf4"
+    },
+    "roles/m02.png": {
+      "source": "dbd45098c8d1e185b348bc6b88bc6acf2244ba7b6fb3e5cc53f51d284534d9a5",
+      "display": "e6dfda7d8f372d4613b5ac2eeb5ccb868984914d15ade29955771e976ae33739"
+    },
+    "roles/m03.png": {
+      "source": "9b164f49d409f290d75a91886a387ba3c1ce98e4a30f613d2b1eb897aed0ad94",
+      "display": "fbbd172918729e415ffb8793e6c72d2ff5dfe528cfc6529f08b534bb418b45c2"
+    },
+    "roles/m04.png": {
+      "source": "d7f6ba9f08744ae6bd470bc227979e0c7a7c0806022f170c0ff6f089723b1cdd",
+      "display": "95a8f5be5deffcaa3c9d0e261022e10cddb5c6aab043aa631eb451ee06a8694f"
+    },
+    "roles/m05.png": {
+      "source": "bffaff66a84f50dec4c5d805f2430e39dc62555ad81f7065969396c5da9b9482",
+      "display": "af2c8e93a47832b1fdbe62878fcd1419df589fad2f795192a2c6c987daa458e8"
+    },
+    "roles/m06.png": {
+      "source": "0bbff84ffdad40f488068dbacb3553150e70d7f49fda9eed5b8fbf56ccd9e6fe",
+      "display": "e5688a0d64c1efd782a87f95f38d6bf7ca9f80b1fd525a3e499745fc36c97a78"
+    },
+    "roles/m07.png": {
+      "source": "e9a0df3ee6c6274cfd3d87a9ab2a7dac61b94d3b32ac3b3bc4d258c702640d82",
+      "display": "aec8c3f2669860e826dbbaf253d21f20cc7bbe6b5f04f901566e3d4eccd5f3d4"
+    },
+    "roles/m08.png": {
+      "source": "0b2a567ba5156b32b324eb19598bf40a9383792070c1e46b524f2871a41c856e",
+      "display": "d05b12b9f556643fb931353a2a476a39545258ebd635018903f166d62170e7f3"
+    },
+    "roles/s01.png": {
+      "source": "9e954d8e25405b71b8e25bc9bdb44cabbf06b8dfd330f516e43b45682b99c119",
+      "display": "28df5dd02f41323fc87ee6d2b2abf0ca2b800a90310c2ffed2957d5cb67717b5"
+    },
+    "roles/s02.png": {
+      "source": "5d828b8d6131cea4ba4603897a22900ac60b4c6753f5bca503bc4d3bbb61f900",
+      "display": "9bffce39e1cf859ed699160a97f516b6fb043130752d68a01bb565681c974495"
+    },
+    "roles/skin_packs/dynamic_flexibles/a02_evil.png": {
+      "source": "fd6c83bbf461f606113e292fe2b191203197917dda31c77e54fcc98e1a83752c",
+      "display": "86ca1e28bb894f44115a4e1f005bce96135f4dcfd1aa0d07c6a0ee4499c2f353"
+    },
+    "roles/skin_packs/dynamic_flexibles/a02_good.png": {
+      "source": "ee427fca221ab79b8ad8bd9da5141c6adde225e525767cbfb83a6773adea1929",
+      "display": "d925a723d3b44a02b543e8dbed002c12953e39dc772bfa60388f1f17bc5a6b21"
+    },
+    "roles/skin_packs/dynamic_flexibles/a02_solo.png": {
+      "source": "c40bad1e6d8ed9ea80e2a91efe46c2d7fa00b482f701bad334333f9fa751becf",
+      "display": "82ad68ce381e99c81cc0c1b3cfa54dc5ca977fc620c92ba9d3ecec804e9ab833"
+    },
+    "roles/skin_packs/dynamic_flexibles/a04_evil.png": {
+      "source": "94880e0cad4ab4eb9d98eeb4c7a0c56e951423721b24cc5c69fda278bdd63ceb",
+      "display": "fb2df71e986954172feb3426d72437d2d05166fa7a22741ac78b5bf61861787d"
+    },
+    "roles/skin_packs/dynamic_flexibles/a04_solo.png": {
+      "source": "f9a874c86338d71cf90bacfe58de09959f0c6f1cad6b16dadefb32984cbb4bf8",
+      "display": "161f8419c5e360e447d5a067a58a75068a582aec98ccc20d12752c2d31c6f72f"
+    },
+    "roles/skin_packs/dynamic_flexibles/f01_evil.png": {
+      "source": "6e38aa168b78c6c9853f1945c53defa019e7396249e0b6768ecef3328f8e69f7",
+      "display": "727aaeafe34969cfc552c0d411e766a660513180868f2a4408be747fd6426cac"
+    },
+    "roles/skin_packs/dynamic_flexibles/f01_good.png": {
+      "source": "e963d9b94632cedec47c67e7868e1691d18550145a3362fac6ecc3d1a82fe285",
+      "display": "e98c215143425d701921c086a3fa7a672d1b22113c6f75b67c8cd417d6f99d02"
+    },
+    "roles/skin_packs/dynamic_flexibles/f02_evil.png": {
+      "source": "0555dbaaa967d06f06ce4c1ae37706e5ab1e574d0f22feadcf352cec8c397567",
+      "display": "665b029641d9842becbf010766e13458d52963259a5c6a4753234eda1989d0ff"
+    },
+    "roles/skin_packs/dynamic_flexibles/f02_good.png": {
+      "source": "c1d96623d09b8290c98c8f3e1416b18f7dc859255a032a5001b1ee3455ab3feb",
+      "display": "51ed76897c9dc11c56c58981ae7fd61ab0796e588be7c2517bf54d92df365506"
+    },
+    "roles/skin_packs/dynamic_flexibles/l03_evil.png": {
+      "source": "daa773008a0f71aa1f1bf149ca9c8489f1eb828e30e3bb1accb287b64557b98b",
+      "display": "04e42f53abe045ac34882d638cd93e5a71a52b71cde018bacde5df3b9276ec8a"
+    },
+    "roles/skin_packs/dynamic_flexibles/t01_evil.png": {
+      "source": "87acea106b893fb011b02043bb16577b731f00c2e58a74d49aa294ec68b11bda",
+      "display": "519ffb4a0b5b8d01e5038b0d2f9be01d71398c7bdd79ac672b78b32a8b3085c9"
+    },
+    "roles/skin_packs/dynamic_flexibles/t01_good.png": {
+      "source": "e45fbb420093601595bff724d56743b2c2be07adbe16f6ed08df22274a2ff78b",
+      "display": "b8843f3850d07ba810db3820c6bbdb7cbc39aaa879b3f64761dc4d832af228bb"
+    },
+    "roles/skin_packs/dynamic_flexibles/t02_evil.png": {
+      "source": "27d7822653abebc07efe005f60ad087b15007e43c0489c1d7db5a2860e6d753a",
+      "display": "848e31b64c4303526e5aeadcba787e386b0a56a5fa5452d493da3dc808095b5f"
+    },
+    "roles/skin_packs/dynamic_flexibles/t02_good.png": {
+      "source": "c34ffb86434d0a68e9c756c167e228d5edf2bb419d88f601c21030e244da2029",
+      "display": "fa3e2c7670e28fec8f9f02e4dac3370bfb499ee959fc8ef37904956dfdf5f376"
+    },
+    "roles/skin_packs/dynamic_flexibles/t03_evil.png": {
+      "source": "7162cae3c66cd1dc52132cdadbe0dd93e6aec3000a227f2793348af2347512e6",
+      "display": "4c9eda399223e5276919a0a744ac1cd74aef55e1b69409d8d7b9a78fa76cd3c6"
+    },
+    "roles/skin_packs/dynamic_flexibles/t03_good.png": {
+      "source": "0f02b6efb3a0322c4d49057508f1d030e395b2e83cdac7da4fdd6f4a0feb2304",
+      "display": "5b0fc1b3e8d7ba34290342d9533acaa7345d1ec2ef6f912579c581933cabaac4"
+    },
+    "roles/skin_packs/dynamic_flexibles/t04_evil.png": {
+      "source": "109066b02eac15b1dab428b21bb030c8ad821434e1ef58e296fb4e2e88f54617",
+      "display": "c16346e54a9f04eb25e7f316fe73390a80e4ce1ccab94ceec792febaeacffba9"
+    },
+    "roles/skin_packs/dynamic_flexibles/t04_good.png": {
+      "source": "97d37dc9365ca22da33e4db90b79f68617184a44721a44f0261062c2cc609d5a",
+      "display": "d7cecf3b4002ee813af64c9a103f741e2297937721c25650a6f2264c7e8571f8"
+    },
+    "roles/skin_packs/dynamic_flexibles/t05_evil.png": {
+      "source": "32e29ddfd2f32f547cd7d2aa1f43acc2d1c066e04bdd666e262fad19bad70c7c",
+      "display": "97c5acc0fcaf7528e25deefea05f5f0b2d8a67b2eb167de4343d2795f94f05e9"
+    },
+    "roles/skin_packs/dynamic_flexibles/t05_good.png": {
+      "source": "9798f3a04c9e4f3357319ca8d6015038c32d878e370e692822b88eb4dec9322a",
+      "display": "21824937b5249304e87408f9a8d505893ececa8074ad67e36d5505fd9361bc73"
+    },
+    "roles/skin_packs/dynamic_flexibles/t06_evil.png": {
+      "source": "82658613884eade47263c3c64a5fa2dd65a96af86aecdfe1a209cabd5a21f3cd",
+      "display": "b89c3f82513b74df44e8df80f90b80340a45974a58b35d890c1416dc16b3e72f"
+    },
+    "roles/skin_packs/dynamic_flexibles/t06_good.png": {
+      "source": "4e0aa746d0cf981e6f62877ee124964d293f770ebc7204199148590c161b0d3b",
+      "display": "ad09ca378a9c2a116080f5ebc3be6986e12b10724d7a9862057d0606544b37f1"
+    },
+    "roles/skin_packs/dynamic_flexibles/t07_evil.png": {
+      "source": "84b5bfcc37eea162ec6661576f73642e04a82db80c0eac9af6c842cc3a9a082e",
+      "display": "dccfef489416b4c3aaeed98cb4e1c6cb32ee6944df2ecca83d910da5391941af"
+    },
+    "roles/skin_packs/dynamic_flexibles/t07_good.png": {
+      "source": "52f17e6c97a60411965d07cf44e2c064705ba5b14ed44fc9684445ac3dfac551",
+      "display": "966cdac52300a14c7283386ecab0f6a3df52bb7e485cdbc2910ace07ca62f8fe"
+    },
+    "roles/skin_packs/dynamic_flexibles/t08_evil.png": {
+      "source": "13966e0a567f46230389baa06d55422cb74163be2f36da398acd298296cb031e",
+      "display": "b4e460561fa67e7d578e5180beda479e16ea4fdd70517797819222e309cbd082"
+    },
+    "roles/skin_packs/dynamic_flexibles/t08_good.png": {
+      "source": "18ed8e026a12e2dab09098424d56e9d632dfbc86fb505b5b8bb65b747cc5188b",
+      "display": "ac5b0f056d495c59c92bc4cf62c60a0250a13db38c4b636196640c28ebd26c52"
+    },
+    "roles/skin_packs/dynamic_flexibles/t09_evil.png": {
+      "source": "f3c28b73f490433373855f90a362c117808606141bb3c28cb2860199cb0f1080",
+      "display": "4a865ed63e9b16fb255ec6e500c9277f1b54c007cd958aa85030860f8afadb13"
+    },
+    "roles/skin_packs/dynamic_flexibles/t09_good.png": {
+      "source": "89dd60f3d829da3132d829499f000ff14aaae9996b26b0bf47dfb78ef2fd848a",
+      "display": "ac28a79c905fbfcf6a4b5b8fc17392a2d8feb966cee5d3dba7546c99c87dd2f0"
+    },
+    "roles/skin_packs/dynamic_flexibles/t10_evil.png": {
+      "source": "2f1712da5831e8ebbef521be91d1f132314076d085cb95ec5b0f25efcdf4923a",
+      "display": "452c2bc37006717e48285bcf8b0bed0f3235772600009e9e44944b9a4f7604b3"
+    },
+    "roles/skin_packs/dynamic_flexibles/t10_good.png": {
+      "source": "aa44e4923f6934c9e1fff3d42a8ac43e4b58fe91d7d5751780cde57ee187d500",
+      "display": "f8e26d22a7aa43338fac17f190e7fcf912dbd527d29ccb49f4e7d35bd061e91c"
+    },
+    "roles/skin_packs/seasonals/advent/v25_advent.png": {
+      "source": "ac526a524ed14d74ce862fc8c0d80e06a15e55d3f5cdc06cef894a93258b1d4e",
+      "display": "b8848b752e3480b32bb09b52fa97950150db3d3fdd4157a65e422517ef234f71"
+    },
+    "roles/skin_packs/seasonals/carnival/a01_carnival.png": {
+      "source": "fc1169e6dd0b6981cb38e97d9170e7414769c278b3076512f59abfe462e83024",
+      "display": "451d6799e020230c35f03a5bd0d146c94c02fc6b3c05227cac1fcc4485dc5ee7"
+    },
+    "roles/skin_packs/seasonals/carnival/v23_carnival.png": {
+      "source": "458831759a9b946383f6df91cfb66e77a3a0efb640e082c4de305da45b73d290",
+      "display": "8f842b3919b5de3f37770d69b194881c9f0f2f8c667e859183cc143693c4ad69"
+    },
+    "roles/skin_packs/seasonals/christmas/l01_christmas.png": {
+      "source": "f492ce392daebdd91403c789a35169e78c7e437be39f812402e0f9640ad527af",
+      "display": "5f1a66fbcdcb7ce0a85273f25219243e11928f80320cab44a1920df615da3d27"
+    },
+    "roles/skin_packs/seasonals/christmas/l04_christmas.png": {
+      "source": "d8ada24ae0ee3cc324c7b2fafce37eea4ddb551b18b213c140fb493740cacd71",
+      "display": "70761f1df0b4b767400b84ebf378681f5b91c30593a13c66d88c57ed2ecbe87d"
+    },
+    "roles/skin_packs/seasonals/christmas/v18_christmas.png": {
+      "source": "eda5e184b01e163fd264acca4e9bffe4ec329c2b1f16d2f8d0f122cebab69a07",
+      "display": "2851983ff1e94ad8939f67fe0f9adc680757f22f6a2137bf6a00e624a076b5b1"
+    },
+    "roles/skin_packs/seasonals/christmas/v25_christmas.png": {
+      "source": "f9bb35ec9d49609278431275eedc8453f705843fbb70230372f5ba0cea07cf4e",
+      "display": "0d4aee42c19a8ec0b1678150c30606531696935494954fc898864d5ffe16dba3"
+    },
+    "roles/skin_packs/seasonals/easter/v05_easter.png": {
+      "source": "3ccc93e8aeb0314681e1704f36f4f455a2d6e979de5b12e1a162ed1e3626e580",
+      "display": "c40c83e787c561ea6797c677eb366752ff63d451ec26b825316634f52f30620c"
+    },
+    "roles/skin_packs/seasonals/easter/v08_easter.png": {
+      "source": "0114aba12f5b726a27e47d837f6b57fa22594dd3d88f47934333596d790c13b1",
+      "display": "e129e62323397a581c09b96983f0960416b1554c7a12fa0d02732f111f975d37"
+    },
+    "roles/skin_packs/seasonals/easter/v24_easter.png": {
+      "source": "6b6d3597bf4be22e7393c47346bd1a335dded6bd30714b235f96ef755cc237eb",
+      "display": "223380f09082bd0477a535d28986cf59a1fab48914df59aa0c07ef7c6f654dbb"
+    },
+    "roles/skin_packs/seasonals/easter/v25_easter.png": {
+      "source": "f9bb35ec9d49609278431275eedc8453f705843fbb70230372f5ba0cea07cf4e",
+      "display": "0d4aee42c19a8ec0b1678150c30606531696935494954fc898864d5ffe16dba3"
+    },
+    "roles/skin_packs/seasonals/gaudete/v25_gaudete.png": {
+      "source": "9bdb4aa6fa8a17a46aeec6339983c35942e784fc05e915d9a7a695c8f69a6796",
+      "display": "7b9864d09b4aadf6a942e3b2a7960f0a8245f2f2c1bd8cc3879b7154f29dce34"
+    },
+    "roles/skin_packs/seasonals/halloween/a04_halloween.png": {
+      "source": "4c9bbe8dfce80cb318510daea1d169e0fc62cfa02ec1e04c94f38cf04b3c2fcb",
+      "display": "9c6e968b2494b2598f79d46474d578011b037f8a3b5d4767bcf841ba7217c45b"
+    },
+    "roles/skin_packs/seasonals/halloween/e04_halloween.png": {
+      "source": "69cd3a4f778fa985ee8ab7d490150b67995b302920587d1203542ce31169b161",
+      "display": "d2059ffd71ed9c9a6f65b573678d7cd158e2577a351efcacfdc8a3cd7c912607"
+    },
+    "roles/skin_packs/seasonals/halloween/v27_halloween.png": {
+      "source": "c3a2b348e1b5a02cee2bb92d8a7b77f4be8059bf9f00247d55a8022aed92abbc",
+      "display": "710f0ec7487bbf6ceb2567d68fcad6fb07c552d5669470af2500b0888f283ec9"
+    },
+    "roles/skin_packs/seasonals/laetare/v25_laetare.png": {
+      "source": "9bdb4aa6fa8a17a46aeec6339983c35942e784fc05e915d9a7a695c8f69a6796",
+      "display": "7b9864d09b4aadf6a942e3b2a7960f0a8245f2f2c1bd8cc3879b7154f29dce34"
+    },
+    "roles/skin_packs/seasonals/lent/v25_lent.png": {
+      "source": "ac526a524ed14d74ce862fc8c0d80e06a15e55d3f5cdc06cef894a93258b1d4e",
+      "display": "b8848b752e3480b32bb09b52fa97950150db3d3fdd4157a65e422517ef234f71"
+    },
+    "roles/skin_packs/seasonals/mayforth/v07_mayforth.png": {
+      "source": "8dcfa548285d52e400c2de9d755b34ce9d4704c4ec67ca8061b20a0430edb143",
+      "display": "e209afdfbdce6296b3c126fa9a160ccb3efe284f3995b476387688dc8e65ba5f"
+    },
+    "roles/skin_packs/seasonals/new_years/v24_newyear.png": {
+      "source": "ab9e2821f12b9e0ee3ccdaf552e84d3384bb3cdd1f6cf6ff955bdad45ac80af5",
+      "display": "ecf0aaa1c9a87cafe15579b816b58d8bf64e9813eb107767be32eb6a1238f218"
+    },
+    "roles/skin_packs/seasonals/passion/v25_passion.png": {
+      "source": "c8a2e8a8d68fcb5f321b530bc7a6e4e90e507009df1b6c7234ffd63bf542ddb3",
+      "display": "aaec994c4b7e5863841ba0041abb2dea75c1b6c50d4ed67e2c6d71f0aaaf9803"
+    },
+    "roles/skin_packs/seasonals/pentecost/v25_pentecost.png": {
+      "source": "c8a2e8a8d68fcb5f321b530bc7a6e4e90e507009df1b6c7234ffd63bf542ddb3",
+      "display": "aaec994c4b7e5863841ba0041abb2dea75c1b6c50d4ed67e2c6d71f0aaaf9803"
+    },
+    "roles/skin_packs/seasonals/valentines/v28_valentines.png": {
+      "source": "727eb00739a81284aba5970177cddedcc22cc9113301911705250f7c26a6c5bc",
+      "display": "4683cbdfe245adbb8eb15f7972f7ffbf4de85ad286be9dec2db61fbc7db8b01f"
+    },
+    "roles/skin_packs/thiercelieux/a01_thiercelieux.png": {
+      "source": "9b7e381bb85f4d577506b9a04b343d991b15867d2f04d327a441d77148086d3e",
+      "display": "25ec4e8082f89057b3f484c5fcef6824daa129ebf6889be2f6daddb244a0aa01"
+    },
+    "roles/skin_packs/thiercelieux/a02_thiercelieux.png": {
+      "source": "77aabe470bfab297082239235271b08d5d43fbe55ba8d580f343d6edbae3040f",
+      "display": "6843eccb55000b255172f9fb448bb6bab9995d01894d3fbcc3dd7ead16e0c294"
+    },
+    "roles/skin_packs/thiercelieux/a03_thiercelieux.png": {
+      "source": "d9a54b0aee719b922fc5f75674070bfd649189971ccddea754d22461ef88a93e",
+      "display": "90f9e7559ee8999cbfe28471527f59df7bb914f8d17a3206d2ec19ca664b5a56"
+    },
+    "roles/skin_packs/thiercelieux/a04_thiercelieux.png": {
+      "source": "3ca964fc0508922389d54ac670196b4ca96691c02845346860f7131a457c8747",
+      "display": "346346c340d862be2769db1a2c6a458ea9d93b035386d5d4dd53b86e6c80a9fb"
+    },
+    "roles/skin_packs/thiercelieux/a06_thiercelieux.png": {
+      "source": "04c0420641cea75fa03a4f573f869f25c0165c0f50bf7266b730db13c6971608",
+      "display": "84fa27dfab29f2ea172c9be8f54dc4830cfd4f8a86b62757c678340d616fa92e"
+    },
+    "roles/skin_packs/thiercelieux/as01b_thiercelieux.png": {
+      "source": "48724f850de1e116e961d9a865c78cdb25c8fab4ba20f709545b5844efb840b9",
+      "display": "0adbe2c35a18e962f9890e3d5ffba981faf5509054059e1d7da2d4b010ff0b14"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/a02_evil.png": {
+      "source": "543a44d7bc71242f9625d0872ef3feba1a2f72933ffc726723d9d6711b12890a",
+      "display": "94bfc33194903439fc4b6875aa2adb8f56e408d0ebafc9cb39693b386ab50e22"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/a02_good.png": {
+      "source": "78f5bbd7eafd26e22013af3bc0d312f9c962542e8e602ea1ed786272ae35836d",
+      "display": "9d2f872d5df7364b88760bbaa7578521a6b8b86e90329fefcdff17226e71d5b7"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/a02_solo.png": {
+      "source": "eff668352026de72e4d6d51da85a74dcce9829685f008ffe4c61b3c26fe39529",
+      "display": "1dcbf87dc5f6c708b9fa25c2647f3f130cf55c3970cf4595d7a272fffadf3db1"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/a04_evil.png": {
+      "source": "42db0df9f9f0cb2765d66ece971ec0064fd5b30144787eba5e577757eb789588",
+      "display": "16421a2d81e24f0d7499528ea5a9e5c6269071515ae1ff581a27dfd796008f7f"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/a04_good.png": {
+      "source": "f0773fcb8834f5ee20a09c9ec74f15453f3d911b6b0b5351eab6ae469ca14676",
+      "display": "39459cb0e959a03a1b2cf1d441546e33e8ebc60b59eb29037705b84436e7091c"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/f01_evil.png": {
+      "source": "819c0163c8d03d04fff91a453873c1a7f790265dcce296059294da9a9103427e",
+      "display": "526601dfb433190b1ff54930008a6eaafd948fe2bb360efbc7286df1f6b9737f"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/f01_good.png": {
+      "source": "4ecc4b1752e7fba8ffe09a7e0d808c9ed52096f9615a507f35ab29a0516ffc04",
+      "display": "56a0faeb04d01af4e86eba61a2c7a65216b28e59e7844c96a0514428a7ecb2ff"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/f02_evil.png": {
+      "source": "2ccf0762867be58b31a99302fc5992591812fc2a1517b5a35f7f9386022a6050",
+      "display": "3ac9f92ca85b5ac8bcb3e6a22354a45a4c24f14fb11ce2b5b15895719591e425"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/f02_good.png": {
+      "source": "66f9aff80eecee707d82d1426d4325a2e1f73b3167d045748ecbae20813f813e",
+      "display": "1fb04a01c64dc60509fe2c4d6ac6896eb4405ed7b3994fc1e8d7894b213aeef0"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/l03_evil.png": {
+      "source": "a0c45a0e889e2535f4f10e5503d895660416219ff4fe87b3a4c00c9e51c46a22",
+      "display": "16a05b7c714a9b9364d5ad481558ce8663ac95b57bfdafdd38ba1643a069c9a0"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/t01_evil.png": {
+      "source": "15b5a280d74330606317d748d4d6dd4010e01fcdc85c51ea6f7c73bdac53fc86",
+      "display": "2d03bdb4377e878ad12f0504fe9fe9b49b56d174eabce3400c5669ee1e4ec6ab"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/t01_good.png": {
+      "source": "8cffc95f830e99477ecc8293f5e9989ecbf562452487ce2c7cb8ffd8015b72d4",
+      "display": "15cfcd5ac54d5bb470a138c3e8b09a3e1b2ccdddc18ac2db2e1040bd4029e21b"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/t02_evil.png": {
+      "source": "79f7ddb66cb84c35e3fe768725bd73526e07938301401fc23e1950f276651e8d",
+      "display": "db9f8a016706c28db1b548922333460e9d9e07af1ddb33d073addffd67d32d6b"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/t02_good.png": {
+      "source": "0b2ed86e96b034316fe497b4a30d214d744fc272ba1dc90b145e69b26632d9e2",
+      "display": "b10f07d2ab1dff185118d75951045c4226763b27ed3f40a237e7e7a4167867b1"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/t03_evil.png": {
+      "source": "a18276091845bb1be06a8c37ac352e77bbc588e31fb7e8d6d6976ed1c84a6a69",
+      "display": "cce8fb9676282fec094d2ed3ab80286c7442045181d99d2b210ecdc9f94f3077"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/t03_good.png": {
+      "source": "6b4100dca388c88d54106ec057194d6e9cda9c293f30d57b5ec5e66cd9cc44d0",
+      "display": "124465e220e4d3c300944d119ce55822e68f207b8553450d862f360a7354fd9a"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/t04_evil.png": {
+      "source": "69adb74ec122552f24d0b33f0a2e3ceaaa761f1f5b4bf8549bdb24326b69eac1",
+      "display": "fd6a207b890bfc717768d5fbfba56b4184f63cf9c9d707bfeb5275a4517da980"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/t04_good.png": {
+      "source": "133d822814394cf8b32c3601f1703ec83371314596068ed2bc089653ee900494",
+      "display": "15e9caf76f6556cbc1128da92c70ac5916a40cbc4e47112f7ab40c9d84c4737f"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/t05_evil.png": {
+      "source": "daaee7b1cd630358ede28a378529f2770005b9058c7e728c5fcc92fc90a4973b",
+      "display": "c5bb61683bb201871786f17ab3057cb1f49bb709da82c9f077645908d38b712f"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/t05_good.png": {
+      "source": "8add61dc1f24b02668390f831f6744164c70b4f102257c37bce78e4babbfe1dc",
+      "display": "adab9941e58b781bd80efbc8a602983ddd0625045ea176d39d8879bab7aefb3e"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/t06_evil.png": {
+      "source": "9a56e20cfedf57af2b1bec59a8f4308bc2352b154c2955cb0ce9070fb3f9ff6d",
+      "display": "c012b18c0f01370404538c4ef645b72de27ae0f9db1f1956ea527d62a6409c79"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/t06_good.png": {
+      "source": "142dc5911956fccb295894dfb5c8549d4461c811c8862f00e82be14e58bd360d",
+      "display": "6c0991fce18f317107f36717a98cf739e5ecb0a0ecb111633ef0c318ec85a849"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/t07_evil.png": {
+      "source": "72276467d455eb15bcb56a76bef1bddc10fda9464bd1a1106f7847f94c4227bf",
+      "display": "c22e9c53572d169b9100fc979d462f9c2674ed26f7d6a409f73a10befcd8414f"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/t07_good.png": {
+      "source": "f67f936604e52200f97de45f0ab34b860b41120809555a57196dc1a80221bff4",
+      "display": "5309cafecfe5fefb3c2661fb2e6b29a45f323c6af3ed209733d48f132e01d920"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/t08_evil.png": {
+      "source": "447af7953bf2fcab22a38a2f74339b18454f2643017b8502613e1cf6707ec1cd",
+      "display": "c38a5a07f4a85ee0c99862d6e763b456b96063192566e52d276eb5da4e47c312"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/t08_good.png": {
+      "source": "435c45d0a7446f022e6999be5a17f3e1d2d743a44d9df904eb3bd3789be9f425",
+      "display": "85d2214512019b5ffe6d40f58c7715aee8c1aaa92b9c949297d7442e51497e82"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/t09_evil.png": {
+      "source": "893a163daeaa4dd961a068828a2915a9c0d854e8c44248e4496a8ea3053f34f6",
+      "display": "a58b8c9b7e6ce20d14c95ffe733cfa084ff23878ca2ba75cb52f7966f9c9d0e2"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/t09_good.png": {
+      "source": "7a76fa6438c89b1954f979afe736b48bdcc8a7a5f9a1044695b7643321ccf14f",
+      "display": "0bc914d401b8923a8951ed34e644067b714429bda42dfe11e144b656d419513a"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/t10_evil.png": {
+      "source": "b3f0fc4446e6bc10471e01c1699aa414dce2bdfd4afd0cb2b7f765f397a4aad8",
+      "display": "428ddcedc85ef1a15548173d1688c95b930b3bf6509f2301a39d3e5fab50267e"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/t10_good.png": {
+      "source": "a5bfa81eae09bde03b36232d9d8d74dd1f26c4d5c7fd5abb383fca164acf1d68",
+      "display": "4f86114f71336bfc38b44503afaedefd5abc380b68bad9fb3482d8621c8cd748"
+    },
+    "roles/skin_packs/thiercelieux/e02_thiercelieux.png": {
+      "source": "7a4dd7c35cae5055d278671bcdaf180dbf44a58303ea1c5643b387bb68e83b35",
+      "display": "f35e80e413d00ca53f468e08a313c7114a91e0ea026795fa26caf1a57f663414"
+    },
+    "roles/skin_packs/thiercelieux/e03_thiercelieux.png": {
+      "source": "0af11a696ec73cf3a2a3e64b32362c800ecd5810cc0edee13904fdf7869320db",
+      "display": "f7cb0de4be49c2f0b775c63be78964b3dc6566e30626bd77c42e7bb6436e3fa9"
+    },
+    "roles/skin_packs/thiercelieux/e04_thiercelieux.png": {
+      "source": "c2643ded09349a2228ad0edc9c7e05e8c226900f4d9371daf725470a68e2b57d",
+      "display": "f4156492b9e63c8e9b7becc059215c7f1d728e984b7676209b838b31d91e91e8"
+    },
+    "roles/skin_packs/thiercelieux/f01_thiercelieux.png": {
+      "source": "6eacbe7f89787d6f7a64c4ef5e6970626f0eeb1e70467a17a1ea90e4db8a77d1",
+      "display": "7ab443d94f182c25b483a63e41fe5886964c4e9927d6fd2591bf38228f7aa5a7"
+    },
+    "roles/skin_packs/thiercelieux/f02_thiercelieux.png": {
+      "source": "57c26d295765debb9ab89673808ba50239f465c2627207183a35e1ecb1c04b11",
+      "display": "ae9284462e55314bc406b7c25af2fa9835d4709474fe4aa7d17c13b092682130"
+    },
+    "roles/skin_packs/thiercelieux/l01_thiercelieux.png": {
+      "source": "162d9beae327f17480f2cdced9686c57bb6925f2cd0db32a7d35bc851b114268",
+      "display": "9443b3ae4871252fd4e304edc4fa4e6ff13ae0417568f1bf94ca583256ab34ed"
+    },
+    "roles/skin_packs/thiercelieux/l02_thiercelieux.png": {
+      "source": "02dadf2db1e1cffdbb100594061a04e3438f30fd873e8ec9fd60aaace127c28e",
+      "display": "8cfb584caebaea123a7a35772b5f555b9c3643935666fd02b04d840c96e037fc"
+    },
+    "roles/skin_packs/thiercelieux/l03_thiercelieux.png": {
+      "source": "e6fa23e5b411209005bf5ce8be37e59818ea928ac7414cb3455c63e185960586",
+      "display": "7d38fa7a5be5a1582aaaefec22f362ed4a86a83fe733820221ce4fe8526061c8"
+    },
+    "roles/skin_packs/thiercelieux/l04_thiercelieux.png": {
+      "source": "211322fff2ed883378e9c7cb15c7a57068f53acfa3db6e533bbf50862d50066d",
+      "display": "30dccdd237320a43e0aca081b4f725314a3f6c662bb0775c09eeea9d3b6fcff9"
+    },
+    "roles/skin_packs/thiercelieux/l05_thiercelieux.png": {
+      "source": "5650e0c9d598dd0f4d7d541dafc8166057ab520e5785e065d9b813a315f91646",
+      "display": "ff94b2bfff41999ca4af9831f6daab20e3144b8a1e2d1c1797150a133508eaf0"
+    },
+    "roles/skin_packs/thiercelieux/l06_thiercelieux.png": {
+      "source": "d088198091728e907e13a27fd02ad272a7c6b1952f40ba2a4ef65362a7bd754e",
+      "display": "73148e6b58c4f20a47db0a5c73a296cffb066d74a6265d8e37775c34ce910b95"
+    },
+    "roles/skin_packs/thiercelieux/m01_thiercelieux.png": {
+      "source": "61d722650a5934e00233cc58f4ad10584778eff27e82179c680f1e3ce1635709",
+      "display": "13271441d201499f584aa5003792ecb8ea670b9da69e1cd3cf93a472555a1b0d"
+    },
+    "roles/skin_packs/thiercelieux/m02_thiercelieux.png": {
+      "source": "046c610fc132a2803dd0797cffcb4ab2b503119941a9e81018c403b93a41edf1",
+      "display": "0fcb4d288afc803e878d68bfb70a43b47f0d6c06ae891e42c5f3c2c7bd8c25eb"
+    },
+    "roles/skin_packs/thiercelieux/m03_thiercelieux.png": {
+      "source": "4d6771c37e65836b5cec8c6a2d95281e079f4f250f10725033e8e85d35a6dc7d",
+      "display": "11e57feeebb749a6cc1fc21c94dda150d1b2d2037e72c5615324246eb27d036e"
+    },
+    "roles/skin_packs/thiercelieux/m04_thiercelieux.png": {
+      "source": "7722ce91d09f19cd17d41632b05a5b04170fbf117fe4fcc28ed997495c3c9ce3",
+      "display": "efa9e2d6dabfc88e39c1db3fb67b842f13944c07d0964807e91c3456cb6d0ad9"
+    },
+    "roles/skin_packs/thiercelieux/m05_thiercelieux.png": {
+      "source": "e6c8c3b3b29ce43071beeb3365fb246ddc5e8ab9a7cb15b6062d5567496b9d53",
+      "display": "cdde51232fe90c3d8a50aac40530bd867583eb2115ba4b70266bdd9d85fb3cb0"
+    },
+    "roles/skin_packs/thiercelieux/m06_thiercelieux.png": {
+      "source": "231e0dfa5b5a3df24d4dbd88da0d8df8a0d5016f903131378c61d2e3230cc7a4",
+      "display": "d52e64387ca49d401bbf682c2334bb2e5c48549b18a6a1b2c151a403b474a582"
+    },
+    "roles/skin_packs/thiercelieux/m07_thiercelieux.png": {
+      "source": "a79716349367f16a2ee654d7dd943f8e07dae92a94d7128c2284ef11ac5e8732",
+      "display": "da755b08e07c7c34b3160df20f81eb06a11c7b595133d4fb1750a855e1b69d04"
+    },
+    "roles/skin_packs/thiercelieux/s01_thiercelieux.png": {
+      "source": "c9a8870c57cb072e1774778b1f758bc5651085e969c57d6da0742db16dad7b31",
+      "display": "29282525c2a5fc340bc8e0393a42cc0399a5f8c7f556bbba8c13a8ed00bc27d7"
+    },
+    "roles/skin_packs/thiercelieux/s02_thiercelieux.png": {
+      "source": "4b7c205c09e4ae6a989bd1df3116d603eae4f784bcb7d3da73d86a434b3cf747",
+      "display": "a072bd30d8127871a6bd3c038bfb7dd23f5058abbf4dd376183116fa62b3f685"
+    },
+    "roles/skin_packs/thiercelieux/t01_thiercelieux.png": {
+      "source": "5d83dcc35eebd99f28964f1d15aba87165fff405e55f765f733cd311a033187f",
+      "display": "c8ba8e9af77e2db34770acc0fe0d1efb2a81bf7cdb1766fdcc129cc6f7d10086"
+    },
+    "roles/skin_packs/thiercelieux/t02_thiercelieux.png": {
+      "source": "1750efa7990136154c9931c65725caf4dcb737071735b512bcaa6c99194a82ce",
+      "display": "6f4cf1a4b610ccd7ccfd5edcc1274f59cdba7b98c8850a8703da597575b65c9c"
+    },
+    "roles/skin_packs/thiercelieux/t03_thiercelieux.png": {
+      "source": "585df96c3bbaae63c0f4d98152aaa1054948ae76047e8e3f7b1f0f32479d81ac",
+      "display": "80c1a82e382168c0a041aaf13ab0fc9f13e65a171dba00979f78ba0ac2e68ce6"
+    },
+    "roles/skin_packs/thiercelieux/t04_thiercelieux.png": {
+      "source": "c38aaaba8458e4bc439a9cd967527abac84f628433063ff15a76a6de8dfe1c91",
+      "display": "4918e0b13a0b8c2508e62aec72ecce461738a74b796e29ac85dbd48031699df1"
+    },
+    "roles/skin_packs/thiercelieux/t05_thiercelieux.png": {
+      "source": "c10fc69abead3d93126859ef4fd6532585c1b61e92fc55dfcdbe8dd152750d40",
+      "display": "786bd9f465c94d3741ed2e09b8326ab9c57eba1b04da12b14bc95d3980cee726"
+    },
+    "roles/skin_packs/thiercelieux/t06_thiercelieux.png": {
+      "source": "55b7feecf9f5e2eab289960002cbe6c9ae2cdfb4913dbb803b6660eae3102f84",
+      "display": "7d829bdae711f33e96dacec4ec625d1f04dcee18dfef3faf223e17b43a8c21ed"
+    },
+    "roles/skin_packs/thiercelieux/t07_thiercelieux.png": {
+      "source": "9ad0ba96c6a864390395062c023c75db2abc034d28584422d80168c53279493c",
+      "display": "e7fbb5fb05881344148702c4508edb69b0d4bfa7c45c89b1d3d96330d68c9ec4"
+    },
+    "roles/skin_packs/thiercelieux/t08_thiercelieux.png": {
+      "source": "c9361b26aea515336440004d70faf0d82faf475925830c4df9da0f571b5f687f",
+      "display": "43651a3b005a9bd679f3969ed7c42589cad753f91c4f803ff08078a12c1e525d"
+    },
+    "roles/skin_packs/thiercelieux/t09_thiercelieux.png": {
+      "source": "cca266615368e530373ffea8626dc9ce92347da7c23b44554c47f1d72f5f4465",
+      "display": "4a726d35a5de0073ae4f2572faa9549d560ebf260b75a1466165c1f95de2d726"
+    },
+    "roles/skin_packs/thiercelieux/t10_thiercelieux.png": {
+      "source": "67a09fb5128feebbd94ed7930f9a2fb0c12eafc7f57f6ba6ed2f8c7324913d1e",
+      "display": "db1b1f98df8b1594e596ab213fcef9274e44a8c7830de3d08995cb7fbe4cfed0"
+    },
+    "roles/skin_packs/thiercelieux/v01_thiercelieux.png": {
+      "source": "6ea1bc69a3eb1538090783b12a742aa0ef223278f1183048ffca38bbfea77d74",
+      "display": "a012f67e7817b86830c6ce4e98a9cc6232df526af09d618a3e0c6b5cc90d19b2"
+    },
+    "roles/skin_packs/thiercelieux/v02_thiercelieux.png": {
+      "source": "24fa8ca2d810e3d1ad93ce6d2c24278c8331171450ed17478331763e2e3c458d",
+      "display": "6e91d138ebd531ee34042eb65f9771c1100fd15aa3970170720d9c184f24bf85"
+    },
+    "roles/skin_packs/thiercelieux/v03_thiercelieux.png": {
+      "source": "d0306c6212bcf6961a0ad495568b8ba61db3a50695a9d41e7bf3b035957707c1",
+      "display": "aeae6bf6725fe41520623e13560c4d7caed15ae3252732aaedf23166d53af4e7"
+    },
+    "roles/skin_packs/thiercelieux/v04_thiercelieux.png": {
+      "source": "054f683bf79a7082fa86da7d4ce6b793e75d5c70d677f70cadad11ed9ecdfb10",
+      "display": "a6b9d9f74746d2e3081d24d38c28a8a1068f6551c92af45409ded4598f7e6432"
+    },
+    "roles/skin_packs/thiercelieux/v05_thiercelieux.png": {
+      "source": "46fe4cbf73a63a3b3a96f4a3ec02d4d8fe78f3c8d294deb6998034766138b8c2",
+      "display": "a31d43f7c5a75c9cd95eb3effe4465167d75b9e9c90c19a737f361a653095ab7"
+    },
+    "roles/skin_packs/thiercelieux/v06_thiercelieux.png": {
+      "source": "0e8d74cd9c6d034207c0a76d363209acc6942a08103d156d42d98dbbf65efec2",
+      "display": "edf5a379b6682214393c0528870939f42f2f432eb2ef126093e73bd74a33d634"
+    },
+    "roles/skin_packs/thiercelieux/v07_thiercelieux.png": {
+      "source": "efc3b8419c35656a5a4899467cda92003250572a06c99c0a9d350887e226d69d",
+      "display": "fb8ace38b384cf098c095985360e81a1636aa5968e982d77f5c563236b26f980"
+    },
+    "roles/skin_packs/thiercelieux/v08_thiercelieux.png": {
+      "source": "1588b0355807f4b20d3f29507e45f837fc9f0734061cd42ed91e5ae66b47f3ab",
+      "display": "789492133ff5a4e25b200aeb90d07ec78162b50bfd1feb99347a6f15877369b4"
+    },
+    "roles/skin_packs/thiercelieux/v08b_thiercelieux.png": {
+      "source": "954bcf197c68ae47fef8a6467fde56f5b18ee9572d2384ce1599acca6dad21eb",
+      "display": "00729fd967ad1b65f01639a6a8902ee3a8a9adbab7e7dab50b807852285b6c32"
+    },
+    "roles/skin_packs/thiercelieux/v09_thiercelieux.png": {
+      "source": "a32145e2abb9ae524ec7edba2295ff250e865c1715b613acf643784039a07348",
+      "display": "d58944cbb92b8884d6fe5bb56c9525f8da5328c737f28c649068e102acf895e8"
+    },
+    "roles/skin_packs/thiercelieux/v10_thiercelieux.png": {
+      "source": "6160207af7ee961cbc47c075dbc706ba76b11581dc7aaef4e5e97140d93fcab0",
+      "display": "11ce56290086ba8658ad67dfad7c6a340f39618f67e7cc5052d0e53822a06619"
+    },
+    "roles/skin_packs/thiercelieux/v11_thiercelieux.png": {
+      "source": "1d25f25f3e4695a4670e46719cff966c18b93a5fc39509f2965b9390bd7afd74",
+      "display": "fc5c41a3c6635c8304ce5b2170ea410a2728936bc28f2311d7585663c0f44db7"
+    },
+    "roles/skin_packs/thiercelieux/v12_thiercelieux.png": {
+      "source": "7c5636d7bbea48dbc77b06f62c15dc1e164b8730a17356de5f2ad4129d741044",
+      "display": "374780d53f65e1553bffe4c5b46ae45b3d901af8f322a9a251394842f80ba7b1"
+    },
+    "roles/skin_packs/thiercelieux/v13_thiercelieux.png": {
+      "source": "75e755f842dafe5790bbef9fca630eecba3f302426b7eec391c4bdf547bed195",
+      "display": "c401231425df6c46b9ce86940f35350208fe9af8f98148ed7c33e46ef0c4757d"
+    },
+    "roles/skin_packs/thiercelieux/v14_thiercelieux.png": {
+      "source": "c009da2518967331a62119157fdffb4def71fb76ab357a88317961ee2a6d506a",
+      "display": "a90d682958d3ba7650a0dc972214cf32ab17029f8332a5da1abf9d0b2dbf0d62"
+    },
+    "roles/skin_packs/thiercelieux/v15_thiercelieux.png": {
+      "source": "40d13e4ed25c3ba9bcf22129589d04cc3fee39908d76937d93ff1f742879521b",
+      "display": "68d69e82868ef0bb02b571ba68481b310aae0831e6a6babf559312aaccb2a569"
+    },
+    "roles/skin_packs/thiercelieux/v16_thiercelieux.png": {
+      "source": "0cf17911279713ab8dda467c5b7e3c6ceac58989b1afd803ea82813ab9463fb9",
+      "display": "76c826a5337083054200c43d863291f756d3f12a3ef40d7a1260dd451b54dba9"
+    },
+    "roles/skin_packs/thiercelieux/v17_thiercelieux.png": {
+      "source": "311c90c67ad9b27d7b1b28166ba3f110ddcaa95d728de41e2a00ffc0288d78ed",
+      "display": "2fcfc639609cd5a5e16eb15bc6359612ca00f21086b7dc273e92a85f7a1f1c75"
+    },
+    "roles/skin_packs/thiercelieux/v18_thiercelieux.png": {
+      "source": "4ba4135577defdf3d040b9613c6b49a7a453128a689e06613862ab627f2036f2",
+      "display": "3cd67bd9268dd63f4a697d653d8b336a3c985a1390f97807c590843de27893e9"
+    },
+    "roles/skin_packs/thiercelieux/v19_thiercelieux.png": {
+      "source": "a2969f80c5b48ec29f81770a3dc8791605c3b772291bdb6d250e461102961cba",
+      "display": "ddfdc11420d86def1700c5c3ddb8df3bd91548858613ccf77175e1bd0b5177fa"
+    },
+    "roles/skin_packs/thiercelieux/v20_thiercelieux.png": {
+      "source": "f10d81f613d71d8650c160f79a18578bf3ceddbc6997530cd64c661e969f7226",
+      "display": "71dbe43939b7cc4508ad324455847ad0d8e47501dd7cdb21e9e2218b80156c82"
+    },
+    "roles/skin_packs/thiercelieux/v23_thiercelieux.png": {
+      "source": "e0afebc50fa7888d4fb69cb8eb82b8f939609dd19409c405703f083975546dfe",
+      "display": "f9dd5ef615ea0e987567a519667e76c35f03e9dbd053a3b92549b69a86490ee4"
+    },
+    "roles/skin_packs/thiercelieux/v24_thiercelieux.png": {
+      "source": "b28abee5760ae1623e7f8e10591b4d15e607ae74d53cac80373f4211c0921287",
+      "display": "70401eabda9fbe4b73b604d2d0da8e32fc73acc405856cfcc893c4620f9aafe7"
+    },
+    "roles/skin_packs/thiercelieux/v25_thiercelieux.png": {
+      "source": "163ecbcf4a2f13d9ccc3a3c9750e7dbeca54766f235e5dfed855c33f14e5b87b",
+      "display": "59b7813fda8e18f0d494006a83bbf676dce37bafcfe9a68def50542852b9fca9"
+    },
+    "roles/skin_packs/thiercelieux/v26_thiercelieux.png": {
+      "source": "0a3c968c19729ba4abfcd995a7e4adca01e8232f0f23394e316a558ba7ae12f1",
+      "display": "59928aff71457a55b153e0f4e5ce9e1ee9a6d9b6fe2b360daf264e80a709258c"
+    },
+    "roles/skin_packs/thiercelieux/v27_thiercelieux.png": {
+      "source": "3d9ada3d77e09bd096f732e96ebd8989b911224bccedec3e7498b79cf57ba3f6",
+      "display": "3d8d5fd9a9bf743d52c2bbd7de057d96eb084d132a92bf0b56c3e19808678c46"
+    },
+    "roles/skin_packs/thiercelieux/v28_thiercelieux.png": {
+      "source": "ac7b7eb43e58c61c9c1968d2492757a4f2e552f0080c0fb232a33d828f41f4c1",
+      "display": "689bb1b859e21e38d813a8d496fbbfeeb4817468989dac04cb9905bdb4335c91"
+    },
+    "roles/skin_packs/thiercelieux/v29_thiercelieux.png": {
+      "source": "fcae6b01c32d534760e0bec3212bc713e9558ba0157b2039e3ff4fc2d034e2ec",
+      "display": "41fae6afb5dd140e2492355f5c341793070cc63e6c9053ee0bd5b1d61d40dbd9"
+    },
+    "roles/skin_packs/thiercelieux/v31_thiercelieux.png": {
+      "source": "b153934b3c7d4fb364526869c9da5463719e94758826810c2d97aa761d0cb0ed",
+      "display": "35cc1cb5968ddd3880c2e1143e4f0ab75b33ab39e0c86c923675aee4a1b91277"
+    },
+    "roles/t01.png": {
+      "source": "78474b136d392ef0b17572bf0dd4db02e817bfd8dfac2f059e85be1440a9aa50",
+      "display": "cf92e37a41bcf2dc781144418d8eba159e3a43b0197970b64144992494d63640"
+    },
+    "roles/t02.png": {
+      "source": "b36a9bd25e977535bc1b33e298a1f23baba3f547fd7a7f3bdf1501a8026077e5",
+      "display": "d5173e493fe351a306a300d1d8d8d4654c163551dd53ca036110d612ba9d187a"
+    },
+    "roles/t03.png": {
+      "source": "5cdd7ce071ae2c217ce38a0354c5a872653e12b68ca8e01c8a5225ec429dc2af",
+      "display": "62c308e400a25bba62500c65a239dd25ef825562f7778220961935f84f7c6355"
+    },
+    "roles/t04.png": {
+      "source": "cca03546174f7c52b2f7f7c934dc7ccb39ca8d82442bfbf808f4ab7405d19308",
+      "display": "68dd02fb8c43661e3e2dce7a5fd8db3fc6ab9a4e684513b99a8893e339cbac29"
+    },
+    "roles/t05.png": {
+      "source": "99a7b89ad348d781fada7f7dc14cfdce60c9088ee2444baa7d1919778fd78094",
+      "display": "f6b59d5a53e82a1ebf87307feea21066051a83b505346b609ce72d35b5eea277"
+    },
+    "roles/t06.png": {
+      "source": "bf79f5a124340a92c82841f16f699ca6e9779983ce2e42c1555806d93b35b347",
+      "display": "8e75163974dff456eac0868976e1c8bdd5e3b59d98e5987700e5091def7c4510"
+    },
+    "roles/t07.png": {
+      "source": "af03cd51abc34f8c52d13246f6069233571176241b98f444eeb9df69fbb131fb",
+      "display": "a32df39a1ce9333e73ed73f6382efe0208f75591b71612b3142d30218297016d"
+    },
+    "roles/t08.png": {
+      "source": "7d0c278a280ebf0d4349b6ceca766ddeea726f1d681bb23062d347a53a36787b",
+      "display": "5eb4fcb46840ddcc293791e811c41889490a76290687e47ccb82ce9e90abd0fa"
+    },
+    "roles/t09.png": {
+      "source": "e90a310396d4d45c421be9ab3ffce8072757f278477f4da00f5a938098d0f0e1",
+      "display": "0694e6a6479b39de6b4e04273776760262b16ea3b8de8c298da067b63cd6eb44"
+    },
+    "roles/t10.png": {
+      "source": "27296caad83c7834b5048898e28832579a2c968e553864550347500496fed4c4",
+      "display": "00a1c812560221129ad5240b6a5ca40c6714f894b8628f48cfd9b3abfff4b91f"
+    },
+    "roles/v01.png": {
+      "source": "bc96445a8fee5abeaf380a656f26c3f71f06cf5b4f5929c1e748b625be684c79",
+      "display": "c9d33a59f2660e44880d31ec527753eda0e3bc7e28c5735951fdec0ceef68ffc"
+    },
+    "roles/v02.png": {
+      "source": "4b4c7ce8600f2f8f817fa90872aee2410394dd401dbcf3835380375c4de1ba2d",
+      "display": "79147dedcda876f257fb5b067d5396374168c0897b1786711819c2400055fe93"
+    },
+    "roles/v03.png": {
+      "source": "32dca6516b34d860376964dca352e9c7d1532f25a8d4a9a18965971c6a6baa38",
+      "display": "a3f056cafd57443d74e3d4646cb87549a4b62572ac4cc33cd6d6b4eefb7a1622"
+    },
+    "roles/v04.png": {
+      "source": "5dfb2fae29af699672f02a068617e11554ebbb9ed80e126ff5ea2bdfe3e11ebe",
+      "display": "acbcd4da77fdb714df2964e2cc71641c080a0ebcc5ad1e3d4480ad7791faf2a3"
+    },
+    "roles/v05.png": {
+      "source": "04a4647197e32100e2643da6fb27c526babb932c8b696ef20ccea6ed104f70a2",
+      "display": "843fea37ec03353e11c902ac2b2dad54378166063d0218099836e1c38f361311"
+    },
+    "roles/v06.png": {
+      "source": "e5fe3ac28ff3af4b89ee62aae099b6b70d7a7cd633e9ef548012210af579697a",
+      "display": "e4ff6a364c8ca7dc3e0b1ca0d6ffaf735dbe20b6623ba7a762c29305de9106d0"
+    },
+    "roles/v07.png": {
+      "source": "a4d1ca3b6996ba94afa3dd6527673d82b8a4a56e73891f61489672c6188f6233",
+      "display": "bc737e7b2b0b7635393ac933cf42cb930fdf7b54e32878e61a87bc6c1c9d9b34"
+    },
+    "roles/v08.png": {
+      "source": "08c1c046efa70cdf4a8d5ae7455150538902cd2bb1febcd2804157daaefb3eca",
+      "display": "1f079221aa72db4c499dcaf5283419bb979be5bd601e4591c052a3ccf01f102f"
+    },
+    "roles/v08b.png": {
+      "source": "b2e053d29dcae4ae5758bddb4fb4e09bbc4c3f624e0d86ed6d1522c471c28759",
+      "display": "8d43554958be56e792fa646b280250a167678573561168808a20e57521c73212"
+    },
+    "roles/v09.png": {
+      "source": "ce3d41cbfa3549c1e3984efb52a46a04651583a28709da26a46633556d35edb1",
+      "display": "34237a3b34a95434302a57801420112f35a69886c4398ecb7c390ca360da1543"
+    },
+    "roles/v10.png": {
+      "source": "f855e991da1a047cdffb02349756e70a01c2bc09b0d5af6d7625be440968ede4",
+      "display": "e77c4e3ddb7796f702c8111fa2bf5f78ba7138c7b71dacc4e984597d561169cf"
+    },
+    "roles/v11.png": {
+      "source": "bf5d5e55477998224448446c7a3992ca181d417d9ceb700250401bfab747d88f",
+      "display": "46cd4ee0450a31a5bf2ec345fab12528057102b56b46b24318e2e0a1f95cf7f4"
+    },
+    "roles/v12.png": {
+      "source": "0de4a6339eecd5b6fada8d633319caf3eb4c7b7d526831cf910be0b3c84f5ec9",
+      "display": "dbbfc767148905e30633e30fe284c80d145ef9fb7cd81c7116539acf1523e4a8"
+    },
+    "roles/v13.png": {
+      "source": "827ffdc9b5cb7b415440078b56eec7efdac9d0a220e523944f783e2329eaf218",
+      "display": "f164cc50cbf6ef86456e2dfb98007b5e54eeac1c35f42f59e8384b3a67f8dc69"
+    },
+    "roles/v14.png": {
+      "source": "88286e58c40e519b0fb8cb97a0f2e35019916ebf7e8dced178d25abe4877934c",
+      "display": "b12fde9fc7c6ce971b74a60fb020d55d15073b3c2d74539827e60a53bc24ca40"
+    },
+    "roles/v15.png": {
+      "source": "316b9f825b5fc12b7e7da4b5bffbf0690017488298ab23c53e2b232d3bf764a0",
+      "display": "f4713818c702d0ed98313ecc6986d520a3819a7e1e574ea123a6331ebdfcbdc3"
+    },
+    "roles/v16.png": {
+      "source": "55fbf246e13f5a77bf076ffce160639513933eea53c534f8909d6092273f7a70",
+      "display": "f86d73a4859f69d7e9b213c827a5f6c5afda3e762414af2869232f4cc1290b6a"
+    },
+    "roles/v17.png": {
+      "source": "79d897701a01397d3b66e6482e3dab44630401462962b8c2ca67c233854bac66",
+      "display": "47c452a894cb0def49104b018ba2b9393c35334d61f33d5bbdbb5a31794efaa3"
+    },
+    "roles/v18.png": {
+      "source": "2f13a9ae9194d8d1cd63600c7a7e349f19291c834ec8f01443da325048a96e20",
+      "display": "5743281ffe950dc860e7c79700a8956e09408932dcda5c6015b672d44eaaa4fa"
+    },
+    "roles/v19.png": {
+      "source": "14e59d4791a7ed23719d750f5fe321eb696a515eb09e651468f9b8c04cfcfc3a",
+      "display": "5360b0217dd2e54d2aa8d1b1a6a582d0c95ff8463a7a6bb1aa864845f62d03f9"
+    },
+    "roles/v20.png": {
+      "source": "5fbb234f5feaf829fe7ab0a027130b14d655ee95c7d31637c706ad5a38f5123f",
+      "display": "fc4383919ad1b7203e2af8c081a599f6349eb14db7b5c6166523f1a1eb736682"
+    },
+    "roles/v21.png": {
+      "source": "db92724e667a4584dc430266d5d1515b61ec528451ce657536fdcfa290c84fe7",
+      "display": "61818a82c5a0994f8214330541ab9fc566fc2f47dfafb6b14ac672469ef9c8a4"
+    },
+    "roles/v22.png": {
+      "source": "83256e70bb5cc18e79e85106f7dc16b8dabc8d87d44c8f462414b853ad3355de",
+      "display": "ff00faa6922009e6c4f7fa04054defc44fc376f5c751acff931ba613a0e38836"
+    },
+    "roles/v23.png": {
+      "source": "9eacdf87f33f7e4ab61414cadc48d1af798dd366a3806a56a2614f293dec4673",
+      "display": "2583745959e34832863efa737751bd68d2f0d226aa09b9db21e645530f6cdf30"
+    },
+    "roles/v24.png": {
+      "source": "0248c8a8bd2dd90bc30452a6754ecfe0b154ab77f1dc1569349b6c73d04e620b",
+      "display": "0428b7b745211396b291570cb1c6e64a7ce32fd57264d4bd8995fa0a6f8998cf"
+    },
+    "roles/v25.png": {
+      "source": "367e1f34ff01c6510f48be2c2fb2fbe635d7484deb20df1de8dc7ec3f8f358af",
+      "display": "2c25ca23baf398613fde366a684102879b4f8240101eb98d1e9080d556da521b"
+    },
+    "roles/v26.png": {
+      "source": "95de44180b1ea975fbdcc118cb3d7d558e0efb5da60484d0f3c1e1435feebeb6",
+      "display": "80c3a1537adf4ae2b506b789bd1b431e000633bbd35d6afc53d5e78afbbe0e32"
+    },
+    "roles/v27.png": {
+      "source": "a6bc4a3ecef2e4887471e5ba0bca94a14a957b4d8243488395346fd83903bfd9",
+      "display": "dbfb069bc2e6d5579496acb15fe714e91e59e6a44fe7f277efdb9508d6b91ade"
+    },
+    "roles/v28.png": {
+      "source": "d833354f886523656e339bdceac2867e367321b5bd4162c852a408a493176322",
+      "display": "26fa2ff4d8e0b96d882accdf2b38e7d4bab8cc2a43d40872ad5fd3787b6f6e37"
+    },
+    "roles/v29.png": {
+      "source": "f3d276d1a7b141f7f915bb5281585df103a0fd4c54e6840c10e91ef5eb0d07cb",
+      "display": "96c52e96a5b0f2080b989f97690e917557d1db9e497f720469ae2881f892da2c"
+    },
+    "roles/v30.png": {
+      "source": "a4dc0caf0d6aee8b26c0fabbefafb7a85f6c5cc3bb1fecc722ff28bf0f366f7e",
+      "display": "a1e9c69a37b00d452ddcebe45dc1e1a0ab9bfc7b741afa5ba064ab6fc90e24ee"
+    },
+    "roles/v31.png": {
+      "source": "cac0005fd8030ccff5d15aa260aed3b94ce8bbe98b7be1b1bf85b534e06414e4",
+      "display": "072aed0bffe9bd20860874c4bca292891eb105d765ca07685e0344e18857252a"
+    },
+    "roles/x01.png": {
+      "source": "20e1669ac88e0ee3d24c2e45ba36b665d419a5cf2d46139dc88c997644feefa0",
+      "display": "9660214b89125ea513504fe2038a4075a398c345e5dc58ce4988356574943cbe"
+    }
+  }
+}

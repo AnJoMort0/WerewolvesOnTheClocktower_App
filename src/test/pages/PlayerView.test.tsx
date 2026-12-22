@@ -95,7 +95,7 @@ it.each([false, true])("shows the seasonal receipt warning only on the private c
   sessionStorage.clear();
   localStorage.setItem("wotct_hidden_player", hidden ? "1" : "0");
   render(<MemoryRouter initialEntries={["/play/player"]}>
-    <SkinPackContext.Provider value={{ skinPackId: "seasonal", setSkinPackId: vi.fn(), isDeviceChoiceSaved: true }}>
+    <SkinPackContext.Provider value={{ skinPackId: "default", setSkinPackId: vi.fn(), isDeviceChoiceSaved: true }}>
       <Routes><Route path="/play/:playerId" element={<PlayerView />} /></Routes>
     </SkinPackContext.Provider>
   </MemoryRouter>);
@@ -384,7 +384,7 @@ describe("player recovery and room isolation", () => {
     await loaded();
     fireEvent.click(screen.getByRole("button", { name: t("resurrectPlayer", "en") }));
     expect(await screen.findByText("Choose a character.")).toBeInTheDocument();
-    expect(screen.getAllByRole("combobox")).toHaveLength(2);
+    expect(screen.getAllByRole("combobox")).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Human" })).not.toBeInTheDocument();
   });
 
