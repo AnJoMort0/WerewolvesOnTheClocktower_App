@@ -438,9 +438,33 @@ invalidation signal on the existing room subscription. Every successful checkpoi
 including private-only changes, updates it in the same transaction/save; duplicates,
 stale commands and failed writes produce no new signal. Reset signals both rooms.
 No checkpoint payload enters Realtime. Consumers must recover the authoritative
-checkpoint rather than infer gameplay from the notification. This prerequisite
-does not yet replace the GM hook's existing stale-writer block. See the owner-applied
-SQL and read-only verification in `docs/database.md` before dependent delivery.
+checkpoint rather than infer gameplay from the notification. The owner applied
+the prerequisite SQL to both hosted databases; see `docs/database.md` for its
+manual SQL and read-only verification.
+
+Multiple GM devices use the same checkpoint authority. Room revision notifications,
+channel rejoin and visible wake recover the checkpoint and room/roster projections;
+a second checkpoint read fences a roster read that crosses a gameplay commit.
+Recovery waits for an in-flight save/command and retains a wake that arrives during
+an unfinished read. Gameplay controls remain gated until recovery completes.
+The mounted GM screen, open rulebook, menus and scrolling remain device-local.
+Commands check the current revision before planning, then use storage's existing
+compare-and-swap transaction. A conflicting intent is rejected and the newest
+state is loaded with a notice; the GM may deliberately try the action again.
+An uncertain command retains its resolved payload and identity until reconciled.
+Timer/action conflicts also discard a rejected draft when the checkpoint revision
+itself has not advanced. Role selection uses the same durable command boundary.
+
+Phone authorizations and partial interactions are checkpoint state, saved before
+acknowledgement. A recovered GM restores them without relying on its local phone
+cache. Phone snapshots carry the durable checkpoint revision so device clock
+differences cannot make an older GM view replace a newer accepted view. Only a
+ready GM publishes views or accepts phone commands. Add `--multi-gm` to
+`player-device-preview.smoke.mjs` and `conclusions.smoke.mjs`, optionally with
+`--hosted`, for independent GM recovery, approval/phase races, a lost approval
+response with a disconnected writer, cross-GM correction, local rulebook scrolling
+and public display/reveal recovery. `stop-room.smoke.mjs` also recovers an independent
+GM before Stop/Reset. These automated browser checks do not replace physical devices.
 
 Phones read their own intended information and public phase/roster projections. GM checkpoint contents stay outside ordinary room/player Realtime subscriptions. Refresh, visible wake, reconnect and server restart recover current-version state. The countdown projects durable deadlines locally rather than broadcasting per-second state. A regular timer operation may update only the timer; commands that change private state and public projections commit them together.
 

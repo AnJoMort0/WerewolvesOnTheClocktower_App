@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { createLanServer } from "../../../server/lan/server.mjs";
 import { closeBrowser, openBrowser, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
+import { recoverIndependentGM } from "./helpers/multiGM.mjs";
 
 const temporary = await mkdtemp(resolve(tmpdir(), "wotct-stop-"));
 const reset = process.argv.includes("--reset");
@@ -76,6 +77,7 @@ try {
   await cdp.click(gm, "Send Roles to Players");
   await cdp.wait(gm, "document.body.innerText.includes('End Night 1')");
   const room = await row("rooms", roomId);
+  const otherGM = await recoverIndependentGM(cdp, base, room.code, roomId);
   const displays = await Promise.all([cdp.page(base + "/display/" + roomId, gm), cdp.page(base + "/display/" + roomId)]);
   await cdp.wait(displays[0], "!!document.querySelector('.player-circle') || document.body.innerText.includes('Night 1')");
   const read = () => rpc("read_gm_checkpoint", { p_room_id: roomId });
@@ -83,6 +85,7 @@ try {
   const phones = await Promise.all([0,1].map(async i => {
     if (!reset) return cdp.page(base+"/play/"+data[i].id);
     const page = await cdp.page(base+"/join/"+room.code);
+    await cdp.click(page, "Return to my player");
     await cdp.wait(page, "!!document.querySelector('form input')");
     await cdp.evaluate(page, "document.querySelector('form input').focus()");
     await cdp.call("Input.insertText", { text: data[i].name }, page);
@@ -115,9 +118,7 @@ try {
     assert.equal((await read()).revision, before.revision);
     assert.equal((await row("rooms", roomId)).status, "playing");
     assert.equal((await row("players", data[0].id)).room_id, roomId);
-    const otherGM = await cdp.page(base + "/gm/" + roomId, gm);
-    await cdp.wait(otherGM, "document.body.innerText.includes('End Night 1')");
-    await cdp.evaluate(gm, "window.confirm=()=>true;document.querySelectorAll('[data-gm-controls=room] button')[1].click()");
+    await cdp.wait(gm, `(()=>{if(location.pathname!=='/gm/${roomId}')return true;if(document.querySelector('[aria-busy=true]'))return false;window.confirm=()=>true;document.querySelectorAll('[data-gm-controls=room] button')[1]?.click();return false})()`);
     const lobby = "location.pathname.startsWith('/gm/') && !location.pathname.endsWith('" + roomId
       + "') && " + flag + "?.getAttribute('aria-pressed')==='true'";
     await cdp.wait(gm, lobby);
@@ -134,7 +135,12 @@ try {
     assert.equal(next.game_over_state, null);
     assert.equal(next.player_action_state, null);
     assert.deepEqual((await row("rooms",roomId)).game_over_state, { closed:true, successor: destination });
-    assert.equal((await move(attempts[0])).status,"duplicate");
+    const closedRevision=(await read()).revision;
+    // A second GM may have completed a harmless save before seeing closure.
+    // Retrying Reset must neither advance that head nor create another room.
+    assert.ok(["duplicate","stale"].includes((await move(attempts[0])).status));
+    assert.equal((await read()).revision,closedRevision);
+    assert.deepEqual((await row("rooms",roomId)).game_over_state,{closed:true,successor:destination});
     assert.equal((await commit({ id: "stale", expectedRevision: before.revision, checkpoint: before.checkpoint })).status,"stale");
     for (const original of data) {
       const moved = await row("players", original.id);
@@ -192,8 +198,9 @@ try {
     await cdp.wait(recovered,lobby);
     assert.equal(await cdp.evaluate(recovered,"location.pathname"), "/gm/"+destination);
   } else {
-    await cdp.evaluate(gm, "window.confirm=()=>true;document.querySelector('[data-gm-controls=room] button').click()");
+    await cdp.wait(gm, `(()=>{if(location.pathname==='/')return true;if(document.querySelector('[aria-busy=true]'))return false;window.confirm=()=>true;document.querySelector('[data-gm-controls=room] button')?.click();return false})()`);
     await cdp.wait(gm, "location.pathname==='/'");
+    await cdp.wait(otherGM, "location.pathname==='/'");
     await cdp.wait(phones[0], "document.body.innerText.includes('The Narrator has closed this room.')");
     assert.equal(attempts.length, 2);
     assert.equal(await lostReply, "saved");

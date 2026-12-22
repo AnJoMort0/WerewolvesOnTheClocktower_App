@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import { build, preview } from "vite";
 import { createLanServer } from "../../../server/lan/server.mjs";
-import { closeBrowser, openBrowser, readLanCheckpoint, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
+import { closeBrowser, openBrowser, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
 import { localHostedEnvironment } from "./helpers/localSupabase.mjs";
 import { recoverIndependentGM } from "./helpers/multiGM.mjs";
 
@@ -15,7 +15,7 @@ const hosted=process.argv.includes("--hosted");
 const temporary=await mkdtemp(resolve(tmpdir(),"wotct-player-preview-"));
 const captures=resolve(".build/verification/player-device-preview",hosted?"hosted":"lan");
 const errors=[],externalRequests=[];
-let base,lan,vite,environment,browser,cdp,gm,roomId;
+let base,lan,vite,environment,browser,cdp,gm,roomId,interceptCommit;
 try {
   const startLan=async port=>{
     lan=createLanServer({distDir:resolve(".build/app"),dataDir:resolve(temporary,"data"),joinBaseUrl:()=>base});
@@ -32,7 +32,7 @@ try {
     await build({configFile:"config/vite.config.ts",build:{outDir},logLevel:"error"});
     vite=await preview({configFile:"config/vite.config.ts",build:{outDir},preview:{host:"127.0.0.1",port:4203,strictPort:true}});
   }else await startLan(0);
-  ({browser,cdp}=await openBrowser(requireBrowser(),temporary,{base,errors,externalRequests,allowedOrigins:hosted?[environment.api]:[]}));
+  ({browser,cdp}=await openBrowser(requireBrowser(),temporary,{base,errors,externalRequests,allowedOrigins:hosted?[environment.api]:[],interceptRequest:(message,client)=>interceptCommit?.(message,client)??false}));
   gm=await cdp.page(base);
   await cdp.evaluate(gm,"localStorage.setItem('preferred_language','en');localStorage.setItem('preferred_skin_pack','default')");
   await cdp.call("Page.reload",{},gm);await cdp.click(gm,hosted?"Create Room":"Start LAN game");
@@ -48,10 +48,10 @@ try {
   const roster=()=>query({table:"players",filters:[["room_id",roomId]]});
   const room=async()=>(await query({table:"rooms",filters:[["id",roomId]]}))[0];
   const state=async()=>hosted?(await environment.rest("rpc/read_gm_checkpoint",{method:"POST",body:JSON.stringify({p_room_id:roomId})})).checkpoint.state
-    :cdp.evaluate(gm,`(${readLanCheckpoint(roomId)}).then(r=>r.checkpoint.state)`);
+    :fetch(`${base}/api/lan/rpc`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:"read_gm_checkpoint",args:{p_room_id:roomId}})}).then(r=>r.json()).then(r=>r.data.checkpoint.state);
   async function saved(predicate) {for(let attempt=0;attempt<150;attempt++){const current=await state();if(predicate(current))return current;await delay(100);}throw Error("Checkpoint condition timed out");}
   const row=name=>`[...document.querySelectorAll('div.bg-card.border.rounded-lg.p-2')].find(r=>r.querySelector('span.font-body.text-sm.flex-1')?.textContent.trim().startsWith(${JSON.stringify(name)}))`;
-  const enable=async()=>{for(let i=0;i<7;i++)await cdp.evaluate(gm,"document.querySelector('.gm-layout h1').previousElementSibling.click()");};
+  const enable=async()=>{await cdp.wait(gm,"!!document.querySelector('.gm-layout') && !document.querySelector('[aria-busy=true],[data-checkpoint-retry]')");for(let i=0;i<7;i++)await cdp.evaluate(gm,"document.querySelector('.gm-layout h1').previousElementSibling.click()");};
   await enable();await cdp.click(gm,"+8 Test Players");await cdp.wait(gm,"document.body.innerText.includes('8 players in the room')");
   const code=(await room()).code;
   const gmB = process.argv.includes("--multi-gm") ? await recoverIndependentGM(cdp,base,code,roomId) : null;
@@ -84,15 +84,16 @@ try {
   for(const [name,role]of Object.entries(roles)) {
     await cdp.wait(gm, `!!(${row(name)})?.querySelector('[role=combobox]') && !document.querySelector('[aria-busy=true]')`);
     await cdp.evaluate(gm,`(${row(name)}).querySelector('[role=combobox]').click()`);
-    await cdp.wait(gm,"!!document.querySelector('[role=option]')");
+    await cdp.wait(gm,"!!document.querySelector('[role=option]') && !document.querySelector('[aria-busy=true]')");
     await cdp.evaluate(gm,`[...document.querySelectorAll('[role=option]')].find(e=>e.textContent.trim().startsWith('${role}.')).click()`);
-    await delay(100);
+    try { await saved(s=>s.roleAssignments[ids[name]]===role); }
+    catch(error) { throw new Error(`Role ${name} -> ${role} was not saved. Current assignments: ${JSON.stringify((await state()).roleAssignments)}. GM: ${await cdp.evaluate(gm,"document.body.innerText")}`,{cause:error}); }
   }
   await cdp.click(gm,"Send Roles to Players");await cdp.wait(real,"document.body.innerText.includes('Paranoid')");
-  const openRow=async name=>{
-    await cdp.wait(gm,`!!(${row(name)})?.classList.contains('gm-roster-row') && !document.querySelector('[aria-busy=true]')`);
-    await cdp.evaluate(gm,`(${row(name)}).scrollIntoView({block:'center',behavior:'instant'})`);
-    await cdp.evaluate(gm,`(${row(name)}).click()`);await cdp.wait(gm,"!!document.querySelector('[data-context-root]')");
+  const openRow=async (name,page=gm)=>{
+    await cdp.wait(page,`!!(${row(name)})?.classList.contains('gm-roster-row') && !document.querySelector('[aria-busy=true]')`);
+    await cdp.evaluate(page,`(${row(name)}).scrollIntoView({block:'center',behavior:'instant'})`);
+    await cdp.evaluate(page,`(${row(name)}).click()`);await cdp.wait(page,"!!document.querySelector('[data-context-root]')");
   };
   await openRow("Real phone");await cdp.wait(gm,`!!document.querySelector('[data-player-device="${ids["Real phone"]}"]')`);
   await cdp.click(gm,"Turn off");assert.equal(await cdp.evaluate(gm,"!!document.querySelector('[data-player-device]')"),false);
@@ -157,6 +158,9 @@ try {
   console.log("Preview night action, active-session refresh and GM correction verified.");
   await cdp.call("Input.dispatchKeyEvent",{type:"keyDown",key:"Escape",windowsVirtualKeyCode:27},gm);
   await cdp.click(gm,"End Night 2");
+  // Another GM can win an autosave/preflight race. Retry the same visible
+  // Night 2 intent after hydration; never issue a command for the next phase.
+  await cdp.wait(gm,"(()=>{if(document.querySelector('[data-phase=day]'))return true;const b=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='End Night 2');if(b&&!document.querySelector('[aria-busy=true]'))b.click();return false})()");
   // Two actual views of the same player submit concurrently; ordinary actor/kind deduplication must apply.
   for(const page of [real,realPreview.page]) {
     await cdp.call("Page.bringToFront",{},page);await cdp.wait(page,"document.body.innerText.includes('Day 2')");
@@ -164,11 +168,52 @@ try {
     await cdp.evaluate(page,"document.querySelector('button[aria-label=Teste5]').click()");
   }
   await Promise.all([real,realPreview.page].map(page=>cdp.click(page,"Confirm")));
-  await cdp.click(gm,"Accept");
+  if(gmB) {
+    for(const page of [gm,gmB]) await cdp.wait(page,"[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Accept') && !document.querySelector('[aria-busy=true]')");
+    let lostResponse;
+    const approvals=new Map();
+    interceptCommit=(message,client)=>{
+      if(![gm,gmB].includes(message.sessionId)||message.params.request.method!=="POST")return false;
+      const request=message.params.request;
+      if(!request.url.endsWith(hosted?"/rest/v1/rpc/commit_gm_checkpoint":"/api/lan/rpc"))return false;
+      const body=JSON.parse(request.postData||"{}"),command=hosted?body.p_command:body.args?.p_command;
+      if(!command?.decision||lostResponse)return false;
+      approvals.set(message.sessionId,{message,body});
+      if(approvals.size<2)return true;
+      const first=approvals.get(gm),second=approvals.get(gmB);
+      lostResponse=(hosted?environment.rest("rpc/commit_gm_checkpoint",{method:"POST",body:JSON.stringify(first.body)})
+        :fetch(`${base}/api/lan/rpc`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(first.body)}).then(r=>r.json()).then(r=>r.data))
+        .then(async result=>{
+          await client.call("Network.emulateNetworkConditions",{offline:true,latency:0,downloadThroughput:-1,uploadThroughput:-1},gm);
+          await client.call("Fetch.failRequest",{requestId:first.message.params.requestId,errorReason:"Aborted"},gm);
+          await client.call("Fetch.continueRequest",{requestId:second.message.params.requestId},gmB);
+          return result;
+        });
+      return true;
+    };
+    await cdp.call("Network.enable",{},gm);
+    await Promise.all([gm,gmB].map(page=>cdp.evaluate(page,"[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Accept')?.click()")));
+    for(let attempt=0;!lostResponse;attempt++){
+      assert.ok(attempt<100,"Both GM approval requests must reach the race barrier");
+      for(const page of [gm,gmB])if(!approvals.has(page))await cdp.evaluate(page,"if(!document.querySelector('[aria-busy=true]'))[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Accept')?.click()");
+      await delay(100);
+    }
+    assert.ok(["saved","stale","duplicate"].includes((await lostResponse).status));
+    await saved(s=>s.playerStatuses[ids.Teste5]==="dead-this-night");
+    await cdp.wait(gm,"!!document.querySelector('[data-checkpoint-retry]') && !document.querySelector('[aria-busy=true]')");
+    interceptCommit=null;
+    await cdp.call("Network.emulateNetworkConditions",{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1},gm);
+    await cdp.call("Page.bringToFront",{},gm);
+    await cdp.evaluate(gm,"window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('focus'))");
+    for(const page of [gm,gmB])await cdp.wait(page,"!document.querySelector('[aria-busy=true],[data-checkpoint-retry]')");
+    console.log("Simultaneous independent GM approvals with lost response and disconnected writer reconciled.");
+  } else await cdp.click(gm,"Accept");
   current=await saved(s=>s.playerStatuses[ids.Teste5]==="dead-this-night");
   assert.equal((await room()).player_action_state.powerUses.v10[ids["Real phone"]],1,"concurrent views must spend one use");
   const attack=current.gameplay.attacks.events.find(e=>e.kind==="attack"&&e.targetId===ids.Teste5);
-  assert.ok(attack);await openRow("Teste5");await cdp.contextAction(gm,`revert:${attack.id}`);
+  assert.ok(attack);
+  assert.equal(current.gameplay.attacks.events.filter(e=>e.kind==="attack"&&e.targetId===ids.Teste5).length,1,"simultaneous approvals execute the attack once");
+  await openRow("Teste5",gmB??gm);await cdp.contextAction(gmB??gm,`revert:${attack.id}`);
   await saved(s=>s.playerStatuses[ids.Teste5]!=="dead-this-night");
   for(let attempt=0;(await room()).player_action_state.powerUses.v10?.[ids["Real phone"]]!==0;attempt++){assert.ok(attempt<100);await delay(100);}
   console.log("Concurrent real/preview day submissions, one-use allocation and GM correction verified.");

@@ -53,7 +53,11 @@ export async function readGMAuthority(roomId: string) {
       supabase.from("players").select().eq("room_id", roomId).order("created_at"),
     ]);
     if (room.error || players.error || !room.data || !players.data) throw new Error("Could not recover the room.");
-    if (room.data.checkpoint_revision === checkpoint.revision) return { ...checkpoint, room: room.data, players: players.data };
+    if (room.data.checkpoint_revision !== checkpoint.revision) continue;
+    // A roster request can finish after both earlier reads. Fence the snapshot
+    // so rows from a concurrent gameplay commit cannot accompany an older save.
+    const confirmed = await readGMCheckpoint(roomId);
+    if (confirmed.revision === checkpoint.revision) return { ...checkpoint, room: room.data, players: players.data };
   }
   throw new Error("The room changed during recovery.");
 }

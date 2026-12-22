@@ -28,7 +28,7 @@ Codex maintains implementation progress during development: tick an implementati
 ## GM Screen
 
 * [ ] Allow simultaneous GM sessions on multiple devices, reusing **Recover as GM** where possible. Joining must leave the first GM connected. Synchronize changes and prevent duplicate actions or stale overwrites when both devices act or reconnect.
-  * In progress: PR #49 adds revision-only room invalidation for private checkpoint commits on LAN and hosted storage. The owner applied `20261221213452_checkpoint_revision_signal.sql` and confirmed all verification checks in both hosted databases. GM hydration, phone-session concurrency and integrated browser acceptance remain pending; this does not yet enable simultaneous management.
+  * In progress (2026-12-22): simultaneous management now uses revision/wake recovery, command preflight and existing atomic commits; partial phone progress is durable and snapshots use checkpoint revisions across GM clocks. Prepared LAN and disposable hosted browsers passed simultaneous approvals with a lost response/disconnected writer, exactly one attack, cross-GM correction, player recovery, independent-GM Stop/Reset, retained rulebook scrolling during a remote phase transition, and synchronized public conclusion/reveal. LAN restart and integrated gameplay also passed. Delivery remains pending: newer owner artwork commits on main lack optimized display copies and fail the asset inventory check; artwork processing awaits owner direction under the handoff's exclusion. PR #49's prerequisite SQL is already owner-applied to both databases; no further SQL is proposed. Physical devices remain untested.
 * [ ] Add a discreet notification icon for Secret Mode that conveys no private details.
 
 ## Room Display

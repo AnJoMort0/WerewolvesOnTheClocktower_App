@@ -1,4 +1,32 @@
-# Slice 2 budget-stop checkpoint — 2026-12-21
+# Slice 2 continuation — resumed 2026-12-22
+
+The owner explicitly resumed this work on 2026-12-22. The stop instruction below
+is historical and has been superseded.
+
+Current state: isolated `slice2/multi-gm` includes current remote main's owner
+artwork/registry changes. The root checkout and `stash@{0}` remain untouched.
+The multi-GM implementation now also fences cross-commit roster reads, serializes
+initial recovery, retains wake requests behind reads/writes, handles same-revision
+conflicts and commits manual role selections atomically. Focused regressions and
+the 1,181-test full suite passed; one further phone-authorization regression then
+passed with all 45 phone hook tests. Typecheck, lint, production/LAN/rulebook builds
+and rulebook browser verification passed.
+
+Prepared-LAN and disposable-hosted multi-GM campaigns passed simultaneous approvals
+at a deterministic request barrier, a lost response/offline writer, one attack/use,
+cross-GM correction, recovery, independent-GM Stop/Reset, two public displays,
+conclusion/reveal and rulebook menu/scroll retention. LAN gameplay/restart, deletion,
+and character acceptance passed. Hosted timer/action/checkpoint contracts,
+timer/phase browsers and character acceptance passed.
+
+Delivery blocker: `assets:check` fails for missing/updated display copies from
+the newer owner artwork commits. No optimization has been run. Owner direction
+has been requested because the handoff excluded artwork processing. No new SQL,
+production write, merge or deployment has been performed during this resumption.
+The simultaneous-GM ROADMAP checkbox stays unchecked pending delivery. Physical
+devices have not been tested.
+
+## Historical budget-stop checkpoint — 2026-12-21
 
 Owner urgently requested stopping to conserve usage. Do not continue until a new request.
 
@@ -22,7 +50,7 @@ Owner urgently requested stopping to conserve usage. Do not continue until a new
 - Focused checkpoint/phone tests: 52 passed. Typecheck initially found a test mock's zero-argument inference; mock signature was corrected afterward, but typecheck has NOT been rerun since. Earlier implementation typecheck passed; latest lint passed.
 - Existing full LAN gameplay campaign passed with WIP recovery/progress changes.
 - Prepared-LAN `conclusions.smoke.mjs --multi-gm` passed: independent Recover as GM, conflicting phase commands, local rulebook retained, offline GM conclusion recovery, cross-GM role reveal, two public displays and Reset.
-- Prepared-LAN `player-device-preview.smoke.mjs --multi-gm` passed concurrent submissions, deduplication, actions/corrections, refresh/recovery and server restart.
+- Prepared-LAN `player-device-preview.smoke.mjs --multi-gm` passed concurrent submissions, deduplication, actions/corrections, refresh/recovery and aserver restart.
 - Disposable hosted `conclusions.smoke.mjs --hosted --multi-gm` passed immediately before stopping. The subsequent hosted player-preview run was interrupted at owner request; do NOT claim it passed.
 - Latest small changes (typed test mock and pending-authorization invalidation) have not all been rebuilt/retested. No full WIP acceptance or independent review performed; WIP is intentionally unmerged.
 

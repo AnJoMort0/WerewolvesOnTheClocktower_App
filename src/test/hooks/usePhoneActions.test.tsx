@@ -105,6 +105,17 @@ it("orders phone snapshots by durable revision across GM clocks and accepts same
   expect(phone.result.current.session?.id).toBe("pack");
 });
 
+it("releases a failed local authorization after a newer authoritative revision", async () => {
+  const commitSession = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
+  const gm = renderHook(({ authorityRevision }) => useGMPhoneActions({ roomId: "room", contextKey: "night:2", enabled: true,
+    world, onAction: vi.fn(), commitSession, authorityRevision }), { initialProps: { authorityRevision: 4 } });
+  await act(async () => { expect(await gm.result.current.toggle(PHONE_MODE.WEREWOLF_HUNT,"old-hunt",null)).toBe(false); });
+  gm.rerender({ authorityRevision: 5 });
+  await act(async () => { expect(await gm.result.current.toggle(PHONE_MODE.EVIL_WITCH_POISON,"new-witch","witch")).toBe(true); });
+  expect(gm.result.current.session?.lineKey).toBe("new-witch");
+  expect(commitSession).toHaveBeenCalledTimes(2);
+});
+
 it("captures living allies independently of wake eligibility and hides dead players", () => {
   const players = [...world.players, { ...player("ankou", "m04"), canWake: false },
     player("cupid", "m05"), player("illusionist", "a06"),

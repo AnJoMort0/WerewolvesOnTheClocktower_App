@@ -1,9 +1,9 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { commitGMCheckpoint, type CheckpointCommand } from "@/lib/gmCheckpointClient";
+import { commitGMCheckpoint, readGMAuthority, type CheckpointCommand } from "@/lib/gmCheckpointClient";
 import { createGMGameState, decodeGMCheckpoint, encodeGMCheckpoint } from "@/lib/gmGameState";
 
-const rpc = vi.hoisted(() => vi.fn());
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
+const { rpc, from } = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc, from } }));
 beforeEach(() => rpc.mockReset());
 
 const game = createGMGameState();
@@ -14,6 +14,20 @@ game.completedScriptLineKeys.add("night:1:seer");
 game.playerEffects = { target: new Set(["prophecy"]) };
 const command: CheckpointCommand = { id: "command", expectedRevision: 4, checkpoint: encodeGMCheckpoint(game),
   decision: { requestId: "request", accepted: true, uses: 1 } };
+
+it("retries recovery if a roster read crosses a gameplay commit", async () => {
+  const snapshots = [4, 5, 5, 5];
+  rpc.mockImplementation(async () => ({ data: { revision: snapshots.shift(), checkpoint: command.checkpoint } }));
+  let roomReads = 0;
+  from.mockImplementation(() => ({ select: () => ({ eq: () => ({
+    single: async () => ({ data: { checkpoint_revision: ++roomReads === 1 ? 4 : 5 } }),
+    order: async () => ({ data: [{ id: "player", is_alive: false, roomReads }] }),
+  }) }) }));
+  const result = await readGMAuthority("room");
+  expect(result.revision).toBe(5);
+  expect(result.players[0]).toMatchObject({ roomReads: 2 });
+  expect(rpc).toHaveBeenCalledTimes(4);
+});
 
 it("retries the same resolved effect and charge after the first response is lost", async () => {
   rpc.mockRejectedValueOnce(new Error("lost response")).mockResolvedValueOnce({

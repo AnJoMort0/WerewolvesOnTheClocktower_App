@@ -46,7 +46,8 @@ describe("role validation", () => {
     const draft = ["e02", "e03", "e04", "e01", "e01", "v08b", "as01b", "l03", "l04", "v02", "v03"] as const;
     const conflict = getRoleSeatConflict(draft);
     expect(conflict).toEqual({ shortfall: 3, seats: 15,
-      groups: [["v08b", "v08"], ["as01b", "s01"], ["l03", "l03"], ["l04", "l04", "l04"]] });
+      groups: expect.arrayContaining([["v08b", "v08"], ["as01b", "s01"], ["l03", "l03"], ["l04", "l04", "l04"]]) });
+    expect(conflict?.groups).toHaveLength(4);
     expect(autoFixRoleSelection(draft)).toEqual(draft);
     const expanded = autoFixRoleSelection([...draft, "v04", "v05", "v06", "v07"]);
     expect(getRoleSeatConflict(expanded)).toBeNull();

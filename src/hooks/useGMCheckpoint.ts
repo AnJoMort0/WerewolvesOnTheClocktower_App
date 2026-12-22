@@ -27,6 +27,7 @@ export function useGMCheckpoint(
   const saved = useRef("");
   const published = useRef(state.chronicle);
   const loading = useRef(false);
+  const initialized = useRef(false);
   const blocked = useRef(false);
   const executing = useRef(false);
   const saving = useRef<Promise<Projections | null> | null>(null);
@@ -34,6 +35,7 @@ export function useGMCheckpoint(
   const ready = useRef(false);
   const requestedRevision = useRef(0);
   const recovering = useRef<Promise<boolean> | null>(null);
+  const recoveryAgain = useRef(false);
   const unresolved = useRef<CheckpointCommand | null>(null);
   const stale = useRef(false);
   const current = useRef({ onRecovered, onConflict });
@@ -43,9 +45,11 @@ export function useGMCheckpoint(
 
   const recover = useCallback((): Promise<boolean> => {
     ready.current = false;
-    if (recovering.current) return recovering.current;
-    if (!roomId || executing.current || saving.current) return Promise.resolve(false);
+    if (recovering.current) { recoveryAgain.current = true; return recovering.current; }
+    if (!roomId || !initialized.current) return Promise.resolve(false);
     setBusy(true);
+    if (executing.current || saving.current) { recoveryAgain.current = true; return Promise.resolve(false); }
+    recoveryAgain.current = false;
     const recovery = (async () => {
       try {
         let result = await readGMAuthority(roomId);
@@ -59,7 +63,7 @@ export function useGMCheckpoint(
         if (!restored && result.revision !== 0) {
           blocked.current = true; setProblem("incompatible"); return false;
         }
-        if (result.revision < revision.current) throw new Error("Recovery incomplete");
+        if (result.revision < Math.max(revision.current, requestedRevision.current)) throw new Error("Recovery incomplete");
         if (result.revision > revision.current) {
           const accepted = pending.current && result.commandId === pending.current.command.id ? pending.current.transaction.effects : [];
           const conflict = result.commandId !== unresolved.current?.id
@@ -76,6 +80,7 @@ export function useGMCheckpoint(
           pending.current = null;
           if (restored && result.revision === revision.current) {
             replaceState(restored);
+            published.current = restored.chronicle;
             saved.current = JSON.stringify(encodeGMCheckpoint(restored));
           }
           stale.current = false;
@@ -93,7 +98,10 @@ export function useGMCheckpoint(
     recovering.current = recovery;
     void recovery.finally(() => {
       if (recovering.current === recovery) recovering.current = null;
-      if (!blocked.current && requestedRevision.current > revision.current) void recover();
+      if (recoveryAgain.current || (!blocked.current && requestedRevision.current > revision.current)) {
+        recoveryAgain.current = false;
+        void recover();
+      }
     });
     return recovery;
   }, [roomId, getState, replaceState]);
@@ -137,8 +145,10 @@ export function useGMCheckpoint(
       if (restored) { replaceState(restored); published.current = restored.chronicle; }
       revision.current = result.revision;
       setCurrentRevision(result.revision);
-      ready.current = true;
+      initialized.current = true;
+      ready.current = requestedRevision.current <= revision.current;
       saved.current = JSON.stringify(encodeGMCheckpoint(restored ?? getState()));
+      if (!ready.current) void recover();
       setLoaded(true);
     }).catch(() => {
       if (!active) return;
@@ -146,7 +156,7 @@ export function useGMCheckpoint(
       setProblem("connection");
     }).finally(() => { if (active) loading.current = false; });
     return () => { active = false; loading.current = false; };
-  }, [roomId, roomStatus, loaded, getState, replaceState]);
+  }, [roomId, roomStatus, loaded, getState, replaceState, recover]);
 
   const persist = useCallback(async (next: GMGameState, changes: CommandChanges, ordinary: boolean, resolvedCommand?: CheckpointCommand) => {
     if (!roomId || blocked.current || !ready.current) return null;
@@ -200,6 +210,7 @@ export function useGMCheckpoint(
       if (pending.current && pending.current.base !== getState()) {
         // Do not overwrite an intervening local edit with a retained draft.
         blocked.current = true;
+        stale.current = true;
         setProblem("stale");
         return null;
       }
@@ -226,7 +237,7 @@ export function useGMCheckpoint(
     } finally {
       executing.current = false;
       setBusy(false);
-      if (blocked.current || requestedRevision.current > revision.current || !ready.current) void recover();
+      if (recoveryAgain.current || blocked.current || requestedRevision.current > revision.current || !ready.current) void recover();
       else ready.current = true;
     }
   }, [loaded, persist, replaceState, projectPlayers, getState, roomId, recover]);
@@ -248,7 +259,7 @@ export function useGMCheckpoint(
       saving.current = save;
       void save.finally(() => {
         if (saving.current === save) saving.current = null;
-        if (blocked.current || requestedRevision.current > revision.current || !ready.current) void recover();
+        if (recoveryAgain.current || blocked.current || requestedRevision.current > revision.current || !ready.current) void recover();
       });
     };
     const timer = window.setTimeout(flush, 240);

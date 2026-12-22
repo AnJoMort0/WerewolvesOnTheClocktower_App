@@ -75,9 +75,14 @@ try {
     for (const page of [gm, gmB]) await cdp.wait(page, "document.body.innerText.includes('Start Tribunal') && !document.querySelector('[aria-busy=true]')");
     await cdp.evaluate(gmB, "document.querySelector('button[aria-label=Rulebook]').click()");
     await cdp.wait(gmB, "!!document.querySelector('[role=dialog] article')");
+    await cdp.evaluate(gmB, "(()=>{const article=document.querySelector('[role=dialog] article');let node=article;while(node&&node.scrollHeight<=node.clientHeight)node=node.parentElement;if(!node)throw Error('No rulebook scroller');node.scrollTop=400;window.localRulebookScroller=node;window.localRulebookScroll=node.scrollTop;})()");
+    // A durable write from A must not replace B's mounted rulebook or scroll.
+    await cdp.click(gm, "Start Tribunal");
+    await cdp.wait(gmB, "document.querySelector('[data-phase=tribunal]') && !document.querySelector('[aria-busy=true]')");
+    assert.equal(await cdp.evaluate(gmB, "window.localRulebookScroller?.isConnected && window.localRulebookScroller.scrollTop===window.localRulebookScroll && window.localRulebookScroll>0"),true);
   } else await cdp.click(gm, "End Night 1");
   await cdp.wait(display, "!!document.querySelector('[role=timer]')");
-  for (const phone of phones) await cdp.wait(phone, "document.body.innerText.includes('05:00')");
+  for (const phone of phones) await cdp.wait(phone, "document.body.innerText.includes('"+(multiGM?"03:00":"05:00")+"')");
   await cdp.wait(gm, "!document.querySelector('[aria-busy=true]')");
   if (gmB) {
     assert.equal(await cdp.evaluate(gmB, "!!document.querySelector('[role=dialog] article')"), true);
@@ -138,7 +143,7 @@ try {
   }
   await cdp.click(gmB ?? gm, "Hide all roles");
   await cdp.wait(gm, "document.querySelector('[data-display-reveal]')?.getAttribute('aria-pressed')==='false'");
-  for (const page of [display, secondDisplay]) await cdp.wait(page, "!document.querySelector('img[alt=\"Little Girl\"]') && document.body.innerText.includes('Day 1')");
+  for (const page of [display, secondDisplay]) await cdp.wait(page, "!document.querySelector('img[alt=\"Little Girl\"]') && document.body.innerText.includes('"+(multiGM?"Tribunal 1":"Day 1")+"')");
   await cdp.click(gm, "Show all roles");
   await cdp.wait(gm, "document.querySelector('[data-display-reveal]')?.getAttribute('aria-pressed')==='true'");
   await cdp.call("Page.navigate", { url: base }, gm);

@@ -2190,7 +2190,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     toast.success(getToast("okRolesAssigned", (room?.language as Language) || "pt"));
   };
 
-  const changeRole = (playerId: string, role: RoleId) => {
+  const changeRole = async (playerId: string, role: RoleId) => {
     const proposed = { ...roleAssignments, [playerId]: role };
     if (!hasSpyInformationPool(Object.values(proposed))) {
       toast.warning(getValidation("spyNeedsAbsentRole", coerceLanguage(room?.language))); return;
@@ -2212,34 +2212,35 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       const hasSecretLover = Object.entries(roleAssignments).some(([pid, r]) => r === "as01b" && pid !== playerId);
       if (hasSecretLover) toast.warning(getToast("warnSecretLoverWithoutCupid", (room?.language as Language) || "pt"));
     }
-    if (oldRole === "a04" && role !== "a04") {
-      setActorIdolUses(0);
-      setActorCopiedRole(null);
-      setActorCopyNoticeNight(null);
-      setActorPowerState({ ...EMPTY_POWER_STATE });
-      setPlayerEffects((prev) => Object.fromEntries(
-        Object.entries(prev).map(([id, effects]) => {
-          const next = new Set(effects);
-          next.delete("idol");
-          return [id, next];
-        }),
-      ));
-    }
-    if (oldRole === "a01" && role !== "a01") {
-      setDrunkardReplacementRole(null);
-      setDrunkardPowerState({ ...EMPTY_POWER_STATE });
-    }
-    if (oldRole === "a03" && role !== "a03") {
-      setMimeCopiedRole(null);
-      setMimeMechanicalRole(null);
-      setMimeCornerRole(null);
-      setMimePowerState({ ...EMPTY_POWER_STATE });
+    const saved = await executeCheckpoint(() => planChanges(() => {
+      if (oldRole === "a04" && role !== "a04") {
+        setActorIdolUses(0);
+        setActorCopiedRole(null);
+        setActorCopyNoticeNight(null);
+        setActorPowerState({ ...EMPTY_POWER_STATE });
+        setPlayerEffects((prev) => Object.fromEntries(
+          Object.entries(prev).map(([id, effects]) => {
+            const next = new Set(effects);
+            next.delete("idol");
+            return [id, next];
+          }),
+        ));
+      }
+      if (oldRole === "a01" && role !== "a01") {
+        setDrunkardReplacementRole(null);
+        setDrunkardPowerState({ ...EMPTY_POWER_STATE });
+      }
+      if (oldRole === "a03" && role !== "a03") {
+        setMimeCopiedRole(null);
+        setMimeMechanicalRole(null);
+        setMimeCornerRole(null);
+        setMimePowerState({ ...EMPTY_POWER_STATE });
+      }
 
-
-    }
-
-    setRoleAssignments((prev) => ({ ...prev, [playerId]: role }));
-    if (room?.status === "playing") setPendingChanges(true);
+      setRoleAssignments((prev) => ({ ...prev, [playerId]: role }));
+      if (room?.status === "playing") setPendingChanges(true);
+    }), {}, `assign-role:${playerId}:${role}`);
+    if (!saved) toast.error(getToast("errRoomAction", coerceLanguage(room?.language)));
   };
 
   useEffect(() => {
