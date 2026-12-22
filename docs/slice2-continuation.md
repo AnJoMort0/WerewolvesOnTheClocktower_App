@@ -3,7 +3,8 @@
 The owner explicitly resumed this work on 2026-12-22. The stop instruction below
 is historical and has been superseded.
 
-Current state: isolated `slice2/multi-gm` includes current remote main's owner
+Current state: [draft PR #51](https://github.com/AnJoMort0/WerewolvesOnTheClocktower_App/pull/51)
+is pushed on isolated `slice2/multi-gm`, including current remote main's owner
 artwork/registry changes. The root checkout and `stash@{0}` remain untouched.
 The multi-GM implementation now also fences cross-commit roster reads, serializes
 initial recovery, retains wake requests behind reads/writes, handles same-revision
@@ -23,7 +24,9 @@ Delivery blocker: `assets:check` fails for missing/updated display copies from
 the newer owner artwork commits. No optimization has been run. Owner direction
 has been requested because the handoff excluded artwork processing. No new SQL,
 production write, merge or deployment has been performed during this resumption.
-The simultaneous-GM ROADMAP checkbox stays unchecked pending delivery. Physical
+The branch and draft PR were explicitly authorized in the original request's
+Delivery section; an initial auto-review rejection was resolved after presenting
+that verified authorization. The simultaneous-GM ROADMAP checkbox stays unchecked pending delivery. Physical
 devices have not been tested.
 
 ## Historical budget-stop checkpoint — 2026-12-21
