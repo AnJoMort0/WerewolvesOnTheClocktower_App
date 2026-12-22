@@ -62,6 +62,60 @@ const world: PhoneWorld = { packBlocked: false, players: [
 beforeEach(() => { vi.useFakeTimers(); window.localStorage.clear(); bus.dropStates(false); bus.sent.length = 0; });
 afterEach(() => { cleanup(); bus.receivers.clear(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
+it("persists a partial pack vote before acknowledging it and restores that vote on another GM", async () => {
+  const active: PhoneSession = { id: "pack", cycleId: "cycle", lineKey: "hunt", mode: PHONE_MODE.WEREWOLF_HUNT,
+    sourcePlayerId: null, participantIds: ["wolf", "puppet"], votes: {}, sequences: {}, visible: true };
+  let finish!: (saved: boolean) => void;
+  let revision = 5;
+  const commitSession = vi.fn<(session: PhoneSession | null, intent?: "progress") => Promise<boolean>>(() => new Promise<boolean>(resolve => { finish = resolve; }));
+  const onAction = vi.fn();
+  const gm = renderHook(() => useGMPhoneActions({ roomId: "room", contextKey: "night:1", enabled: true,
+    world, onAction, commitSession, savedSessions: { pack: active }, checkpointRevision: () => revision }));
+  const phone = renderHook(() => usePlayerPhoneActions("room", "wolf"));
+  act(() => phone.result.current.send("select", "victim"));
+  expect(commitSession).toHaveBeenCalledOnce();
+  expect(commitSession.mock.calls[0][1]).toBe("progress");
+  expect(phone.result.current.pending).toBe(true);
+  expect(gm.result.current.session?.votes).toEqual({});
+  revision = 6;
+  await act(async () => finish(true));
+  expect(phone.result.current.pending).toBe(false);
+  expect(gm.result.current.session?.votes.wolf).toBe("victim");
+  const persisted = commitSession.mock.calls[0][0] as PhoneSession;
+  const second = renderHook(() => useGMPhoneActions({ roomId: "room", contextKey: "night:1", enabled: true,
+    world, onAction, commitSession: vi.fn(), savedSessions: { pack: persisted }, checkpointRevision: () => revision }));
+  expect(second.result.current.session?.votes.wolf).toBe("victim");
+  expect(onAction).not.toHaveBeenCalled();
+});
+
+it("orders phone snapshots by durable revision across GM clocks and accepts same-revision sync responses", () => {
+  const active: PhoneSession = { id: "pack", cycleId: "cycle", lineKey: "hunt", mode: PHONE_MODE.WEREWOLF_HUNT,
+    sourcePlayerId: null, participantIds: ["wolf", "puppet"], votes: {}, sequences: {}, visible: true };
+  renderHook(() => useGMPhoneActions({ roomId: "room", contextKey: "night:1", enabled: true,
+    world, onAction: vi.fn(), savedSessions: { pack: active }, commitSession: vi.fn(), checkpointRevision: () => 5 }));
+  const phone = renderHook(() => usePlayerPhoneActions("room", "wolf"));
+  expect(phone.result.current.session?.id).toBe("pack");
+  act(() => {
+    for (const receiver of bus.receivers) receiver.receive({ event: "state", payload: { revision: Number.MAX_SAFE_INTEGER,
+      checkpointRevision: 4, session: null } });
+  });
+  expect(phone.result.current.session?.id).toBe("pack");
+  act(() => phone.result.current.refresh());
+  expect(phone.result.current.connected).toBe(true);
+  expect(phone.result.current.session?.id).toBe("pack");
+});
+
+it("releases a failed local authorization after a newer authoritative revision", async () => {
+  const commitSession = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
+  const gm = renderHook(({ authorityRevision }) => useGMPhoneActions({ roomId: "room", contextKey: "night:2", enabled: true,
+    world, onAction: vi.fn(), commitSession, authorityRevision }), { initialProps: { authorityRevision: 4 } });
+  await act(async () => { expect(await gm.result.current.toggle(PHONE_MODE.WEREWOLF_HUNT,"old-hunt",null)).toBe(false); });
+  gm.rerender({ authorityRevision: 5 });
+  await act(async () => { expect(await gm.result.current.toggle(PHONE_MODE.EVIL_WITCH_POISON,"new-witch","witch")).toBe(true); });
+  expect(gm.result.current.session?.lineKey).toBe("new-witch");
+  expect(commitSession).toHaveBeenCalledTimes(2);
+});
+
 it("captures living allies independently of wake eligibility and hides dead players", () => {
   const players = [...world.players, { ...player("ankou", "m04"), canWake: false },
     player("cupid", "m05"), player("illusionist", "a06"),

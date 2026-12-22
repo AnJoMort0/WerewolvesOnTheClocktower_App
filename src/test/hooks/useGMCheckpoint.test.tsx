@@ -6,7 +6,7 @@ import { createGMGameState, encodeGMCheckpoint } from "@/lib/gmGameState";
 import { finishParanoidAction, planParanoidAction } from "@/lib/gameplayActions";
 import type { CheckpointCommand } from "@/lib/gmCheckpointClient";
 
-const client = vi.hoisted(() => ({ readGMCheckpoint: vi.fn(), commitGMCheckpoint: vi.fn() }));
+const client = vi.hoisted(() => ({ readGMCheckpoint: vi.fn(), readGMAuthority: vi.fn(), commitGMCheckpoint: vi.fn() }));
 vi.mock("@/lib/gmCheckpointClient", () => client);
 const publish = vi.fn();
 const project = (_state: unknown, changes: { players?: CheckpointCommand["players"] }) => changes.players ?? [];
@@ -15,6 +15,169 @@ beforeEach(() => {
   const state = createGMGameState();
   state.roleAssignments.paranoid = "v10";
   client.readGMCheckpoint.mockResolvedValue({ revision: 4, checkpoint: encodeGMCheckpoint(state) });
+  client.readGMAuthority.mockRejectedValue(new Error("Unavailable recovery"));
+});
+
+it("hydrates a private remote commit before accepting another command", async () => {
+  const { result } = renderHook(useGame);
+  await waitFor(() => expect(result.current.checkpoint.loaded).toBe(true));
+  const newer = { ...result.current.getState(), paranoidCharges: 1 };
+  let finish!: (value: unknown) => void;
+  client.readGMAuthority.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  act(() => result.current.checkpoint.observeRevision(5));
+  const plan = vi.fn();
+  await act(async () => { expect(await result.current.checkpoint.execute(plan)).toBeNull(); });
+  expect(plan).not.toHaveBeenCalled();
+  expect(result.current.checkpoint.ready.current).toBe(false);
+  await act(async () => finish({ revision: 5, commandId: "remote", checkpoint: encodeGMCheckpoint(newer) }));
+  expect(result.current.state.paranoidCharges).toBe(1);
+  expect(result.current.checkpoint.ready.current).toBe(true);
+  expect(client.commitGMCheckpoint).not.toHaveBeenCalled();
+});
+
+it("rejects a stale command at preflight and loads the newest checkpoint without planning it", async () => {
+  const { result } = renderHook(useGame);
+  await waitFor(() => expect(result.current.checkpoint.loaded).toBe(true));
+  const checkpoint = encodeGMCheckpoint({ ...result.current.getState(), paranoidCharges: 1 });
+  client.readGMCheckpoint.mockResolvedValue({ revision: 5, checkpoint });
+  client.readGMAuthority.mockResolvedValue({ revision: 5, commandId: "other", checkpoint });
+  const plan = vi.fn();
+  await act(async () => { expect(await result.current.checkpoint.execute(plan)).toBeNull(); });
+  expect(plan).not.toHaveBeenCalled();
+  expect(client.commitGMCheckpoint).not.toHaveBeenCalled();
+  expect(result.current.state.paranoidCharges).toBe(1);
+  expect(result.current.checkpoint.ready.current).toBe(true);
+});
+
+it("defers subscription recovery until the initial checkpoint read finishes", async () => {
+  let finish!: (value: unknown) => void;
+  const checkpoint = encodeGMCheckpoint(createGMGameState());
+  client.readGMCheckpoint.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  client.readGMAuthority.mockResolvedValue({ revision: 5, checkpoint });
+  const { result } = renderHook(useGame);
+  act(() => result.current.checkpoint.observeRevision(5));
+  expect(client.readGMAuthority).not.toHaveBeenCalled();
+  await act(async () => finish({ revision: 4, checkpoint }));
+  await waitFor(() => expect(result.current.checkpoint.currentRevision).toBe(5));
+  expect(result.current.checkpoint.ready.current).toBe(true);
+});
+
+it("does not hydrate a delayed recovery older than an already observed commit", async () => {
+  const { result } = renderHook(useGame);
+  await waitFor(() => expect(result.current.checkpoint.loaded).toBe(true));
+  let finish!: (value: unknown) => void;
+  client.readGMAuthority.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  act(() => result.current.checkpoint.observeRevision(5));
+  act(() => result.current.checkpoint.observeRevision(6));
+  await act(async () => finish({ revision: 5, checkpoint: encodeGMCheckpoint({ ...result.current.getState(), paranoidCharges: 1 }) }));
+  expect(result.current.state.paranoidCharges).toBe(0);
+  expect(result.current.checkpoint.ready.current).toBe(false);
+  client.readGMAuthority.mockResolvedValue({ revision: 6, checkpoint: encodeGMCheckpoint({ ...result.current.getState(), paranoidCharges: 2 }) });
+  await act(async () => { await result.current.checkpoint.recover(); });
+  expect(result.current.state.paranoidCharges).toBe(2);
+  expect(result.current.checkpoint.ready.current).toBe(true);
+});
+
+it("waits for an in-flight command before recovering a newer remote commit", async () => {
+  const { result } = renderHook(useGame);
+  await waitFor(() => expect(result.current.checkpoint.loaded).toBe(true));
+  let finish!: (value: unknown) => void;
+  client.commitGMCheckpoint.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  const checkpoint = encodeGMCheckpoint({ ...result.current.getState(), paranoidCharges: 2 });
+  client.readGMAuthority.mockResolvedValue({ revision: 6, checkpoint });
+  let command!: Promise<unknown>;
+  act(() => { command = result.current.checkpoint.execute(() => result.current.planChanges(() => result.current.setters.paranoidCharges(1))); });
+  await waitFor(() => expect(client.commitGMCheckpoint).toHaveBeenCalled());
+  act(() => result.current.checkpoint.observeRevision(6));
+  expect(client.readGMAuthority).not.toHaveBeenCalled();
+  await act(async () => { finish({ kind: "committed", result: { revision: 5 } }); await command; });
+  await waitFor(() => expect(result.current.state.paranoidCharges).toBe(2));
+  expect(result.current.checkpoint.ready.current).toBe(true);
+});
+
+it("retries a wake requested while an offline recovery read is still in flight", async () => {
+  const { result } = renderHook(useGame);
+  await waitFor(() => expect(result.current.checkpoint.loaded).toBe(true));
+  let fail!: (reason: unknown) => void;
+  client.readGMAuthority.mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject; }))
+    .mockResolvedValueOnce({ revision: 4, checkpoint: encodeGMCheckpoint(result.current.getState()) });
+  act(() => { void result.current.checkpoint.recover(); });
+  act(() => { window.dispatchEvent(new Event("online")); });
+  await act(async () => { fail(new Error("offline")); });
+  await waitFor(() => expect(result.current.checkpoint.ready.current).toBe(true));
+  expect(result.current.checkpoint.problem).toBeNull();
+  expect(client.readGMAuthority).toHaveBeenCalledTimes(2);
+});
+
+it("finishes recovery requested behind an ordinary autosave even when that save satisfies the revision", async () => {
+  const { result } = renderHook(useGame);
+  await waitFor(() => expect(result.current.checkpoint.loaded).toBe(true));
+  let finish!: (value: unknown) => void;
+  client.commitGMCheckpoint.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  act(() => result.current.setters.paranoidCharges(1));
+  await waitFor(() => expect(client.commitGMCheckpoint).toHaveBeenCalled());
+  client.readGMAuthority.mockResolvedValue({ revision: 5, checkpoint: encodeGMCheckpoint(result.current.getState()) });
+  act(() => result.current.checkpoint.observeRevision(5));
+  expect(client.readGMAuthority).not.toHaveBeenCalled();
+  await act(async () => finish({ kind: "committed", result: { revision: 5 } }));
+  await waitFor(() => expect(result.current.checkpoint.busy).toBe(false));
+  expect(client.readGMAuthority).toHaveBeenCalledOnce();
+  expect(result.current.checkpoint.ready.current).toBe(true);
+});
+
+it("discards a rejected plan when a timer conflict leaves the checkpoint revision unchanged", async () => {
+  const { result } = renderHook(useGame);
+  await waitFor(() => expect(result.current.checkpoint.loaded).toBe(true));
+  client.commitGMCheckpoint.mockResolvedValue({ kind: "stale" });
+  client.readGMAuthority.mockResolvedValue({ revision: 4, checkpoint: encodeGMCheckpoint(result.current.getState()) });
+  const effect = vi.fn();
+  await act(async () => { await result.current.checkpoint.execute(() => result.current.planChanges(() => {
+    result.current.setters.paranoidCharges(1); result.current.afterCommit(effect);
+  }), {}, "timer-conflict"); });
+  expect(result.current.state.paranoidCharges).toBe(0);
+  expect(result.current.checkpoint.ready.current).toBe(true);
+  expect(effect).not.toHaveBeenCalled();
+  client.commitGMCheckpoint.mockResolvedValue({ kind: "committed", result: { revision: 5 } });
+  await act(async () => { await result.current.checkpoint.execute(() => result.current.planChanges(() => result.current.setters.paranoidCharges(2)), {}, "new-intent"); });
+  expect(result.current.state.paranoidCharges).toBe(2);
+});
+
+it("recovers a rejected racing command without applying its effects or retaining its old plan", async () => {
+  const { result } = renderHook(useGame);
+  await waitFor(() => expect(result.current.checkpoint.loaded).toBe(true));
+  const checkpoint = encodeGMCheckpoint({ ...result.current.getState(), paranoidCharges: 2 });
+  client.commitGMCheckpoint.mockResolvedValue({ kind: "stale" });
+  client.readGMAuthority.mockResolvedValue({ revision: 5, commandId: "winner", checkpoint });
+  const effect = vi.fn();
+  await act(async () => { await result.current.checkpoint.execute(() => result.current.planChanges(() => {
+    result.current.setters.paranoidCharges(1); result.current.afterCommit(effect);
+  }), {}, "loser"); });
+  expect(result.current.state.paranoidCharges).toBe(2);
+  expect(result.current.checkpoint.problem).toBeNull();
+  expect(result.current.checkpoint.ready.current).toBe(true);
+  expect(effect).not.toHaveBeenCalled();
+});
+
+it("retries an uncertain write with its identical resolved command and applies its effects once", async () => {
+  const { result } = renderHook(useGame);
+  await waitFor(() => expect(result.current.checkpoint.loaded).toBe(true));
+  const before = encodeGMCheckpoint(result.current.getState());
+  let accepted: CheckpointCommand | null = null;
+  client.commitGMCheckpoint.mockResolvedValueOnce({ kind: "uncertain" }).mockImplementationOnce(async (_room, command) => {
+    accepted = command;
+    return { kind: "committed", result: { revision: 5 } };
+  });
+  client.readGMAuthority.mockImplementation(async () => accepted
+    ? { revision: 5, commandId: accepted.id, checkpoint: accepted.checkpoint }
+    : { revision: 4, checkpoint: before });
+  const effect = vi.fn();
+  await act(async () => { await result.current.checkpoint.execute(() => result.current.planChanges(() => {
+    result.current.setters.paranoidCharges(1); result.current.afterCommit(effect);
+  }), {}, "uncertain"); });
+  await waitFor(() => expect(result.current.checkpoint.ready.current).toBe(true));
+  expect(client.commitGMCheckpoint.mock.calls[1][1]).toBe(client.commitGMCheckpoint.mock.calls[0][1]);
+  expect(result.current.state.paranoidCharges).toBe(1);
+  expect(effect).toHaveBeenCalledOnce();
 });
 
 function useGame() {

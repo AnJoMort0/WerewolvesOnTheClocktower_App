@@ -652,6 +652,7 @@ export const pt: Translation = {
       roomDisplay: "Ecrã da sala",
       checkpointIncompatible: "Esta sala não tem uma gravação do mestre compatível. Cria uma nova sala para jogar.",
       checkpointStale: "A sala mudou noutro ecrã. Recarrega o último jogo guardado antes de continuar.",
+      checkpointUpdated: "Outro Mestre de Jogo atualizou o jogo. Revê o estado atual e tenta novamente.",
       recoverGM: "Recuperar como mestre",
     },
   },

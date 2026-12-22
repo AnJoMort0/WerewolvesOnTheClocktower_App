@@ -138,7 +138,7 @@ try {
     await wait(gm, "(() => { const b=[...document.querySelectorAll('[role=dialog] button')].find(b=>b.getAttribute('aria-label')==='Close'||b.textContent.trim()==='Close'); if(!b) return !document.querySelector('[role=dialog]'); if(!document.querySelector('[aria-busy=true]')) b.click(); return false; })()");
   };
   const row = async name => {
-    await wait(gm, `(() => {const b=document.querySelector('button[data-status-trigger][aria-label^="GM actions"][aria-label$=" ${name}"]'); if(!b || document.querySelector('[aria-busy=true]'))return false; if(b.getAttribute('data-state')!=='open')b.click();return true;})()`);
+    await wait(gm, `(() => {const b=document.querySelector('button[data-status-trigger][aria-label^="GM actions"][aria-label$=" ${name}"]'); if(!b || document.querySelector('[aria-busy=true]'))return false; if(b.getAttribute('data-state')==='open')return document.querySelectorAll('[data-context-root]').length===1;b.click();return false;})()`);
     await wait(gm, `document.querySelector('button[data-status-trigger][aria-label^="GM actions"][aria-label$=" ${name}"]')?.getAttribute('data-state')==='open' && document.querySelectorAll('[data-context-root]').length===1`);
   };
   const nextNight = async number => {
