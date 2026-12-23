@@ -119,7 +119,10 @@ try {
   await cdp.wait(gm, `document.querySelector('[role=dialog] [aria-label="Other"]')?.getAttribute('aria-pressed')==='true'`);
   await cdp.evaluate(gm, "document.querySelector('[aria-label=Minimize]').click()");
   await cdp.wait(gm2, `!!document.querySelector('[role=dialog]')`);
+  await cdp.wait(gm2, `!document.querySelector('[aria-busy=true]')`);
   await cdp.evaluate(gm2, "document.querySelector('[role=dialog] [aria-label=Close]').click()");
+  await cdp.wait(gm2, `!document.querySelector('[role=dialog]') && !document.querySelector('[aria-busy=true]')`);
+  await cdp.call('Page.bringToFront', {}, gm);
   await cdp.wait(gm, `![...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Reopen')`);
   await cdp.call('Page.reload', {}, gm);
   await cdp.wait(gm, `document.body.innerText.includes('End Night 2') && !document.querySelector('[role=dialog]')`);
