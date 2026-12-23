@@ -2,9 +2,9 @@ import { VillageChronicle } from "@/components/game/VillageChronicle";
 import { VillageClock } from "@/components/game/VillageClock";
 import { ClosedRoom } from "@/components/game/ClosedRoom";
 import { usePublicRoomDisplay } from "@/hooks/usePublicRoomDisplay";
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { readRoomDisplayLog, roomDisplayLogKey } from "@/lib/roomDisplay";
+import { memo, useEffect, useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { setRoomDisplayRoles, type RoomDisplaySnapshot } from "@/lib/roomDisplay";
 import { QRCodeSVG } from "qrcode.react";
 import { AnimatePresence, motion } from "framer-motion";
 import { BookOpen, Maximize, Minimize, Moon, Scale, ScrollText, Sun, X } from "lucide-react";
@@ -31,19 +31,9 @@ export default function RoomDisplay() {
 
 function RoomDisplaySession({ roomId }: { roomId: string }) {
   const navigate = useNavigate();
-  const lifecycle = usePublicRoomDisplay(roomId);
-  const snapshot = lifecycle.snapshot;
-  const [searchParams] = useSearchParams();
-  const gmDisplay = searchParams.get("gmDisplay") === "1";
-  const [sharedLog, setSharedLog] = useState(() => gmDisplay ? readRoomDisplayLog(roomId) : null);
-  useEffect(() => {
-    const refresh = () => setSharedLog(gmDisplay ? readRoomDisplayLog(roomId) : null);
-    refresh();
-    const changed = (event: StorageEvent) => { if (event.key === roomDisplayLogKey(roomId)) refresh(); };
-    window.addEventListener("storage", changed);
-    return () => window.removeEventListener("storage", changed);
-  }, [roomId, gmDisplay]);
   const [gameLogOpen, setGameLogOpen] = useState(false);
+  const lifecycle = usePublicRoomDisplay(roomId, gameLogOpen);
+  const snapshot = lifecycle.snapshot;
   const [rulebookOpen, setRulebookOpen] = useState(false);
   const [qrPopupOpen, setQrPopupOpen] = useState(false);
   const [dismissedGameOverId, setDismissedGameOverId] = useState<string | null>(null);
@@ -67,21 +57,27 @@ function RoomDisplaySession({ roomId }: { roomId: string }) {
   const ui = getTranslation(language).ui;
   const copy = ui.roomDisplay;
   const actions = ui.actions;
-  const permanentlyDead = useMemo(() => new Set(snapshot?.permanentlyDead ?? []), [snapshot?.permanentlyDead]);
-  const liveLog = gmDisplay ? sharedLog : null;
+  const liveLog = snapshot?.liveLog ?? null;
+  const revealing = !!snapshot?.gameOver && Object.keys(snapshot.publicRoleAssignments ?? {}).length > 0;
+  const [revealBusy, setRevealBusy] = useState(false);
+  const [revealFailed, setRevealFailed] = useState(false);
+  const toggleRoles = async () => {
+    if (!snapshot?.gameOver || revealBusy) return;
+    setRevealBusy(true);
+    setRevealFailed(!await setRoomDisplayRoles(roomId, !revealing, lifecycle.room?.checkpoint_revision ?? 0));
+    lifecycle.retry();
+    setRevealBusy(false);
+  };
   const playerEffects = useMemo(() => Object.fromEntries(
     Object.entries(liveLog?.playerEffects ?? {}).map(([playerId, effects]) => [playerId, normalizeStatusEffectSet(effects)]),
   ) as Record<string, Set<StatusEffect>>, [liveLog]);
-  useEffect(() => { if (!liveLog) setGameLogOpen(false); }, [liveLog]);
-  const totalSlots = Math.max(1, snapshot?.status === "lobby" ? snapshot.players.length : 0,
-    ...(snapshot?.players.map(player => (player.seat_position ?? -1) + 1) ?? []));
   const visibleTimer = useProjectedRoomTimer(parseTimerState(snapshot?.timerState),
-    lifecycle.status === "ready" && snapshot?.status === "playing" && !snapshot.gameOver
+    snapshot?.status === "playing" && !snapshot.gameOver
       ? { phase: snapshot.phase, number: snapshot.phaseNumber } : null);
 
   if (lifecycle.status === "closed") return <ClosedRoom language={language} />;
 
-  if (!snapshot || lifecycle.status !== "ready") {
+  if (!snapshot) {
     return (
       <LanguageContext.Provider value={language}>
         <div className="flex min-h-screen items-center justify-center p-6 text-center">
@@ -105,12 +101,19 @@ function RoomDisplaySession({ roomId }: { roomId: string }) {
     <LanguageContext.Provider value={language}>
       <PhaseAtmosphere phase={snapshot.status === "playing" ? snapshot.phase : null}
         entries={snapshot.chronicle} cycle={snapshot.phaseNumber} emphasis="public" className="flex h-screen flex-col overflow-hidden">
+        {lifecycle.status === "connection" && <div role="status" className="relative z-10 flex items-center justify-center gap-3 bg-card p-2">{t("roomLoadError", language)}<Button onClick={lifecycle.retry}>{t("retry", language)}</Button></div>}
+        {revealFailed && <div role="alert" className="relative z-10 bg-card p-2 text-center">{t("roomLoadError", language)}</div>}
         <div className="relative z-10 flex min-h-24 shrink-0 flex-wrap items-center justify-end gap-3 px-3 py-2 sm:px-5">
+          {!visibleTimer && <div data-display-phase className="phase-indicator mr-auto flex items-center gap-2 rounded-lg border px-4 py-2 font-display text-xl tracking-widest">{phaseLabel} {snapshot.phaseNumber}</div>}
           <div className="flex flex-wrap items-center justify-end gap-3">
             <div className="flex items-center gap-1 rounded-md border border-border bg-card/40 p-1">
-              {liveLog && <Button type="button" size="icon" variant="secondary" onClick={() => setGameLogOpen(true)} title={copy.log} aria-label={copy.log}>
-                <ScrollText className="h-4 w-4" />
+              {snapshot.gameOver && <Button type="button" variant="secondary" disabled={revealBusy || lifecycle.status !== "ready"}
+                aria-pressed={revealing} data-display-reveal onClick={() => void toggleRoles()}>
+                {revealing ? copy.hideAllRoles : copy.showAllRoles}
               </Button>}
+              <Button type="button" size="icon" variant="secondary" onClick={() => setGameLogOpen(true)} title={copy.log} aria-label={copy.log}>
+                <ScrollText className="h-4 w-4" />
+              </Button>
               <SkinPackSelectButton language={language} />
               <Button type="button" size="icon" variant="secondary" onClick={() => setRulebookOpen(true)} title={copy.rulebook} aria-label={copy.rulebook}>
                 <BookOpen className="h-4 w-4" />
@@ -140,25 +143,14 @@ function RoomDisplaySession({ roomId }: { roomId: string }) {
 
         <main className="min-h-0 flex-1 overflow-auto px-3 py-4">
           <section className="mx-auto flex min-h-full w-full max-w-[112rem] flex-col items-center justify-center gap-4 xl:flex-row">
-            <div className="flex max-w-full shrink-0 flex-col items-center gap-4">
+            {visibleTimer && <div className="flex max-w-full shrink-0 flex-col items-center gap-4">
               <div className="phase-indicator flex items-center gap-2 rounded-lg border px-4 py-2">
                 {snapshot.phase === "night" ? <Moon className="h-5 w-5" /> : snapshot.phase === "day" ? <Sun className="h-5 w-5" /> : <Scale className="h-5 w-5" />}
                 <p className="font-display text-xl tracking-widest">{phaseLabel} {snapshot.phaseNumber}</p>
               </div>
-              {visibleTimer && <VillageClock timer={visibleTimer} />}
-            </div>
-            <PlayerCircle
-              players={snapshot.players}
-              totalSlots={totalSlots}
-              onDropPlayer={() => undefined}
-              permanentlyDead={permanentlyDead}
-              publicRoleAssignments={{ ...Object.fromEntries(snapshot.players.flatMap((player) => (
-                player.is_traveller && isRoleId(player.traveller_role)
-                  ? [[player.id, player.traveller_role]]
-                  : []
-              ))), ...snapshot.publicRoleAssignments }}
-              hideSensitiveInfo
-            />
+              <VillageClock timer={visibleTimer} />
+            </div>}
+            <DisplayCircle snapshot={snapshot} />
             {snapshot.status === "playing" && <VillageChronicle entries={snapshot.chronicle ?? []} cycle={snapshot.phaseNumber} language={language} />}
           </section>
         </main>
@@ -167,6 +159,7 @@ function RoomDisplaySession({ roomId }: { roomId: string }) {
           open={gameLogOpen}
           onOpenChange={setGameLogOpen}
           language={language}
+          runtimeMs={liveLog.runtimeMs}
           events={liveLog.events}
           players={liveLog.players}
           roleAssignments={liveLog.roleAssignments}
@@ -222,3 +215,22 @@ function RoomDisplaySession({ roomId }: { roomId: string }) {
     </LanguageContext.Provider>
   );
 }
+
+// Private checkpoint signals leave the public circle untouched.
+const DisplayCircle = memo(function DisplayCircle({ snapshot }: { snapshot: RoomDisplaySnapshot }) {
+  const finalCast = !!snapshot.gameOver && Object.keys(snapshot.publicRoleAssignments ?? {}).length > 0;
+  const permanentlyDead = useMemo(() => new Set(finalCast ? [] : snapshot.permanentlyDead),
+    [finalCast, snapshot.permanentlyDead]);
+  const totalSlots = Math.max(1, snapshot.status === "lobby" ? snapshot.players.length : 0,
+    ...snapshot.players.map(player => (player.seat_position ?? -1) + 1));
+  return <PlayerCircle
+    players={snapshot.players}
+    totalSlots={totalSlots}
+    onDropPlayer={() => undefined}
+    permanentlyDead={permanentlyDead}
+    publicRoleAssignments={{ ...Object.fromEntries(snapshot.players.flatMap(player => (
+      player.is_traveller && isRoleId(player.traveller_role) ? [[player.id, player.traveller_role]] : []
+    ))), ...snapshot.publicRoleAssignments }}
+    hideSensitiveInfo
+  />;
+});

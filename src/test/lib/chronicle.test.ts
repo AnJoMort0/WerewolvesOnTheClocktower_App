@@ -56,7 +56,7 @@ describe("Village Chronicle", () => {
     state.lastNightDeadPlayerIds = ["target"];
     const restored = decodeGMCheckpoint(encodeGMCheckpoint(state))!;
     expect(announcementChoices(restored, players).map(n => n.kind)).toEqual([phase === "day" ? "death" : "tribunal-death"]);
-    expect(reconcileChronicle(restored, players, hit.state).chronicle).toEqual([]);
+    expect(reconcileChronicle(restored, players, hit.state).chronicle.map(n => n.kind)).toEqual(phase === "day" ? ["death"] : []);
   });
 
   it("exposes only eligible anonymous gossip for publication and drops it after correction", () => {
@@ -96,4 +96,21 @@ describe("Village Chronicle", () => {
     expect(isChronicle([{ ...entries[0], kind: "fraud" }])).toBe(false);
     expect(isChronicle([...entries, entries[0]])).toBe(false);
   });
+});
+
+it("publishes a Day Red X only at permanent confirmation, once, and reconciles corrections", () => {
+  const before = attack("individual");
+  before.state.gameCyclePhase = "day";
+  before.state.dayPhase = "day";
+  const pending = identifyDeaths(before.state);
+  expect(reconcileChronicle(pending, players, before.state).chronicle).toEqual([]);
+  const confirmed = finalizeDeaths(pending, ["target"]);
+  confirmed.gameCyclePhase = "tribunal";
+  confirmed.dayPhase = "tribunal";
+  const published = reconcileChronicle(confirmed, players, pending);
+  expect(published.chronicle.map(n => n.kind)).toEqual(["death"]);
+  const recovered = decodeGMCheckpoint(encodeGMCheckpoint(published))!;
+  expect(reconcileChronicle(recovered, players, recovered).chronicle).toHaveLength(1);
+  const corrected = reconcileDeaths(revertAttackEvent(recovered, before.attack.id));
+  expect(reconcileChronicle(corrected, players, recovered).chronicle).toEqual([]);
 });

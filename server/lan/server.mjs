@@ -226,12 +226,16 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
     // Match the hosted JSON projection without granting phone access to the GM save.
     if (table === "gm_checkpoints") {
       const roomId = filters?.[0]?.[1];
-      if (operation !== "select" || !["revision,chronicle:checkpoint->state->chronicle", "revision,chronicle:checkpoint->state->chronicle,displayRoles:checkpoint->state->displayRoles"].includes(columns)
+      const logColumns = "events:checkpoint->state->gameLogEvents,roles:checkpoint->state->roleAssignments,statuses:checkpoint->state->playerStatuses,dead:checkpoint->state->permanentlyDead,effects:checkpoint->state->playerEffects,poison:checkpoint->state->poisonTargetsBySource,illusion:checkpoint->state->illusionTargetsBySource";
+      if (operation !== "select" || !["revision,chronicle:checkpoint->state->chronicle", "revision,chronicle:checkpoint->state->chronicle,displayRoles:checkpoint->state->displayRoles", "revision,chronicle:checkpoint->state->chronicle,displayRoles:checkpoint->state->displayRoles," + logColumns].includes(columns)
         || cardinality !== "maybeSingle" || !Array.isArray(filters) || filters.length !== 1
         || !Array.isArray(filters[0]) || filters[0].length !== 2 || filters[0][0] !== "room_id"
         || typeof roomId !== "string" || !session.rooms.has(roomId)) throw failure("Invalid projection.", "FORBIDDEN", 403);
       const saved = state.gmCheckpoints[roomId];
       return { data: saved ? { revision: saved.revision, chronicle: saved.checkpoint.state.chronicle,
+        ...(columns.endsWith(logColumns) && Object.fromEntries(logColumns.split(",").map(column => {
+          const [alias, path] = column.split(":"); return [alias, saved.checkpoint.state[path.split("->").at(-1)]];
+        }))),
         ...(columns.includes(",displayRoles:") && { displayRoles: saved.checkpoint.state.displayRoles }) } : null, error: null };
     }
     if (!["rooms", "players"].includes(table) || !["select", "insert", "update", "delete"].includes(operation)) throw failure("Unsupported query.");
@@ -640,6 +644,19 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
             }
             if (["submit_room_player_action", "resolve_room_player_action", "sync_room_player_actions"].includes(body.name)) {
               result = mutatePlayerActions(session, body.name, body.args);
+              break;
+            }
+            if (body.name === "set_room_display_roles") {
+              const args = body.args;
+              const room = roomFor(args?.p_room_id);
+              if (!session.rooms.has(room.id) || room.status !== "finished" || room.game_over_state?.closed === true
+                || typeof room.game_over_state?.kind !== "string" || !isObject(room.game_over_state.finalRoles)
+                || typeof args.p_enabled !== "boolean") throw failure("Invalid final disclosure.", "FORBIDDEN", 403);
+              const saved = state.gmCheckpoints[room.id];
+              if (!saved) throw failure("Missing final projection.");
+              result.data = commitGMCheckpoint(room, { id: args.p_command_id, expectedRevision: args.p_expected_revision,
+                checkpoint: { ...saved.checkpoint, state: { ...saved.checkpoint.state,
+                  displayRoles: args.p_enabled ? room.game_over_state.finalRoles : null } } });
               break;
             }
             hostOnly(session);

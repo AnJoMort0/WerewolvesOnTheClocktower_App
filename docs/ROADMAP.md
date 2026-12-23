@@ -38,10 +38,16 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Room Display
 
-* [x] Add an independent, public-only Room Display entry beside **Recover as GM**. Let a projector device connect by room code without occupying a player seat or acquiring GM access. Prepared-LAN and disposable-Supabase Chromium checks use two independent display contexts and two phones; displays recover after refresh and without a GM tab. The circle reads only the public roster, chronicle and explicit final reveal; no private GM log/effect cache is copied to it.
+* [x] Add an independent, public-only Room Display entry beside **Recover as GM**. Let a projector device connect by room code without occupying a player seat or acquiring GM access. Prepared-LAN and disposable-Supabase Chromium checks use two independent display contexts and two phones; displays recover after refresh and without a GM tab. The ordinary circle reads only the public roster, chronicle and explicit final reveal. The restored explicit Show Log action requests the established shared Game Log through a narrow projection; no browser-local GM cache or general GM operation is copied to the display.
 * [x] After Reset, show “Room closed” on the Room Display connected to the old room. Keep it on that message instead of following the GM to the new room. Verified original-room closure, refresh/reconnect and LAN restart in prepared-LAN and disposable-Supabase browser checks; Stop and confirmed deletion also close the display. Independent entry is implemented and verified above.
-* [x] Offer an optional **Show all roles** control for the Room Display circle only after the game ends. Keep roles hidden by default and clear the reveal for the next game. Checkpoint v18 stores the deliberate final-identity projection; displays require a matching revision and confirmed conclusion. Verified synchronized enable/disable and refresh on two independent displays on both transports; fresh state/Reset clears the projection. Individual phone outcomes and post-game logs remain separate.
+* [x] Offer an optional **Show all roles** control for the Room Display circle only after the game ends. Keep roles hidden by default and clear the reveal for the next game. Checkpoint v18 stores the deliberate final-identity projection; displays require a matching revision and confirmed conclusion. Post-playtest correction: both display and GM controls use a conclusion-only operation over the same final projection. Confirmed dead players and exiled Travellers appear normally in the final cast, without gameplay death styling or mechanical roster changes. Verified synchronized enable/disable and refresh on two independent displays on both transports; fresh state/Reset clears the projection. Individual phone outcomes and post-game logs remain separate.
 * [x] Remove the stopwatch from both player screens and the Room Display when the game ends, including after refresh or reconnect. Verified visible/hidden phone conclusion, late timer events and recovery in focused tests, plus prepared-LAN conclusion/display refresh in Chromium.
+
+* [x] Restore the original on-demand Show Log on independent Room Displays using the existing Game Log content/modal, without a Chronicle substitute or new disclosure mechanism. Git history identifies ffc2248's approved behavior and 8d9c518's independent-display regression.
+* [x] Keep the last valid public display mounted during background synchronization; avoid visible updates for private-only commands, preserve animations/scroll/timer, and surface real connection failures. Both transports pass independent-browser node/mutation checks, running-timer disconnection/recovery, public transitions and closure.
+* [x] Move translated phase labels to the top left when no stopwatch is visible, retaining the existing phase/clock group while visible. Actual Night/final-cast screenshots inspected.
+
+Implementation evidence: [Room Display corrections](verification/room-display-corrections.md). Owner confirmed the narrowly scoped SQL and all-true verification on both projects on 2026-12-23. Production deployment verification is tracked in that report. Physical multi-device and Safari/iOS playtests remain unperformed.
 
 ## Game Log
 
@@ -53,6 +59,8 @@ Codex maintains implementation progress during development: tick an implementati
 
 * [x] Automatically publish public executions and confirmed end-of-night deaths alongside automatic Traveller arrivals. Publish each event once, reflect corrections and keep pending or private information out of the Chronicle.
 * [x] Record the Paranoid’s Tribunal victim as “Died during Tribunal” instead of “Died overnight”. Use the phase of death even if publication happens later.
+
+* [x] Automatically publish a Day Red X death when permanent death is confirmed at the Tribunal transition. Preserve its Day headline, exactly-once publication, withdrawal/correction and checkpoint recovery. Focused lifecycle tests and two-GM/two-display browsers pass on prepared LAN and disposable hosted storage.
 
 ## Player Circle
 
