@@ -133,7 +133,8 @@ export function RulebookModal({ open, onOpenChange, language, roleId = null, beg
                 <span>{RULEBOOK_TEXT.singleCardAllCharacters[language]}</span>
               </Button>
             )}
-          </div>        </DialogHeader>
+          </div>
+        </DialogHeader>
         <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 sm:px-6">
           <article
             ref={setArticleElement}
