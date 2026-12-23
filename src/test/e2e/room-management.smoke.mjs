@@ -14,6 +14,7 @@ if (deployed && !["https://wotct.pages.dev", "https://werewolvesontheclocktower.
   throw new Error("Deployed verification requires one of the owner's two Cloudflare sites.");
 }
 const hosted = !!deployed || process.argv.includes("--hosted");
+const displayCorrections = process.argv.includes("--display-corrections");
 const withPhone = process.argv.includes("--phone");
 const temporary = await mkdtemp(resolve(tmpdir(), "wotct-room-management-"));
 const errors = [], externalRequests = [], receipts = [], failures = [], dialogs = [], commands = [];
@@ -167,6 +168,50 @@ try {
   await committed(() => cdp.click(gm, "Send Roles to Players"), "start game");
   await Promise.all([gm, otherGM].map(page => cdp.wait(page, "document.body.innerText.includes('End Night 1')")));
   if (phone) await cdp.wait(phone, "!!document.querySelector('[data-character-card]')");
+  const displays = [];
+  if (displayCorrections) {
+    for (let i = 0; i < 2; i++) {
+      const display = await cdp.page(base + '/display/' + roomId);
+      displays.push(display);
+      await cdp.call('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false},display);
+      await cdp.wait(display,"!!document.querySelector('[data-player-circle]') && !!document.querySelector('[data-display-phase]')");
+      await cdp.evaluate(display,"window.originalCircle=document.querySelector('[data-player-circle]');window.originalSky=document.querySelector('.phase-atmosphere__sky');window.displayMutations=0;new MutationObserver(m=>window.displayMutations+=m.length).observe(window.originalCircle,{subtree:true,childList:true,attributes:true})");
+      assert.equal(await cdp.evaluate(display,"!!document.querySelector('[data-display-reveal]')"),false);
+    }
+    for (const display of displays) await cdp.evaluate(display,"document.fonts.ready.then(()=>true)");
+    await delay(800); // Exclude the initial viewport/font seating animation.
+    for (const display of displays) await cdp.evaluate(display,"window.displayMutations=0");
+    for (let i=0;i<4;i++) {
+      await cdp.wait(gm,"!document.querySelector('[aria-busy=true]')");
+      await committed(()=>cdp.evaluate(gm,"document.querySelector('[data-script-line] button[role=checkbox]').click()"),'private script change');
+    }
+    for (const display of displays) {
+      assert.deepEqual(await cdp.evaluate(display,"({circle:window.originalCircle===document.querySelector('[data-player-circle]'),sky:window.originalSky===document.querySelector('.phase-atmosphere__sky'),mutations:window.displayMutations})"),{circle:true,sky:true,mutations:0});
+    }
+    await committed(()=>cdp.click(gm,'End Night 1'),'public Day transition');
+    for (const display of displays) await cdp.wait(display,"!!document.querySelector('[role=timer]')");
+    await cdp.evaluate(displays[0],"document.querySelector('button[aria-label=\"Game log\"]').click()");
+    await cdp.wait(displays[0],"!!document.querySelector('[role=dialog]')");
+    await writeFile(resolve(output,'restored-display-log.png'),Buffer.from((await cdp.call('Page.captureScreenshot',{},displays[0])).data,'base64'));
+    await cdp.call('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',windowsVirtualKeyCode:27},displays[0]);
+    await cdp.evaluate(gm,"document.querySelector('button[aria-label=\"End Game Manually\"]').click()");
+    await cdp.click(gm,'Tie');
+    await cdp.evaluate(gm,"[...document.querySelectorAll('label')].filter(e=>['Village Victory',\"Lovers' Victory\"].includes(e.textContent.trim())).forEach(e=>e.click())");
+    await committed(()=>cdp.click(gm,'Yes, end it'),'confirmed conclusion');
+    for (const page of [gm,otherGM,...displays]) {
+      await cdp.wait(page,"!!document.querySelector('[data-conclusion]')");
+      await cdp.evaluate(page,"document.querySelector('[data-conclusion] button').click()");
+    }
+    for (const [operator, label, revealed] of [[displays[0],'Show all roles',true],[otherGM,'Hide all roles',false],[displays[1],'Show all roles',true]]) {
+      await cdp.wait(operator,"!document.querySelector('[aria-busy=true]')");
+      await committed(()=>cdp.click(operator,label),'synchronized '+label);
+      for (const page of displays) await cdp.wait(page,`document.querySelector('[data-display-reveal]')?.getAttribute('aria-pressed')==='${revealed}'`);
+    }
+    for (const display of displays) {
+      assert.equal(await cdp.evaluate(display,"!!document.querySelector('[data-player-circle] img') && !document.querySelector('[role=timer]') && !!document.querySelector('[data-display-phase]')"),true);
+      await writeFile(resolve(output,'final-display-'+displays.indexOf(display)+'.png'),Buffer.from((await cdp.call('Page.captureScreenshot',{},display)).data,'base64'));
+    }
+  }
   animationFailures.push(...await cdp.evaluate(gm, "window.invalidSeatingFrames"));
   // Both operations must use genuine native confirm(), including its focus events.
   await cdp.wait(gm, "!document.querySelector('[aria-busy=true]')");
@@ -176,6 +221,7 @@ try {
   roomId = await cdp.evaluate(gm, "location.pathname.split('/').pop()"); rooms.push(roomId);
   await cdp.wait(otherGM, `location.pathname.endsWith('${roomId}')`);
   assert.notEqual(roomId, oldRoom);
+  for (const display of displays) await cdp.wait(display,"document.body.innerText.includes('The Narrator has closed this room.')");
   await cdp.wait(gm, `document.querySelectorAll('[data-seated-player]').length===${count} && !document.querySelector('[aria-busy=true]')`);
   await committed(() => cdp.evaluate(gm, "document.querySelectorAll('[data-gm-controls=room] button')[0].click()"), "stop room through native confirmation");
   await cdp.wait(gm, "location.pathname==='/' && !!document.querySelector('#home-room-code')");

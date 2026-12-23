@@ -72,11 +72,17 @@ try {
     sql(database, read("supabase/tests/checkpoint_revision_signal.sql"));
     const signalChecks = sql(database, read("supabase/tests/verify_checkpoint_revision_signal.sql"));
     assert.ok(signalChecks.split(/\r?\n/).includes("t|0|t|t|t"), "Owner revision verification did not pass.");
+    sql(database, read("supabase/migrations/20261223192545_room_display_reveal.sql"));
+    sql(database, read("supabase/tests/room_display.sql"));
+    const displayChecks = sql(database, read("supabase/tests/verify_room_display.sql"));
+    assert.deepEqual(displayChecks.split(/\r?\n/).filter(line => /^(anon|authenticated)\|/.test(line)).sort(),
+      ["anon|t|t|t|t", "authenticated|t|t|t|t"]);
     contracts(database);
   }
   report.expirationContracts = "PASS";
   report.resetContracts = "PASS";
   report.checkpointRevisionSignalContracts = "PASS";
+  report.roomDisplayContracts = "PASS";
   assert.deepEqual(catalog(acl).tablePrivileges, before, "Contracts changed the production-profile table ACLs.");
   report.productionProfileContractsAndAclPreservation = "PASS";
   console.log(JSON.stringify(report, null, 2));

@@ -135,6 +135,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      set_room_display_roles: {
+        Args: { p_room_id: string; p_enabled: boolean; p_expected_revision: number; p_command_id: string }
+        Returns: Json
+      }
       reset_game_room: {
         Args: { p_room_id: string; p_command: Json }
         Returns: Json

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { coerceLanguage, type Language } from "@/lib/i18n";
 import { isRoomClosed } from "@/lib/roomClosure";
@@ -27,7 +27,6 @@ export function useRoomDisplayLifecycle(roomId: string) {
       if (!active || closed || (!initial && document.visibilityState === "hidden")) return;
       if (fetching) { dirty = true; return; }
       fetching = true;
-      setStatus("loading");
       try {
         do {
           dirty = false;
@@ -63,7 +62,12 @@ export function useRoomDisplayLifecycle(roomId: string) {
         }
       }).on("system", {}, (event: { extension?: string; status?: string }) => {
         if (event.extension === "postgres_changes" && event.status === "ok") void recover();
-      }).subscribe(value => { if (value === "SUBSCRIBED") void recover(); });
+      }).subscribe(value => {
+        if (value === "SUBSCRIBED") void recover();
+        else if (value === "CHANNEL_ERROR" || value === "TIMED_OUT" || value === "CLOSED") {
+          if (active && !closed) setStatus("connection");
+        }
+      });
     void recover(true);
     window.addEventListener("focus", wake);
     window.addEventListener("online", wake);
@@ -79,5 +83,6 @@ export function useRoomDisplayLifecycle(roomId: string) {
       void supabase.removeChannel(channel);
     };
   }, [roomId, attempt]);
-  return { status, language, room, retry: () => setAttempt(value => value + 1) };
+  const retry = useCallback(() => setAttempt(value => value + 1), []);
+  return { status, language, room, retry };
 }

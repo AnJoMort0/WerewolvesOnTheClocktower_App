@@ -51,6 +51,19 @@ it("preserves normal conclusions", async () => {
   await waitFor(() => expect(result.current.status).toBe("ready"));
 });
 
+it("keeps readiness during a background wake and reports genuine channel failure", async () => {
+  const { result } = renderHook(() => useRoomDisplayLifecycle("room"));
+  await waitFor(() => expect(result.current.status).toBe("ready"));
+  let finish!: (value: unknown) => void;
+  backend.read.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  act(() => window.dispatchEvent(new Event("focus")));
+  expect(result.current.status).toBe("ready");
+  act(() => backend.joined?.("CHANNEL_ERROR"));
+  expect(result.current.status).toBe("connection");
+  await act(async () => finish({ data: { language: "en", game_over_state: null }, error: null }));
+  await waitFor(() => expect(result.current.status).toBe("ready"));
+});
+
 it("distinguishes connection errors from closure and retries without polling", async () => {
   backend.read.mockResolvedValueOnce({ data: null, error: { message: "offline" } });
   const { result } = renderHook(() => useRoomDisplayLifecycle("room"));

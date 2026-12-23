@@ -88,7 +88,7 @@ export function reconcileChronicle(state: GMGameState, players: readonly { id: s
     || choices.some(choice => choice.id === entry.id && choice.kind === entry.kind));
   const removed = chronicle.length !== state.chronicle.length;
   for (const choice of choices) {
-    if (choice.kind !== "dawn" && choice.kind !== "execution") continue;
+    if (choice.kind !== "dawn" && choice.kind !== "execution" && choice.kind !== "death") continue;
     if (previous.some(entry => entry.id === choice.id && entry.kind === choice.kind)
       || chronicle.some(entry => entry.id === choice.id)) continue;
     chronicle.push(choice);

@@ -2,7 +2,7 @@ import { BeginnerToggle } from "@/components/game/BeginnerToggle";
 import { matchBeginnerSeats } from "@/lib/beginnerPlayers";
 import { announcementChoices, publicAtmosphere, reconcileChronicle } from "@/lib/chronicle";
 import { ChronicleControls } from "@/components/game/VillageChronicle";
-import { roomDisplayLogKey } from "@/lib/roomDisplay";
+import { setRoomDisplayRoles } from "@/lib/roomDisplay";
 import { generateRoomCode, isRoomClosed, resetDestination, ROOM_CLOSURE, successorRoom } from "@/lib/roomClosure";
 import { PreferredRoles } from "@/components/game/PreferredRoles";
 import { GameOverModal } from "@/components/game/GameOverModal";
@@ -1256,22 +1256,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   }, [room?.game_over_state, navigate]);
 
   const [dismissedConclusion, setDismissedConclusion] = useState<string | null>(null);
-  // A GM-opened companion window retains its explicitly opened private log.
-  // Independent displays never request or receive this browser-local data.
-  useEffect(() => {
-    if (!roomId || !gmSnapshotLoaded) return;
-    try {
-      if (isRoomClosed(room?.game_over_state)) { localStorage.removeItem(roomDisplayLogKey(roomId)); return; }
-      const log: GameLogSnapshot = {
-        players: players.map(({ id, name, seat_position, character, is_alive }) => ({ id, name, seat_position, character, is_alive })),
-        events: gameLogEvents, roleAssignments, playerStatuses, permanentlyDead: [...permanentlyDead],
-        playerEffects: serializeEffects(playerEffects), poisonedPlayerId, poisonedPlayerIds: [...poisonedPlayerIds],
-        illusionPlayerId, illusionPlayerIds: [...illusionPlayerIds],
-      };
-      localStorage.setItem(roomDisplayLogKey(roomId), JSON.stringify(log));
-    } catch { /* The authoritative checkpoint remains usable without local storage. */ }
-  }, [roomId, gmSnapshotLoaded, room?.game_over_state, players, gameLogEvents, roleAssignments, playerStatuses,
-    permanentlyDead, playerEffects, poisonedPlayerId, poisonedPlayerIds, illusionPlayerId, illusionPlayerIds]);
   const publicConclusion = useMemo(() => {
     if (room?.status !== "finished") return null;
     const event = [...gameLogEvents].reverse().find(entry => entry.action === "game_over");
@@ -1819,6 +1803,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       kind,
       perPlayer,
       gameLog,
+      finalRoles: { ...effectiveRoleAssignments, ...Object.fromEntries(players.flatMap(p =>
+        p.is_traveller && isRoleId(p.traveller_role) ? [[p.id, p.traveller_role]] : [])) },
       ...(kind === "tie" ? { tieWinnerGroups: gameOverEvent.tieWinnerGroups } : {}),
     };
     try {
@@ -4827,7 +4813,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     const width = window.screen.availWidth;
     const height = window.screen.availHeight;
     const displayWindow = window.open(
-      `/display/${roomId}?gmDisplay=1`,
+      `/display/${roomId}`,
       `wotct-room-display-${roomId}`,
       `popup=yes,width=${width},height=${height},left=${window.screenX},top=${window.screenY},resizable=yes,scrollbars=yes`,
     );
@@ -5112,9 +5098,12 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
               onLog={() => setGameLogOpen(true)} onVictory={() => setWinPickerOpen(true)} onRulebook={() => openRulebook()} />
             {publicConclusion && <Button type="button" variant="outline" className="min-h-11" disabled={checkpointBusy}
               aria-pressed={gmGameState.displayRoles !== null} data-display-reveal
-              onClick={() => void executeCheckpoint(() => planChanges(() => gmSet.displayRoles(
-                getState().displayRoles ? null : { ...effectiveRoleAssignments },
-              )), {}, "display:roles")}>
+              onClick={() => void (async () => {
+                if (!roomId) return;
+                const saved = await setRoomDisplayRoles(roomId, gmGameState.displayRoles === null, getCheckpointRevision());
+                await recoverCheckpoint();
+                if (!saved) toast.error(getToast("errRoomAction", lang));
+              })()}>
               {gmGameState.displayRoles ? getTranslation(lang).ui.roomDisplay.hideAllRoles : getTranslation(lang).ui.roomDisplay.showAllRoles}
             </Button>}
             <button

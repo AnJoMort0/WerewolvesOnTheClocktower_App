@@ -1,5 +1,27 @@
 # Database setup and maintenance
 
+## Room Display post-game control rollout
+
+Before deploying the Room Display corrections, apply only
+[`20261223192545_room_display_reveal.sql`](../supabase/migrations/20261223192545_room_display_reveal.sql)
+through each SQL Editor: `ahbkwclivorvwndnmblz` (`wotct.pages.dev`) and
+`rpyvtgprvuuapywbwfiv` (`werewolvesontheclocktower.pages.dev`). Then run
+[`verify_room_display.sql`](../supabase/tests/verify_room_display.sql); expect two
+rows with all checks true. Do not replay the baseline or alter migration records.
+
+This adds one invoker RPC with execute grants for the existing browser roles.
+It accepts only show/hide, expected revision and command identity; it rejects
+rooms without a confirmed conclusion and the app's final-role projection. It
+locks the room first, then reuses the existing checkpoint commit, duplicate
+handling and revision signal. It grants no general GM operation and changes no
+table privileges, scheduled jobs or unrelated infrastructure. Installation
+changes no game data. The owner confirmed manual application to both projects
+and two all-true verification rows in each on 2026-12-23, before dependent
+frontend merge/deployment. Codex applied SQL only to disposable local storage.
+
+The read-only verification checks installation and access, while
+`supabase/tests/room_display.sql` covers behavior with rolled-back local fixtures.
+
 ## Delete Old Rooms rollout
 
 The owner installed [the expiry transaction](../supabase/migrations/20261219100000_delete_expired_game_rooms.sql) through both SQL Editors and confirmed [the read-only verification](../supabase/tests/verify_expired_game_rooms.sql) passed for `anon` and `authenticated` with all three checks true before #36 deployed on 2026-12-20. Do not invoke cleanup for verification. Do not rerun Reset or the baseline.

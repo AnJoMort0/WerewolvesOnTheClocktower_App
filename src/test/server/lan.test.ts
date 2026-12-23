@@ -75,6 +75,30 @@ afterEach(async () => {
   rmSync(root, { recursive: true, force: true });
 });
 
+it("lets a display disclose only confirmed final roles without acquiring GM access", async () => {
+  const gm = await device(true), display = await device();
+  const game = await room(gm);
+  await display.query({ table: "rooms", filters: [["id", game.id]] });
+  const state = createGMGameState();
+  const rpc = (name: string, args: object) => display.request("rpc", { name, args });
+  const args = { p_room_id: game.id, p_enabled: true, p_expected_revision: 1, p_command_id: "display-reveal" };
+  await gm.request("rpc", { name: "commit_gm_checkpoint", args: { p_room_id: game.id,
+    p_command: { id: "initial", expectedRevision: 0, checkpoint: encodeGMCheckpoint(state) } } });
+  expect((await rpc("set_room_display_roles", args)).status).toBe(403);
+  expect((await rpc("read_gm_checkpoint", { p_room_id: game.id })).status).toBe(403);
+  await gm.query({ table: "rooms", operation: "update", filters: [["id", game.id]], values: {
+    status: "finished", game_over_state: { kind: "village", finalRoles: { exiled: "t01" } },
+  } });
+  expect((await rpc("set_room_display_roles", args)).data.status).toBe("saved");
+  expect((await rpc("set_room_display_roles", args)).data.status).toBe("duplicate");
+  expect((await rpc("set_room_display_roles", { ...args, p_command_id: "stale", p_enabled: false })).data.status).toBe("stale");
+  expect((await rpc("set_room_display_roles", { ...args, p_command_id: "hide", p_enabled: false, p_expected_revision: 2 })).data.status).toBe("saved");
+  expect((await rpc("read_gm_checkpoint", { p_room_id: game.id })).status).toBe(403);
+  const saved = await gm.request("rpc", { name: "read_gm_checkpoint", args: { p_room_id: game.id } });
+  expect(saved.data.checkpoint.state.displayRoles).toBeNull();
+  expect(saved.data.revision).toBe(3);
+});
+
 describe("offline LAN server", () => {
   it("signals private-only commits to independent devices once, after durable storage", async () => {
     const gmA = await device(true), gmB = await device(true), display = await device();
