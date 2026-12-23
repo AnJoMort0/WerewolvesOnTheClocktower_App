@@ -2,15 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } fr
 import { ArrowUp, List, X } from "lucide-react";
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { SkinPackSeasonalNotice, SkinPackSelectButton } from "@/components/game/SkinPackSelector";
+import { SkinPackSelectButton } from "@/components/game/SkinPackSelector";
 import { getRulebookHtml, RULEBOOK_SUMMARY_ID, RULEBOOK_TOP_ID } from "@/lib/rulebook";
 import { getRoleLabel, getTranslation, t, type Language } from "@/lib/i18n";
 import type { RoleId } from "@/lib/roles";
 import { useSkinPack } from "@/lib/skinPackContext";
-import type { RulebookSkinPreviewValue } from "@/lib/skinPacks";
-import { handleRulebookSkinPreviewChange } from "@/lib/rulebookSkinPreview";
 import { RULEBOOK_TEXT, type RulebookCharacterId } from "@/lib/i18n/rulebookContent";
 import { RulebookLoreNotes } from "./RulebookLoreNotes";
+import { RulebookSkinPreviews } from "./RulebookSkinPreviews";
 
 interface RulebookModalProps {
   open: boolean;
@@ -23,14 +22,13 @@ interface RulebookModalProps {
 export function RulebookModal({ open, onOpenChange, language, roleId = null, beginnerMode = false }: RulebookModalProps) {
   const [viewRoleId, setViewRoleId] = useState<RulebookCharacterId | null>(roleId);
   const [pendingScroll, setPendingScroll] = useState<"top" | "summary" | null>(null);
-  const [skinPreviewOverrides, setSkinPreviewOverrides] = useState<Partial<Record<RulebookCharacterId, RulebookSkinPreviewValue>>>({});
   const [articleElement, setArticleElement] = useState<HTMLElement | null>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const expandedLoreIds = useRef(new Set<string>());
   const { skinPackId, seasonalEnabled = true, flexibleEnabled = true } = useSkinPack();
   const html = useMemo(
-    () => getRulebookHtml(language, viewRoleId, { skinPackId, seasonalEnabled, flexibleEnabled, skinPreviewOverrides, beginnerMode }),
-    [language, viewRoleId, skinPackId, seasonalEnabled, flexibleEnabled, skinPreviewOverrides, beginnerMode],
+    () => getRulebookHtml(language, viewRoleId, { skinPackId, seasonalEnabled, flexibleEnabled, beginnerMode }),
+    [language, viewRoleId, skinPackId, seasonalEnabled, flexibleEnabled, beginnerMode],
   );
   const title = viewRoleId ? getRoleLabel(viewRoleId, language) : t("rulebook", language);
 
@@ -55,7 +53,6 @@ export function RulebookModal({ open, onOpenChange, language, roleId = null, beg
     if (!open) return;
     setViewRoleId(roleId);
     expandedLoreIds.current.clear();
-    setSkinPreviewOverrides({});
     setPendingScroll("top");
   }, [open, roleId]);
 
@@ -84,17 +81,6 @@ export function RulebookModal({ open, onOpenChange, language, roleId = null, beg
 
     return () => window.cancelAnimationFrame(frame);
   }, [html, open, pendingScroll, scrollToTarget]);
-
-  useEffect(() => {
-    if (!open || !articleElement) return;
-
-    const handleChange = (event: Event) => {
-      handleRulebookSkinPreviewChange(event, articleElement, setSkinPreviewOverrides);
-    };
-
-    articleElement.addEventListener("change", handleChange);
-    return () => articleElement.removeEventListener("change", handleChange);
-  }, [articleElement, open]);
 
   const handleArticleClick = (event: MouseEvent<HTMLElement>) => {
     const link = (event.target as HTMLElement).closest<HTMLAnchorElement>("a[href^='#']");
@@ -148,7 +134,6 @@ export function RulebookModal({ open, onOpenChange, language, roleId = null, beg
               </Button>
             )}
           </div>
-          <SkinPackSeasonalNotice language={language} skinPackId={skinPackId} variant="inline" />
         </DialogHeader>
         <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 sm:px-6">
           <article
@@ -158,6 +143,7 @@ export function RulebookModal({ open, onOpenChange, language, roleId = null, beg
             onClick={handleArticleClick}
             dangerouslySetInnerHTML={{ __html: html }}
           />
+          {open && articleElement && <RulebookSkinPreviews key={roleId ?? "all"} container={articleElement} contentKey={html} language={language} />}
         </div>
         <Button
           type="button"

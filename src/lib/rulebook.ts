@@ -4,8 +4,7 @@ import { getRoleLabel, getTranslation, type Language } from "@/lib/i18n";
 import { getRoleGroup, getRoleTeam, ROLE_DISPLAY_ORDER, ROLE_TEAM_LABELS, type RoleGroup, type RoleTeam } from "@/lib/rolePresentation";
 import {
   getRulebookSkinOptions,
-  resolveRulebookRoleImage,
-  type RulebookSkinPreviewValue,
+  resolveRoleImage,
   type SkinPackId,
 } from "@/lib/skinPacks";
 import villagerCard from "@/assets/display/extras/villager_card.webp";
@@ -36,7 +35,6 @@ export interface RulebookRenderOptions {
   skinPackId?: SkinPackId;
   seasonalEnabled?: boolean;
   flexibleEnabled?: boolean;
-  skinPreviewOverrides?: Partial<Record<RulebookCharacterId, RulebookSkinPreviewValue>>;
 }
 
 const CHARACTER_TYPE_IMAGES: Record<RulebookCharacterTypeId, string> = {
@@ -108,12 +106,7 @@ function renderTextBlock(value: string): string {
 }
 
 function roleImage(characterId: RulebookCharacterId, options: RulebookRenderOptions): string {
-  return resolveRulebookRoleImage(
-    characterId,
-    options.skinPackId ?? "default",
-    options.skinPreviewOverrides?.[characterId] ?? "device",
-    options,
-  ).src;
+  return resolveRoleImage(characterId, options).src;
 }
 
 function characterListsForGroup(groupId: RoleGroup, beginnerMode = false): {
@@ -215,7 +208,7 @@ function renderCharacterIndex(lang: Language, options: RulebookRenderOptions = {
 
           return `
             <a class="rulebook-index-link ${TEAM_FACTION_CLASS[getRoleTeam(characterId)]}" href="#${escapeAttribute(characterId)}" draggable="false">
-              <img src="${escapeAttribute(image)}" alt="${escapeAttribute(name)}" loading="lazy" draggable="false" />
+              <img src="${escapeAttribute(image)}" alt="${escapeAttribute(name)}" loading="lazy" draggable="false" data-rulebook-index-image="${escapeAttribute(characterId)}" />
               <span class="rulebook-index-id">${escapeHtml(characterId)}</span>
               <strong>${renderInline(name)}</strong>
             </a>
@@ -298,7 +291,7 @@ function renderCharacterRow(id: RulebookCharacterId, lang: Language, options: Ru
     <article class="role-row ${TEAM_FACTION_CLASS[team]}" id="${escapeAttribute(id)}">
       <div class="role-image-cell">
         <img src="${escapeAttribute(image)}" alt="${escapeAttribute(name)}" loading="lazy" draggable="false" data-rulebook-role-image="${escapeAttribute(id)}" />
-        ${renderSkinPreviewSelect(id, lang, options)}
+        ${renderSkinPreviewSelect(id, lang)}
       </div>
       <div class="role-text-cell">
         <h3 class="role-title">
@@ -367,23 +360,10 @@ function renderCharacterLore(id: RulebookCharacterId, character: RulebookCharact
   </details>`;
 }
 
-function renderSkinPreviewSelect(roleId: RulebookCharacterId, lang: Language, options: RulebookRenderOptions): string {
-  const skinOptions = getRulebookSkinOptions(roleId, lang, options.skinPackId ?? "default");
+function renderSkinPreviewSelect(roleId: RulebookCharacterId, lang: Language): string {
+  const skinOptions = getRulebookSkinOptions(roleId, lang);
   if (skinOptions.length === 0) return "";
-  const value = options.skinPreviewOverrides?.[roleId] ?? "device";
-
-  return `
-    <label class="rulebook-skin-preview">
-      <span>${renderInline(getTranslation(lang).ui.rulebookUi.skinPreviewLabel)}</span>
-      <select data-rulebook-skin-select="${escapeAttribute(roleId)}">
-        ${skinOptions.map((skinOption) => `
-          <option value="${escapeAttribute(skinOption.value)}" data-preview-image="${escapeAttribute(resolveRulebookRoleImage(roleId, options.skinPackId ?? "default", skinOption.value, options).src)}"${skinOption.value === value ? " selected" : ""}>
-            ${renderInline(skinOption.label)}
-          </option>
-        `).join("")}
-      </select>
-    </label>
-  `;
+  return `<div class="rulebook-skin-preview" data-rulebook-skin-select="${escapeAttribute(roleId)}"></div>`;
 }
 
 function renderFullRulebook(lang: Language, options: RulebookRenderOptions = {}): string {

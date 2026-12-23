@@ -265,6 +265,8 @@ export const pt: Translation = {
     endRoomConfirm: "Terminar esta sala e remover os jogadores? Esta ação é para limpar uma sala antiga ou acabada.",
     cleanupConfirm: "Eliminar definitivamente todas as salas criadas há mais de 24 horas, incluindo jogadores e jogos guardados? Inclui salas ainda em jogo, mesmo esta se tiver mais de 24 horas.",
     cleanupOldRooms: "Limpar salas antigas",
+    secretModeActive: "Modo secreto ativo",
+    appearsGood: "Aparece como Aldeia",
     hideScreen: "Ocultar informação",
     showSensitiveScreen: "Mostrar informação",
     ready: "Pronto",
@@ -587,12 +589,7 @@ export const pt: Translation = {
     skinPacks: {
       seasonalToggle: "Sazonais",
       flexibleToggle: "Alinhamento flexível",
-      notice: {
-        title: "Skin sazonal",
-        body: "Esta é uma skin sazonal, não uma carta diferente. Podes mudar as skins no botão de skins.",
-        dismiss: "Fechar aviso de skin sazonal",
-        selector: "Escolher skinpack",
-      },
+      selector: "Escolher skinpack",
       packs: {
         default: "Padrão",
         thiercelieux: "Aldeia Velha",
@@ -624,6 +621,7 @@ export const pt: Translation = {
       fallbackMessage: "Ficha não encontrada.",
       objectiveLabel: "Objetivo:",
       skinPreviewLabel: "Skin",
+      currentSkin: "Skin atual",
       nightScript: {
         title: "A Noite",
         firstNight: "Primeira Noite",

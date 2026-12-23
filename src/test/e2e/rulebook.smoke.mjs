@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, mkdirSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { dirname, extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { setTimeout as delay } from "node:timers/promises";
 import { closeBrowser, openBrowser, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -78,31 +79,102 @@ try {
   await cdp.call("Page.addScriptToEvaluateOnNewDocument", { source: "const CalendarDate = Date; globalThis.Date = class extends CalendarDate { constructor(...args) { super(...(args.length ? args : [2026,11,8,12])); } };" }, skinsPage);
   await cdp.evaluate(skinsPage, "localStorage.setItem('preferred_skin_pack','default');sessionStorage.clear()");
   await cdp.call("Page.reload", {}, skinsPage);
-  await cdp.wait(skinsPage, "!!document.querySelector('[data-seasonal-skin-notice]')");
-  assert.ok(await cdp.evaluate(skinsPage, "(()=>{const image=document.querySelector('[data-rulebook-role-image=v25]'),option=document.querySelector('#v25 option[value=\"seasonal:advent\"]');return !!option && image?.getAttribute('src')===option.dataset.previewImage})()"), "standalone seasonal artwork follows the active variant (identical files may share a built URL)");
-  await cdp.evaluate(skinsPage, "document.querySelector('[data-seasonal-skin-notice] button').click()");
+  await cdp.wait(skinsPage, "!!document.querySelector('[data-rulebook-role-image=v25]')");
+  const roleSkinTrigger = id => `document.querySelector('[data-rulebook-skin-select="${id}"] [role=combobox]')`;
+  const imageSrc = id => cdp.evaluate(skinsPage, `document.querySelector('[data-rulebook-role-image="${id}"]').getAttribute('src')`);
+  const openRoleSkins = async id => {
+    await cdp.wait(skinsPage, `!!(${roleSkinTrigger(id)})`);
+    await cdp.evaluate(skinsPage, `${roleSkinTrigger(id)}.scrollIntoView({block:'center'}); ${roleSkinTrigger(id)}.focus()`);
+    await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowDown", code: "ArrowDown" }, skinsPage);
+    await cdp.wait(skinsPage, "!!document.querySelector('[role=listbox]')");
+  };
+  const chooseRoleSkin = async value => {
+    await cdp.evaluate(skinsPage, `document.querySelector('[role=option][data-skin-value="${value}"]').click()`);
+    await cdp.wait(skinsPage, "!document.querySelector('[role=listbox]')");
+  };
+  const adventImage = await imageSrc("v25");
+  await openRoleSkins("v25");
+  await chooseRoleSkin("seasonal:advent");
+  assert.equal(await imageSrc("v25"), adventImage, "The current seasonal artwork matches its explicit preview");
+  await cdp.call("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false }, skinsPage);
+  await openRoleSkins("a02");
+  const allVariants = await cdp.evaluate(skinsPage, "[...document.querySelectorAll('[role=option][data-skin-value]')].map(option=>option.dataset.skinValue)");
+  assert.deepEqual(allVariants, ["device","default","thiercelieux","dynamic:default:good","dynamic:default:evil","dynamic:default:solo","dynamic:thiercelieux:good","dynamic:thiercelieux:evil","dynamic:thiercelieux:solo"]);
+  await chooseRoleSkin("dynamic:default:solo");
+  const defaultSolo = await imageSrc("a02");
+  await openRoleSkins("a02");
+  mkdirSync(resolve(root, ".build/verification/skin-selector"), { recursive: true });
+  await delay(250);
+  writeFileSync(resolve(root, ".build/verification/skin-selector/role-variants-desktop.png"), Buffer.from((await cdp.call("Page.captureScreenshot", {}, skinsPage)).data, "base64"));
+  await chooseRoleSkin("dynamic:thiercelieux:solo");
+  const hollowSolo = await imageSrc("a02");
+  assert.notEqual(hollowSolo, defaultSolo);
+  assert.equal(await cdp.evaluate(skinsPage, "document.querySelector('[data-rulebook-index-image=a02]').getAttribute('src')"), hollowSolo);
+  assert.equal(await cdp.evaluate(skinsPage, "localStorage.getItem('preferred_skin_pack')"), "default");
+  // Change the device pack while keeping the explicit role preview, then
+  // compare the same catalogue at phone width.
+  await cdp.evaluate(skinsPage, "window.scrollTo(0,0);document.querySelector('button[aria-label^=\"Choose skinpack:\"]').click()");
+  await cdp.wait(skinsPage, "!!document.querySelector('[data-skin-preferences] [role=combobox]')");
+  await cdp.evaluate(skinsPage, "document.querySelector('[data-skin-preferences] [role=combobox]').focus()");
+  await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowDown", code: "ArrowDown" }, skinsPage);
+  await cdp.wait(skinsPage, "document.querySelectorAll('[role=option]').length===2");
+  await cdp.evaluate(skinsPage, "document.querySelectorAll('[role=option]')[1].click()");
+  await cdp.wait(skinsPage, "localStorage.getItem('preferred_skin_pack')==='thiercelieux'");
+  await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" }, skinsPage);
+  await cdp.wait(skinsPage, "!document.querySelector('[data-skin-preferences]')");
+  assert.equal(await imageSrc("a02"), hollowSolo);
+  await cdp.call("Emulation.setDeviceMetricsOverride", { width: 320, height: 844, deviceScaleFactor: 1, mobile: false }, skinsPage);
+  await openRoleSkins("a02");
+  assert.deepEqual(await cdp.evaluate(skinsPage, "[...document.querySelectorAll('[role=option][data-skin-value]')].map(option=>option.dataset.skinValue)"), allVariants);
+  assert.ok(await cdp.evaluate(skinsPage, "(()=>{const r=document.querySelector('[role=listbox]').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()"));
+  await delay(250);
+  writeFileSync(resolve(root, ".build/verification/skin-selector/role-variants-mobile.png"), Buffer.from((await cdp.call("Page.captureScreenshot", {}, skinsPage)).data, "base64"));
+  await chooseRoleSkin("dynamic:default:solo");
+  assert.equal(await imageSrc("a02"), defaultSolo);
+  await openRoleSkins("a02");
+  await chooseRoleSkin("default");
+  assert.notEqual(await imageSrc("a02"), defaultSolo);
+  const basePreview = await imageSrc("a02");
+  for (const [name, language] of [["Português","pt"],["Français","fr"],["English","en"]]) {
+    await cdp.click(skinsPage, name);
+    await cdp.wait(skinsPage, `!!document.querySelector('article[lang=${language}]')`);
+    await openRoleSkins("a02");
+    assert.deepEqual(await cdp.evaluate(skinsPage, "[...document.querySelectorAll('[role=option][data-skin-value]')].map(option=>option.dataset.skinValue)"), allVariants);
+    assert.ok(await cdp.evaluate(skinsPage, "(()=>{const r=document.querySelector('[role=listbox]').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()"));
+    await delay(200);
+    writeFileSync(resolve(root, `.build/verification/skin-selector/role-variants-${language}-320.png`), Buffer.from((await cdp.call("Page.captureScreenshot", {}, skinsPage)).data, "base64"));
+    await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" }, skinsPage);
+    await cdp.wait(skinsPage, "!document.querySelector('[role=listbox]')");
+    assert.equal(await imageSrc("a02"), basePreview);
+  }
   await cdp.evaluate(skinsPage, "localStorage.setItem('preferred_skin_pack','thiercelieux');localStorage.setItem('seasonal_skins_enabled','false')");
   await cdp.call("Page.reload", {}, skinsPage);
   await cdp.wait(skinsPage, "[...document.images].some(img=>img.src.includes('e04_thiercelieux'))");
   assert.equal(await cdp.evaluate(skinsPage, "!!document.querySelector('[data-seasonal-skin-notice]')"), false);
   // The actual device menu works at phone width, independently persists both toggles,
-  // and uses native labelled controls with keyboard focus.
+  // and uses labelled controls with keyboard focus.
   await cdp.call("Emulation.setDeviceMetricsOverride", { width: 320, height: 844, deviceScaleFactor: 1, mobile: false }, skinsPage);
   await cdp.evaluate(skinsPage, "document.querySelector('button[aria-label^=\"Choose skinpack:\"]').click()");
-  await cdp.wait(skinsPage, "document.querySelectorAll('[role=dialog] input[type=checkbox]').length === 2");
-  assert.deepEqual(await cdp.evaluate(skinsPage, "[...document.querySelectorAll('[role=dialog] input')].map(input=>input.checked)"), [false, true]);
-  assert.equal(await cdp.evaluate(skinsPage, "(()=>{const menu=document.querySelector('[role=dialog]'),r=menu.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth && [...menu.querySelectorAll('input,select')].every(input=>!!document.querySelector('label[for=\"'+CSS.escape(input.id)+'\"]'))})()"), true);
-  await cdp.evaluate(skinsPage, "document.querySelector('[role=dialog] input[id$=\"-flexible\"]').click()");
+  await cdp.wait(skinsPage, "document.querySelectorAll('[data-skin-preferences] [role=checkbox]').length === 2");
+  assert.deepEqual(await cdp.evaluate(skinsPage, "[...document.querySelectorAll('[data-skin-preferences] [role=checkbox]')].map(input=>input.getAttribute('aria-checked'))"), ["false", "true"]);
+  assert.equal(await cdp.evaluate(skinsPage, "(()=>{const menu=document.querySelector('[data-skin-preferences]'),r=menu.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth && [...menu.querySelectorAll('[role=checkbox],[role=combobox]')].every(input=>!!document.querySelector('label[for=\"'+CSS.escape(input.id)+'\"]'))})()"), true);
+  await cdp.evaluate(skinsPage, "document.querySelector('[data-skin-preferences] button[id$=\"-flexible\"]').click()");
   assert.equal(await cdp.evaluate(skinsPage, "localStorage.getItem('flexible_skins_enabled')"), "false");
-  await cdp.evaluate(skinsPage, "document.querySelector('[role=dialog] input[id$=\"-seasonal\"]').click()");
+  await cdp.evaluate(skinsPage, "document.querySelector('[data-skin-preferences] button[id$=\"-seasonal\"]').click()");
   assert.equal(await cdp.evaluate(skinsPage, "localStorage.getItem('flexible_skins_enabled')"), "false");
   mkdirSync(resolve(root, ".build/verification/skin-selector"), { recursive: true });
   await cdp.wait(skinsPage, "getComputedStyle(document.querySelector('[role=dialog]')).opacity === '1'");
   const capture = await cdp.call("Page.captureScreenshot", { format: "png" }, skinsPage);
   writeFileSync(resolve(root, ".build/verification/skin-selector/menu-320.png"), Buffer.from(capture.data, "base64"));
+  await cdp.evaluate(skinsPage, "document.querySelector('[data-skin-preferences] [role=combobox]').focus()");
+  await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowDown", code: "ArrowDown" }, skinsPage);
+  await cdp.wait(skinsPage, "document.querySelectorAll('[role=option]').length===2");
+  assert.equal(await cdp.evaluate(skinsPage, "new Set([...document.querySelectorAll('[role=option] img')].map(img=>img.src)).size"), 2);
+  await delay(250);
+  const expanded = await cdp.call("Page.captureScreenshot", { format: "png" }, skinsPage);
+  writeFileSync(resolve(root, ".build/verification/skin-selector/menu-expanded-320.png"), Buffer.from(expanded.data, "base64"));
   await cdp.evaluate(skinsPage, "sessionStorage.clear()");
   await cdp.call("Page.reload", {}, skinsPage);
-  await cdp.wait(skinsPage, "!!document.querySelector('[data-seasonal-skin-notice]')");
   assert.equal(await cdp.evaluate(skinsPage, "localStorage.getItem('flexible_skins_enabled')"), "false");
   await cdp.click(beginnerPage, "Français");
   await cdp.wait(beginnerPage, "!!document.querySelector('article[lang=fr]')");

@@ -265,6 +265,8 @@ export const en: Translation = {
     endRoomConfirm: "End this room and remove the players? Use this to clean up an old or finished room.",
     cleanupConfirm: "Permanently delete every room created more than 24 hours ago, including players and saved games? This includes rooms still marked as playing, even this room if it is old enough.",
     cleanupOldRooms: "Clean up old rooms",
+    secretModeActive: "Secret Mode active",
+    appearsGood: "Appears Good",
     hideScreen: "Hide information",
     showSensitiveScreen: "Show information",
     ready: "Ready",
@@ -587,12 +589,7 @@ export const en: Translation = {
     skinPacks: {
       seasonalToggle: "Seasonals",
       flexibleToggle: "Flexible alignment",
-      notice: {
-        title: "Seasonal skin",
-        body: "This is a seasonal skin, not a different card. You can change skins with the skins button.",
-        dismiss: "Close seasonal skin notice",
-        selector: "Choose skinpack",
-      },
+      selector: "Choose skinpack",
       packs: {
         default: "Default",
         thiercelieux: "Miller's Hollow",
@@ -624,6 +621,7 @@ export const en: Translation = {
       fallbackMessage: "Card not found.",
       objectiveLabel: "Objective:",
       skinPreviewLabel: "Skin",
+      currentSkin: "Current skin",
       nightScript: {
         title: "The Night",
         firstNight: "First Night",

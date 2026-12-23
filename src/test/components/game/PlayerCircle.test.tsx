@@ -7,6 +7,17 @@ import { ROLES } from "@/lib/roles";
 import { resolveRoleImage, SKIN_PACK_ORDER } from "@/lib/skinPacks";
 
 describe("PlayerCircle drag and power controls", () => {
+  it("shows the Tamer's intrinsic Appears Good reminder only on private GM surfaces", () => {
+    const props = { isGM: true, isPlaying: true, totalSlots: 1, onDropPlayer: vi.fn(),
+      players: [{ id: "tamer", name: "Tamer", seat_position: 0, character: "m06", is_alive: true }],
+      roleAssignments: { tamer: "m06" as const } };
+    const { container, rerender } = render(<PlayerCircle {...props} />);
+    expect(container.querySelector('[data-character-property="appears-good"]')).toBeInTheDocument();
+    rerender(<PlayerCircle {...props} hideSensitiveInfo />);
+    expect(container.querySelector('[data-character-property]')).toBeNull();
+    rerender(<PlayerCircle {...props} roleAssignments={{ tamer: "e01" }} />);
+    expect(container.querySelector('[data-character-property]')).toBeNull();
+  });
   it("keeps eligible dead-actor glow colours outside the portrait's death grayscale", () => {
     const { container, getByAltText } = render(<PlayerCircle isGM isPlaying totalSlots={1} onDropPlayer={vi.fn()}
       players={[{ id: "actor", name: "Actor", seat_position: 0, character: "a04", is_alive: false }]}

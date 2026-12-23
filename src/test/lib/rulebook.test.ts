@@ -51,7 +51,7 @@ describe("in-app rulebook rendering", () => {
     expect(html).toContain('href="#e01" draggable="false"');
     expect(html).toContain('data-rulebook-role-image="a02"');
     expect(html).toContain('data-rulebook-skin-select="a02"');
-    expect(html).toContain('data-preview-image="');
+    expect(html).toContain('data-rulebook-index-image="a02"');
     expect(html).not.toContain("Rulebook_PT.md");
   });
 

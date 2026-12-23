@@ -1,5 +1,5 @@
 import { CHARGE_POWERS } from "@/lib/powerState";
-import { LimitedPowerUses } from "./LimitedPowerUses";
+import { LimitedPowerUses, PowerUseCheckbox } from "./LimitedPowerUses";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { circleLayout } from "@/lib/circleLayout";
 import { useSeatingMotion } from "@/hooks/useSeatingMotion";
@@ -523,7 +523,7 @@ export const PlayerCircle = ({
             <div
               className={`flex cursor-pointer flex-col items-center rounded-lg ${measureRoleSeats ? "w-20" : ""} ${getStatusClasses(seated.id)} ${hasDrag ? "cursor-grab active:cursor-grabbing" : ""} ${selectedPlayerId === seated.id ? "outline outline-4 outline-primary/70 outline-offset-4" : ""}`}
             >
-              {!hideSensitiveInfo && <PlayerEffectIcons baseRole={baseRole ?? role} effects={indicatorEffects?.[seated.id] ?? effects} poisoned={isThisPoisoned}
+              {!hideSensitiveInfo && <PlayerEffectIcons baseRole={baseRole ?? role} currentRole={isGM ? role : null} effects={indicatorEffects?.[seated.id] ?? effects} poisoned={isThisPoisoned}
                 illusion={isThisIllusion} language={lang} compact label={effect => getStatusEffectLabel?.(seated.id, effect) ?? getEffectLabel(effect, lang)} />}
               {wrapStatusControl(<SeatControl data-drag-handle type={SeatControl === "button" ? "button" : undefined}
                 aria-label={SeatControl === "button" ? seated.name : undefined}
@@ -616,9 +616,9 @@ export const PlayerCircle = ({
                   </span>
                 )}
               </SeatControl>)}
-              <div data-player-power-usage className="gm-power-usage flex w-20 max-w-full flex-wrap justify-center gap-1 empty:hidden">
+              <div data-player-power-usage className="gm-power-usage flex max-w-full flex-wrap justify-center gap-0.5 empty:hidden">
               {isGM && !isPermanentlyDead && (mechanicalRole === "v10" || mechanicalRole === "v18") && (
-                <div className="flex gap-1 mt-0.5" onClick={event => event.stopPropagation()}>
+                <div className="flex" onClick={event => event.stopPropagation()}>
                   <LimitedPowerUses
                     consumedUses={independentPowerState?.[CHARGE_POWERS[mechanicalRole].field] ?? (mechanicalRole === "v10" ? paranoidCharges : angelCharges)}
                     maxUses={CHARGE_POWERS[mechanicalRole].max} accessibleName={`${roleLabel(mechanicalRole)} · ${seated.name}`}
@@ -636,31 +636,30 @@ export const PlayerCircle = ({
                 onToggle={index => { const field = CHARGE_POWERS[mechanicalRole].field; const next = { ...independentPowerState, [field]: independentPowerState[field] > index ? index : index + 1 }; updateIndependentPowerState(next); }} />}
               {/* Shaman charge boxes */}
               {isGM && isShaman && !isPermanentlyDead && onShamanChargeToggle && (
-                <div className="flex gap-1 mt-0.5" onClick={(e) => e.stopPropagation()}>
+                <div className="flex" onClick={(e) => e.stopPropagation()}>
                   <LimitedPowerUses consumedUses={(independentPowerState?.shamanCharges ?? shamanCharges ?? 0)} maxUses={CHARGE_POWERS.e03.max}
                 accessibleName={`${t("powerUsed")} · ${seated.name}`} onToggle={idx => {
                         if (independentPowerState) {
                           updateIndependentPowerState({ ...independentPowerState, shamanCharges: independentPowerState.shamanCharges > idx ? idx : idx + 1 });
                         } else onShamanChargeToggle(idx);
-                      }} checkboxClassName="h-4 w-4 border-primary data-[state=checked]:bg-primary" />
+                      }} />
                 </div>
               )}
               {isGM && isActor && !dogState && !isPermanentlyDead && onActorIdolUseToggle && (
-                <div className="flex gap-1 mt-0.5" onClick={(e) => e.stopPropagation()}>
+                <div className="flex" onClick={(e) => e.stopPropagation()}>
                   <LimitedPowerUses consumedUses={actorIdolUses} maxUses={2}
-                accessibleName={`${t("powerUsed")} · ${seated.name}`} onToggle={idx => onActorIdolUseToggle(idx)} checkboxClassName="h-4 w-4 border-primary data-[state=checked]:bg-primary" />
+                accessibleName={`${t("powerUsed")} · ${seated.name}`} onToggle={idx => onActorIdolUseToggle(idx)} />
                 </div>
               )}
               {isGM && dogState && mechanicalRole === "a04" && !isPermanentlyDead && onDogActorIdolUseToggle && (
-                <div className="flex gap-1 mt-0.5" onClick={(e) => e.stopPropagation()}>
+                <div className="flex" onClick={(e) => e.stopPropagation()}>
                   <LimitedPowerUses consumedUses={dogState.actorIdolUses} maxUses={2}
-                accessibleName={`${t("powerUsed")} · ${seated.name}`} onToggle={idx => onDogActorIdolUseToggle(seated!.id, idx)} checkboxClassName="h-4 w-4 border-primary data-[state=checked]:bg-primary" />
+                accessibleName={`${t("powerUsed")} · ${seated.name}`} onToggle={idx => onDogActorIdolUseToggle(seated!.id, idx)} />
                 </div>
               )}
               {/* Tamer power exhaustion checkbox */}
               {isGM && !isPermanentlyDead && showFoxCheckbox && ((isFox && onFoxDisabledToggle) || (mechanicalRole === "v26" && onMonkeyDisabledToggle)) && (
-                <label className="power-usage-target flex items-center gap-1 mt-0.5" onClick={(e) => e.stopPropagation()}>
-                  <Checkbox
+                <PowerUseCheckbox
                     checked={mechanicalRole === "v26" ? independentPowerState?.monkeyDisabled ?? monkeyDisabled : independentPowerState?.foxDisabled ?? foxDisabled}
                     title={t("powerExhausted")} aria-label={t("powerExhausted")}
                     onCheckedChange={() => {
@@ -672,106 +671,92 @@ export const PlayerCircle = ({
                       if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, foxDisabled: !independentPowerState.foxDisabled });
                       else onFoxDisabledToggle?.();
                     }}
-                    className="h-4 w-4 rounded-none border-2 border-blue-400 data-[state=checked]:bg-blue-500 data-[state=checked]:border-blue-500"
                   />
-                </label>
               )}
               {isGM && !isPermanentlyDead && (mechanicalRole === "t01" || mechanicalRole === "t03" || isBoneCollector) && onTravellerPowerUsedToggle && (
-                <label className="power-usage-target flex items-center gap-1 mt-0.5" onClick={(event) => event.stopPropagation()}>
-                  <Checkbox
+                <PowerUseCheckbox
                     checked={usedTravellerPowerIds.has(seated.id)}
                     title={t("powerUsed")} aria-label={t("powerUsed")}
                     onCheckedChange={() => onTravellerPowerUsedToggle(seated.id)}
-                    className="h-4 w-4 rounded-none border-2 border-blue-400 data-[state=checked]:bg-blue-500 data-[state=checked]:border-blue-500"
                   />
-                </label>
               )}
               {isGM && !isPermanentlyDead && mechanicalRole === "t06" && onBureaucratUseToggle && (
-                <div className="flex items-center gap-1 mt-0.5" onClick={(event) => event.stopPropagation()}>
+                <div className="flex" onClick={(event) => event.stopPropagation()}>
                   <LimitedPowerUses consumedUses={(bureaucratUsesByPlayer[seated.id] ?? 0)} maxUses={2}
-                accessibleName={`${t("powerUsed")} · ${seated.name}`} onToggle={index => onBureaucratUseToggle(seated.id, index)} checkboxClassName="h-4 w-4 rounded-none border-2 border-blue-400 data-[state=checked]:bg-blue-500 data-[state=checked]:border-blue-500" />
+                accessibleName={`${t("powerUsed")} · ${seated.name}`} onToggle={index => onBureaucratUseToggle(seated.id, index)} />
                 </div>
               )}
               {/* Cupid (s01) protection charges */}
               {isGM && mechanicalRole === ("s01" as RoleId) && showCupidCheckboxes && !isPermanentlyDead && onCupidChargeToggle && (
-                <div className="flex gap-1 mt-0.5" onClick={(e) => e.stopPropagation()}>
+                <div className="flex" onClick={(e) => e.stopPropagation()}>
                   <LimitedPowerUses data-game-command consumedUses={(independentPowerState?.cupidCharges ?? cupidCharges)} maxUses={CHARGE_POWERS.s01.max}
                 accessibleName={`${getEffectLabel("immunity_cupid", lang)} · ${seated?.name ?? ""}`} onToggle={idx => {
                           if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, cupidCharges: independentPowerState.cupidCharges > idx ? idx : idx + 1 });
                           else onCupidChargeToggle(idx);
-                        }} checkboxClassName="h-4 w-4 border-primary data-[state=checked]:bg-primary" />
+                        }} />
                 </div>
               )}
               {/* Big Bad Wolf (m01) checkboxes */}
               {isGM && mechanicalRole === ("m01" as RoleId) && !isPermanentlyDead && onBigBadWolfChargeToggle && (
-                <div className="flex gap-1 mt-0.5" onClick={(e) => e.stopPropagation()}>
+                <div className="flex" onClick={(e) => e.stopPropagation()}>
                   <LimitedPowerUses data-game-command consumedUses={(independentPowerState?.bigBadWolfCharges ?? bigBadWolfCharges ?? 0)} maxUses={CHARGE_POWERS.m01.max}
                 accessibleName={`${getEffectLabel("immunity_full", lang)} · ${seated.name}`} onToggle={idx => {
                           if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, bigBadWolfCharges: independentPowerState.bigBadWolfCharges > idx ? idx : idx + 1 });
                           else onBigBadWolfChargeToggle(idx);
-                        }} checkboxClassName="h-4 w-4 border-primary data-[state=checked]:bg-primary" />
+                        }} />
                 </div>
               )}
               {/* Domador da Aranha (v23) daytime web-change checkbox */}
               {isGM && mechanicalRole === ("v23" as RoleId) && !isPermanentlyDead && onSpiderDayChangeToggle && (
-                <label className="power-usage-target flex gap-1 mt-0.5" onClick={(e) => e.stopPropagation()}>
-                  <Checkbox
+                <PowerUseCheckbox
                     checked={independentPowerState?.spiderDayChangeUsed ?? spiderDayChangeUsed}
                     title={t("powerUsed")} aria-label={t("powerUsed")}
                     onCheckedChange={() => {
                       if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, spiderDayChangeUsed: !independentPowerState.spiderDayChangeUsed });
                       else onSpiderDayChangeToggle();
                     }}
-                    className="h-4 w-4 border-primary data-[state=checked]:bg-primary"
                   />
-                </label>
               )}
               {isGM && mechanicalRole === ("m07" as RoleId) && !isPermanentlyDead && onMotherCurseChangeToggle && (
-                <label className="power-usage-target mt-0.5 flex gap-1" onClick={(e) => e.stopPropagation()}>
-                  <Checkbox
+                <PowerUseCheckbox
                     checked={independentPowerState?.motherCurseChangeUsed ?? motherCurseChangeUsed}
                     title={t("powerUsed")} aria-label={t("powerUsed")}
                     onCheckedChange={() => {
                       if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, motherCurseChangeUsed: !independentPowerState.motherCurseChangeUsed });
                       else onMotherCurseChangeToggle();
                     }}
-                    className="h-4 w-4 border-fuchsia-400 data-[state=checked]:bg-fuchsia-500"
                   />
-                </label>
               )}
               {/* Judge (v13) checkboxes */}
               {isGM && mechanicalRole === ("v13" as RoleId) && !isPermanentlyDead && (!tribunalParticipationPlayerIds || tribunalParticipationPlayerIds.has(seated.id)) && onJudgeChargeToggle && (
-                <div className="flex gap-1 mt-0.5" onClick={(e) => e.stopPropagation()}>
+                <div className="flex" onClick={(e) => e.stopPropagation()}>
                   <LimitedPowerUses consumedUses={(independentPowerState?.judgeCharges ?? judgeCharges ?? 0)} maxUses={CHARGE_POWERS.v13.max}
                 accessibleName={`${t("powerUsed")} · ${seated.name}`} onToggle={idx => {
                         if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, judgeCharges: independentPowerState.judgeCharges > idx ? idx : idx + 1 });
                         else onJudgeChargeToggle(idx);
-                      }} checkboxClassName="h-4 w-4 border-primary data-[state=checked]:bg-primary" />
+                      }} />
                 </div>
               )}
               {/* Accuser (v14) checkboxes */}
               {isGM && mechanicalRole === ("v14" as RoleId) && !isPermanentlyDead && (!tribunalParticipationPlayerIds || tribunalParticipationPlayerIds.has(seated.id)) && onAccuserChargeToggle && (
-                <div className="flex gap-1 mt-0.5" onClick={(e) => e.stopPropagation()}>
+                <div className="flex" onClick={(e) => e.stopPropagation()}>
                   <LimitedPowerUses consumedUses={(independentPowerState?.accuserCharges ?? accuserCharges ?? 0)} maxUses={CHARGE_POWERS.v14.max}
                 accessibleName={`${t("powerUsed")} · ${seated.name}`} onToggle={idx => {
                         if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, accuserCharges: independentPowerState.accuserCharges > idx ? idx : idx + 1 });
                         else onAccuserChargeToggle(idx);
-                      }} checkboxClassName="h-4 w-4 border-primary data-[state=checked]:bg-primary" />
+                      }} />
                 </div>
               )}
               {/* Vampire Wolf (m03) used checkbox */}
               {isGM && mechanicalRole === ("m03" as RoleId) && !isPermanentlyDead && onVampireWolfToggle && (
-                <label className="power-usage-target flex gap-1 mt-0.5" onClick={(e) => e.stopPropagation()}>
-                  <Checkbox
+                <PowerUseCheckbox
                     checked={independentPowerState?.vampireWolfUsed ?? vampireWolfUsed}
                     title={t("powerUsed")} aria-label={t("powerUsed")}
                     onCheckedChange={() => {
                       if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, vampireWolfUsed: !independentPowerState.vampireWolfUsed });
                       else onVampireWolfToggle();
                     }}
-                    className="h-4 w-4 border-primary data-[state=checked]:bg-primary"
                   />
-                </label>
               )}
               {/* Vampire victim keeps-power checkbox (square blue) */}
               {isGM && vampireRetentions[seated.id] !== undefined && !isPermanentlyDead && onVampireVictimToggle && (

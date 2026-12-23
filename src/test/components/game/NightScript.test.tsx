@@ -159,7 +159,7 @@ describe("NightScript phone controls", () => {
     const { container, rerender } = render(<LanguageContext.Provider value="en"><NightScript {...props} /></LanguageContext.Provider>);
     const action = container.querySelector<HTMLButtonElement>(phoneModeSelector(PHONE_MODE.GAMBLER_GUESS));
     expect(action).toBeInTheDocument();
-    expect(action?.querySelector(".lucide-dices")).toBeInTheDocument();
+    expect(action?.querySelector(".lucide-phone")).toBeInTheDocument();
     expect(action?.closest("[data-script-line]")?.querySelector("span.line-through")).toBeNull();
     fireEvent.click(action!);
     expect(onPhoneToggle).toHaveBeenCalledWith(PHONE_MODE.GAMBLER_GUESS, expect.any(String), "gambler", expect.any(Number));
@@ -199,8 +199,8 @@ describe("NightScript phone controls", () => {
     const { container, rerender } = render(<LanguageContext.Provider value="en"><NightScript {...props} /></LanguageContext.Provider>);
     const visit = container.querySelector<HTMLButtonElement>(phoneModeSelector(PHONE_MODE.SLEEPWALKER_VISIT))!;
     const confession = container.querySelector<HTMLButtonElement>(phoneModeSelector(PHONE_MODE.PRIEST_CONFESSION))!;
-    expect(visit.querySelector(".lucide-moon")).toBeInTheDocument();
-    expect(confession.querySelector(".lucide-church")).toBeInTheDocument();
+    expect(visit.querySelector(".lucide-phone")).toBeInTheDocument();
+    expect(confession.querySelector(".lucide-phone")).toBeInTheDocument();
     fireEvent.click(visit);
     fireEvent.click(confession);
     expect(onPhoneToggle).toHaveBeenCalledWith(PHONE_MODE.SLEEPWALKER_VISIT, expect.any(String), "sleepwalker", expect.any(Number));
@@ -219,7 +219,7 @@ describe("NightScript phone controls", () => {
       players: [{ id: "spider", name: "Spider", seat_position: 0 }], onPhoneToggle };
     const { container, rerender } = render(<LanguageContext.Provider value="en"><NightScript {...firstProps} /></LanguageContext.Provider>);
     const firstControl = container.querySelector<HTMLButtonElement>(phoneModeSelector(PHONE_MODE.SPIDER_TAMER_WEB))!;
-    expect(firstControl.querySelector(".lucide-waypoints")).toBeInTheDocument();
+    expect(firstControl.querySelector(".lucide-phone")).toBeInTheDocument();
     fireEvent.click(firstControl);
     expect(onPhoneToggle).toHaveBeenLastCalledWith(PHONE_MODE.SPIDER_TAMER_WEB, expect.any(String), "spider", null);
 
@@ -253,7 +253,7 @@ describe("NightScript phone controls", () => {
     const { container, rerender } = render(<LanguageContext.Provider value="en"><NightScript {...props} /></LanguageContext.Provider>);
     const curse = container.querySelector<HTMLButtonElement>(phoneModeSelector(PHONE_MODE.MOTHER_OF_WEREWOLVES_CURSE));
     expect(curse).toBeInTheDocument();
-    expect(curse?.querySelector(".lucide-skull")).toBeInTheDocument();
+    expect(curse?.querySelector(".lucide-phone")).toBeInTheDocument();
     const draggableLine = curse?.closest<HTMLElement>('[draggable="true"]');
     const dataTransfer = { setData: vi.fn(), effectAllowed: "" };
     fireEvent.dragStart(draggableLine!, { dataTransfer });
@@ -458,7 +458,7 @@ describe("NightScript phone controls", () => {
     expect(queryAllByRole("button", { name: getRoleLabel("v26", "pt") })).toHaveLength(2);
   });
 
-  it("opens the Monkey's private selection using an eye, including Actor copies", () => {
+  it("opens the Monkey's private selection using a phone, including Actor copies", () => {
     const onPhoneToggle = vi.fn();
     const { container, getAllByRole } = render(<NightScript {...baseProps}
       activeRoles={new Set(["v26", "a04"])}
@@ -468,7 +468,7 @@ describe("NightScript phone controls", () => {
       onPhoneToggle={onPhoneToggle} />);
     const eyes = getAllByRole("button", { name: getRoleLabel("v26", "pt") });
     expect(eyes).toHaveLength(2);
-    eyes.forEach((eye) => { expect(eye.querySelector('img[src$="/inspect.webp"]')).toBeInTheDocument(); fireEvent.click(eye); });
+    eyes.forEach((eye) => { expect(eye.querySelector('svg.lucide-phone')).toBeInTheDocument(); fireEvent.click(eye); });
     expect(onPhoneToggle).toHaveBeenCalledWith(PHONE_MODE.MONKEY_TAMER_REVEAL, expect.any(String), "monkey", expect.any(Number));
     expect(onPhoneToggle).toHaveBeenCalledWith(PHONE_MODE.MONKEY_TAMER_REVEAL, expect.any(String), "actor", expect.any(Number));
     expect(container.querySelector(phoneModeSelector(PHONE_MODE.MONKEY_TAMER_REVEAL))).not.toBeInTheDocument();
@@ -483,8 +483,8 @@ describe("NightScript phone controls", () => {
       expect(button.closest("[data-script-actions]")).toBeInTheDocument();
       fireEvent.click(button);
     });
-    expect(container.querySelector(`${phoneModeSelector(PHONE_MODE.WEREWOLF_ALLIES)} .lucide-users`)).toBeInTheDocument();
-    expect(container.querySelector(`${phoneModeSelector(PHONE_MODE.EVIL_WITCH_POISON)} .lucide-flask-conical`)).toBeInTheDocument();
+    expect(container.querySelector(`${phoneModeSelector(PHONE_MODE.WEREWOLF_ALLIES)} .lucide-phone`)).toBeInTheDocument();
+    expect(container.querySelector(`${phoneModeSelector(PHONE_MODE.EVIL_WITCH_POISON)} .lucide-phone`)).toBeInTheDocument();
     expect(onPhoneToggle).toHaveBeenCalledWith(PHONE_MODE.WEREWOLF_ALLIES, expect.any(String), null, null);
     expect(onPhoneToggle).toHaveBeenCalledWith(PHONE_MODE.EVIL_WITCH_POISON, expect.any(String), "witch", expect.anything());
     expect(onLineCompletedChange).not.toHaveBeenCalled();
@@ -518,12 +518,12 @@ describe("NightScript phone controls", () => {
       conditionKeys={{ hasRedXPlayers: true }} onPhoneToggle={onPhoneToggle}
     />);
     container.querySelectorAll("button[data-phone-control]").forEach((button) => fireEvent.click(button));
-    expect(container.querySelector(`${phoneModeSelector(PHONE_MODE.SHAMAN_SAVE)} .lucide-shield-plus`)).toBeInTheDocument();
+    expect(container.querySelector(`${phoneModeSelector(PHONE_MODE.SHAMAN_SAVE)} .lucide-phone`)).toBeInTheDocument();
     expect(onPhoneToggle).toHaveBeenCalledWith(PHONE_MODE.SHAMAN_SAVE, expect.any(String), "mime", expect.anything());
     expect(onPhoneToggle).not.toHaveBeenCalledWith(PHONE_MODE.SHAMAN_SAVE, expect.any(String), "shaman", expect.anything());
   });
 
-  it("uses the Crosshair icon for the pack hunt action", () => {
+  it("uses the Phone icon for the pack hunt action", () => {
     const { container } = render(<NightScript {...baseProps}
       activeRoles={new Set(["e01"])}
       roleAssignments={{ wolf: "e01" }}
@@ -531,10 +531,10 @@ describe("NightScript phone controls", () => {
       onPhoneToggle={vi.fn()}
     />);
 
-    expect(container.querySelector(`${phoneModeSelector(PHONE_MODE.WEREWOLF_HUNT)} .lucide-crosshair`)).toBeInTheDocument();
+    expect(container.querySelector(`${phoneModeSelector(PHONE_MODE.WEREWOLF_HUNT)} .lucide-phone`)).toBeInTheDocument();
   });
 
-  it("uses a shield instead of the generic revolving arrow for the Captain", () => {
+  it("uses the Phone icon for the Captain", () => {
     const { container } = render(<NightScript {...baseProps}
       activeRoles={new Set(["v09"])}
       roleAssignments={{ captain: "v09" }}
@@ -543,7 +543,7 @@ describe("NightScript phone controls", () => {
     />);
 
     const control = container.querySelector(phoneModeSelector(PHONE_MODE.CAPTAIN_APPOINT_SOLDIER));
-    expect(control?.querySelector(".lucide-shield-plus")).toBeInTheDocument();
+    expect(control?.querySelector(".lucide-phone")).toBeInTheDocument();
     expect(control?.querySelector(".lucide-rotate-ccw")).not.toBeInTheDocument();
   });
 });
@@ -1350,7 +1350,7 @@ describe("NightScript Bone Collector copy", () => {
       </LanguageContext.Provider>,
     );
 
-    const revealButton = container.querySelector<HTMLImageElement>('button img[src$="/inspect.webp"]')?.closest("button") ?? null;
+    const revealButton = container.querySelector<HTMLImageElement>('button svg.lucide-phone')?.closest("button") ?? null;
     expect(revealButton).toBeInTheDocument();
     fireEvent.click(revealButton!);
     expect(onFortuneTellerReveal).toHaveBeenCalledWith("collector");
@@ -1464,7 +1464,7 @@ describe("NightScript Dog-Wolf copy", () => {
     );
 
     const eyeButtons = Array.from(container.querySelectorAll("button"))
-      .filter((button) => button.querySelector('img[src$="/inspect.webp"]'));
+      .filter((button) => button.querySelector('svg.lucide-phone'));
     expect(eyeButtons).toHaveLength(1);
     fireEvent.click(eyeButtons[0]);
     expect(onSpiderReveal).toHaveBeenCalledWith("dog");

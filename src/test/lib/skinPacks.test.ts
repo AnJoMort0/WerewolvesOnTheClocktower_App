@@ -6,6 +6,7 @@ import {
   getDefaultSkinPackForPath,
   getRulebookSkinOptions,
   getSkinPackLabel,
+  resolveRulebookRoleImage,
   resolveRoleImage,
 } from "@/lib/skinPacks";
 
@@ -156,23 +157,30 @@ describe("skin packs", () => {
     expect(resolveRoleImage(roleId, { flexible: { nightNumber: 2, effects: ["evil_being"] } }).variant).toBe("evil");
   });
 
-  it("offers rulebook previews for static, seasonal, and flexible alternatives", () => {
-    const options = getRulebookSkinOptions("a02", "pt", "default").map((option) => option.value);
-    expect(options).toContain("device");
-    expect(options).toContain("thiercelieux");
-    expect(options).toContain("dynamic:good");
-    expect(options).toContain("dynamic:evil");
-    expect(options).toContain("dynamic:solo");
+  it("offers both packs' actual variants and distinct base artwork independently of preferences", () => {
+    const options = getRulebookSkinOptions("a02", "pt");
+    expect(options.map(option => option.value)).toEqual([
+      "device", "default", "thiercelieux",
+      "dynamic:default:good", "dynamic:default:evil", "dynamic:default:solo",
+      "dynamic:thiercelieux:good", "dynamic:thiercelieux:evil", "dynamic:thiercelieux:solo",
+    ]);
+    expect(new Set(options.map(option => option.label)).size).toBe(options.length);
+    for (const option of options.filter(option => option.value !== "device")) {
+      const defaultPack = resolveRulebookRoleImage("a02", "default", option.value, { seasonalEnabled: false, flexibleEnabled: false });
+      const hollowPack = resolveRulebookRoleImage("a02", "thiercelieux", option.value, { seasonalEnabled: true, flexibleEnabled: true });
+      expect(defaultPack.src).toBe(hollowPack.src);
+      if (option.value.startsWith("dynamic:thiercelieux:")) expect(defaultPack.src).toContain("thiercelieux/dynamic_flexibles/");
+      if (option.value.startsWith("dynamic:default:")) expect(defaultPack.src).not.toContain("thiercelieux/");
+    }
+    expect(getRulebookSkinOptions("a04", "en").map(option => option.value)).toContain("seasonal:halloween");
+    expect(getRulebookSkinOptions("a04", "en").map(option => option.value)).toContain("dynamic:default:solo");
+    expect(getRulebookSkinOptions("a04", "en").map(option => option.value)).not.toContain("dynamic:thiercelieux:solo");
   });
 
-  it("names the rulebook current-skin option after the active skinpack", () => {
-    const defaultOptions = getRulebookSkinOptions("a02", "pt", "default");
-    expect(defaultOptions[0]).toEqual({ value: "device", label: "Padrão" });
-    expect(defaultOptions.map((option) => option.value)).not.toContain("default");
-
-    const thiercelieuxOptions = getRulebookSkinOptions("a02", "pt", "thiercelieux");
-    expect(thiercelieuxOptions[0]).toEqual({ value: "device", label: "Aldeia Velha" });
-    expect(thiercelieuxOptions.map((option) => option.value)).toContain("default");
-    expect(thiercelieuxOptions.map((option) => option.value)).not.toContain("thiercelieux");
+  it("keeps the device preview distinct from the explicitly selected base pack", () => {
+    expect(getRulebookSkinOptions("a02", "pt")[0]).toEqual({ value: "device", label: "Skin atual" });
+    expect(resolveRulebookRoleImage("a02", "thiercelieux", "default").src).toBe(ROLES.a02.image);
+    expect(resolveRulebookRoleImage("a02", "default", "thiercelieux").src).toContain("a02_thiercelieux");
+    expect(resolveRulebookRoleImage("a02", "thiercelieux", "device").src).toContain("a02_thiercelieux");
   });
 });

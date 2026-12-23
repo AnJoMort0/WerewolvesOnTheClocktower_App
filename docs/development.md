@@ -530,11 +530,13 @@ Add `--public` to include GM indicators, Shared Display and hidden phones: publi
 
 Use the existing theme tokens, Button variants and GameModal/GamePanel shells. Action labels may wrap; shared dialogs stay within the dynamic viewport and scroll vertically. Keep private reveal backdrops opaque and browser zoom enabled.
 
-PlayerCircle measures its container and uses a taller, evenly spaced oval on narrow screens; full-width desktop geometry and authoritative seat order are unchanged. GM roster rows wrap controls and preserve names. Script actions occupy their own grid cells rather than overlapping prose. Compact power targets are scoped to the GM layout.
+PlayerCircle measures its container and uses a taller, evenly spaced oval on narrow screens; full-width desktop geometry and authoritative seat order are unchanged. GM roster rows wrap controls and preserve names. Script prose and its left-aligned power uses share one column. The action buttons and completion checkbox form a horizontally aligned group at the right edge. Empty power-use rows collapse. The shared power-use checkbox has a 12px blue square with 3px between adjacent squares on desktop; coarse pointers get 24px-wide touch targets with 21px visible squares. Ordinary script completion retains its own styling.
 
 `effectPresentation` owns the GM reading order: changed alignment/objective, power blockers, death/delayed danger, poison/illusion, protection, relationships/acquired powers, Tribunal conditions, observations and queued changes. Copied variants sit beside the original effect. This ordering never selects attack protection or changes resolution priority. Death remains anchored on the portrait; the roster and circle share `PlayerEffectIcons` for the remaining conditions, including poison and illusion. Historical log badges use the same order on their captured observations. Limited-use controls occupy a reserved left roster column and a separate area below circle identities; existing callbacks own all charges and Apply/Revert synchronization.
 
 After preparing the LAN app, `node src/test/e2e/gm-status-presentation.smoke.mjs` verifies simultaneous conditions, original/copied use ownership, contextual correction, touch/keyboard controls, EN/PT-PT/FR layouts from 320–1440px and refresh recovery. Screenshots are saved under `.build/verification/gm-effect-script-integration`; the check uses disposable storage and blocks external requests.
+
+The contextual clothing editor uses the existing Washerwoman presence check, including a dead assigned Washerwoman. The GM circle and roster share this visibility rule. Source-specific correction and clothing observations retain their existing mechanics. After LAN preparation, `node src/test/e2e/gm-visual-corrections.smoke.mjs` captures the populated GM circle, roster, night script and skin menus at desktop and phone widths in all three languages. It checks charge correction, clothing visibility and current-room recovery using disposable storage. Captures are saved under `.build/verification/gm-visual-corrections`.
 
 `gmEffectGlows` projects active poison, illusion, blockers and applicable protection into a stable, deduplicated GM-only order. `GMEffectGlow` draws equal SVG perimeter segments around portraits, reserves their margin and preserves the affiliation border and individually labelled icons. Poison is green, illusion magenta, blockers amber, full/one-time immunity white, Cupid protection pink, execution protection beige and werewolf protection muted red. Alignment alone has no effect glow. Protection choice reuses `chooseAttackProtection` and `hasIntrinsicProtection`, including continuing intrinsic protection before one-time use. With no known attack scope, show the possible highest applicable categories across individual/group-hunt/execution scopes; this neither selects nor consumes a protection. The GM circle measures its rendered character blocks to keep conditions, labels, controls and perimeter effects apart; ordinary/public circles retain their geometry. The browser check also checks actual painted segment colours, dense-circle bounds and pending-death presentation.
 
@@ -598,6 +600,10 @@ Run `node src/test/e2e/stop-room.smoke.mjs` after LAN preparation. For the indep
 
 ### Device skin preferences
 
+Seasonal artwork has no warning popup. The device selector and per-character rulebook previews remain available in every supported mode.
+
+The private GM circle and roster derive the Tamer's Appears Good reminder from the current character. It is presentation only. Script modal controls share the Lucide Phone icon, and Secret Mode has a fixed EyeOff status indicator independent of its toolbar control.
+
 Default and Miller's Hollow are the two packs. Seasonals and Flexible alignment are independent,
 enabled-by-default device preferences and synchronize across tabs. The shared local calendar includes
 Valentine's Day on February 7–21 inclusive. Artwork resolves per character: active seasonal art,
@@ -606,4 +612,13 @@ flexible/base artwork when that pack has no art. Public views supply no private 
 Seasonal originals live under `roles/skin_packs/seasonals/<event>`; pack flexible art lives under
 `roles/skin_packs/thiercelieux/dynamic_flexibles`. Add matching owner files and optimize; no
 catalogue edit is needed for supported characters/variants. Rulebook previews can deliberately show
-an out-of-season variant independently of device preferences.
+any available base, seasonal or pack-specific flexible artwork independently of device preferences.
+The per-character rulebook picker uses the same styled selector as application menus and identifies
+the pack of each flexible variant. Its current-skin option follows device settings. Explicit previews
+stay selected while changing the device pack or language, update the role card and quick index,
+and do not change persisted preferences. The in-app modal and standalone page share this picker.
+
+All device skin menus use the same styled popover, selection component and labelled preference
+checkboxes. Selected and available packs show their base Fortune Teller artwork regardless of
+seasonal or flexible overrides. The selector and popover avoid viewport edges and support keyboard
+and touch interaction.

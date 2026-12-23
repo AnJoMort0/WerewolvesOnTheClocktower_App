@@ -3856,17 +3856,14 @@ export const RULEBOOK_CHARACTERS = {
             pt: [
                 `As Irmãs conhecem-se.`,
                 `Se uma irmã for <red>executada</red>, a outra pode <red>escolher</red> se vingar, tornando-se uma Criatura Malvada.`,
-                `Ela acorda <red>SÓ UMA VEZ</red> com os Lobisomens na próxima noite, para que eles saibam que ela os vai ajudar durante o dia.`,
             ],
             fr: [
                 `Les Sœurs se connaissent.`,
                 `Si une sœur est <red>exécutée</red>, l’autre peut <red>choisir</red> de se venger et devient une Créature Maléfique.`,
-                `Elle se réveille <red>UNE FOIS</red> avec les Loups-garous la nuit suivante pour qu’ils sachent qu’elle les aidera.`,
             ],
             en: [
                 `The Sisters know each other.`,
                 `If one Sister is <red>executed</red>, the other may <red>choose</red> revenge and become an Evil Being.`,
-                `She wakes up with the Werewolves <red>ONLY ONCE</red> on the following night so they know she will help them during the day.`
             ]
         },
         details: [

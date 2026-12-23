@@ -82,7 +82,7 @@ try {
   const toggle = "document.querySelector('[data-development-tools] [role=checkbox]')";
   assert.equal(await cdp.evaluate(gm, `!!document.querySelector('${observation}')`), false);
   const beforeInspection = await saved();
-  const displayLog = () => cdp.evaluate(gm, `JSON.parse(localStorage.getItem('wotct_room_display_${roomId}')).liveLog?.playerEffects`);
+  const displayLog = () => cdp.evaluate(gm, `JSON.parse(localStorage.getItem('wotct_shared_display_log_${roomId}')).playerEffects`);
   const ordinaryLog = await displayLog();
   await cdp.evaluate(gm, showTools);
   await cdp.wait(gm, "!!" + toggle);

@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { SkinPackProvider } from "@/components/game/SkinPackProvider";
@@ -18,7 +18,9 @@ it("persists independent enabled-by-default toggles and pack selection through r
   fireEvent.click(screen.getByRole("button", { name: /Choose skinpack/ }));
   expect(screen.getByRole("checkbox", { name: "Seasonals" })).toBeChecked();
   expect(screen.getByRole("checkbox", { name: "Flexible alignment" })).toBeChecked();
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "thiercelieux" } });
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+  fireEvent.click(screen.getByRole("option", { name: "Miller's Hollow" }));
   expect(screen.getByAltText("Dog")).toHaveAttribute("src", expect.stringContaining("thiercelieux/dynamic_flexibles/a02_solo"));
   fireEvent.click(screen.getByRole("checkbox", { name: "Flexible alignment" }));
   expect(screen.getByAltText("Dog")).toHaveAttribute("src", expect.stringContaining("a02_thiercelieux"));
@@ -26,7 +28,8 @@ it("persists independent enabled-by-default toggles and pack selection through r
   first.unmount(); render(app);
   fireEvent.click(screen.getByRole("button", { name: /Choose skinpack/ }));
   expect(screen.getByRole("checkbox", { name: "Flexible alignment" })).not.toBeChecked();
-  expect(screen.getByRole("combobox")).toHaveValue("thiercelieux");
+  expect(screen.getByRole("combobox")).toHaveTextContent("Miller's Hollow");
+  expect(screen.getByRole("combobox").querySelector("img")).toHaveAttribute("src", expect.stringContaining("e04_thiercelieux"));
   localStorage.setItem("flexible_skins_enabled", "true");
   fireEvent(window, new StorageEvent("storage", { key: "flexible_skins_enabled" }));
   expect(screen.getByRole("checkbox", { name: "Flexible alignment" })).toBeChecked();
