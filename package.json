@@ -36,6 +36,7 @@
     "test:hosted-phase-local": "node src/test/e2e/hosted-phase.smoke.mjs",
     "test:responsive-browser": "node src/test/e2e/responsive.smoke.mjs",
     "test:seating-browser": "node src/test/e2e/seating.smoke.mjs",
+    "test:room-management-browser": "node src/test/e2e/room-management.smoke.mjs",
     "test:home-rulebook-browser": "node src/test/e2e/home-rulebook.smoke.mjs",
     "test:hidden-screen-browser": "node src/test/e2e/hidden-screen.smoke.mjs",
     "test:hidden-screen-hosted-local": "node src/test/e2e/hidden-screen.smoke.mjs --hosted",

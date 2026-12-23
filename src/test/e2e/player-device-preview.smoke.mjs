@@ -245,7 +245,7 @@ try {
     await cdp.click(returning, recoveryLabel);
     await cdp.evaluate(returning, "document.querySelector('form input').focus()");
     await cdp.call("Input.insertText", { text: "Real phone" }, returning);
-    await cdp.evaluate(returning, "document.querySelector('form').requestSubmit()");
+    await cdp.wait(returning, "(()=>{const submit=document.querySelector('form button[type=submit]:not(:disabled)');if(!submit)return false;submit.click();return true})()");
     await cdp.wait(returning, "!!document.querySelector('[role=dialog]')");
     for (const [width, height] of [[320, 568], [844, 390], [1440, 1000]]) {
       await cdp.call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 500 }, returning);

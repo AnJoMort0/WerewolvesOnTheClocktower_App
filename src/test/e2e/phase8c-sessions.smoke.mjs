@@ -93,9 +93,11 @@ try {
   await wait(gm, "document.body.innerText.includes('Send Roles to Players')");
   const row = name => `[...document.querySelectorAll('div.bg-card.border.rounded-lg.p-2')].find(r=>r.querySelector('span.font-body.text-sm.flex-1')?.textContent.trim().startsWith('${name}'))`;
   for (const [name, role] of Object.entries(roles)) {
+    await wait(gm, "!document.querySelector('[aria-busy=true]')");
     await cdp.evaluate(gm, `(${row(name)}).querySelector('[role=combobox]').click()`);
     await wait(gm, `!![...document.querySelectorAll('[role=option]')].find(e=>e.textContent.trim().startsWith('${role}.'))`);
-    await cdp.evaluate(gm, `[...document.querySelectorAll('[role=option]')].find(e=>e.textContent.trim().startsWith('${role}.')).click()`); await delay(350);
+    await cdp.evaluate(gm, `[...document.querySelectorAll('[role=option]')].find(e=>e.textContent.trim().startsWith('${role}.')).click()`);
+    await wait(gm, `(${read}).then(r=>r.checkpoint.state.roleAssignments[${JSON.stringify(ids[name])}]===${JSON.stringify(role)})`);
   }
   await cdp.click(gm, 'Send Roles to Players'); await wait(gm, "document.body.innerText.includes('End Night 1') && !document.querySelector('[aria-busy=true]')");
   await cdp.click(gm, 'End Night 1'); await cdp.click(gm, 'Start Tribunal'); await cdp.click(gm, 'Next Night');
