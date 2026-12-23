@@ -67,9 +67,9 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Player Screen
 
-* [ ] Place **Hold to show role** above Village Chronicles and reduce the continuous hold to 0.5 seconds. Preserve cancellation on interruption and immediate hiding.
-* [ ] Remove the decorative top-left icon from player modals.
-* [ ] When a nighttime action arrives while the role is hidden, open the action modal immediately without exposing the role card. Return to the hidden screen on dismissal or completion. Keep unrelated private notifications and results hidden.
+* [x] Place **Hold to show role** above Village Chronicles and reduce the continuous hold to 0.5 seconds. Preserve cancellation on interruption and immediate hiding.
+* [x] Remove the decorative top-left icon from player modals.
+* [x] When a nighttime action arrives while the role is hidden, open the action modal immediately without exposing the role card. Return to the hidden screen on dismissal or completion. Keep unrelated private notifications and results hidden.
 
 ## Phase Themes
 

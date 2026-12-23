@@ -172,7 +172,7 @@ describe("player recovery and room isolation", () => {
     expect(document.querySelector("[data-character-card]")).toBeNull();
   });
 
-  it("keeps private sessions, information and Traveller alignment off a restored hidden screen without acknowledging them", async () => {
+  it("opens only a pending night action over a restored hidden screen without revealing or acknowledging other information", async () => {
     window.localStorage.setItem("wotct_hidden_player", "1");
     backend.state.traveller = true;
     backend.state.travellerState = "revealing";
@@ -186,6 +186,9 @@ describe("player recovery and room isolation", () => {
     act(() => receive.handler({ payload: { revision: 1, session, information: [
       { id: "private", role: "v01", revision: 1, visible: true, cards: [{ roleId: "e01", name: "Private result" }] },
     ] } }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Poison");
+    expect(document.querySelector('[data-character-card]')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.queryByText("Private result")).not.toBeInTheDocument();
     expect(screen.queryByText("Evil Witch")).not.toBeInTheDocument();

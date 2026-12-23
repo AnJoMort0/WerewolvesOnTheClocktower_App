@@ -71,8 +71,8 @@ try {
   const publicPages = [];
   if (publicScreens) {
     const display = await cdp.page(`${base}/display/${roomId}`, gm);
-    const hidden = await cdp.page(`${base}/play/${ids.Witch}`);
-    await cdp.evaluate(hidden, `localStorage.setItem('wotct_hidden_${ids.Witch}','1')`);
+    const hidden = await cdp.page(`${base}/play/${ids.Other}`);
+    await cdp.evaluate(hidden, `localStorage.setItem('wotct_hidden_${ids.Other}','1')`);
     await cdp.call("Page.reload", {}, hidden);
     await cdp.call("Network.enable", {}, hidden);
     publicPages.push(["display", display], ["hidden", hidden]);
@@ -90,9 +90,10 @@ try {
   const originalGM = publicScreens ? await gmPalette() : null;
   const publicOnly = async page => {
     await cdp.call("Page.bringToFront", {}, page);
+    await cdp.wait(page, "document.querySelector('.phase-atmosphere')?.dataset.atmosphere==='public'");
     await cdp.wait(page, "!document.querySelector('main') || document.querySelector('main').scrollWidth<=document.querySelector('main').clientWidth");
     assert.equal(await cdp.evaluate(page, "!!document.querySelector('[data-character-card],[data-phone-action],[data-game-body],[role=dialog],[data-effect-glow]')"), false, "private content on a public screen");
-    assert.equal(await cdp.evaluate(page, "document.querySelector('.phase-atmosphere')?.dataset.atmosphere"), "public");
+    assert.equal(await cdp.evaluate(page, "document.querySelector('.phase-atmosphere')?.dataset.atmosphere"), "public", await cdp.evaluate(page, "location.pathname+document.body.innerText.slice(0,600)"));
     const palette = await cdp.evaluate(page, "(()=>{const s=getComputedStyle(document.querySelector('.phase-indicator'));return [s.color,s.backgroundColor]})()");
     assert.ok(contrastRatio(...palette) >= 4.5, `phase label contrast: ${palette}`);
   };
@@ -238,10 +239,10 @@ try {
   await delay(650);
   assert.equal(await cdp.evaluate(phone, "!!document.querySelector('[data-phone-action]')"), false);
   await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, phone);
-  await delay(700);
+  await delay(200);
   assert.equal(await cdp.evaluate(phone, "document.querySelector('[data-hold-reveal]')?.dataset.holding"), "true");
   assert.equal(await cdp.evaluate(phone, "!!document.querySelector('[data-phone-action]')"), false);
-  await delay(1250);
+  await delay(450);
   await cdp.call("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, phone);
   await cdp.wait(phone, "!!document.querySelector('[data-phone-action]')");
   assert.equal(await cdp.evaluate(phone, "getComputedStyle(document.querySelector('[data-phone-action]')).backgroundColor"), actionStyle);
@@ -267,7 +268,7 @@ try {
     await publicOnly(page);
   }
   assert.deepEqual(errors, []); assert.deepEqual(externalRequests, []);
-  console.log(`PASS ${hosted ? "hosted local" : "prepared offline LAN"}: live Night/Day/Tribunal, refresh, missed-event reconnect, ${process.argv.includes("--interactions-only") ? "interaction-only run" : "two character cards, EN/PT/FR at 320/390/768/1440px"}, opaque action, immediate hide and interrupted/completed 1.8s reveal.${publicScreens ? ` Shared Display/hidden screen public boundaries, GM palette, contrast, reduced motion and forced colours passed${process.argv.includes("--interactions-only") ? "" : ", including 1920px TV layouts"}${hosted ? "." : "; LAN restart passed."}` : ""}`);
+  console.log(`PASS ${hosted ? "hosted local" : "prepared offline LAN"}: live Night/Day/Tribunal, refresh, missed-event reconnect, ${process.argv.includes("--interactions-only") ? "interaction-only run" : "two character cards, EN/PT/FR at 320/390/768/1440px"}, opaque action, immediate hide and interrupted/completed 0.5s reveal.${publicScreens ? ` Shared Display/hidden screen public boundaries, GM palette, contrast, reduced motion and forced colours passed${process.argv.includes("--interactions-only") ? "" : ", including 1920px TV layouts"}${hosted ? "." : "; LAN restart passed."}` : ""}`);
 } catch (error) {
   console.log("Browser diagnostics", errors, externalRequests.map(u => new URL(u).origin)); throw error;
 } finally {

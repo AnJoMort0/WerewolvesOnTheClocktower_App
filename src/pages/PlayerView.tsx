@@ -1,3 +1,5 @@
+import { PlayerPhoneAction } from "@/components/game/PlayerPhoneAction";
+import { isPendingNightAction } from "@/lib/playerDisclosure";
 import { VillageChronicle } from "@/components/game/VillageChronicle";
 import { isChronicle, type Notice } from "@/lib/chronicle";
 import { isRoomClosed, successorRoom } from "@/lib/roomClosure";
@@ -21,7 +23,6 @@ import { EVIL_ROLES, isRoleId, ROLES, WEREWOLF_ROLES, type RoleId } from "@/lib/
 import { RevealModal } from "@/components/game/RevealModal";
 import { GameOverModal } from "@/components/game/GameOverModal";
 import { GameLogModal } from "@/components/game/GameLogModal";
-import { MonkeyRevealModal } from "@/components/game/MonkeyRevealModal";
 import { RulebookModal } from "@/components/game/RulebookModal";
 import { SkinPackSeasonalNotice, SkinPackSelectButton } from "@/components/game/SkinPackSelector";
 import { LanguageContext, format, getRoleLabel, getTranslation, isLanguage, t, type Language } from "@/lib/i18n";
@@ -42,14 +43,7 @@ import { submitRoomPlayerAction } from "@/lib/playerActionClient";
 import { resolveRoleImage } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
 import { usePlayerPhoneActions } from "@/hooks/usePhoneActions";
-import { PHONE_MODE } from "@/lib/phoneActionModes";
-import { PhoneActionScreen } from "@/components/game/PhoneActionScreen";
 import { ActionSelectionPrompt } from "@/components/game/ActionSelectionPrompt";
-import { FoxRevealModal } from "@/components/game/FoxRevealModal";
-import { InvestigatorRevealModal } from "@/components/game/InvestigatorRevealModal";
-import { WasherwomanRevealModal } from "@/components/game/WasherwomanRevealModal";
-import { GypsyRevealModal } from "@/components/game/GypsyRevealModal";
-import { GamblerGuessModal } from "@/components/game/GamblerGuessModal";
 import { TravellerAlignmentModal } from "@/components/game/TravellerAlignmentModal";
 import { usePlayerActionMirror } from "@/hooks/usePlayerActionMirrors";
 import { normalizeGameLogSnapshot, type GameLogSnapshot } from "@/lib/gameLog";
@@ -123,6 +117,7 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
   const [dismissedInformation, setDismissedInformation] = useState<string | null>(null);
   const privateSession = !hidden && phone.connected ? phone.session : null;
   const activeInformation = phone.connected ? phone.information.find(r => r.visible && `${r.id}:${r.revision}` !== dismissedInformation) : undefined;
+  const [dismissedNightAction, setDismissedNightAction] = useState<string | null>(null);
   const [phaseInfo, setPhaseInfo] = useState<RoomPhaseInfo | null>(null);
   const phaseInfoRef = useRef<RoomPhaseInfo | null>(null);
   const [timerState, setTimerState] = useState<TimerState | null>(null);
@@ -1044,7 +1039,10 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
     setRulebookRoleId(roleId);
     setRulebookOpen(true);
   };
+  const hiddenNightAction = hidden && !gameOver && phone.connected && roomStatus === "playing" && phaseInfo?.phase === "night"
+    && isPendingNightAction(phone.session) && phone.session.id !== dismissedNightAction ? phone.session : null;
   const hidePrivateInterface = () => {
+    setDismissedNightAction(phone.session?.id ?? null);
     setRulebookOpen(false);
     setGameLogOpen(false);
     setHidden(true);
@@ -1237,38 +1235,13 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
                       );
                     })}
                   </div>
+                  <HoldToRevealButton label={t("holdToShowRole", language)} onReveal={() => { phone.refresh(); setHidden(false); }} />
                   {roomStatus === "playing" && phaseInfo && <VillageChronicle entries={chronicle} cycle={phaseInfo.number} language={language} />}
                 </motion.div>
-              ) : privateSession?.mode === PHONE_MODE.MONKEY_TAMER_REVEAL && roomStatus === "playing" ? (
-                <MonkeyRevealModal key={privateSession.id} session={privateSession} language={language} embedded
-                  pending={phone.pending} connected={phone.connected}
-                  onConfirm={(id) => phone.send("confirm", id)} onRoleClick={(roleId) => openRulebook(roleId)} />
-              ) : privateSession?.mode === PHONE_MODE.FOX_TAMER_CHECK && roomStatus === "playing" ? (
-                <FoxRevealModal key={privateSession.id} session={privateSession} language={language} embedded
-                  pending={phone.pending} connected={phone.connected}
-                  onConfirm={(id) => phone.send("confirm", id)} />
-              ) : privateSession?.mode === PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK && roomStatus === "playing" ? (
-                <InvestigatorRevealModal key={privateSession.id} session={privateSession} language={language} embedded
-                  pending={phone.pending} connected={phone.connected}
-                  onConfirm={(id) => phone.send("confirm", id)} />
-              ) : privateSession?.mode === PHONE_MODE.WASHERWOMAN_CHECK && roomStatus === "playing" ? (
-                <WasherwomanRevealModal key={privateSession.id} session={privateSession} language={language} embedded
-                  pending={phone.pending} connected={phone.connected}
-                  onConfirm={(id) => phone.send("confirm", id)} />
-              ) : privateSession?.mode === PHONE_MODE.GYPSY_POISON_CHECK && roomStatus === "playing" ? (
-                <GypsyRevealModal key={privateSession.id} session={privateSession} language={language} embedded
-                  pending={phone.pending} connected={phone.connected}
-                  onConfirm={(id) => phone.send("confirm", id)} />
-              ) : privateSession?.mode === PHONE_MODE.GAMBLER_GUESS && roomStatus === "playing" ? (
-                <GamblerGuessModal key={privateSession.id} session={privateSession} language={language} embedded
-                  pending={phone.pending} connected={phone.connected}
-                  onConfirmPlayers={(playerIds) => phone.send("confirm", playerIds[0], playerIds)}
-                  onConfirmRole={(roleId) => phone.send("guess", undefined, undefined, roleId)}
-                  onIgnore={() => phone.send("ignore")} />
               ) : privateSession && roomStatus === "playing" && playerId ? (
-                <PhoneActionScreen key={privateSession.id} session={privateSession} playerId={playerId}
+                <PlayerPhoneAction key={privateSession.id} session={privateSession} playerId={playerId}
                   language={language} pending={phone.pending} connected={phone.connected} onSend={phone.send}
-                  onRoleClick={(roleId) => openRulebook(roleId)} />
+                  onRoleClick={openRulebook} />
               ) : actionMode ? (
                 <motion.div
                   key={`${actionMode}-mode`}
@@ -1586,9 +1559,7 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
               )}
             </AnimatePresence>
 
-            {hidden ? (
-              <HoldToRevealButton label={t("holdToShowRole", language)} onReveal={() => { phone.refresh(); setHidden(false); }} />
-            ) : (
+            {!hidden && (
               <Button type="button" variant="secondary"
                 onPointerDown={hidePrivateInterface}
                 // Ignore the trailing pointer click of the hold that just revealed this button.
@@ -1601,6 +1572,10 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
           </div>
         )}
       </motion.div>
+
+      {hiddenNightAction && playerId && <PlayerPhoneAction key={hiddenNightAction.id} session={hiddenNightAction} playerId={playerId}
+        language={language} pending={phone.pending} connected={phone.connected} onSend={phone.send}
+        onRoleClick={openRulebook} onClose={() => setDismissedNightAction(hiddenNightAction.id)} />}
 
       {!hidden && <RevealModal language={language} open={!!activeInformation}
         onClose={() => activeInformation && setDismissedInformation(`${activeInformation.id}:${activeInformation.revision}`)}

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-const HOLD_MS = 1800;
+const HOLD_MS = 500;
 
 /** A local disclosure gesture. Gameplay sessions continue independently of this control. */
 export function HoldToRevealButton({ label, onReveal }: { label: string; onReveal: () => void }) {
