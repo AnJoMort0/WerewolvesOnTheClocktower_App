@@ -13,36 +13,36 @@
 
 /* Scoped public-phase vocabulary. Never override card, dialog or gameplay effect tokens. */
 [data-phase="night"] {
-  --phase-accent: 216 40% 78%;
-  --phase-wash: 218 30% 17%;
+  --phase-accent: 230 20% 80%;
+  --phase-wash: 240 9% 17%;
 }
 [data-phase="day"] {
-  --phase-accent: 38 65% 74%;
-  --phase-wash: 32 28% 22%;
+  --phase-accent: 38 42% 78%;
+  --phase-wash: 32 12% 21%;
 }
 [data-phase="tribunal"] {
-  --phase-accent: 17 48% 73%;
-  --phase-wash: 345 24% 19%;
+  --phase-accent: 350 30% 78%;
+  --phase-wash: 330 14% 18%;
 }
 /* Only published notices affect the sky and the existing phase accents. */
 [data-phase="day"][data-public-mood="clear"] {
-  --phase-accent: 42 86% 79%;
-  --phase-wash: 32 32% 22%;
-  --weather: radial-gradient(ellipse at 12% 96%, #ffbd58, transparent 76%);
+  --phase-accent: 40 48% 80%;
+  --phase-wash: 34 14% 22%;
+  --weather: radial-gradient(ellipse at 20% 96%, #c7ac7e, transparent 76%);
   --weather-strength: .16;
 }
 [data-public-mood="somber"] { --weather-strength: .32; }
 [data-public-mood="heavy"] { --weather-strength: .54; }
 [data-public-mood="severe"] { --weather-strength: .74; }
 [data-phase="day"]:is([data-public-mood="somber"], [data-public-mood="heavy"], [data-public-mood="severe"]) {
-  --phase-accent: 215 32% 81%;
-  --phase-wash: 222 18% 19%;
-  --weather: linear-gradient(156deg, #485264, #0e1522 80%);
+  --phase-accent: 35 16% 78%;
+  --phase-wash: 260 7% 18%;
+  --weather: linear-gradient(156deg, #4b464d, #17161b 80%);
 }
 [data-phase="tribunal"][data-public-mood] {
-  --phase-accent: 12 88% 80%;
-  --phase-wash: 355 42% 18%;
-  --weather: radial-gradient(ellipse at 47% -10%, #9c3528, #410d1b 56%, #130916 94%);
+  --phase-accent: 350 36% 79%;
+  --phase-wash: 335 17% 18%;
+  --weather: radial-gradient(ellipse at 47% -10%, #69464f, #2d1e27 56%, #151217 94%);
 }
 .phase-atmosphere {
   position: relative;
@@ -74,19 +74,19 @@
     linear-gradient(175deg, hsl(var(--sky-top)), hsl(var(--sky-bottom)));
 }
 [data-phase-layer="night"] {
-  --sky-light: 215 50% 60%;
-  --sky-top: 222 24% 12%;
-  --sky-bottom: 230 14% 8%;
+  --sky-light: 235 18% 54%;
+  --sky-top: 245 9% 12%;
+  --sky-bottom: 250 6% 8%;
 }
 [data-phase-layer="day"] {
-  --sky-light: 38 70% 65%;
-  --sky-top: 30 22% 20%;
-  --sky-bottom: 32 15% 12%;
+  --sky-light: 38 32% 65%;
+  --sky-top: 35 12% 19%;
+  --sky-bottom: 32 8% 12%;
 }
 [data-phase-layer="tribunal"] {
-  --sky-light: 12 52% 53%;
-  --sky-top: 270 20% 13%;
-  --sky-bottom: 340 19% 10%;
+  --sky-light: 340 24% 48%;
+  --sky-top: 320 13% 14%;
+  --sky-bottom: 300 9% 8%;
 }
 [data-phase="night"] > .phase-atmosphere__sky > [data-phase-layer="night"],
 [data-phase="day"] > .phase-atmosphere__sky > [data-phase-layer="day"],
@@ -126,31 +126,24 @@
   width: clamp(3rem, 8vw, 7rem);
   height: clamp(3rem, 8vw, 7rem);
   border-radius: 50%;
-  box-shadow: inset .65rem .15rem 0 .02rem hsl(216 50% 78% / .18);
+  box-shadow: inset .65rem .15rem 0 .02rem hsl(230 20% 80% / .18);
   transform: rotate(-18deg);
 }
 [data-atmosphere="public"] [data-phase-layer="day"]::before {
   inset: 25% 0 0;
-  background: radial-gradient(ellipse at 12% 100%, hsl(36 65% 55% / .18), transparent 70%);
+  background: radial-gradient(ellipse at 20% 100%, hsl(36 32% 55% / .12), transparent 70%);
 }
 [data-atmosphere="public"] [data-phase-layer="day"]::after,
 [data-atmosphere="public"] [data-phase-layer="tribunal"]::after {
-  left: 6%;
-  bottom: 18%;
-  width: clamp(5rem, 14vw, 14rem);
-  height: clamp(5rem, 14vw, 14rem);
-  border: 1px solid hsl(38 60% 70% / .1);
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 80%, hsl(38 60% 65% / .15), hsl(38 60% 65% / .025) 70%);
+  inset: 45% 0 0;
+  background: linear-gradient(180deg, transparent, hsl(38 28% 58% / .05) 65%, hsl(32 12% 8% / .28));
 }
 [data-atmosphere="public"] [data-phase-layer="tribunal"]::before {
   inset: 0;
-  background: radial-gradient(ellipse at 50% 0%, transparent 20%, hsl(265 30% 5% / .45));
+  background: radial-gradient(ellipse at 50% 0%, transparent 20%, hsl(290 14% 5% / .5));
 }
 [data-atmosphere="public"] [data-phase-layer="tribunal"]::after {
-  bottom: 8%;
-  border-color: hsl(15 50% 60% / .12);
-  background: linear-gradient(180deg, hsl(15 50% 55% / .17), transparent 80%);
+  background: linear-gradient(180deg, transparent, hsl(340 22% 38% / .07) 50%, hsl(300 9% 5% / .5));
 }
 @media (prefers-reduced-motion: no-preference) {
   .phase-atmosphere__sky::after,
