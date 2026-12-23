@@ -4934,9 +4934,12 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     && phone.session.mode !== PHONE_MODE.GAMBLER_GUESS
     ? getPhoneView(phone.session, phone.session.participantIds[0], phoneWorld) : null;
   const playerActionModal: GMPlayerActionModalMode | null = completedPlayerActionMirror ?? actionMirrors.mode;
-  // Scheduled actions are restored through their script line. Independent day
-  // pickers retain their separate minimize/reopen workflow.
-  const activeGmActionId = phone.session ? null : playerActionModal?.id ?? null;
+  const activeGmActionId = phone.session ? `phone:${phone.session.id}`
+    : activeInformation ? `information:${activeInformation.id}:${activeInformation.revision}` : playerActionModal?.id ?? null;
+  const gmModalMinimize = activeGmActionId ? {
+    minimized: minimizedGmActionId === activeGmActionId,
+    onMinimize: () => setMinimizedGmActionId(activeGmActionId),
+  } : null;
 
   return (
     <LanguageContext.Provider value={lang}>
@@ -4995,10 +4998,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           onAcknowledge={() => void acknowledgeTravellerReveal(revealingTraveller.id)}
         />
       )}
-      <GameModalMinimizeContext.Provider value={activeGmActionId ? {
-        minimized: minimizedGmActionId === activeGmActionId,
-        onMinimize: () => setMinimizedGmActionId(activeGmActionId),
-      } : null}>
+      <GameModalMinimizeContext.Provider value={gmModalMinimize}>
       {phone.session?.mode === PHONE_MODE.MONKEY_TAMER_REVEAL && !hideScreenMode && (
         <MonkeyRevealModal key={phone.session.id}
           session={getPhoneView(phone.session, phone.session.participantIds[0], phoneWorld)!}
@@ -6017,10 +6017,12 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         )}
       </div>
 
+      <GameModalMinimizeContext.Provider value={gmModalMinimize}>
       <RevealModal language={lang} open={!!activeInformation} onClose={closeInformation}
         title={activeInformation ? getRoleLabel(activeInformation.role, lang) : ""}
         cards={activeInformation?.cards.map(card => presentInformationCard(card, lang)) ?? []}
         onRoleClick={(roleId) => openRulebook(roleId)} />
+      </GameModalMinimizeContext.Provider>
 
       <RulebookModal
         open={rulebookOpen}

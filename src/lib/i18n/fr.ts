@@ -75,6 +75,7 @@ export const fr: Translation = {
       alignmentChanged: "Le camp a changé.", alignmentUnchanged: "Le camp reste le même.",
       colossusInstructions: "Assassiner",
       huntVotes: "Votes de chasse en direct",
+      killManually: "Tuer manuellement",
       hunt: "Chasse en groupe",
       allies: "Alliés",
       poison: "Empoisonner",

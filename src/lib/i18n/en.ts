@@ -75,6 +75,7 @@ export const en: Translation = {
       alignmentChanged: "Alignment changed.", alignmentUnchanged: "Alignment stayed the same.",
       colossusInstructions: "Assassinate",
       huntVotes: "Live hunt votes",
+      killManually: "Kill Manually",
       hunt: "Group hunt",
       allies: "Allies",
       poison: "Poison",

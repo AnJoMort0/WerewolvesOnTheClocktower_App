@@ -125,7 +125,7 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
           : roleSelectionCount > 1 ? text.chooseTwoPlayers : text.chooseOnePlayer}
         selection={selectedNames} selectionLabel={text.selectedTarget} emptyLabel={text.noTargetSelected}
       />}
-      {session.santaReveal || session.shepherdReveal ? <div role="status" className="flex flex-col items-center gap-3 rounded-lg border border-primary/40 bg-primary/10 p-6 text-center">
+      {session.santaReveal || session.shepherdReveal ? <div role="status" className={`flex flex-col items-center gap-3 rounded-lg border p-6 text-center ${session.santaReveal?.effect === "immunity_full" ? "border-blue-400/50 bg-blue-500/10 text-blue-300" : "border-primary/40 bg-primary/10"}`}>
         {session.santaReveal ? <><img src={STATUS_EFFECT_ICONS[session.santaReveal.effect]} alt={getEffectLabel(session.santaReveal.effect, language)} className="h-20 w-20 object-contain" /><strong className="font-display text-xl">{session.santaReveal.effect === "immunity_full" ? text.niceKid : text.naughtyKid}</strong></>
           : <><span aria-hidden="true">{session.shepherdReveal!.sameAlignment ? <Check className="h-12 w-12" /> : <X className="h-12 w-12" />}</span><strong className="font-display text-xl">{session.shepherdReveal!.sameAlignment ? actions.yes : actions.no}</strong></>}
       </div> : session.approvalResult ? <div role="status" className={`flex flex-col items-center gap-3 rounded-lg border p-6 text-center ${
@@ -248,7 +248,7 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
               ? roleTargets.length >= roleMinimumSelectionCount && roleTargets.length <= roleSelectionCount
                 && onSend("confirm", roleTargets[0].id, roleTargets.map((player) => player.id))
               : target && onSend("confirm", target.id)}>
-            <Check className="mr-2 h-4 w-4" />{actions.confirm}
+            <Check className="mr-2 h-4 w-4" />{gmControlled && session.mode === PHONE_MODE.WEREWOLF_HUNT ? text.killManually : actions.confirm}
           </Button>
         </div>
       )}

@@ -118,7 +118,7 @@ describe("PhoneActionScreen", () => {
     render(<PhoneActionScreen session={baseView} playerId="gm" language="en" pending={false} connected gmControlled onSend={onSend} />);
     fireEvent.click(screen.getByRole("button", { name: "Target" }));
     expect(onSend).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: getTranslation("en").ui.actions.confirm }));
+    fireEvent.click(screen.getByRole("button", { name: getTranslation("en").ui.phoneActions.killManually }));
     expect(onSend).toHaveBeenCalledWith("confirm", "target");
   });
 
