@@ -70,7 +70,7 @@ import {
   TravellerRequestPanel,
 } from "@/components/game/TravellerControls";
 import { GMControls } from "@/components/game/GMControls";
-import { Copy, Check, Users, Send, AlertTriangle, X, Minus, Play, Pause, Settings, RotateCcw, Eye, Crosshair } from "lucide-react";
+import { Copy, Check, Users, Send, AlertTriangle, X, Minus, Play, Pause, Settings, RotateCcw, Eye, EyeOff, Crosshair } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -4946,7 +4946,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   return (
     <LanguageContext.Provider value={lang}>
     <OpaqueModalBackdropContext.Provider value={true}>
-    <div className="min-h-screen p-4" aria-busy={checkpointBusy} data-phase={room?.phase_state?.phase}
+    <div className="min-h-screen p-4 pb-12" aria-busy={checkpointBusy} data-phase={room?.phase_state?.phase}
       data-public-mood={isPlaying ? publicAtmosphere(gmGameState.chronicle, room?.phase_state?.phase, room?.phase_state?.number) : undefined}
       onClickCapture={event => {
         if ((checkpointExecuting.current || !checkpointReady.current) && !(event.target instanceof Element && event.target.closest("[data-checkpoint-retry]"))) { event.preventDefault(); event.stopPropagation(); }
@@ -4957,6 +4957,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       onDropCapture={event => {
         if ((checkpointExecuting.current || !checkpointReady.current)) { event.preventDefault(); event.stopPropagation(); }
       }}>
+      {hideScreenMode && <span data-secret-mode-indicator role="status" aria-label={tt("secretModeActive")} title={tt("secretModeActive")} className="pointer-events-none fixed bottom-2 left-2 z-30 flex h-7 w-7 items-center justify-center rounded-full border border-border bg-card text-blue-300 shadow-md"><EyeOff aria-hidden="true" className="h-3.5 w-3.5" /></span>}
       {checkpointProblem && !hideScreenMode && <div role="status" className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-primary bg-card p-3">
         <p>{checkpointProblem === "stale" ? gmRoomCopy.checkpointUpdated : tt("roomLoadError")}</p>
         <Button data-checkpoint-retry type="button" onClick={() => void recoverCheckpoint()}>{tt("retry")}</Button>
@@ -5759,7 +5760,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                             </div>
                           )}
                           <span className="font-body text-sm min-w-[6rem] flex-1 break-words text-foreground">{player.name}</span>
-                          <PlayerEffectIcons baseRole={baseRoleId} effects={indicatorEffects[player.id] ?? effects} poisoned={isThisPoisoned} illusion={isThisIllusion}
+                          <PlayerEffectIcons baseRole={baseRoleId} currentRole={roleId} effects={indicatorEffects[player.id] ?? effects} poisoned={isThisPoisoned} illusion={isThisIllusion}
                             language={lang} label={effect => gmEffectLabel(gmGameState, player.id, effect, lang)} />
                           {isDuplicate && <AlertTriangle className="h-4 w-4 text-yellow-500 flex-shrink-0" />}
                           <PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" data-status-trigger

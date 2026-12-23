@@ -28,6 +28,10 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## GM Screen
 
+* [x] Keep a discreet floating Secret Mode EyeOff indicator visible while scrolling and remove it when disabled.
+* [x] Show the current (Were)wolf Tamer's intrinsic Appears Good reminder in the private GM circle and roster without adding a mechanical effect.
+* [x] Use Flexible artwork for Remove alignment change and Lucide Phone for all script modal openers.
+
 * [x] Allow simultaneous GM sessions on multiple devices, reusing **Recover as GM** where possible. Joining must leave the first GM connected. Synchronize changes and prevent duplicate actions or stale overwrites when both devices act or reconnect.
   * Verified delivery (PR #51, 2026-12-22): simultaneous management now uses revision/wake recovery, command preflight and existing atomic commits; partial phone progress is durable and snapshots use checkpoint revisions across GM clocks. Prepared LAN and disposable hosted browsers passed simultaneous approvals with a lost response/disconnected writer, exactly one attack, cross-GM correction, player recovery, independent-GM Stop/Reset, retained rulebook scrolling during a remote phase transition, and synchronized public conclusion/reveal. LAN restart and integrated gameplay also passed. Owner artwork integrated; all 301 display copies verified, production/LAN/rulebook builds and rulebook browser rechecked. PR #49's prerequisite SQL is already owner-applied to both databases; no further SQL is proposed. Physical devices remain untested.
 * [x] Add a discreet notification icon for Secret Mode that conveys no private details.
@@ -78,6 +82,9 @@ Codex maintains implementation progress during development: tick an implementati
 * [x] Rework Day and Tribunal colours to match the app while keeping the phases distinct. Redesign or replace the awkward sun on the Room Display in both phases.
 
 ## Skin Selection and Assets
+
+* [x] Remove seasonal skin warnings from character reception and rulebooks, including their dedicated state, translations and tests.
+* [x] Remove the Sister rulebook clause about revealing to the Werewolves in EN/PT-PT/FR.
 
 Verified in the skin/assets delivery: independent persisted toggles, per-pack Good/Evil/Solo resolution and fallbacks, seasonal precedence and Valentine boundaries, moved/new owner artwork, 305 content-hashed display copies, hosted/LAN/rulebook builds and Chromium rulebook/phone-notice checks. The optional pointed-hand icon remains unused; unrelated artwork remains reserved. Original artwork bytes are preserved. Physical-device validation was not performed.
 

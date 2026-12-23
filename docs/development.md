@@ -600,6 +600,10 @@ Run `node src/test/e2e/stop-room.smoke.mjs` after LAN preparation. For the indep
 
 ### Device skin preferences
 
+Seasonal artwork has no warning popup. The device selector and per-character rulebook previews remain available in every supported mode.
+
+The private GM circle and roster derive the Tamer's Appears Good reminder from the current character. It is presentation only. Script modal controls share the Lucide Phone icon, and Secret Mode has a fixed EyeOff status indicator independent of its toolbar control.
+
 Default and Miller's Hollow are the two packs. Seasonals and Flexible alignment are independent,
 enabled-by-default device preferences and synchronize across tabs. The shared local calendar includes
 Valentine's Day on February 7–21 inclusive. Artwork resolves per character: active seasonal art,

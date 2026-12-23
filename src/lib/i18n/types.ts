@@ -230,12 +230,7 @@ type FlexibleSkinLabelKey = "good" | "evil" | "solo";
 interface SkinPackStrings {
   seasonalToggle: string;
   flexibleToggle: string;
-  notice: {
-    title: string;
-    body: string;
-    dismiss: string;
-    selector: string;
-  };
+  selector: string;
   packs: Record<SkinPackLabelKey, string>;
   seasonals: Record<SeasonalLabelKey, string>;
   flexible: Record<FlexibleSkinLabelKey, string>;
@@ -528,6 +523,8 @@ export interface UIStrings {
   endRoomConfirm: string;
   cleanupConfirm: string;
   cleanupOldRooms: string;
+  secretModeActive: string;
+  appearsGood: string;
   hideScreen: string;
   showSensitiveScreen: string;
   ready: string;

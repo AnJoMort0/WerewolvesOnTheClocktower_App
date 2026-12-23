@@ -17,6 +17,7 @@ import soloIcon from "@/assets/display/icons/solo.webp";
 
 /** Operation/category IDs address mechanics; visible identities use the established artwork and vocabulary. */
 export function contextActionPresentation(control: ContextControl, language: Language): { name: string; artwork?: string } {
+  if (control.id === "objective:reset") return { name: getTranslation(language).ui.removeAlignmentChange, artwork: flexibleIcon };
   const translation = getTranslation(language), copy = translation.ui;
   if (control.id === "s01-suicide") return { name: copy.loverSuicide, artwork: STATUS_EFFECT_ICONS.lover };
   if (control.pending) {

@@ -24,7 +24,7 @@ import { RevealModal } from "@/components/game/RevealModal";
 import { GameOverModal } from "@/components/game/GameOverModal";
 import { GameLogModal } from "@/components/game/GameLogModal";
 import { RulebookModal } from "@/components/game/RulebookModal";
-import { SkinPackSeasonalNotice, SkinPackSelectButton } from "@/components/game/SkinPackSelector";
+import { SkinPackSelectButton } from "@/components/game/SkinPackSelector";
 import { LanguageContext, format, getRoleLabel, getTranslation, isLanguage, t, type Language } from "@/lib/i18n";
 import villagerIcon from "@/assets/display/icons/villager.webp";
 import ghostImg from "@/assets/display/icons/ghost.webp";
@@ -1117,9 +1117,6 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
           </p>
         </div>
 
-        {player.character && roomStatus !== "lobby" && !hidden && !rulebookOpen && !privateSession && !activeInformation && !actionMode && (
-          <SkinPackSeasonalNotice language={language} skinPackId={skinPackId} variant="inline" />
-        )}
         {!player.character ? (
           <motion.div
             initial={{ opacity: 0 }}

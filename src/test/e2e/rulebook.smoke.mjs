@@ -79,8 +79,7 @@ try {
   await cdp.call("Page.addScriptToEvaluateOnNewDocument", { source: "const CalendarDate = Date; globalThis.Date = class extends CalendarDate { constructor(...args) { super(...(args.length ? args : [2026,11,8,12])); } };" }, skinsPage);
   await cdp.evaluate(skinsPage, "localStorage.setItem('preferred_skin_pack','default');sessionStorage.clear()");
   await cdp.call("Page.reload", {}, skinsPage);
-  await cdp.wait(skinsPage, "!!document.querySelector('[data-seasonal-skin-notice]')");
-  await cdp.evaluate(skinsPage, "document.querySelector('[data-seasonal-skin-notice] button').click()");
+  await cdp.wait(skinsPage, "!!document.querySelector('[data-rulebook-role-image=v25]')");
   const roleSkinTrigger = id => `document.querySelector('[data-rulebook-skin-select="${id}"] [role=combobox]')`;
   const imageSrc = id => cdp.evaluate(skinsPage, `document.querySelector('[data-rulebook-role-image="${id}"]').getAttribute('src')`);
   const openRoleSkins = async id => {
@@ -176,7 +175,6 @@ try {
   writeFileSync(resolve(root, ".build/verification/skin-selector/menu-expanded-320.png"), Buffer.from(expanded.data, "base64"));
   await cdp.evaluate(skinsPage, "sessionStorage.clear()");
   await cdp.call("Page.reload", {}, skinsPage);
-  await cdp.wait(skinsPage, "!!document.querySelector('[data-seasonal-skin-notice]')");
   assert.equal(await cdp.evaluate(skinsPage, "localStorage.getItem('flexible_skins_enabled')"), "false");
   await cdp.click(beginnerPage, "Français");
   await cdp.wait(beginnerPage, "!!document.querySelector('article[lang=fr]')");

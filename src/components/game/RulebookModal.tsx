@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } fr
 import { ArrowUp, List, X } from "lucide-react";
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { SkinPackSeasonalNotice, SkinPackSelectButton } from "@/components/game/SkinPackSelector";
+import { SkinPackSelectButton } from "@/components/game/SkinPackSelector";
 import { getRulebookHtml, RULEBOOK_SUMMARY_ID, RULEBOOK_TOP_ID } from "@/lib/rulebook";
 import { getRoleLabel, getTranslation, t, type Language } from "@/lib/i18n";
 import type { RoleId } from "@/lib/roles";
@@ -133,9 +133,7 @@ export function RulebookModal({ open, onOpenChange, language, roleId = null, beg
                 <span>{RULEBOOK_TEXT.singleCardAllCharacters[language]}</span>
               </Button>
             )}
-          </div>
-          <SkinPackSeasonalNotice language={language} skinPackId={skinPackId} variant="inline" />
-        </DialogHeader>
+          </div>        </DialogHeader>
         <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 sm:px-6">
           <article
             ref={setArticleElement}

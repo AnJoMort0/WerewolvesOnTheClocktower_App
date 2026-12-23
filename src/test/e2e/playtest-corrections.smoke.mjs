@@ -38,14 +38,6 @@ try {
     await cdp.click(santa, "Change delivered outcome");
   }
   console.log("PASS: private Santa labels");
-  const skins = await cdp.page(`${base}/src/test/e2e/playtest-corrections.html?case=skins`);
-  for (const [code, label] of [["EN", "Close seasonal skin notice"], ["PT", "Fechar aviso de skin sazonal"], ["FR", "Fermer l'avertissement de skin saisonnier"]]) {
-    await cdp.click(skins, code);
-    // The translated notice and selector share exactly the same active language.
-    await cdp.wait(skins, `!![...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')===${JSON.stringify(label)})`);
-    assert.ok(await cdp.evaluate(skins, `!![...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')===${JSON.stringify(label)})`));
-  }
-  console.log("PASS: skin notice languages");
   const raven = await cdp.page(`${base}/src/test/e2e/playtest-corrections.html?case=raven`);
   await cdp.wait(raven, "document.body.innerText.includes('Raven Tamer')");
   const confused = "The Raven is confused.";
@@ -71,7 +63,7 @@ try {
   await cdp.click(warnings, "Add expiring warning");
   await cdp.wait(warnings, "![...document.querySelectorAll('[data-sonner-toast]')].some(t=>t.innerText.includes('Expiring feedback'))");
   assert.deepEqual(errors, []); assert.deepEqual(externalRequests, []);
-  console.log("PASS: shared live/Ghost selection, Santa EN/PT/FR outcomes, active-language skin notice, resolved Raven confusion and bounded readable feedback stacking/dismissal/expiry.");
+  console.log("PASS: shared live/Ghost selection, Santa EN/PT/FR outcomes, resolved Raven confusion and bounded readable feedback stacking/dismissal/expiry.");
 } finally {
   await closeBrowser(cdp, browser); await vite.close(); await removeBrowserRunDirectory(temporary, "wotct-playtest-");
 }

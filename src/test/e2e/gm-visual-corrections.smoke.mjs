@@ -52,6 +52,15 @@ try {
   await screenshot("gm-room", true);
   await cdp.evaluate(gm, "document.querySelector('[data-script-line]').scrollIntoView({block:'start'})");
   await screenshot("night-script-roster");
+  assert.ok(await cdp.evaluate(gm, "[...document.querySelectorAll('[data-script-actions] button')].every(button=>!!button.querySelector('svg.lucide-phone'))"));
+  assert.equal(await cdp.evaluate(gm, "document.querySelectorAll('[data-character-property=appears-good]').length"), 2);
+  await cdp.evaluate(gm, "document.querySelector('[data-gm-controls=presentation] button[aria-pressed]').click()");
+  await cdp.wait(gm, "!!document.querySelector('[data-secret-mode-indicator]')");
+  await cdp.evaluate(gm, "window.scrollTo(0,document.body.scrollHeight)");
+  assert.ok(await cdp.evaluate(gm, "(()=>{const r=document.querySelector('[data-secret-mode-indicator]').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})()"));
+  await screenshot("secret-mode-floating");
+  await cdp.evaluate(gm, "document.querySelector('[data-gm-controls=presentation] button[aria-pressed]').click()");
+  await cdp.wait(gm, "!document.querySelector('[data-secret-mode-indicator]')");
   await cdp.evaluate(gm, `window.scrollTo(0,0);document.querySelector(${JSON.stringify(toolbar)}).click()`);
   await cdp.wait(gm, "!!document.querySelector('[role=dialog]')");
   await screenshot("skin-collapsed");
@@ -200,7 +209,6 @@ try {
     const rulebookSkin = "document.querySelector('[role=dialog] [data-rulebook-skin-select=a02] [role=combobox]')";
     await cdp.wait(gm, `!!(${rulebookSkin})`);
     await delay(350);
-    await cdp.evaluate(gm, "document.querySelector('[role=dialog] [data-seasonal-skin-notice] button')?.click()");
     await delay(250);
     await cdp.evaluate(gm, `${rulebookSkin}.scrollIntoView({block:'center',behavior:'instant'}); ${rulebookSkin}.focus({preventScroll:true})`);
     await cdp.wait(gm, `(()=>{const r=${rulebookSkin}.getBoundingClientRect();return r.top>0&&r.bottom<innerHeight})()`);

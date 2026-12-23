@@ -265,6 +265,8 @@ export const fr: Translation = {
     endRoomConfirm: "Terminer cette salle et retirer les joueurs ? Cette action sert à nettoyer une salle ancienne ou terminée.",
     cleanupConfirm: "Supprimer définitivement toutes les salles créées il y a plus de 24 heures, avec leurs joueurs et parties sauvegardées ? Cela inclut les parties en cours, même cette salle si elle a plus de 24 heures.",
     cleanupOldRooms: "Nettoyer les anciennes salles",
+    secretModeActive: "Mode secret actif",
+    appearsGood: "Appara?t Villageois",
     hideScreen: "Masquer les informations",
     showSensitiveScreen: "Afficher les informations",
     ready: "Prêt",
@@ -587,12 +589,7 @@ export const fr: Translation = {
     skinPacks: {
       seasonalToggle: "Saisonniers",
       flexibleToggle: "Alignement flexible",
-      notice: {
-        title: "Skin saisonnier",
-        body: "Ceci est un skin saisonnier, pas une carte différente. Tu peux changer les skins avec le bouton de skins.",
-        dismiss: "Fermer l'avertissement de skin saisonnier",
-        selector: "Choisir le skinpack",
-      },
+      selector: "Choisir le skinpack",
       packs: {
         default: "Défaut",
         thiercelieux: "Thiercelieux",

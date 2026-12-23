@@ -104,7 +104,6 @@ try {
       // Navigate by the existing book icon, independent of translated wording.
       await click("document.querySelector('nav button:has(svg.lucide-book-open)')");
       await cdp.wait(page, `!!document.querySelector('article[lang=${language}]') && window.scrollY===0`);
-      await cdp.evaluate(page, "document.querySelector('[data-seasonal-skin-notice] button')?.click()");
       await geometry(`rulebook ${language} ${width}`);
       assert.equal(await cdp.evaluate(page, "document.querySelector('nav').getBoundingClientRect().top >= 0"), true);
       const mode = "document.querySelector('nav button[aria-pressed]')";

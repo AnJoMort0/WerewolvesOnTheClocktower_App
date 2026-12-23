@@ -33,7 +33,7 @@ export function Fixture() {
       <Toaster closeButton />
       <main className="mx-auto max-w-lg space-y-4 p-4">
         <nav className="flex gap-3">{(["en", "pt", "fr"] as const).map(code => <button key={code} onClick={() => setLanguage(code)}>{code.toUpperCase()}</button>)}</nav>
-        {mode === "skins" && <SkinPackSelectButton language={language} showSeasonalNotice />}
+        {mode === "skins" && <SkinPackSelectButton language={language} />}
         {mode === "targets" && <>
           <button onClick={() => setSelectionMode(PHONE_MODE.SHEPHERD_COMPARE)}>Shepherd</button>
           <button onClick={() => setSelectionMode(PHONE_MODE.COLOSSUS_RETALIATION)}>Colossus</button>

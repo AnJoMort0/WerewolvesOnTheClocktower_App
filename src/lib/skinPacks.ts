@@ -139,10 +139,6 @@ export function getActiveSeasonalEvents(date: Date = new Date()): SeasonalEventI
   return SEASONAL_EVENT_ORDER.filter((eventId) => events.includes(eventId));
 }
 
-export function hasActiveSeasonalSkins(date: Date = new Date()): boolean {
-  return getActiveSeasonalEvents(date).some((eventId) => seasonalImages[eventId] !== undefined);
-}
-
 /** Prefer only cards whose seasonal artwork is actually active on this device. */
 export function getActiveSeasonalRoleIds(_skinPackId: SkinPackId, date: Date = new Date(), seasonalEnabled = true): RoleId[] {
   if (!seasonalEnabled) return [];

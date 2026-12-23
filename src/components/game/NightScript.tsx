@@ -4,8 +4,7 @@ import type { CollectorCopy } from "@/lib/collector";
 import type { SourceEffects } from "@/lib/sourceEffects";
 import { useEffect, useMemo, useCallback, useRef, type ReactNode } from "react";
 import { motion } from "framer-motion";
-import { Eye, Moon, Sun } from "lucide-react";
-import inspectIcon from "@/assets/display/icons/inspect.webp";
+import { Phone, Moon, Sun } from "lucide-react";
 import { getScriptPhoneMode } from "@/lib/phoneActions";
 import { PHONE_MODE, type PhoneMode } from "@/lib/phoneActionModes";
 import { PHONE_ACTION_PRESENTATION } from "@/lib/phoneActionPresentation";
@@ -596,31 +595,31 @@ function ScriptLineDisplay({
                 aria-label={t("revealFortuneTellerTitle", lang)}
                 title={t("revealFortuneTellerTitle", lang)}
               >
-                <img src={inspectIcon} alt="" className="h-4 w-4 object-contain" />
+                <Phone aria-hidden="true" className="h-4 w-4" />
               </button>
             )}
             {isLittleGirlLine && onLittleGirlReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onLittleGirlReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealLittleGirlTitle", lang)} title={t("revealLittleGirlTitle", lang)}><img src={inspectIcon} alt="" className="h-4 w-4 object-contain" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onLittleGirlReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealLittleGirlTitle", lang)} title={t("revealLittleGirlTitle", lang)}><Phone aria-hidden="true" className="h-4 w-4" /></button>
             )}
             {isLamplighterLine && onLamplighterReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onLamplighterReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealLamplighterTitle", lang)} title={t("revealLamplighterTitle", lang)}><img src={inspectIcon} alt="" className="h-4 w-4 object-contain" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onLamplighterReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealLamplighterTitle", lang)} title={t("revealLamplighterTitle", lang)}><Phone aria-hidden="true" className="h-4 w-4" /></button>
             )}
             {isWerewolfSeerLine && onWerewolfSeerReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onWerewolfSeerReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealVampireWolfTitle", lang)} title={t("revealVampireWolfTitle", lang)}><img src={inspectIcon} alt="" className="h-4 w-4 object-contain" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onWerewolfSeerReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealVampireWolfTitle", lang)} title={t("revealVampireWolfTitle", lang)}><Phone aria-hidden="true" className="h-4 w-4" /></button>
             )}
             {isMimeRevealLine && onMimeReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onMimeReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={getRoleLabel("a03", lang)} title={getRoleLabel("a03", lang)}><img src={inspectIcon} alt="" className="h-4 w-4 object-contain" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onMimeReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={getRoleLabel("a03", lang)} title={getRoleLabel("a03", lang)}><Phone aria-hidden="true" className="h-4 w-4" /></button>
             )}
             {isSpiderCaughtLine && !dynamicText && onSpiderReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onSpiderReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("spiderEyeReveal", lang)} title={t("spiderEyeReveal", lang)}><img src={inspectIcon} alt="" className="h-4 w-4 object-contain" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onSpiderReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("spiderEyeReveal", lang)} title={t("spiderEyeReveal", lang)}><Phone aria-hidden="true" className="h-4 w-4" /></button>
             )}
             {isSpyLine && onSpyReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onSpyReveal(sourcePlayerId); }} data-information-control data-information-role="f02" data-information-source={sourcePlayerId ?? "original"} className={revealButtonClass} aria-label={t("spyEyeReveal", lang)} title={t("spyEyeReveal", lang)}><img src={inspectIcon} alt="" className="h-4 w-4 object-contain" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onSpyReveal(sourcePlayerId); }} data-information-control data-information-role="f02" data-information-source={sourcePlayerId ?? "original"} className={revealButtonClass} aria-label={t("spyEyeReveal", lang)} title={t("spyEyeReveal", lang)}><Phone aria-hidden="true" className="h-4 w-4" /></button>
             )}
             {isMonkeyLine && onMonkeyReveal && (
               <button type="button" onClick={(event) => { event.stopPropagation(); onMonkeyReveal(sourcePlayerId); }}
                 data-information-control className={revealButtonClass} aria-label={getRoleLabel("v26", lang)} title={getRoleLabel("v26", lang)}>
-                <img src={inspectIcon} alt="" className="h-4 w-4 object-contain" />
+                <Phone aria-hidden="true" className="h-4 w-4" />
               </button>
             )}
           </div>
@@ -1340,7 +1339,6 @@ export const NightScript = ({
               const phoneActive = activePhoneLineKey === item.key;
               const phoneLabel = getTranslation(lang).ui.actions[phoneActive ? "close" : "open"];
               const phonePresentation = phoneMode ? PHONE_ACTION_PRESENTATION[phoneMode] : null;
-              const PhoneActionIcon = phonePresentation?.icon ?? Eye;
               const phoneIconClass = phonePresentation?.iconClass ?? "text-primary";
               const usesIndependentPowerState = !!independentPowerState || !!item.actorLine
                 || (!!item.drunkardLine && sourcePlayerId === actorPlayerId);
@@ -1379,7 +1377,7 @@ export const NightScript = ({
                     title={phoneLabel}
                     onClick={(event) => { event.stopPropagation(); onPhoneToggle(phoneMode, item.key, sourcePlayerId, item.progressOrder); }}
                     className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm transition-colors hover:bg-primary/20 ${phoneActive ? "bg-primary/20 ring-1 ring-inset ring-primary/30" : ""} ${phoneIconClass}`}
-                  ><PhoneActionIcon className="h-4 w-4" /></button>
+                  ><Phone aria-hidden="true" className="h-4 w-4" /></button>
                 ) : null}
                 line={item.line}
                 poisonedRoles={poisonedRoles}
