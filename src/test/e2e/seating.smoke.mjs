@@ -134,6 +134,8 @@ try {
   await delay(250);
   assert.equal(await cdp.evaluate(gm, `window.retainedSeat === document.querySelector('[data-seated-player="${before[0].id}"]')`), true);
   assert.ok(await cdp.evaluate(gm, "window.seatingAnimations.some(a=>a.options.duration===200) && window.seatingFrames.some(t=>t!=='0px 0px' && t!=='none')"), `rearrangement must visibly animate: ${JSON.stringify(await cdp.evaluate(gm, "({animations:window.seatingAnimations,frames:window.seatingFrames})"))}`);
+  assert.equal(await cdp.evaluate(gm, "window.seatingAnimations.every(a=>!/NaN|Infinity/.test(JSON.stringify(a.frames)))"), true,
+    "Responsive calc() coordinates must resolve to finite seating keyframes");
   assert.deepEqual((await roster()).sort((a, b) => a.seat_position - b.seat_position).map(p => p.id),
     [before[1], before[2], before[0], ...before.slice(3)].map(p => p.id), "authoritative order after pointer insertion");
   await cdp.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] }, gm);

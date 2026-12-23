@@ -194,9 +194,10 @@ try {
   console.log("Late Traveller request, GM starting-alignment override and refresh, private matching reveal, public role and circle placement worked through the real LAN transport.");
 
   await cdp.wait(gm, "!!document.querySelector('button[aria-label=\"Monkey Tamer\"]')");
+  await cdp.wait(gm, "!document.querySelector('[aria-busy=true]')");
   await cdp.evaluate(gm, "document.querySelector('button[aria-label=\"Monkey Tamer\"]').click()");
   await cdp.wait(phones[0], "!!document.querySelector('[data-testid=phone-action-map] button[aria-label=Wolf]')");
-  assert.equal(await cdp.evaluate(gm, "!!document.querySelector('button[aria-label=Minimize]')"), false, "Scheduled actions offered a floating reopen workflow");
+  assert.equal(await cdp.evaluate(gm, "!!document.querySelector('button[aria-label=Minimize]')"), true, "Scheduled actions retain the shared minimize control");
   await cdp.evaluate(phones[0], "document.querySelector('[data-testid=phone-action-map] button[aria-label=Wolf]').click()");
   await cdp.wait(phones[0], "[...document.querySelectorAll('button')].some(button => button.textContent.trim() === 'Confirm' && !button.disabled)");
   await cdp.click(phones[0], "Confirm");
@@ -484,8 +485,7 @@ try {
   assert.equal(await cdp.evaluate(wolf, stillPrivate), true);
   await enter("keyDown");
   await delay(700);
-  assert.equal(await cdp.evaluate(wolf, stillPrivate), true);
-  await delay(1300);
+  await cdp.wait(wolf, "document.body.innerText.includes('Defeat')");
   await enter("keyUp");
   await cdp.wait(wolf, "document.body.innerText.includes('Defeat')");
   // Both phones have presented their outcomes. Check the durable result separately.

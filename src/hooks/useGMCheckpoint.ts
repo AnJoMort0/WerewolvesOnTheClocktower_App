@@ -159,7 +159,11 @@ export function useGMCheckpoint(
   }, [roomId, roomStatus, loaded, getState, replaceState, recover]);
 
   const persist = useCallback(async (next: GMGameState, changes: CommandChanges, ordinary: boolean, resolvedCommand?: CheckpointCommand) => {
-    if (!roomId || blocked.current || !ready.current) return null;
+    // Wake/rejoin recovery can invalidate readiness while an acquired command
+    // awaits preflight (notably after native confirm closes). Let that command
+    // reach the atomic revision check, then run the queued recovery. Rejecting
+    // it here would strand a retained intent that was never sent to storage.
+    if (!roomId || blocked.current || (!ready.current && !executing.current)) return null;
     const checkpoint = encodeGMCheckpoint(next);
     const signature = JSON.stringify(checkpoint);
     if (ordinary && signature === saved.current) return null;
@@ -192,10 +196,17 @@ export function useGMCheckpoint(
   }, [roomId, projectPlayers, publishPlayers, onChronicleSaved]);
 
   const execute = useCallback(async (plan: () => Transaction, changes: CommandChanges = {}, intentId?: string) => {
-    if (!loaded || blocked.current || !ready.current || executing.current) return null;
+    if (!loaded || blocked.current || !ready.current || executing.current) {
+      console.warn("GM command could not start.", { reason: !loaded ? "not-loaded"
+        : blocked.current ? "recovery-required" : executing.current ? "command-in-flight" : "not-ready" });
+      return null;
+    }
     // A confirmed failed write retains its resolved randomness and command identity.
     // Other intents must wait so they cannot overtake that staged operation.
-    if (pending.current && pending.current.intentId !== intentId) return null;
+    if (pending.current && pending.current.intentId !== intentId) {
+      console.warn("GM command could not start.", { reason: "pending-command" });
+      return null;
+    }
     executing.current = true;
     setBusy(true);
     try {

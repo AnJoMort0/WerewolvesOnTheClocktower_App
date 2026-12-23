@@ -95,6 +95,55 @@ it("waits for an in-flight command before recovering a newer remote commit", asy
   expect(result.current.checkpoint.ready.current).toBe(true);
 });
 
+it("finishes an acquired command when closing a native dialog requests wake recovery during preflight", async () => {
+  const { result } = renderHook(useGame);
+  await waitFor(() => expect(result.current.checkpoint.loaded).toBe(true));
+  let finish!: (value: unknown) => void;
+  client.readGMCheckpoint.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  client.commitGMCheckpoint.mockResolvedValue({ kind: "committed", result: { revision: 5 } });
+  client.readGMAuthority.mockImplementation(async () => ({ revision: 5,
+    checkpoint: encodeGMCheckpoint(result.current.getState()) }));
+  const effect = vi.fn();
+  let command!: Promise<unknown>;
+  act(() => { command = result.current.checkpoint.execute(() => result.current.planChanges(() => {
+    result.current.setters.paranoidCharges(1);
+    result.current.afterCommit(effect);
+  }), {}, "reroll"); });
+  act(() => window.dispatchEvent(new Event("focus")));
+  expect(client.readGMAuthority).not.toHaveBeenCalled();
+  await act(async () => { finish({ revision: 4 }); await command; });
+  await waitFor(() => expect(result.current.checkpoint.ready.current).toBe(true));
+  expect(client.commitGMCheckpoint).toHaveBeenCalledOnce();
+  expect(client.commitGMCheckpoint.mock.calls[0][1].expectedRevision).toBe(4);
+  expect(effect).toHaveBeenCalledOnce();
+  expect(result.current.state.paranoidCharges).toBe(1);
+  // A different intent must not be stranded behind a never-sent retained draft.
+  client.readGMCheckpoint.mockResolvedValue({ revision: 5 });
+  client.commitGMCheckpoint.mockResolvedValue({ kind: "committed", result: { revision: 6 } });
+  await act(async () => { expect(await result.current.checkpoint.execute(() => result.current.planChanges(() => {
+    result.current.setters.paranoidCharges(2);
+  }), {}, "change-role")).not.toBeNull(); });
+  expect(result.current.state.paranoidCharges).toBe(2);
+});
+
+it("still rejects a competing remote commit when wake recovery arrives during preflight", async () => {
+  const { result } = renderHook(useGame);
+  await waitFor(() => expect(result.current.checkpoint.loaded).toBe(true));
+  let finish!: (value: unknown) => void;
+  client.readGMCheckpoint.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  const remote = { ...result.current.getState(), paranoidCharges: 2 };
+  client.readGMAuthority.mockResolvedValue({ revision: 5, checkpoint: encodeGMCheckpoint(remote) });
+  const plan = vi.fn();
+  let command!: Promise<unknown>;
+  act(() => { command = result.current.checkpoint.execute(plan, {}, "reroll"); });
+  act(() => window.dispatchEvent(new Event("focus")));
+  await act(async () => { finish({ revision: 5 }); await command; });
+  await waitFor(() => expect(result.current.checkpoint.ready.current).toBe(true));
+  expect(plan).not.toHaveBeenCalled();
+  expect(client.commitGMCheckpoint).not.toHaveBeenCalled();
+  expect(result.current.state.paranoidCharges).toBe(2);
+});
+
 it("retries a wake requested while an offline recovery read is still in flight", async () => {
   const { result } = renderHook(useGame);
   await waitFor(() => expect(result.current.checkpoint.loaded).toBe(true));

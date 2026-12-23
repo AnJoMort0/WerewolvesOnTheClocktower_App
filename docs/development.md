@@ -452,6 +452,11 @@ channel rejoin and visible wake recover the checkpoint and room/roster projectio
 a second checkpoint read fences a roster read that crosses a gameplay commit.
 Recovery waits for an in-flight save/command and retains a wake that arrives during
 an unfinished read. Gameplay controls remain gated until recovery completes.
+An already acquired command may finish its atomic revision check when native-dialog
+focus requests recovery during preflight; queued recovery follows that command.
+`npm run test:room-management-browser` exercises native dialogs and ordinary setup
+on prepared LAN; add `-- --hosted` for disposable hosted storage. See the
+[regression verification report](verification/room-command-regression.md).
 The mounted GM screen, open rulebook, menus and scrolling remain device-local.
 Commands check the current revision before planning, then use storage's existing
 compare-and-swap transaction. A conflicting intent is rejected and the newest
