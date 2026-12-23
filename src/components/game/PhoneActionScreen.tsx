@@ -115,9 +115,9 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
 
   const content = <>
       {showHeader && <header className="flex items-center gap-3 border-b border-gold/20 pb-3">
-        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gold/25 bg-background/60 ${theme.accent}`}>
+        {gmControlled && <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gold/25 bg-background/60 ${theme.accent}`}>
           <Icon className="h-5 w-5" />
-        </span>
+        </span>}
         <h2 className="min-w-0 font-display text-xl font-semibold text-foreground">{title}</h2>
       </header>}
       {selectingNow && <ActionSelectionPrompt
