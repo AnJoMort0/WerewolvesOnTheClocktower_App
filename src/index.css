@@ -683,24 +683,6 @@ body:has([data-conclusion]) [data-sonner-toaster].toaster-stack { z-index: 49; }
     font-weight: 800;
   }
 
-  .rulebook-content .rulebook-skin-preview select {
-    min-width: 0;
-    width: 100%;
-    min-height: 2rem;
-    padding: 0.2rem;
-    border: 1px solid rgb(71 47 12 / 0.55);
-    border-radius: 0.35rem;
-    background: linear-gradient(180deg, #fff4c9 0%, #eed37d 100%);
-    color: #171717;
-    font-size: 0.68rem;
-    cursor: pointer;
-  }
-
-  .rulebook-content .rulebook-skin-preview select:focus-visible {
-    outline: 2px solid hsl(var(--gold));
-    outline-offset: 2px;
-  }
-
   .rulebook-content .role-text-cell {
     min-width: 0;
     padding: 0.7rem 0.85rem 0.75rem;
@@ -828,7 +810,6 @@ body:has([data-conclusion]) [data-sonner-toaster].toaster-stack { z-index: 49; }
     .rulebook-content .role-image-cell img { width: 96px; }
     .rulebook-content .role-text-cell { padding: 0.55rem 0.6rem; }
     .rulebook-content .role-title { font-size: 1.05rem; }
-    .rulebook-content .rulebook-skin-preview select { font-size: 0.68rem; }
     .rulebook-content .rulebook-character-index { padding: 0.75rem; }
     .rulebook-content .rulebook-index-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
     .rulebook-content .rulebook-index-link { grid-template-columns: 34px minmax(0, 1fr); min-height: 54px; }

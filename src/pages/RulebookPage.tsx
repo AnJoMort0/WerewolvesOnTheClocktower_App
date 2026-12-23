@@ -6,10 +6,9 @@ import { SkinPackSelectButton } from "@/components/game/SkinPackSelector";
 import { getRulebookHtml, RULEBOOK_SUMMARY_ID, RULEBOOK_TOP_ID, isRulebookCharacterId } from "@/lib/rulebook";
 import { coerceLanguage, getTranslation, t, type Language } from "@/lib/i18n";
 import { useSkinPack } from "@/lib/skinPackContext";
-import type { RulebookSkinPreviewValue } from "@/lib/skinPacks";
-import { handleRulebookSkinPreviewChange } from "@/lib/rulebookSkinPreview";
-import { RULEBOOK_TEXT, type RulebookCharacterId } from "@/lib/i18n/rulebookContent";
+import { RULEBOOK_TEXT } from "@/lib/i18n/rulebookContent";
 import { RulebookLoreNotes } from "@/components/game/RulebookLoreNotes";
+import { RulebookSkinPreviews } from "@/components/game/RulebookSkinPreviews";
 
 function getInitialLanguage(searchLanguage: string | null): Language {
   if (searchLanguage) return coerceLanguage(searchLanguage);
@@ -25,24 +24,11 @@ export default function RulebookPage({ standalone = false }: { standalone?: bool
   const language = getInitialLanguage(searchParams.get("lang"));
   const beginnerMode = searchParams.get("mode") === "beginner";
   const { skinPackId, seasonalEnabled = true, flexibleEnabled = true } = useSkinPack();
-  const [skinPreviewOverrides, setSkinPreviewOverrides] = useState<Partial<Record<RulebookCharacterId, RulebookSkinPreviewValue>>>({});
   const [articleElement, setArticleElement] = useState<HTMLElement | null>(null);
   const html = useMemo(
-    () => getRulebookHtml(language, null, { skinPackId, seasonalEnabled, flexibleEnabled, skinPreviewOverrides, beginnerMode }),
-    [language, skinPackId, seasonalEnabled, flexibleEnabled, skinPreviewOverrides, beginnerMode],
+    () => getRulebookHtml(language, null, { skinPackId, seasonalEnabled, flexibleEnabled, beginnerMode }),
+    [language, skinPackId, seasonalEnabled, flexibleEnabled, beginnerMode],
   );
-
-  useEffect(() => {
-    const article = articleElement;
-    if (!article) return;
-
-    const handleChange = (event: Event) => {
-      handleRulebookSkinPreviewChange(event, article, setSkinPreviewOverrides);
-    };
-
-    article.addEventListener("change", handleChange);
-    return () => article.removeEventListener("change", handleChange);
-  }, [articleElement]);
 
   useEffect(() => {
     const anchorId = hash.slice(1) || null;
@@ -133,6 +119,7 @@ export default function RulebookPage({ standalone = false }: { standalone?: bool
         dangerouslySetInnerHTML={{ __html: html }}
       />
       {articleElement && <RulebookLoreNotes container={articleElement} contentKey={html} language={language} />}
+      {articleElement && <RulebookSkinPreviews container={articleElement} contentKey={html} language={language} />}
       <Button
         type="button"
         size="icon"

@@ -624,6 +624,7 @@ export const fr: Translation = {
       fallbackMessage: "Fiche introuvable.",
       objectiveLabel: "Objectif :",
       skinPreviewLabel: "Skin",
+      currentSkin: "Skin actuel",
       nightScript: {
         title: "La Nuit",
         firstNight: "Première Nuit",

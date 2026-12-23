@@ -608,7 +608,11 @@ flexible/base artwork when that pack has no art. Public views supply no private 
 Seasonal originals live under `roles/skin_packs/seasonals/<event>`; pack flexible art lives under
 `roles/skin_packs/thiercelieux/dynamic_flexibles`. Add matching owner files and optimize; no
 catalogue edit is needed for supported characters/variants. Rulebook previews can deliberately show
-an out-of-season variant independently of device preferences.
+any available base, seasonal or pack-specific flexible artwork independently of device preferences.
+The per-character rulebook picker uses the same styled selector as application menus and identifies
+the pack of each flexible variant. Its current-skin option follows device settings. Explicit previews
+stay selected while changing the device pack or language, update the role card and quick index,
+and do not change persisted preferences. The in-app modal and standalone page share this picker.
 
 All device skin menus use the same styled popover, selection component and labelled preference
 checkboxes. Selected and available packs show their base Fortune Teller artwork regardless of

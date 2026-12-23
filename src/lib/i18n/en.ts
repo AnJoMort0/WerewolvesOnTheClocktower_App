@@ -624,6 +624,7 @@ export const en: Translation = {
       fallbackMessage: "Card not found.",
       objectiveLabel: "Objective:",
       skinPreviewLabel: "Skin",
+      currentSkin: "Current skin",
       nightScript: {
         title: "The Night",
         firstNight: "First Night",

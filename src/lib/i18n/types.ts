@@ -245,6 +245,7 @@ interface RulebookUiStrings {
   fallbackMessage: string;
   objectiveLabel: string;
   skinPreviewLabel: string;
+  currentSkin: string;
   nightScript: {
     title: string;
     firstNight: string;

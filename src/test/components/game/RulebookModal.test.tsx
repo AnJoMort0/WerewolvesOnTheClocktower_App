@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RulebookModal } from "@/components/game/RulebookModal";
 import { SkinPackProvider } from "@/components/game/SkinPackProvider";
+import { resolveRulebookRoleImage } from "@/lib/skinPacks";
 
 describe("RulebookModal", () => {
   it("opens an in-game Traveller card, then returns to the restricted First Time Game list", async () => {
@@ -51,19 +52,21 @@ describe("RulebookModal", () => {
     );
 
     const select = await waitFor(() => {
-      const element = document.querySelector<HTMLSelectElement>('select[data-rulebook-skin-select="a02"]');
+      const element = document.querySelector<HTMLButtonElement>('[data-rulebook-skin-select="a02"] [role="combobox"]');
       expect(element).toBeInTheDocument();
       return element!;
     });
-    const thiercelieuxOption = Array.from(select.options).find((option) => option.value === "thiercelieux");
-    expect(thiercelieuxOption?.dataset.previewImage).toBeTruthy();
-
-    fireEvent.change(select, { target: { value: "thiercelieux" } });
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+    fireEvent.keyDown(select, { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("option", { name: "Aldeia Velha · Flexível: solo" }));
 
     await waitFor(() => {
       const image = document.querySelector<HTMLImageElement>('img[data-rulebook-role-image="a02"]');
-      expect(image?.getAttribute("src")).toBe(thiercelieuxOption?.dataset.previewImage);
+      expect(image?.getAttribute("src")).toBe(resolveRulebookRoleImage("a02", "default", "dynamic:thiercelieux:solo").src);
+      expect(document.querySelector('img[data-rulebook-index-image="a02"]')?.getAttribute("src")).toBe(image?.getAttribute("src"));
     });
+    expect(select).toHaveTextContent("Aldeia Velha · Flexível: solo");
+    expect(localStorage.getItem("preferred_skin_pack")).not.toBe("thiercelieux");
   });
 
   it("opens lore notes on phone taps and dismisses them without closing the rulebook", async () => {
@@ -108,8 +111,10 @@ describe("RulebookModal", () => {
   it("keeps expanded stories open while switching card artwork", async () => {
     renderWitch();
     await expandLore();
-    const select = document.querySelector<HTMLSelectElement>('select[data-rulebook-skin-select="e02"]')!;
-    fireEvent.change(select, { target: { value: "thiercelieux" } });
+    const select = document.querySelector<HTMLButtonElement>('[data-rulebook-skin-select="e02"] [role="combobox"]')!;
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+    fireEvent.keyDown(select, { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("option", { name: "Miller's Hollow" }));
     await waitFor(() => expect(document.querySelector<HTMLDetailsElement>('details[data-character-lore="e02"]')?.open).toBe(true));
   });
 

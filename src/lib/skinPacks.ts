@@ -26,7 +26,7 @@ export type RulebookSkinPreviewValue =
   | "default"
   | "thiercelieux"
   | `seasonal:${SeasonalEventId}`
-  | `dynamic:${FlexibleSkinVariant}`;
+  | `dynamic:${SkinPackId}:${FlexibleSkinVariant}`;
 
 type RoleImageMap = Partial<Record<RoleId, string>>;
 type FlexibleRoleImageMap = Partial<Record<RoleId, Partial<Record<FlexibleSkinVariant, string>>>>;
@@ -182,12 +182,12 @@ export function resolveRulebookRoleImage(
 ): ResolvedRoleImage {
   if (previewValue === "device") return resolveRoleImage(roleId, { skinPackId, ...preferences });
   if (previewValue === "thiercelieux") return resolveRoleImage(roleId, { skinPackId: previewValue, seasonalEnabled: false, flexibleEnabled: false });
-  const [kind, variant] = previewValue.split(":");
-  if (kind === "seasonal" && isSeasonalEventId(variant)) {
-    const src = seasonalImages[variant]?.[roleId];
-    if (src) return { src, source: "seasonal", variant };
-  } else if (kind === "dynamic" && isFlexibleSkinVariant(variant)) {
-    const src = (skinPackId === "thiercelieux" ? thiercelieuxFlexibleImages : flexibleImages)[roleId]?.[variant] ?? flexibleImages[roleId]?.[variant];
+  const [kind, packOrSeason, variant] = previewValue.split(":");
+  if (kind === "seasonal" && isSeasonalEventId(packOrSeason)) {
+    const src = seasonalImages[packOrSeason]?.[roleId];
+    if (src) return { src, source: "seasonal", variant: packOrSeason };
+  } else if (kind === "dynamic" && isSkinPackId(packOrSeason) && isFlexibleSkinVariant(variant)) {
+    const src = (packOrSeason === "thiercelieux" ? thiercelieuxFlexibleImages : flexibleImages)[roleId]?.[variant];
     if (src) return { src, source: "dynamic", variant };
   }
   return { src: ROLES[roleId].image, source: "default" };
@@ -196,28 +196,32 @@ export function resolveRulebookRoleImage(
 export function getRulebookSkinOptions(
   roleId: RoleId,
   language: Language,
-  skinPackId: SkinPackId = "default",
 ): RulebookSkinOption[] {
-  const labels = getTranslation(language).ui.skinPacks;
+  const copy = getTranslation(language).ui;
+  const labels = copy.skinPacks;
   const seasonalOptions = SEASONAL_EVENT_ORDER
     .filter((eventId) => !!seasonalImages[eventId]?.[roleId])
     .map<RulebookSkinOption>((eventId) => ({
       value: `seasonal:${eventId}`,
       label: labels.seasonals[eventId],
     }));
-  const flexibleOptions = Object.keys({ ...flexibleImages[roleId], ...(skinPackId === "thiercelieux" ? thiercelieuxFlexibleImages[roleId] : {}) }).filter(isFlexibleSkinVariant)
-    .map<RulebookSkinOption>((variant) => ({
-      value: `dynamic:${variant}`,
-      label: labels.flexible[variant],
+  const flexibleOptions = SKIN_PACK_ORDER.flatMap(pack => {
+    const images = (pack === "thiercelieux" ? thiercelieuxFlexibleImages : flexibleImages)[roleId];
+    return FLEXIBLE_VARIANTS.filter(variant => !!images?.[variant]).map<RulebookSkinOption>(variant => ({
+      value: `dynamic:${pack}:${variant}`,
+      label: `${labels.packs[pack]} · ${labels.flexible[variant]}`,
     }));
-  const options: RulebookSkinOption[] = [{ value: "device", label: labels.packs[skinPackId] }];
-  if (skinPackId !== "default") options.push({ value: "default", label: labels.packs.default });
+  });
+  const options: RulebookSkinOption[] = [
+    { value: "device", label: copy.rulebookUi.currentSkin },
+    { value: "default", label: labels.packs.default },
+  ];
   options.push(...seasonalOptions);
-  if (thiercelieuxImages[roleId] && skinPackId !== "thiercelieux") {
+  if (thiercelieuxImages[roleId]) {
     options.push({ value: "thiercelieux", label: labels.packs.thiercelieux });
   }
   options.push(...flexibleOptions);
-  return options.length > 1 ? options : [];
+  return options.length > 2 ? options : [];
 }
 
 function resolveFlexibleVariant(

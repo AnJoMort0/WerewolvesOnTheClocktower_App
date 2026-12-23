@@ -193,6 +193,28 @@ try {
     await cdp.wait(gm, "document.body.innerText.includes('End Night 1') && !document.querySelector('[aria-busy=true]')");
     await openStatus();
     assert.equal(await cdp.evaluate(gm, "[...document.querySelectorAll('[data-context-ids]')].some(b=>b.dataset.contextIds.includes('clothing:'))"), false);
+    await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" }, gm);
+    await size(390, 844);
+    await cdp.wait(gm, "!document.querySelector('[data-sonner-toast]')");
+    await cdp.evaluate(gm, "document.querySelector('[data-gm-controls=reference] button:has(svg.lucide-book-open)').click()");
+    const rulebookSkin = "document.querySelector('[role=dialog] [data-rulebook-skin-select=a02] [role=combobox]')";
+    await cdp.wait(gm, `!!(${rulebookSkin})`);
+    await delay(350);
+    await cdp.evaluate(gm, "document.querySelector('[role=dialog] [data-seasonal-skin-notice] button')?.click()");
+    await delay(250);
+    await cdp.evaluate(gm, `${rulebookSkin}.scrollIntoView({block:'center',behavior:'instant'}); ${rulebookSkin}.focus({preventScroll:true})`);
+    await cdp.wait(gm, `(()=>{const r=${rulebookSkin}.getBoundingClientRect();return r.top>0&&r.bottom<innerHeight})()`);
+    await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowDown", code: "ArrowDown" }, gm);
+    await cdp.wait(gm, "document.querySelectorAll('[role=option][data-skin-value]').length===9");
+    await screenshot("rulebook-modal-role-variants");
+    assert.ok(await cdp.evaluate(gm, "(()=>{const r=document.querySelector('[role=listbox]').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&r.top>=0})()"));
+    await cdp.evaluate(gm, "document.querySelector('[role=option][data-skin-value=\"dynamic:default:solo\"]').click()");
+    await cdp.wait(gm, `${rulebookSkin}.textContent.includes('Default · Flexible: solo') && !document.querySelector('[role=listbox]')`);
+    await cdp.evaluate(gm, `${rulebookSkin}.focus()`);
+    await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowDown", code: "ArrowDown" }, gm);
+    await cdp.wait(gm, "!!document.querySelector('[role=listbox]')");
+    await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" }, gm);
+    await cdp.wait(gm, `!!(${rulebookSkin}) && !document.querySelector('[role=listbox]')`);
   }
   assert.deepEqual(errors, []);
   assert.deepEqual(externalRequests, []);
