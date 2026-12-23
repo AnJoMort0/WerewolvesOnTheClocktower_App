@@ -288,6 +288,7 @@ function ScriptLineDisplay({
   actingPoisoned,
   actingCursed = false,
   phoneControl,
+  powerUseControl,
 }: {
   line: ScriptLine;
   poisonedRoles: Set<RoleId>;
@@ -351,6 +352,7 @@ function ScriptLineDisplay({
   actingPoisoned?: boolean;
   actingCursed?: boolean;
   phoneControl?: ReactNode;
+  powerUseControl?: ReactNode;
 }) {
   const lang = useLanguage();
   const { skinPackId, seasonalEnabled = true, flexibleEnabled = true } = useSkinPack();
@@ -467,6 +469,7 @@ function ScriptLineDisplay({
       >
         <div className="grid grid-cols-[minmax(0,1fr)_1.25rem] items-start gap-x-2 gap-y-1 sm:col-start-2 sm:row-start-1">
         <div data-script-uses className="flex min-w-0 flex-wrap items-center justify-end gap-1">
+        {powerUseControl}
         {!actingCursed && <>
         {/* Shaman power boxes */}
         {isShamanLine && !mimeLine && (
@@ -1363,11 +1366,12 @@ export const NightScript = ({
               return (
               <ScriptLineDisplay
                 key={item.key}
-                phoneControl={<>{!item.mimeLine && sourcePlayerId && phoneChargePower && <LimitedPowerUses data-game-command
+                powerUseControl={!item.mimeLine && sourcePlayerId && phoneChargePower && <LimitedPowerUses data-game-command
                   consumedUses={powerState[phoneChargePower.field]} maxUses={phoneChargePower.max}
                 accessibleName={`${t("powerUsed", lang)} · ${players.find(p => p.id === sourcePlayerId)?.name ?? ""}`}
+                checkboxClassName="h-4 w-4 border-blue-400 data-[state=checked]:bg-blue-500"
                 onToggle={index => { const field = phoneChargePower.field; const next = { ...powerState, [field]: powerState[field] > index ? index : index + 1 }; onIndependentPowerStateChange?.(sourcePlayerId, next); }} />}
-                  {phoneMode && onPhoneToggle ? (
+                phoneControl={phoneMode && onPhoneToggle ? (
                   <button
                     type="button"
                     data-phone-control
@@ -1380,7 +1384,7 @@ export const NightScript = ({
                     onClick={(event) => { event.stopPropagation(); onPhoneToggle(phoneMode, item.key, sourcePlayerId, item.progressOrder); }}
                     className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm transition-colors hover:bg-primary/20 ${phoneActive ? "bg-primary/20 ring-1 ring-inset ring-primary/30" : ""} ${phoneIconClass}`}
                   ><PhoneActionIcon className="h-4 w-4" /></button>
-                ) : null}</>}
+                ) : null}
                 line={item.line}
                 poisonedRoles={poisonedRoles}
                 poisonedPlayerId={poisonedPlayerId}

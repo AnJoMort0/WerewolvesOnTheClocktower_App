@@ -61,7 +61,10 @@ it.each(["x01", "v30"] as const)("leaves %s's use correction inside its owning c
     players: [{ id: "source", name: "Source", seat_position: 0 }], independentPowerStates: { source: { ...EMPTY_POWER_STATE, santaCoalCharges: 1, shepherdCharges: 1 } },
     onIndependentPowerStateChange: update, onLineCompletedChange: complete };
   const { getAllByRole } = render(<LanguageContext.Provider value="en"><NightScript {...props} /></LanguageContext.Provider>);
-  fireEvent.click(getAllByRole("checkbox", { name: "Power used · Source · 1" })[0]);
+  const mark = getAllByRole("checkbox", { name: "Power used · Source · 1" })[0];
+  expect(mark.closest('[data-script-uses]')).not.toBeNull();
+  expect(mark).toHaveClass('border-blue-400');
+  fireEvent.click(mark);
   expect(complete).not.toHaveBeenCalled();
   expect(update).toHaveBeenCalledWith("source", expect.objectContaining(role === "x01" ? { santaCoalCharges: 0 } : { shepherdCharges: 0 }));
 });
