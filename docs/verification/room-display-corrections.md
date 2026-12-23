@@ -20,6 +20,17 @@ the locally projected countdown. Confirmed Stop/Reset/deletion still closes the
 original display immediately. No polling loop, new synchronization authority or
 per-second write was introduced.
 
+Production acceptance on the second site exposed an additional unchanged-write
+loop after the Day transition: independent GM sessions alternated successful
+checkpoint saves with no field-content changes, keeping command recovery busy.
+The autosave/conflict signature used property-order-sensitive `JSON.stringify`.
+JSONB recovery and client normalization can reorder objects without changing
+their values. Signatures now sort object keys while retaining every array's
+order. Persisted payloads, revisions, CAS and retry IDs are unchanged. A focused
+property-order regression and an explicit idle-revision browser assertion protect
+this boundary. Both prepared LAN and disposable hosted real-control workflows
+pass with stable idle revisions and subsequent conclusion/reveal/Reset/Stop.
+
 The final cast uses the existing deliberate `displayRoles` projection. The app
 records frozen final identities at conclusion, including exiled Travellers.
 Both display and GM controls use the conclusion-only setter, existing room lock,
@@ -55,7 +66,7 @@ substitute or new share/withdraw mechanism was added, as clarified by the owner.
 
 Passed locally:
 
-- 1,259 tests in 106 files; strict TypeScript and ESLint.
+- 1,260 tests in 106 files; strict TypeScript and ESLint.
 - Production, prepared-LAN and rulebook builds; all 306 artwork/source hashes.
 - Independent LAN and disposable-hosted browser contexts for GM A/B, display A/B
   and two phones. Four actual private script changes and two first-night Cupid relationship

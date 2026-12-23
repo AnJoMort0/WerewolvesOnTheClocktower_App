@@ -8,6 +8,14 @@ type Projections = Awaited<ReturnType<typeof readGMCheckpoint>>;
 type CommandChanges = Omit<CheckpointCommand, "id" | "expectedRevision" | "checkpoint">;
 type Transaction = { state: GMGameState; players: NonNullable<CheckpointCommand["players"]>; effects: Array<() => void> };
 
+/** JSONB recovery may reorder object properties without changing game state.
+ * Compare content for autosave/conflict detection; retain array/event order. */
+function checkpointSignature(state: GMGameState) {
+  return JSON.stringify(encodeGMCheckpoint(state), (_key, value: unknown) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b))) : value);
+}
+
 export function useGMCheckpoint(
   roomId: string | undefined,
   roomStatus: string | undefined,
@@ -67,12 +75,12 @@ export function useGMCheckpoint(
         if (result.revision > revision.current) {
           const accepted = pending.current && result.commandId === pending.current.command.id ? pending.current.transaction.effects : [];
           const conflict = result.commandId !== unresolved.current?.id
-            && (pending.current !== null || JSON.stringify(encodeGMCheckpoint(getState())) !== saved.current);
+            && (pending.current !== null || checkpointSignature(getState()) !== saved.current);
           pending.current = null;
           if (restored) { replaceState(restored); published.current = restored.chronicle; }
           revision.current = result.revision;
           setCurrentRevision(result.revision);
-          saved.current = JSON.stringify(encodeGMCheckpoint(restored ?? getState()));
+          saved.current = checkpointSignature(restored ?? getState());
           for (const effect of accepted) effect();
           if (conflict) current.current.onConflict?.();
         }
@@ -81,7 +89,7 @@ export function useGMCheckpoint(
           if (restored && result.revision === revision.current) {
             replaceState(restored);
             published.current = restored.chronicle;
-            saved.current = JSON.stringify(encodeGMCheckpoint(restored));
+            saved.current = checkpointSignature(restored);
           }
           stale.current = false;
           current.current.onConflict?.();
@@ -147,7 +155,7 @@ export function useGMCheckpoint(
       setCurrentRevision(result.revision);
       initialized.current = true;
       ready.current = requestedRevision.current <= revision.current;
-      saved.current = JSON.stringify(encodeGMCheckpoint(restored ?? getState()));
+      saved.current = checkpointSignature(restored ?? getState());
       if (!ready.current) void recover();
       setLoaded(true);
     }).catch(() => {
@@ -165,7 +173,7 @@ export function useGMCheckpoint(
     // it here would strand a retained intent that was never sent to storage.
     if (!roomId || blocked.current || (!ready.current && !executing.current)) return null;
     const checkpoint = encodeGMCheckpoint(next);
-    const signature = JSON.stringify(checkpoint);
+    const signature = checkpointSignature(next);
     if (ordinary && signature === saved.current) return null;
     const players = resolvedCommand?.players ?? projectPlayers(next, changes);
     const command = resolvedCommand ?? {

@@ -18,6 +18,18 @@ beforeEach(() => {
   client.readGMAuthority.mockRejectedValue(new Error("Unavailable recovery"));
 });
 
+it("does not autosave a property-order-only recovery change", async () => {
+  const { result } = renderHook(useGame);
+  await waitFor(() => expect(result.current.checkpoint.loaded).toBe(true));
+  act(() => {
+    const { roleAssignments, ...rest } = result.current.getState();
+    result.current.replaceState({ roleAssignments, ...rest });
+  });
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 350)); });
+  expect(client.commitGMCheckpoint).not.toHaveBeenCalled();
+  expect(result.current.checkpoint.ready.current).toBe(true);
+});
+
 it("hydrates a private remote commit before accepting another command", async () => {
   const { result } = renderHook(useGame);
   await waitFor(() => expect(result.current.checkpoint.loaded).toBe(true));

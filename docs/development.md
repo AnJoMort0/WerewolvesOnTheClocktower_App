@@ -462,6 +462,10 @@ Commands check the current revision before planning, then use storage's existing
 compare-and-swap transaction. A conflicting intent is rejected and the newest
 state is loaded with a notice; the GM may deliberately try the action again.
 An uncertain command retains its resolved payload and identity until reconciled.
+Autosave/conflict signatures compare JSON content independently of object-key
+order, while preserving array order. JSONB recovery must not start unchanged
+writes alternating between GM tabs; the display-corrections browser smoke checks
+that idle independent GMs retain the same durable revision.
 Timer/action conflicts also discard a rejected draft when the checkpoint revision
 itself has not advanced. Role selection uses the same durable command boundary.
 

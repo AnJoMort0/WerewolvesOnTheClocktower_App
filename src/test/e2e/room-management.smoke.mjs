@@ -150,6 +150,7 @@ try {
   await cdp.wait(gm, "document.documentElement.scrollWidth<=innerWidth");
   await cdp.call("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false }, gm);
   animationFailures = [...initialInvalid, ...await cdp.evaluate(gm, "window.invalidSeatingFrames")];
+  await cdp.wait(gm,"!document.querySelector('[aria-busy=true]') && !document.querySelector('input[data-game-mode=beginner]').disabled");
   await committed(() => cdp.evaluate(gm, "document.querySelector('input[data-game-mode=beginner]').click()"), "change configuration");
   await committed(() => cdp.evaluate(gm, "document.querySelector('input[data-game-mode=normal]').click()"), "restore normal mode");
   await cdp.call("Page.reload", {}, gm);
@@ -190,6 +191,10 @@ try {
     }
     await committed(()=>cdp.click(gm,'End Night 1'),'public Day transition');
     for (const display of displays) await cdp.wait(display,"!!document.querySelector('[role=timer]')");
+    await delay(1200); // Allow the committed phase's derived log to settle.
+    const idleBefore = await read();
+    await delay(2200);
+    assert.equal((await read()).revision,idleBefore.revision,'idle independent GMs must not alternate unchanged checkpoint writes');
     await cdp.evaluate(displays[0],"document.querySelector('button[aria-label=\"Game log\"]').click()");
     await cdp.wait(displays[0],"!!document.querySelector('[role=dialog]')");
     await writeFile(resolve(output,'restored-display-log.png'),Buffer.from((await cdp.call('Page.captureScreenshot',{},displays[0])).data,'base64'));
@@ -198,6 +203,7 @@ try {
     await cdp.click(gm,'Tie');
     await cdp.evaluate(gm,"[...document.querySelectorAll('label')].filter(e=>['Village Victory',\"Lovers' Victory\"].includes(e.textContent.trim())).forEach(e=>e.click())");
     await committed(()=>cdp.click(gm,'Yes, end it'),'confirmed conclusion');
+    await cdp.wait(gm,"!!document.querySelector('[data-display-reveal]')");
     for (const page of [gm,otherGM,...displays]) {
       await cdp.wait(page,"!!document.querySelector('[data-conclusion]')");
       await cdp.evaluate(page,"document.querySelector('[data-conclusion] button').click()");
