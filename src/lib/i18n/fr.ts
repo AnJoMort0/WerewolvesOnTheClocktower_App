@@ -24,7 +24,7 @@ export const fr: Translation = {
     bunnyHeard: "Le {Maître des Lapins} a entendu les {Lapins} effrayés cette nuit.",
     bunnyNothing: "Le {Maître des Lapins} n'a rien entendu cette nuit.",
     bunnyConfused: "Les {Lapins} étaient confus cette nuit.",
-    werewolvesAttackFails: "(Les {Loups-garous} se réveillent et chassent quand même, mais leur attaque ne peut pas assassiner.)",
+    werewolvesAttackFails: "Les {Loups-garous} se réveillent et chassent quand même, mais leur attaque ne peut pas assassiner.",
     whiteWolfSoloKill: "(Toutes les 3 nuits) Le {Loup-garou Blanc} se réveille et choisit un joueur supplémentaire qu'il veut tuer.",
     priestAsleep: "(Le {Prêtre} ne se réveille pas.)"
   },

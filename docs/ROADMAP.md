@@ -57,9 +57,9 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## GM Script and Modals
 
-* [ ] Make all power-use checkboxes blue, compact and closely grouped. Give them their own consistent position so the script completion checkbox stays aligned across lines and screen sizes.
-* [ ] Strike through checked poisoned lines and restore them when unchecked. Keep the poison indication visible.
-* [ ] Remove parentheses around the poisoned Group Hunt call because Werewolves still wake. Render **Werewolves** in blue without visible braces.
+* [x] Make all power-use checkboxes blue, compact and closely grouped. Give them their own consistent position so the script completion checkbox stays aligned across lines and screen sizes.
+* [x] Strike through checked poisoned lines and restore them when unchecked. Keep the poison indication visible.
+* [x] Remove parentheses around the poisoned Group Hunt call because Werewolves still wake. Render **Werewolves** in blue without visible braces.
 * [ ] Provide a consistent minimise button on every GM modal opened from the script. Restore the same action and selections without submitting or dismissing it.
 * [ ] Rename **Confirm** to **Kill Manually** in the GM Group Hunt modal. Keep **Deny** and **Accept** distinct.
 * [x] Show Washerwoman results as an icon and number only, without trailing punctuation or explanation. Show **Clean Clothes** for zero.
