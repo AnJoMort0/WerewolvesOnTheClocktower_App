@@ -11,7 +11,7 @@ import { CHARGE_POWERS } from "@/lib/powerState";
 import { tribunalEligibility, mediumTribunalInstruction, hasGhostDoubleVote } from "@/lib/tribunal";
 import { RULEBOOK_TRIBUNAL_ANNOUNCEMENTS } from "@/lib/i18n/rulebookContent";
 import { hasPoisonedLivingPower } from "@/lib/gameRules";
-import { LimitedPowerUses } from "@/components/game/LimitedPowerUses";
+import { LimitedPowerUses, PowerUseCheckbox } from "@/components/game/LimitedPowerUses";
 import { scheduleSantaGift } from "@/lib/santa";
 import { correctionControl, correctionSlotId, contextCharacterKey, contextControlLabel, contextSlotId, placeContextSlots, type ContextControl } from "@/lib/contextualControls";
 import { convertPoisonedSisters, poisonedSisterIds } from "@/lib/sisterConversion";
@@ -4069,14 +4069,16 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         }, {}, `context:${intent.id}:${targetId}`);
       } };
     });
-    for (const effect of WASHERWOMAN_CLOTHES) entries.push({ id: `clothing:${effect}`, group: "clothing",
-      control: { id: `clothing:${effect}`, category: "effect", effect }, category: t("contextClothing", lang),
-      label: getEffectLabel(effect, lang), pressed: !!getState().playerEffects[targetId]?.has(effect),
-      onSelect: () => { void runGameCommand(() => replaceState(toggleClothing(getState(), targetId, effect)), {}, `clothing:${targetId}:${effect}`); } });
-    entries.push({ id: "clothing:clean", group: "clothing", category: t("contextClothing", lang),
-      label: getTranslation(lang).ui.information.cleanClothes, artwork: cleanClothesIcon,
-      pressed: !WASHERWOMAN_CLOTHES.some(effect => getState().playerEffects[targetId]?.has(effect)),
-      onSelect: () => { void runGameCommand(() => replaceState(cleanClothes(getState(), targetId)), {}, `clothing:${targetId}:clean`); } });
+    if (washerwomanInGame) {
+      for (const effect of WASHERWOMAN_CLOTHES) entries.push({ id: `clothing:${effect}`, group: "clothing",
+        control: { id: `clothing:${effect}`, category: "effect", effect }, category: t("contextClothing", lang),
+        label: getEffectLabel(effect, lang), pressed: !!getState().playerEffects[targetId]?.has(effect),
+        onSelect: () => { void runGameCommand(() => replaceState(toggleClothing(getState(), targetId, effect)), {}, `clothing:${targetId}:${effect}`); } });
+      entries.push({ id: "clothing:clean", group: "clothing", category: t("contextClothing", lang),
+        label: getTranslation(lang).ui.information.cleanClothes, artwork: cleanClothesIcon,
+        pressed: !WASHERWOMAN_CLOTHES.some(effect => getState().playerEffects[targetId]?.has(effect)),
+        onSelect: () => { void runGameCommand(() => replaceState(cleanClothes(getState(), targetId)), {}, `clothing:${targetId}:clean`); } });
+    }
     if (!permanentlyDead.has(targetId)) {
       const traveller = players.some(p => p.id === targetId && p.is_traveller);
       entries.push({ id: traveller ? "exile" : "execute", slotId: `tribunal:${traveller ? "exile" : "execute"}:`, control: { id: traveller ? "exile" : "execute", category: "tribunal" }, category: t("contextTribunal", lang),
@@ -4134,7 +4136,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     for (const siblings of repeatedLabels.values()) if (siblings.length > 1) siblings.forEach((entry, index) => { entry.label += ` · #${index + 1}`; });
     return sorted;
   }, [room?.language, getState, phoneWorld, players, abilityRoleAssignments, attackCorrections, handleDragAction, runGameCommand,
-    applyPlayerStatusChange, replaceState, isPlayerActingPoisoned, permanentlyDead, handleExile, handleExecute]);
+    applyPlayerStatusChange, replaceState, isPlayerActingPoisoned, permanentlyDead, handleExile, handleExecute, washerwomanInGame]);
   const applyPhoneAction = useCallback(({ action, targetPlayerId, targetPlayerIds, sourcePlayerId, santaReveal, shepherdReveal, monkeyReveal, foxReveal, investigatorReveal, washerwomanReveal, gamblerReveal }: PhoneAction, receiptId?: string) => {
     if (action === PHONE_MODE.SANTA_DELIVER && sourcePlayerId && santaReveal) {
       replaceState(scheduleSantaGift(getState(), sourcePlayerId, santaReveal));
@@ -5522,7 +5524,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
                       const rowContent = (
                         <div
-                          className={`gm-roster-row grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-2 bg-card border rounded-lg p-2 ${borderClass} ${isPermanentDead ? playerEffectGlows[player.id]?.length ? "opacity-70" : "opacity-40 grayscale" : ""} ${listDragProps.draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
+                          className={`gm-roster-row grid grid-cols-[3.25rem_minmax(0,1fr)] items-center gap-2 bg-card border rounded-lg p-2 ${borderClass} ${isPermanentDead ? playerEffectGlows[player.id]?.length ? "opacity-70" : "opacity-40 grayscale" : ""} ${listDragProps.draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
                           data-roster-player={player.id}
                           onDrop={(e) => handleListDrop(e, player.id)}
                           onDragEnter={handleListDragOver}
@@ -5530,7 +5532,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                           onClick={() => setListPopoverId(previous => previous === player.id ? null : player.id)}
                           {...listDragProps}
                         >
-                          <div data-player-power-usage className="gm-power-usage flex min-w-0 flex-wrap items-center gap-1" onClick={event => event.stopPropagation()}>
+                          <div data-player-power-usage className="gm-power-usage flex min-w-0 flex-wrap items-center gap-0.5" onClick={event => event.stopPropagation()}>
                           {isShaman && !isPermanentDead && (
                             <div className="flex gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
                               <LimitedPowerUses consumedUses={(independentPowerState?.shamanCharges ?? shamanCharges)} maxUses={CHARGE_POWERS.e03.max}
@@ -5538,12 +5540,11 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                     if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, shamanCharges: independentPowerState.shamanCharges > idx ? idx : idx + 1 });
                                     else handleShamanChargeToggle(idx);
                                     setNightRoleUse("e03", player.id, (independentPowerState?.shamanCharges ?? shamanCharges) <= idx, idx);
-                                  }} checkboxClassName="h-4 w-4 border-primary data-[state=checked]:bg-primary" />
+                                  }} />
                             </div>
                           )}
                           {(isFox || mechanicalRoleId === "v26") && nightNumber > 1 && !isPermanentDead && (
-                            <label className="power-usage-target flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-                              <Checkbox
+                            <PowerUseCheckbox
                                 checked={mechanicalRoleId === "v26" ? independentPowerState?.monkeyDisabled ?? monkeyDisabled : independentPowerState?.foxDisabled ?? foxDisabled}
                                 title={tt("powerExhausted")} aria-label={tt("powerExhausted")}
                                 onCheckedChange={() => {
@@ -5557,24 +5558,19 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                   else setFoxDisabled((v) => !v);
                                   setNightRoleUse("v04", player.id, !(independentPowerState?.foxDisabled ?? foxDisabled));
                                 }}
-                                className="h-4 w-4 rounded-none border-2 border-blue-400 data-[state=checked]:bg-blue-500 data-[state=checked]:border-blue-500"
                               />
-                            </label>
                           )}
                           {(mechanicalRoleId === "t01" || mechanicalRoleId === "t03" || isBoneCollector) && !isPermanentDead && (
-                            <label className="power-usage-target flex items-center gap-1 flex-shrink-0" onClick={(event) => event.stopPropagation()}>
-                              <Checkbox
+                            <PowerUseCheckbox
                                 checked={usedTravellerPowerIds.has(player.id)}
                                 title={tt("powerUsed")} aria-label={tt("powerUsed")}
                                 onCheckedChange={() => toggleTravellerPowerUsed(player.id)}
-                                className="h-4 w-4 rounded-none border-2 border-blue-400 data-[state=checked]:bg-blue-500 data-[state=checked]:border-blue-500"
                               />
-                            </label>
                           )}
                           {mechanicalRoleId === "t06" && !isPermanentDead && (
                             <div className="flex gap-1 flex-shrink-0" onClick={(event) => event.stopPropagation()}>
                               <LimitedPowerUses consumedUses={(bureaucratUsesByPlayer[player.id] ?? 0)} maxUses={2}
-                accessibleName={`${tt("powerUsed")} · ${player.name}`} onToggle={index => toggleBureaucratUse(player.id, index)} checkboxClassName="h-4 w-4 rounded-none border-2 border-blue-400 data-[state=checked]:bg-blue-500 data-[state=checked]:border-blue-500" />
+                accessibleName={`${tt("powerUsed")} · ${player.name}`} onToggle={index => toggleBureaucratUse(player.id, index)} />
                             </div>
                           )}
                           {(mechanicalRoleId === "x01" || mechanicalRoleId === "v30") && !isPermanentDead && !isMime && independentPowerState && <LimitedPowerUses data-game-command
@@ -5589,7 +5585,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                     if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, paranoidCharges: independentPowerState.paranoidCharges > idx ? idx : idx + 1 });
                                     else setParanoidCharges(prev => prev > idx ? idx : idx + 1);
                                     setNightRoleUse("v10", player.id, (independentPowerState?.paranoidCharges ?? paranoidCharges) <= idx, idx);
-                                  }} checkboxClassName="h-4 w-4 border-primary data-[state=checked]:bg-primary" />
+                                  }} />
                             </div>
                           )}
                           {/* Angel charges */}
@@ -5600,7 +5596,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                     if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, angelCharges: independentPowerState.angelCharges > idx ? idx : idx + 1 });
                                     else setAngelCharges(prev => prev > idx ? idx : idx + 1);
                                     setNightRoleUse("v18", player.id, (independentPowerState?.angelCharges ?? angelCharges) <= idx, idx);
-                                  }} checkboxClassName="h-4 w-4 border-primary data-[state=checked]:bg-primary" />
+                                  }} />
                             </div>
                           )}
                           {/* Big Bad Wolf charges */}
@@ -5610,13 +5606,12 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                 accessibleName={`${getEffectLabel("immunity_full", lang)} · ${player.name}`} onToggle={idx => {
                                     if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, bigBadWolfCharges: independentPowerState.bigBadWolfCharges > idx ? idx : idx + 1 });
                                     else handleBigBadWolfChargeToggle(idx);
-                                  }} checkboxClassName="h-4 w-4 border-primary data-[state=checked]:bg-primary" />
+                                  }} />
                             </div>
                           )}
                           {/* Domador da Aranha daytime web-change */}
                           {mechanicalRoleId === "v23" && (!isPermanentDead || prophecyPowerPlayerIds.has(player.id)) && (
-                            <label className="power-usage-target flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-                              <Checkbox
+                            <PowerUseCheckbox
                                 checked={independentPowerState?.spiderDayChangeUsed ?? spiderDayChangeUsed}
                                 title={tt("powerUsed")} aria-label={tt("powerUsed")}
                                 onCheckedChange={() => {
@@ -5624,13 +5619,10 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                   else setSpiderDayChangeUsed((value) => !value);
                                   setNightRoleUse("v23", player.id, !(independentPowerState?.spiderDayChangeUsed ?? spiderDayChangeUsed));
                                 }}
-                                className="h-4 w-4 border-primary data-[state=checked]:bg-primary"
                               />
-                            </label>
                           )}
                           {mechanicalRoleId === "m07" && (!isPermanentDead || prophecyPowerPlayerIds.has(player.id)) && (
-                            <label className="power-usage-target flex flex-shrink-0 gap-1" onClick={(e) => e.stopPropagation()}>
-                              <Checkbox
+                            <PowerUseCheckbox
                                 checked={independentPowerState?.motherCurseChangeUsed ?? motherCurseChangeUsed}
                                 onCheckedChange={() => {
                                   if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, motherCurseChangeUsed: !independentPowerState.motherCurseChangeUsed });
@@ -5638,9 +5630,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                   setNightRoleUse("m07", player.id, !(independentPowerState?.motherCurseChangeUsed ?? motherCurseChangeUsed));
                                 }}
                                 title={tt("powerUsed")} aria-label={tt("powerUsed")}
-                                className="h-4 w-4 border-fuchsia-400 data-[state=checked]:bg-fuchsia-500"
                               />
-                            </label>
                           )}
                           {/* Werewolf Seer: no checkbox (unlimited uses) */}
                           {/* Cupid charges */}
@@ -5650,7 +5640,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                 accessibleName={`${getEffectLabel("immunity_cupid", lang)} · ${player.name}`} onToggle={idx => {
                                       if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, cupidCharges: independentPowerState.cupidCharges > idx ? idx : idx + 1 });
                                       else handleCupidChargeToggle(idx);
-                                    }} checkboxClassName="h-4 w-4 border-primary data-[state=checked]:bg-primary" />
+                                    }} />
                             </div>
                           )}
           {mechanicalRoleId === "t09" && !isPermanentDead && <div className="flex gap-1">
@@ -5659,14 +5649,11 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           </div>}
           {/* Vampiro used: ticking auto-applies werewolf_turned to werewolf victim */}
           {mechanicalRoleId === "m03" && !isPermanentDead && (
-            <label className="power-usage-target flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-              <Checkbox
+            <PowerUseCheckbox
                 checked={independentPowerState?.vampireWolfUsed ?? vampireWolfUsed}
                 title={tt("powerUsed")} aria-label={tt("powerUsed")}
                 onCheckedChange={() => toggleVampireChoice(player.id)}
-                className="h-4 w-4 border-primary data-[state=checked]:bg-primary"
               />
-            </label>
           )}
           {/* Vampire victim: distinct square blue checkbox = keeps power */}
           {conversionFor(gmGameState, player.id) && !isPermanentDead && (
@@ -5688,7 +5675,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                     if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, judgeCharges: independentPowerState.judgeCharges > idx ? idx : idx + 1 });
                                     else setJudgeCharges(prev => prev > idx ? idx : idx + 1);
                                     setNightRoleUse("v13", player.id, (independentPowerState?.judgeCharges ?? judgeCharges) <= idx, idx);
-                                  }} checkboxClassName="h-4 w-4 border-primary data-[state=checked]:bg-primary" />
+                                  }} />
                             </div>
                           )}
                           {/* Accuser (v14) uses (2) */}
@@ -5699,13 +5686,13 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                     if (independentPowerState) updateIndependentPowerState({ ...independentPowerState, accuserCharges: independentPowerState.accuserCharges > idx ? idx : idx + 1 });
                                     else setAccuserCharges(prev => prev > idx ? idx : idx + 1);
                                     setNightRoleUse("v14", player.id, (independentPowerState?.accuserCharges ?? accuserCharges) <= idx, idx);
-                                  }} checkboxClassName="h-4 w-4 border-primary data-[state=checked]:bg-primary" />
+                                  }} />
                             </div>
                           )}
                           {isActor && !dogState && !isPermanentDead && (
                             <div className="flex gap-1 flex-shrink-0" onClick={(event) => event.stopPropagation()}>
                               <LimitedPowerUses consumedUses={actorIdolUses} maxUses={2}
-                accessibleName={`${tt("powerUsed")} · ${player.name}`} onToggle={idx => setActorIdolUses((uses) => uses > idx ? idx : idx + 1)} checkboxClassName="h-4 w-4 border-primary data-[state=checked]:bg-primary" />
+                accessibleName={`${tt("powerUsed")} · ${player.name}`} onToggle={idx => setActorIdolUses((uses) => uses > idx ? idx : idx + 1)} />
                             </div>
                           )}
                           {dogState && mechanicalRoleId === "a04" && !isPermanentDead && (
@@ -5721,7 +5708,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                       };
                                     });
                                     setNightRoleUse("a04", player.id, (dogState.actorIdolUses ?? 0) <= idx, idx);
-                                  }} checkboxClassName="h-4 w-4 border-primary data-[state=checked]:bg-primary" />
+                                  }} />
                             </div>
                           )}
                           </div>

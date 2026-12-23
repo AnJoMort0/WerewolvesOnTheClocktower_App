@@ -1,5 +1,5 @@
 import { CHARGE_POWERS } from "@/lib/powerState";
-import { LimitedPowerUses } from "./LimitedPowerUses";
+import { LimitedPowerUses, PowerUseCheckbox } from "./LimitedPowerUses";
 import type { CollectorCopy } from "@/lib/collector";
 import type { SourceEffects } from "@/lib/sourceEffects";
 import { useEffect, useMemo, useCallback, useRef, type ReactNode } from "react";
@@ -459,7 +459,7 @@ function ScriptLineDisplay({
         animate={{ opacity: 1, x: 0 }}
         data-script-line
         data-script-poisoned={isPoisonedLine || undefined}
-        className={`grid grid-cols-1 gap-2 rounded-lg px-3 py-2 sm:grid-cols-[minmax(0,1fr)_auto] text-sm font-body leading-relaxed ${
+        className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 rounded-lg px-3 py-2 text-sm font-body leading-relaxed ${
           isPoisonedLine
             ? "gm-script-poisoned border border-lime-500/50 text-lime-100"
             : actingCursed
@@ -467,15 +467,52 @@ function ScriptLineDisplay({
             : "bg-card/50 border border-border/30"
         } ${dragAction ? "cursor-grab active:cursor-grabbing hover:border-primary/50" : ""}`}
       >
-        <div className="grid grid-cols-[minmax(0,1fr)_1.25rem] items-start gap-x-2 gap-y-1 sm:col-start-2 sm:row-start-1">
-        <div data-script-uses className="flex min-w-0 flex-wrap items-center justify-end gap-1">
+        <div className="min-w-0">
+        <div data-script-text className="break-words">
+        {drunkardLine && (
+          <img
+            src={resolveRoleImage("a01", { skinPackId, seasonalEnabled, flexibleEnabled }).src}
+            alt={getRoleLabel("a01", lang)}
+            title={getRoleLabel("a01", lang)}
+            className="mb-1 mr-2 inline-block h-7 w-7 rounded border border-green-400 object-cover align-middle shadow"
+          />
+        )}
+        {mimeLine && (
+          <img
+            src={resolveRoleImage("a03", { skinPackId, seasonalEnabled, flexibleEnabled }).src}
+            alt={getRoleLabel("a03", lang)}
+            title={getRoleLabel("a03", lang)}
+            className="mb-1 mr-2 inline-block h-7 w-7 rounded border border-cyan-300 object-cover align-middle shadow"
+          />
+        )}
+        {actingCursed && (
+          <img src={cursedIcon} alt={getEffectLabel("cursed", lang)} title={getEffectLabel("cursed", lang)}
+            className="mb-1 mr-2 inline-block h-6 w-6 object-contain align-middle" />
+        )}
+        {isWerewolfLine && effectiveWerewolfLinePoisoned ? (
+          <span className={lineCompleted ? "line-through text-muted-foreground" : ""}>{parseScriptText(werewolvesAttackFailsText).segments.map((segment, index) => <span key={index} className={segment.isRole ? "font-bold text-blue-400" : undefined}>{segment.text}</span>)}</span>
+        ) : (
+          <span className={(isStrikethrough || forceStrikethrough || a05Strike || lineCompleted || (isGamblerLine && isPoisonedLine)) ? "line-through text-muted-foreground" : ""}>
+            {segments.map((seg, i) =>
+              seg.isRole ? (
+                <span key={i} className={isPoisonedLine ? "font-bold text-green-400" : "font-bold text-blue-400"}>
+                  {seg.text}
+                </span>
+              ) : (
+                <span key={i}>{seg.text}</span>
+              )
+            )}
+          </span>
+        )}
+        </div>
+        <div data-script-uses className="flex min-w-0 items-center gap-1 empty:hidden">
         {powerUseControl}
         {!actingCursed && <>
         {/* Shaman power boxes */}
         {isShamanLine && !mimeLine && (
           <div className="flex items-center gap-1">
             <LimitedPowerUses consumedUses={shamanCharges} maxUses={CHARGE_POWERS.e03.max}
-                accessibleName={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""}`} onToggle={idx => handleShamanCheck(idx)} checkboxClassName="h-4 w-4 border-blue-400 data-[state=checked]:bg-blue-500" />
+                accessibleName={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""}`} onToggle={idx => handleShamanCheck(idx)} />
             {isShamanPoisoned && (
               <img src={poisonedIcon} alt="" className="h-4 w-4 ml-1" />
             )}
@@ -485,16 +522,14 @@ function ScriptLineDisplay({
         {/* Tamer power exhaustion checkbox */}
         {showFoxCheckbox && ((isFoxLine && onFoxDisabledToggle != null) || (isMonkeyLine && onMonkeyDisabledToggle != null)) && (
           <div className="flex items-center gap-1">
-            <Checkbox
+            <PowerUseCheckbox
               checked={isMonkeyLine ? monkeyDisabled : foxDisabled}
               title={t("powerExhausted", lang)} aria-label={t("powerExhausted", lang)}
               onCheckedChange={() => {
                 onPowerUseChange(!(isMonkeyLine ? monkeyDisabled : foxDisabled));
                 if (isMonkeyLine) onMonkeyDisabledToggle?.();
                 else onFoxDisabledToggle?.();
-              }}
-              className="h-4 w-4 rounded-none border-2 border-blue-400 data-[state=checked]:bg-blue-500 data-[state=checked]:border-blue-500"
-            />
+              }} />
           </div>
         )}
 
@@ -502,63 +537,56 @@ function ScriptLineDisplay({
         {isParanoidLine && !mimeLine && onParanoidChargeToggle != null && (
           <div className="flex items-center gap-1">
             <LimitedPowerUses consumedUses={(paranoidCharges ?? 0)} maxUses={CHARGE_POWERS.v10.max}
-                accessibleName={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""}`} onToggle={idx => { onPowerUseChange((paranoidCharges ?? 0) <= idx, idx); onParanoidChargeToggle(idx); }} checkboxClassName="h-4 w-4 border-blue-400 data-[state=checked]:bg-blue-500" />
+                accessibleName={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""}`} onToggle={idx => { onPowerUseChange((paranoidCharges ?? 0) <= idx, idx); onParanoidChargeToggle(idx); }} />
           </div>
         )}
         {isAngelLine && !mimeLine && onAngelChargeToggle != null && (
           <div className="flex items-center gap-1">
             <LimitedPowerUses consumedUses={(angelCharges ?? 0)} maxUses={CHARGE_POWERS.v18.max}
-                accessibleName={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""}`} onToggle={idx => { onPowerUseChange((angelCharges ?? 0) <= idx, idx); onAngelChargeToggle(idx); }} checkboxClassName="h-4 w-4 border-blue-400 data-[state=checked]:bg-blue-500" />
+                accessibleName={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""}`} onToggle={idx => { onPowerUseChange((angelCharges ?? 0) <= idx, idx); onAngelChargeToggle(idx); }} />
           </div>
         )}
         {isBigBadWolfLine && onBigBadWolfChargeToggle != null && (
           <div className="flex items-center gap-1">
             <LimitedPowerUses data-game-command consumedUses={(bigBadWolfCharges ?? 0)} maxUses={CHARGE_POWERS.m01.max}
-                accessibleName={`${getEffectLabel("immunity_full", lang)} · ${sourcePlayerName ?? getRoleLabel("m01", lang)}`} onToggle={idx => onBigBadWolfChargeToggle(idx)} checkboxClassName="h-4 w-4 border-blue-400 data-[state=checked]:bg-blue-500" />
+                accessibleName={`${getEffectLabel("immunity_full", lang)} · ${sourcePlayerName ?? getRoleLabel("m01", lang)}`} onToggle={idx => onBigBadWolfChargeToggle(idx)} />
           </div>
         )}
         {isCupidLine && showCupidCheckboxes && onCupidChargeToggle != null && (
           <div className="flex items-center gap-1">
             <LimitedPowerUses data-game-command consumedUses={(cupidCharges ?? 0)} maxUses={CHARGE_POWERS.s01.max}
-                accessibleName={`${getEffectLabel("immunity_cupid", lang)} · ${sourcePlayerName ?? getRoleLabel("s01", lang)}`} onToggle={idx => onCupidChargeToggle(idx)} checkboxClassName="h-4 w-4 border-blue-400 data-[state=checked]:bg-blue-500" />
+                accessibleName={`${getEffectLabel("immunity_cupid", lang)} · ${sourcePlayerName ?? getRoleLabel("s01", lang)}`} onToggle={idx => onCupidChargeToggle(idx)} />
           </div>
         )}
         {isVampireWolfLine && onVampireWolfToggle != null && (
           <div className="flex items-center gap-1">
-            <Checkbox checked={!!vampireWolfUsed} title={t("powerUsed", lang)} aria-label={t("powerUsed", lang)} onCheckedChange={() => onVampireWolfToggle(sourcePlayerId)} className="h-4 w-4 border-blue-400 data-[state=checked]:bg-blue-500" />
+            <PowerUseCheckbox checked={!!vampireWolfUsed} title={t("powerUsed", lang)} aria-label={t("powerUsed", lang)} onCheckedChange={() => onVampireWolfToggle(sourcePlayerId)} />
           </div>
         )}
         {isJudgeLine && onJudgeChargeToggle != null && (
           <div className="flex items-center gap-1">
             <LimitedPowerUses consumedUses={(judgeCharges ?? 0)} maxUses={CHARGE_POWERS.v13.max}
-                accessibleName={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""}`} onToggle={idx => { onPowerUseChange((judgeCharges ?? 0) <= idx, idx); onJudgeChargeToggle(idx); }} checkboxClassName="h-4 w-4 border-blue-400 data-[state=checked]:bg-blue-500" />
+                accessibleName={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""}`} onToggle={idx => { onPowerUseChange((judgeCharges ?? 0) <= idx, idx); onJudgeChargeToggle(idx); }} />
           </div>
         )}
         {isAccuserLine && onAccuserChargeToggle != null && (
           <div className="flex items-center gap-1">
             <LimitedPowerUses consumedUses={(accuserCharges ?? 0)} maxUses={CHARGE_POWERS.v14.max}
-                accessibleName={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""}`} onToggle={idx => { onPowerUseChange((accuserCharges ?? 0) <= idx, idx); onAccuserChargeToggle(idx); }} checkboxClassName="h-4 w-4 border-blue-400 data-[state=checked]:bg-blue-500" />
+                accessibleName={`${t("powerUsed", lang)} · ${sourcePlayerName ?? ""}`} onToggle={idx => { onPowerUseChange((accuserCharges ?? 0) <= idx, idx); onAccuserChargeToggle(idx); }} />
           </div>
         )}
         {isMotherLine && onMotherCurseChangeToggle != null && (
           <div className="flex items-center gap-1">
-            <Checkbox checked={motherCurseChangeUsed} onCheckedChange={() => { onPowerUseChange(!motherCurseChangeUsed); onMotherCurseChangeToggle(); }}
-              title={t("powerUsed", lang)} aria-label={t("powerUsed", lang)}
-              className="h-4 w-4 border-blue-400 data-[state=checked]:border-blue-500 data-[state=checked]:bg-blue-500" />
+            <PowerUseCheckbox checked={motherCurseChangeUsed} onCheckedChange={() => { onPowerUseChange(!motherCurseChangeUsed); onMotherCurseChangeToggle(); }}
+              title={t("powerUsed", lang)} aria-label={t("powerUsed", lang)} />
           </div>
         )}
         </>}
         </div>
-        <Checkbox
-          data-line-checkbox
-          checked={lineCompleted}
-          onCheckedChange={(checked) => onLineCompletedChange(checked === true)}
-          aria-label={t("completeScriptLine", lang)}
-          title={t("completeScriptLine", lang)}
-          className="shrink-0 h-5 w-5 border-primary data-[state=checked]:bg-primary"
-        />
+        </div>
+        <div className="flex shrink-0 items-center justify-end gap-1 self-start min-h-6">
         {hasActionControl && (
-          <div data-script-actions className="col-span-2 flex flex-wrap items-center justify-end gap-1">
+          <div data-script-actions className="flex shrink-0 items-center justify-end gap-1">
             {phoneControl}
             {isFortuneTellerLine && lastNightDeadPlayerIds.length > 0 && onFortuneTellerReveal && (
               <button
@@ -597,45 +625,14 @@ function ScriptLineDisplay({
             )}
           </div>
         )}
-        </div>
-        <div className="min-w-0 break-words sm:col-start-1 sm:row-start-1">
-        {drunkardLine && (
-          <img
-            src={resolveRoleImage("a01", { skinPackId, seasonalEnabled, flexibleEnabled }).src}
-            alt={getRoleLabel("a01", lang)}
-            title={getRoleLabel("a01", lang)}
-            className="mb-1 mr-2 inline-block h-7 w-7 rounded border border-green-400 object-cover align-middle shadow"
-          />
-        )}
-        {mimeLine && (
-          <img
-            src={resolveRoleImage("a03", { skinPackId, seasonalEnabled, flexibleEnabled }).src}
-            alt={getRoleLabel("a03", lang)}
-            title={getRoleLabel("a03", lang)}
-            className="mb-1 mr-2 inline-block h-7 w-7 rounded border border-cyan-300 object-cover align-middle shadow"
-          />
-        )}
-        {actingCursed && (
-          <img src={cursedIcon} alt={getEffectLabel("cursed", lang)} title={getEffectLabel("cursed", lang)}
-            className="mb-1 mr-2 inline-block h-6 w-6 object-contain align-middle" />
-        )}
-        {isWerewolfLine && effectiveWerewolfLinePoisoned ? (
-          <span className={lineCompleted ? "line-through text-muted-foreground" : ""}>{parseScriptText(werewolvesAttackFailsText).segments.map((segment, index) => <span key={index} className={segment.isRole ? "font-bold text-blue-400" : undefined}>{segment.text}</span>)}</span>
-        ) : (
-          <span className={(isStrikethrough || forceStrikethrough || a05Strike || lineCompleted || (isGamblerLine && isPoisonedLine)) ? "line-through text-muted-foreground" : ""}>
-            {segments.map((seg, i) =>
-              seg.isRole ? (
-                <span key={i} className={isPoisonedLine ? "font-bold text-green-400" : "font-bold text-blue-400"}>
-                  {seg.text}
-                </span>
-              ) : (
-                <span key={i}>{seg.text}</span>
-              )
-            )}
-          </span>
-        )}
-
-
+        <Checkbox
+          data-line-checkbox
+          checked={lineCompleted}
+          onCheckedChange={(checked) => onLineCompletedChange(checked === true)}
+          aria-label={t("completeScriptLine", lang)}
+          title={t("completeScriptLine", lang)}
+          className="shrink-0 h-5 w-5 border-primary data-[state=checked]:bg-primary"
+        />
         </div>
 
       </motion.div>
@@ -1369,7 +1366,6 @@ export const NightScript = ({
                 powerUseControl={!item.mimeLine && sourcePlayerId && phoneChargePower && <LimitedPowerUses data-game-command
                   consumedUses={powerState[phoneChargePower.field]} maxUses={phoneChargePower.max}
                 accessibleName={`${t("powerUsed", lang)} · ${players.find(p => p.id === sourcePlayerId)?.name ?? ""}`}
-                checkboxClassName="h-4 w-4 border-blue-400 data-[state=checked]:bg-blue-500"
                 onToggle={index => { const field = phoneChargePower.field; const next = { ...powerState, [field]: powerState[field] > index ? index : index + 1 }; onIndependentPowerStateChange?.(sourcePlayerId, next); }} />}
                 phoneControl={phoneMode && onPhoneToggle ? (
                   <button

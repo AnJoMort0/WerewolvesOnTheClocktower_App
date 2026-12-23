@@ -48,10 +48,12 @@ try {
   await cdp.call("Page.reload", {}, gm);
   await cdp.click(gm, hosted ? "Create Room" : "Start LAN game");
   await cdp.wait(gm, "!!document.querySelector('input[data-game-mode=beginner]')");
+  await cdp.evaluate(gm, "document.querySelector('input[data-game-mode=advanced]').click()");
+  await cdp.wait(gm, "document.querySelector('input[data-game-mode=advanced]').checked && !document.querySelector('[aria-busy=true]')");
   roomId = await cdp.evaluate(gm, "location.pathname.split('/').pop()");
   // Fixture roster only. Assignment, opening, resolution and correction use actual GM controls.
   const longName = "W".repeat(20);
-  const roles = { [longName]: "e02", Wolf: "e01", Spy: "f02", Other: "v02", Monkey: "v26", Investigator: "v29", Washer: "v20", Little: "v01" };
+  const roles = { [longName]: "e02", Wolf: "e01", Spy: "f02", Other: "v02", Monkey: "v26", Investigator: "v29", Washer: "a07", Little: "v01" };
   const values = Object.keys(roles).map((name, seat_position) => ({ room_id: roomId, name, seat_position }));
   let players;
   if (hosted) players = await environment.rest("players", { method: "POST", body: JSON.stringify(values) });

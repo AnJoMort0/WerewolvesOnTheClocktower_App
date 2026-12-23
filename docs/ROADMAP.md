@@ -52,13 +52,13 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Player Circle
 
-* [x] Restore clothing states to the popover’s status effect picker.
+* [x] Restore clothing states to the popover’s status effect picker only when the Washerwoman is in play, including when she is dead. Verified with the actual Washerwoman (a07), Housemaid without Washerwoman, role assignment, refresh and Reset in prepared LAN; two-GM clothing correction and cleaning also passed.
 * [x] Show “Lover’s suicide” as the cause in the revert action when applicable, replacing the generic “Manual” label.
 * [x] Offer **Paranoid** as a kill source in the popover when the character is in play.
 
 ## GM Script and Modals
 
-* [x] Make all power-use checkboxes blue, compact and closely grouped. Give them their own consistent position so the script completion checkbox stays aligned across lines and screen sizes.
+* [x] Make all power-use checkboxes blue in both states, compact and closely grouped across the circle, roster and script. Put script uses below the prose, left-aligned, with action-modal icons immediately beside the aligned completion checkbox. Verified rendered 16-character GM rooms at 320, 390 and 1440px in EN/PT-PT/FR, with checked/unchecked synchronization, 12px desktop squares and 3px spacing, and larger compact touch targets. Before/after screenshots are in `.build/verification/gm-visual-corrections`; the GM status browser regression also passed.
 * [x] Strike through checked poisoned lines and restore them when unchecked. Keep the poison indication visible.
 * [x] Remove parentheses around the poisoned Group Hunt call because Werewolves still wake. Render **Werewolves** in blue without visible braces.
 * [x] Provide a consistent minimise button on every GM modal opened from the script. Restore the same action and selections without submitting or dismissing it.
@@ -82,6 +82,7 @@ Codex maintains implementation progress during development: tick an implementati
 Verified in the skin/assets delivery: independent persisted toggles, per-pack Good/Evil/Solo resolution and fallbacks, seasonal precedence and Valentine boundaries, moved/new owner artwork, 305 content-hashed display copies, hosted/LAN/rulebook builds and Chromium rulebook/phone-notice checks. The optional pointed-hand icon remains unused; unrelated artwork remains reserved. Original artwork bytes are preserved. Physical-device validation was not performed.
 
 * [x] Change the skin menu to instead have two packs: Default and Miller's Hollow, as well as two toggles activated by default: "seasonals" and "flexible alignement".
+* [x] Redesign the shared skin settings popover with compact styled preference rows and a styled pack selector showing the selected and available base Fortune Teller artwork for both packs. Verified rendered home, GM and standalone rulebook menus, collapsed/expanded artwork previews, viewport bounds, EN/PT-PT/FR, keyboard dismissal, touch and independently persisted preferences. Screenshots are in `.build/verification/gm-visual-corrections`, `.build/verification/home-rulebook` and `.build/verification/skin-selector`.
 * [x] Update asset discovery and lookup for seasonal variants moved into the `seasonals` folder. Check both hosted and offline builds, including standalone rulebook artwork.
 * [x] Add a recurring Valentine’s season from 7 through 21 February inclusive, using the shared calendar.
 * [x] Resolve skins per character. An enabled, in-season variant takes priority over both Miller’s Hollow (Thiercelieux) and flexible variants. Otherwise, with Flex enabled, prefer the matching Good, Evil or Solo variant within the selected pack over that pack’s base skin.

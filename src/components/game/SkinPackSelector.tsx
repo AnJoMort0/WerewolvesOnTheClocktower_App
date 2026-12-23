@@ -5,6 +5,7 @@ import { Shirt, X } from "lucide-react";
 import {
   SKIN_PACK_ORDER,
   getActiveSeasonalEvents,
+  getSkinPackIcon,
   getSkinPackLabel,
   hasActiveSeasonalSkins,
   type SkinPackId,
@@ -13,6 +14,8 @@ import { useSkinPack } from "@/lib/skinPackContext";
 import { coerceLanguage, getTranslation, type Language } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 function getPreferredLanguage(): Language {
   if (typeof window === "undefined") return "pt";
@@ -68,17 +71,33 @@ export function SkinPackSelectButton({
             {showLabel && <span>{getTranslation(language).ui.home.skins}</span>}
           </button>
         </PopoverTrigger>
-        <PopoverContent align={contentAlign} className="w-64 space-y-2 bg-card text-card-foreground">
-          <label htmlFor={controlId} className="block text-sm">{copy.notice.selector}</label>
-          <select id={controlId} value={skinPackId} onChange={event => setSkinPackId(event.target.value as SkinPackId)} className="h-11 w-full rounded border border-border bg-background px-2">
-            {SKIN_PACK_ORDER.map(id => <option key={id} value={id}>{getSkinPackLabel(id, language)}</option>)}
-          </select>
-          <label htmlFor={controlId + "-seasonal"} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-            <input id={controlId + "-seasonal"} type="checkbox" checked={seasonalEnabled} onChange={event => setSeasonalEnabled?.(event.target.checked)} />{copy.seasonalToggle}
-          </label>
-          <label htmlFor={controlId + "-flexible"} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-            <input id={controlId + "-flexible"} type="checkbox" checked={flexibleEnabled} onChange={event => setFlexibleEnabled?.(event.target.checked)} />{copy.flexibleToggle}
-          </label>
+        <PopoverContent data-skin-preferences align={contentAlign} collisionPadding={8} className="w-56 max-w-[calc(100vw-1rem)] space-y-2 bg-card p-3 text-card-foreground">
+          <label htmlFor={controlId} className="block text-sm font-medium">{copy.notice.selector}</label>
+          <Select value={skinPackId} onValueChange={value => setSkinPackId(value as SkinPackId)}>
+            <SelectTrigger id={controlId} className="h-auto min-h-10 gap-2 px-2 py-1.5 focus:ring-0 focus:ring-offset-0 focus-visible:ring-2 focus-visible:ring-offset-2 [&>span]:line-clamp-none">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent collisionPadding={8}>
+              {SKIN_PACK_ORDER.map(id => (
+                <SelectItem key={id} value={id}>
+                  <span className="flex items-center gap-2">
+                    <img src={getSkinPackIcon(id)} alt="" className="h-7 w-7 shrink-0 rounded object-cover" />
+                    <span>{getSkinPackLabel(id, language)}</span>
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <div className="grid">
+            <label htmlFor={controlId + "-seasonal"} className="flex min-h-8 cursor-pointer items-center gap-2 rounded px-1 py-1 text-sm leading-tight hover:bg-muted">
+              <Checkbox id={controlId + "-seasonal"} checked={seasonalEnabled} onCheckedChange={checked => setSeasonalEnabled?.(checked === true)} />
+              {copy.seasonalToggle}
+            </label>
+            <label htmlFor={controlId + "-flexible"} className="flex min-h-8 cursor-pointer items-center gap-2 rounded px-1 py-1 text-sm leading-tight hover:bg-muted">
+              <Checkbox id={controlId + "-flexible"} checked={flexibleEnabled} onCheckedChange={checked => setFlexibleEnabled?.(checked === true)} />
+              {copy.flexibleToggle}
+            </label>
+          </div>
         </PopoverContent>
       </Popover>
     </>

@@ -76,10 +76,26 @@ try {
       await cdp.wait(page, `localStorage.getItem('preferred_language')===${JSON.stringify(language)}`);
       await geometry(`home ${language} ${width}`);
       // Verify skin selection opens and dismisses without navigating.
-      await click("document.querySelectorAll('nav [role=combobox]')[1]", width < 500);
+      await click("document.querySelector('nav button:has(svg.lucide-shirt)')", width < 500);
+      await cdp.wait(page, "!!document.querySelector('[data-skin-preferences] [role=combobox] img')");
+      await geometry(`home skin settings ${language} ${width}`);
+      if (language === "en") {
+        const shot = await cdp.call("Page.captureScreenshot", {}, page);
+        await writeFile(resolve(screenshots, `skin-${width}.png`), Buffer.from(shot.data, "base64"));
+      }
+      await click("document.querySelector('[data-skin-preferences] [role=combobox]')", width < 500);
       await cdp.wait(page, "!!document.querySelector('[role=listbox]')");
+      assert.equal(await cdp.evaluate(page, "new Set([...document.querySelectorAll('[role=option] img')].map(img=>img.src)).size"), 2);
+      if (language === "en") {
+        const shot = await cdp.call("Page.captureScreenshot", {}, page);
+        await writeFile(resolve(screenshots, `skin-expanded-${width}.png`), Buffer.from(shot.data, "base64"));
+      }
       await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" }, page);
       await cdp.call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape" }, page);
+      await cdp.wait(page, "!document.querySelector('[role=listbox]')");
+      await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" }, page);
+      await cdp.call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape" }, page);
+      await cdp.wait(page, "!document.querySelector('[data-skin-preferences]')");
       if (language === "en") {
         await cdp.evaluate(page, "window.scrollTo(0,0)");
         const shot = await cdp.call("Page.captureScreenshot", {}, page);
@@ -88,6 +104,7 @@ try {
       // Navigate by the existing book icon, independent of translated wording.
       await click("document.querySelector('nav button:has(svg.lucide-book-open)')");
       await cdp.wait(page, `!!document.querySelector('article[lang=${language}]') && window.scrollY===0`);
+      await cdp.evaluate(page, "document.querySelector('[data-seasonal-skin-notice] button')?.click()");
       await geometry(`rulebook ${language} ${width}`);
       assert.equal(await cdp.evaluate(page, "document.querySelector('nav').getBoundingClientRect().top >= 0"), true);
       const mode = "document.querySelector('nav button[aria-pressed]')";

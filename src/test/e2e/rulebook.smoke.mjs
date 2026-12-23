@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, mkdirSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { dirname, extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { setTimeout as delay } from "node:timers/promises";
 import { closeBrowser, openBrowser, removeBrowserRunDirectory, requireBrowser } from "./helpers/browser.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -86,20 +87,27 @@ try {
   await cdp.wait(skinsPage, "[...document.images].some(img=>img.src.includes('e04_thiercelieux'))");
   assert.equal(await cdp.evaluate(skinsPage, "!!document.querySelector('[data-seasonal-skin-notice]')"), false);
   // The actual device menu works at phone width, independently persists both toggles,
-  // and uses native labelled controls with keyboard focus.
+  // and uses labelled controls with keyboard focus.
   await cdp.call("Emulation.setDeviceMetricsOverride", { width: 320, height: 844, deviceScaleFactor: 1, mobile: false }, skinsPage);
   await cdp.evaluate(skinsPage, "document.querySelector('button[aria-label^=\"Choose skinpack:\"]').click()");
-  await cdp.wait(skinsPage, "document.querySelectorAll('[role=dialog] input[type=checkbox]').length === 2");
-  assert.deepEqual(await cdp.evaluate(skinsPage, "[...document.querySelectorAll('[role=dialog] input')].map(input=>input.checked)"), [false, true]);
-  assert.equal(await cdp.evaluate(skinsPage, "(()=>{const menu=document.querySelector('[role=dialog]'),r=menu.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth && [...menu.querySelectorAll('input,select')].every(input=>!!document.querySelector('label[for=\"'+CSS.escape(input.id)+'\"]'))})()"), true);
-  await cdp.evaluate(skinsPage, "document.querySelector('[role=dialog] input[id$=\"-flexible\"]').click()");
+  await cdp.wait(skinsPage, "document.querySelectorAll('[data-skin-preferences] [role=checkbox]').length === 2");
+  assert.deepEqual(await cdp.evaluate(skinsPage, "[...document.querySelectorAll('[data-skin-preferences] [role=checkbox]')].map(input=>input.getAttribute('aria-checked'))"), ["false", "true"]);
+  assert.equal(await cdp.evaluate(skinsPage, "(()=>{const menu=document.querySelector('[data-skin-preferences]'),r=menu.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth && [...menu.querySelectorAll('[role=checkbox],[role=combobox]')].every(input=>!!document.querySelector('label[for=\"'+CSS.escape(input.id)+'\"]'))})()"), true);
+  await cdp.evaluate(skinsPage, "document.querySelector('[data-skin-preferences] button[id$=\"-flexible\"]').click()");
   assert.equal(await cdp.evaluate(skinsPage, "localStorage.getItem('flexible_skins_enabled')"), "false");
-  await cdp.evaluate(skinsPage, "document.querySelector('[role=dialog] input[id$=\"-seasonal\"]').click()");
+  await cdp.evaluate(skinsPage, "document.querySelector('[data-skin-preferences] button[id$=\"-seasonal\"]').click()");
   assert.equal(await cdp.evaluate(skinsPage, "localStorage.getItem('flexible_skins_enabled')"), "false");
   mkdirSync(resolve(root, ".build/verification/skin-selector"), { recursive: true });
   await cdp.wait(skinsPage, "getComputedStyle(document.querySelector('[role=dialog]')).opacity === '1'");
   const capture = await cdp.call("Page.captureScreenshot", { format: "png" }, skinsPage);
   writeFileSync(resolve(root, ".build/verification/skin-selector/menu-320.png"), Buffer.from(capture.data, "base64"));
+  await cdp.evaluate(skinsPage, "document.querySelector('[data-skin-preferences] [role=combobox]').focus()");
+  await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowDown", code: "ArrowDown" }, skinsPage);
+  await cdp.wait(skinsPage, "document.querySelectorAll('[role=option]').length===2");
+  assert.equal(await cdp.evaluate(skinsPage, "new Set([...document.querySelectorAll('[role=option] img')].map(img=>img.src)).size"), 2);
+  await delay(250);
+  const expanded = await cdp.call("Page.captureScreenshot", { format: "png" }, skinsPage);
+  writeFileSync(resolve(root, ".build/verification/skin-selector/menu-expanded-320.png"), Buffer.from(expanded.data, "base64"));
   await cdp.evaluate(skinsPage, "sessionStorage.clear()");
   await cdp.call("Page.reload", {}, skinsPage);
   await cdp.wait(skinsPage, "!!document.querySelector('[data-seasonal-skin-notice]')");
