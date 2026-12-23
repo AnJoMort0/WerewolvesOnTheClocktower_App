@@ -6,7 +6,7 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: [".build/**", "dist/**", "lan-kit/**", "release/**", ".lan-runtime/**", ".agents/**", "skills/**"],
+    ignores: [".build/**", ".worktrees/**", "dist/**", "lan-kit/**", "release/**", ".lan-runtime/**", ".agents/**", "skills/**"],
   },
   {
     ...js.configs.recommended,

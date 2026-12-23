@@ -17,7 +17,8 @@ import { correctionControl, correctionSlotId, contextCharacterKey, contextContro
 import { convertPoisonedSisters, poisonedSisterIds } from "@/lib/sisterConversion";
 import { sealSelection, revertSelection } from "@/lib/selectionActions";
 import { phoneInformationLogDetail, presentInformationCard } from "@/lib/informationPresentation";
-import { cleanClothes, observedActors, isObservationEffect } from "@/lib/observations";
+import { cleanClothes, toggleClothing, observedActors, isObservationEffect } from "@/lib/observations";
+import cleanClothesIcon from "@/assets/display/icons/clothes_clean.webp";
 import { gmEffectLabel, gmDisplayEffects } from "@/lib/gmEffectPresentation";
 import { gmLogSnapshot } from "@/lib/gmLogSnapshot";
 import { contextActionPresentation } from "@/lib/actionPresentation";
@@ -4068,6 +4069,14 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         }, {}, `context:${intent.id}:${targetId}`);
       } };
     });
+    for (const effect of WASHERWOMAN_CLOTHES) entries.push({ id: `clothing:${effect}`, group: "clothing",
+      control: { id: `clothing:${effect}`, category: "effect", effect }, category: t("contextClothing", lang),
+      label: getEffectLabel(effect, lang), pressed: !!getState().playerEffects[targetId]?.has(effect),
+      onSelect: () => { void runGameCommand(() => replaceState(toggleClothing(getState(), targetId, effect)), {}, `clothing:${targetId}:${effect}`); } });
+    entries.push({ id: "clothing:clean", group: "clothing", category: t("contextClothing", lang),
+      label: getTranslation(lang).ui.information.cleanClothes, artwork: cleanClothesIcon,
+      pressed: !WASHERWOMAN_CLOTHES.some(effect => getState().playerEffects[targetId]?.has(effect)),
+      onSelect: () => { void runGameCommand(() => replaceState(cleanClothes(getState(), targetId)), {}, `clothing:${targetId}:clean`); } });
     if (!permanentlyDead.has(targetId)) {
       const traveller = players.some(p => p.id === targetId && p.is_traveller);
       entries.push({ id: traveller ? "exile" : "execute", slotId: `tribunal:${traveller ? "exile" : "execute"}:`, control: { id: traveller ? "exile" : "execute", category: "tribunal" }, category: t("contextTribunal", lang),

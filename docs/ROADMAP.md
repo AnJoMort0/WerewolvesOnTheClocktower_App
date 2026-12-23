@@ -28,13 +28,13 @@ Codex maintains implementation progress during development: tick an implementati
 ## GM Screen
 
 * [x] Allow simultaneous GM sessions on multiple devices, reusing **Recover as GM** where possible. Joining must leave the first GM connected. Synchronize changes and prevent duplicate actions or stale overwrites when both devices act or reconnect.
-  * In progress (2026-12-22): simultaneous management now uses revision/wake recovery, command preflight and existing atomic commits; partial phone progress is durable and snapshots use checkpoint revisions across GM clocks. Prepared LAN and disposable hosted browsers passed simultaneous approvals with a lost response/disconnected writer, exactly one attack, cross-GM correction, player recovery, independent-GM Stop/Reset, retained rulebook scrolling during a remote phase transition, and synchronized public conclusion/reveal. LAN restart and integrated gameplay also passed. Owner artwork integrated; all 301 display copies verified, production/LAN/rulebook builds and rulebook browser rechecked. PR #49's prerequisite SQL is already owner-applied to both databases; no further SQL is proposed. Physical devices remain untested.
-* [ ] Add a discreet notification icon for Secret Mode that conveys no private details.
+  * Verified delivery (PR #51, 2026-12-22): simultaneous management now uses revision/wake recovery, command preflight and existing atomic commits; partial phone progress is durable and snapshots use checkpoint revisions across GM clocks. Prepared LAN and disposable hosted browsers passed simultaneous approvals with a lost response/disconnected writer, exactly one attack, cross-GM correction, player recovery, independent-GM Stop/Reset, retained rulebook scrolling during a remote phase transition, and synchronized public conclusion/reveal. LAN restart and integrated gameplay also passed. Owner artwork integrated; all 301 display copies verified, production/LAN/rulebook builds and rulebook browser rechecked. PR #49's prerequisite SQL is already owner-applied to both databases; no further SQL is proposed. Physical devices remain untested.
+* [x] Add a discreet notification icon for Secret Mode that conveys no private details.
 
 ## Room Display
 
 * [x] Add an independent, public-only Room Display entry beside **Recover as GM**. Let a projector device connect by room code without occupying a player seat or acquiring GM access. Prepared-LAN and disposable-Supabase Chromium checks use two independent display contexts and two phones; displays recover after refresh and without a GM tab. The circle reads only the public roster, chronicle and explicit final reveal; no private GM log/effect cache is copied to it.
-* [x] After Reset, show “Room closed” on the Room Display connected to the old room. Keep it on that message instead of following the GM to the new room. Verified original-room closure, refresh/reconnect and LAN restart in prepared-LAN and disposable-Supabase browser checks; Stop and confirmed deletion also close the display. Independent entry remains a separate pending requirement.
+* [x] After Reset, show “Room closed” on the Room Display connected to the old room. Keep it on that message instead of following the GM to the new room. Verified original-room closure, refresh/reconnect and LAN restart in prepared-LAN and disposable-Supabase browser checks; Stop and confirmed deletion also close the display. Independent entry is implemented and verified above.
 * [x] Offer an optional **Show all roles** control for the Room Display circle only after the game ends. Keep roles hidden by default and clear the reveal for the next game. Checkpoint v18 stores the deliberate final-identity projection; displays require a matching revision and confirmed conclusion. Verified synchronized enable/disable and refresh on two independent displays on both transports; fresh state/Reset clears the projection. Individual phone outcomes and post-game logs remain separate.
 * [x] Remove the stopwatch from both player screens and the Room Display when the game ends, including after refresh or reconnect. Verified visible/hidden phone conclusion, late timer events and recovery in focused tests, plus prepared-LAN conclusion/display refresh in Chromium.
 
@@ -42,7 +42,7 @@ Codex maintains implementation progress during development: tick an implementati
 
 * [x] Use the new **Inspect** eye for inspection and information entries currently labelled “Character action”. Use the pointed hand only where it clarifies an actual pointing or targeting action.
 * [x] Use the **Flexible** class hat for “Traveller Joined”.
-* [ ] Correct the Thief’s choice of Evil Being. Keep the icon and “Evil Being” label and remove the misleading “Evil Witch” subtitle unless that is the actual role.
+* [x] Correct the Thief’s choice of Evil Being. Keep the icon and “Evil Being” label and remove the misleading “Evil Witch” subtitle unless that is the actual role.
 
 ## Village Chronicles
 
@@ -51,7 +51,7 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Player Circle
 
-* [ ] Restore clothing states to the popover’s status effect picker.
+* [x] Restore clothing states to the popover’s status effect picker.
 * [x] Show “Lover’s suicide” as the cause in the revert action when applicable, replacing the generic “Manual” label.
 * [x] Offer **Paranoid** as a kill source in the popover when the character is in play.
 
@@ -116,3 +116,5 @@ Verified in the skin/assets delivery: independent persisted toggles, per-pack Go
   * Miller's Hollow's rules
   * Miller's Hollow's script.
   * Miller's Hollow's adapted in-app actions.
+
+Implementation evidence for the remaining interface campaign: [interface campaign verification](interface-campaign-verification.md). Physical validation remains pending.
