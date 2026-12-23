@@ -25,6 +25,26 @@ const baseProps = {
 
 const phoneModeSelector = (mode: string) => `[data-phone-mode="${mode}"]`;
 
+it.each(["en", "pt", "fr"] as const)("formats and crosses out a completed poisoned Group Hunt in %s", language => {
+  const completed = vi.fn();
+  const props = { ...baseProps, activeRoles: new Set(["e01" as const, "m01" as const]),
+    roleAssignments: { wolf: "e01" as const, bad: "m01" as const }, poisonedPlayerIds: new Set(["bad"]),
+    players: [{ id: "wolf", name: "Wolf", seat_position: 0 }, { id: "bad", name: "Bad", seat_position: 1 }], onLineCompletedChange: completed };
+  const content = (keys = new Set<string>()) => <LanguageContext.Provider value={language}><NightScript {...props} completedLineKeys={keys} /></LanguageContext.Provider>;
+  const { container, rerender } = render(content());
+  const copy = getTranslation(language).scriptDynamic.werewolvesAttackFails;
+  const line = () => [...container.querySelectorAll('[data-script-line]')].find(element => element.textContent?.includes(copy.replace(/[{}]/g, "")))!;
+  expect(line().textContent).not.toMatch(/[{}]/);
+  expect(copy.startsWith("(")).toBe(false);
+  expect([...line().querySelectorAll('.text-blue-400')].some(element => element.textContent === copy.match(/\{([^}]+)\}/)?.[1])).toBe(true);
+  fireEvent.click(line().querySelector('[data-line-checkbox]')!);
+  const key = completed.mock.calls[0][0];
+  rerender(content(new Set([key])));
+  expect(line().querySelector('.line-through')).not.toBeNull();
+  rerender(content());
+  expect(line().querySelector('.line-through')).toBeNull();
+});
+
 it.each(["en", "pt", "fr"] as const)("keeps the poison background visible with a concurrent curse in %s", language => {
   const { container } = render(<LanguageContext.Provider value={language}><NightScript {...baseProps}
     poisonedPlayerId="witch" poisonedPlayerIds={new Set(["witch"])} playerEffects={{ witch: new Set(["cursed"]) }} />
@@ -41,7 +61,10 @@ it.each(["x01", "v30"] as const)("leaves %s's use correction inside its owning c
     players: [{ id: "source", name: "Source", seat_position: 0 }], independentPowerStates: { source: { ...EMPTY_POWER_STATE, santaCoalCharges: 1, shepherdCharges: 1 } },
     onIndependentPowerStateChange: update, onLineCompletedChange: complete };
   const { getAllByRole } = render(<LanguageContext.Provider value="en"><NightScript {...props} /></LanguageContext.Provider>);
-  fireEvent.click(getAllByRole("checkbox", { name: "Power used · Source · 1" })[0]);
+  const mark = getAllByRole("checkbox", { name: "Power used · Source · 1" })[0];
+  expect(mark.closest('[data-script-uses]')).not.toBeNull();
+  expect(mark).toHaveClass('border-blue-400');
+  fireEvent.click(mark);
   expect(complete).not.toHaveBeenCalled();
   expect(update).toHaveBeenCalledWith("source", expect.objectContaining(role === "x01" ? { santaCoalCharges: 0 } : { shepherdCharges: 0 }));
 });

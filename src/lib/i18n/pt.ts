@@ -24,7 +24,7 @@ export const pt: Translation = {
     bunnyHeard: "O {Domador dos Coelhos} ouviu os {Coelhos} assustados esta noite.",
     bunnyNothing: "O {Domador dos Coelhos} não ouviu nada esta noite.",
     bunnyConfused: "Os {Coelhos} estavam confusos esta noite.",
-    werewolvesAttackFails: "(Os {Lobisomens} continuam a acordar e a caçar, mas o ataque não pode assassinar.)",
+    werewolvesAttackFails: "Os {Lobisomens} continuam a acordar e a caçar, mas o ataque não pode assassinar.",
     whiteWolfSoloKill: "(A cada 3 noites) O {Lobisomem Branco} acorda e escolhe mais um jogador que quer matar.",
     priestAsleep: "(O {Padre} não acorda.)",
   },

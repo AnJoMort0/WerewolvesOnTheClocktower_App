@@ -24,7 +24,7 @@ export const en: Translation = {
     bunnyHeard: "The {Bunny Tamer} heard the frightened {Bunnies} tonight.",
     bunnyNothing: "The {Bunny Tamer} heard nothing tonight.",
     bunnyConfused: "The {Bunnies} were confused tonight.",
-    werewolvesAttackFails: "(The {Werewolves} still wake up and hunt, but their attack cannot assassinate.)",
+    werewolvesAttackFails: "The {Werewolves} still wake up and hunt, but their attack cannot assassinate.",
     whiteWolfSoloKill: "(Every 3 nights) The {White Werewolf} wakes up and chooses one additional player to kill.",
     priestAsleep: "(The {Priest} does not wake up.)",
   },
