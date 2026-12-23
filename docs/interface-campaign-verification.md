@@ -21,7 +21,8 @@ Supabase (`LOCAL_SUPABASE_WORKDIR=.build/s1db`), covering two GM screens, indepe
 clothing tags, remote correction, refresh and cleaning. No storage protocol or SQL
 change was required. Physical devices were not tested.
 
-Player interaction and phase-theme boundaries remain pending.
+All approved interface and phase-theme boundaries are implemented; physical-device
+validation and the artwork-gated victory redesign remain pending.
 
 Boundary B: blue compact script uses occupy a dedicated area beside the independently aligned completion control. Completed poisoned Group Hunt text now crosses out and restores on uncheck; all three translations omit parentheses and render role tokens through the standard parser. 74 script tests, TypeScript and standard lint passed. Shared analog/rulebook scripts do not use this poisoned digital-only alternate call. No mechanics or checkpoint fields changed.
 
