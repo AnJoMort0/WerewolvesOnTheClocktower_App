@@ -8,7 +8,6 @@
 
 [data-phase="tribunal"] .village-clock {
   --diameter: clamp(13rem, min(30vw, 49vh), 30rem);
-  --dial: 18 95% 72%;
 }
 
 .phase-atmosphere--phone .village-clock { --diameter: 10rem; }
@@ -25,7 +24,7 @@
   margin-inline: auto;
   border-radius: 50%;
   border: 1px solid currentColor;
-  background: radial-gradient(circle, hsl(220 25% 7%) 25%, hsl(var(--phase-wash, var(--card))) 68%);
+  background: radial-gradient(circle, hsl(var(--background)) 25%, hsl(var(--phase-wash, var(--card))) 68%);
   font-size: calc(var(--diameter) * .217);
   font-weight: 700;
   font-variant-numeric: tabular-nums;

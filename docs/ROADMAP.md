@@ -73,8 +73,8 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Phase Themes
 
-* [ ] Bring Night colours into the main theme’s palette while maintaining readable text and controls.
-* [ ] Rework Day and Tribunal colours to match the app while keeping the phases distinct. Redesign or replace the awkward sun on the Room Display in both phases.
+* [x] Bring Night colours into the main theme’s palette while maintaining readable text and controls.
+* [x] Rework Day and Tribunal colours to match the app while keeping the phases distinct. Redesign or replace the awkward sun on the Room Display in both phases.
 
 ## Skin Selection and Assets
 

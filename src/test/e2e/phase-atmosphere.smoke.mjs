@@ -10,9 +10,10 @@ import { closeBrowser, openBrowser, removeBrowserRunDirectory, requireBrowser } 
 import { localHostedEnvironment } from "./helpers/localSupabase.mjs";
 
 const hosted = process.argv.includes("--hosted");
+const miller = process.argv.includes("--miller");
 const publicScreens = process.argv.includes("--public");
 const temporary = await mkdtemp(resolve(tmpdir(), "wotct-phase-screens-"));
-const output = resolve(".build/verification/phase-atmosphere", hosted ? "hosted" : "lan");
+const output = resolve(".build/verification/phase-atmosphere", (hosted ? "hosted" : "lan") + (miller ? "-miller" : ""));
 const errors = [], externalRequests = [];
 let base, lan, vite, environment, roomId, browser, cdp;
 function contrastRatio(foreground, background) {
@@ -42,7 +43,7 @@ try {
   }
   ({ browser, cdp } = await openBrowser(requireBrowser(), temporary, { base, allowedOrigins: hosted ? [environment.api] : [], errors, externalRequests }));
   const gm = await cdp.page(base);
-  await cdp.evaluate(gm, "localStorage.setItem('preferred_language','en');localStorage.setItem('preferred_skin_pack','default')");
+  await cdp.evaluate(gm, `localStorage.setItem("preferred_language","en");localStorage.setItem("preferred_skin_pack",${JSON.stringify(miller ? "thiercelieux" : "default")})`);
   await cdp.call("Page.reload", {}, gm);
   await cdp.click(gm, hosted ? "Create Room" : "Start LAN game");
   await cdp.wait(gm, "!!document.querySelector('input[data-game-mode=normal]')");
@@ -58,6 +59,7 @@ try {
   await cdp.click(gm, "Confirm & Assign Roles");
   await cdp.wait(gm, "document.body.innerText.includes('Send Roles to Players')");
   for (const [name, role] of Object.entries(roles)) {
+    await cdp.wait(gm, "!document.querySelector('[aria-busy=true]')");
     await cdp.evaluate(gm, `[...document.querySelectorAll('div.bg-card.border.rounded-lg.p-2')].find(r=>r.querySelector('span.font-body.text-sm.flex-1')?.textContent.trim().startsWith('${name}')).querySelector('[role=combobox]').click()`);
     await cdp.wait(gm, `!![...document.querySelectorAll('[role=option]')].find(e=>e.textContent.trim().startsWith('${role}.'))`);
     await cdp.evaluate(gm, `[...document.querySelectorAll('[role=option]')].find(e=>e.textContent.trim().startsWith('${role}.')).click()`);
@@ -185,6 +187,15 @@ try {
   }
   await cdp.click(gm, "Next Night");
   await cdp.wait(phone, "document.querySelector('.phase-atmosphere')?.dataset.phase==='night'");
+  for (const width of [320, 1440]) {
+    await cdp.call("Page.bringToFront", {}, gm);
+    await cdp.call("Emulation.setDeviceMetricsOverride", { width, height: 1080, deviceScaleFactor: 1, mobile: width < 500 }, gm);
+    await cdp.wait(gm, "document.querySelectorAll('[data-script-uses] [role=checkbox]').length>=2");
+    assert.equal(await cdp.evaluate(gm, `[...document.querySelectorAll('[data-script-uses] [role=checkbox]')].every(e=>getComputedStyle(e).borderColor==='rgb(96, 165, 250)')`), true);
+    assert.equal(await cdp.evaluate(gm, `(()=>{const right=[...document.querySelectorAll('[data-line-checkbox]')].map(e=>e.getBoundingClientRect().right);return Math.max(...right)-Math.min(...right)<2})()`), true, 'completion controls must stay aligned');
+    await cdp.evaluate(gm, "document.querySelector('[data-script-uses] [role=checkbox]').scrollIntoView({block:'center'})");
+    await writeFile(resolve(output, `gm-script-uses-${width}.png`), Buffer.from((await cdp.call('Page.captureScreenshot', {}, gm)).data, 'base64'));
+  }
   // A missed public phase event recovers through the existing explicit online sync.
   await cdp.call("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, phone);
   for (const [name, page] of publicPages) if (name === "hidden") await cdp.call("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, page);
