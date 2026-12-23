@@ -12,10 +12,10 @@ The seating warning is independent: `PlayerCircle` writes responsive `left: calc
 
 Both sites were inspected independently with fresh disposable rooms:
 
-| Cloudflare site | Supabase projects inspected |
+| Cloudflare site | Actual browser API project |
 | --- | --- |
-| `https://wotct.pages.dev` | `ahbkwclivorvwndnmblz`, `rpyvtgprvuuapywbwfiv` |
-| `https://werewolvesontheclocktower.pages.dev` | Same two production projects; each browser run records its actual API origin |
+| `https://wotct.pages.dev` | `ahbkwclivorvwndnmblz` |
+| `https://werewolvesontheclocktower.pages.dev` | `rpyvtgprvuuapywbwfiv` |
 
 Read-only live inspection found all 15 public function definitions matching the disposable local `slice1local1221` database after whitespace normalization, including RPC signatures, checkpoint validation, timer/player-action operations, Reset and expiry. Both browser roles have required table and RPC privileges. Both projects have the enabled invoker checkpoint revision trigger, non-null bigint signal with default zero, zero room/checkpoint revision mismatches, public room/player Realtime membership and private checkpoints excluded. Reset/expiry definition checks pass in both projects. No missing owner-applied prerequisite or production contract drift was found; no production SQL change is required or was applied. Historical migration records were not read or modified. Log inspection returned no matching PostgreSQL error entries in its available 24-hour window; this is not evidence about events outside that window.
 
@@ -46,4 +46,12 @@ Passed: all 1,253 tests in 106 files; TypeScript and ESLint; production, prepare
 
 The LAN smoke also retained short-hold privacy and verified the approved 0.5-second deliberate reveal instead of its superseded two-second expectation. The player-preview recovery test now waits until its real submit button is enabled before submitting a name after the hosted room read.
 
-Post-deployment results remain pending. Physical devices have not been tested.
+## Production verification
+
+PR [#59](https://github.com/AnJoMort0/WerewolvesOnTheClocktower_App/pull/59), merge `ff53235`, deployed successfully to both Cloudflare projects. Both live sites passed separate fresh-room runs with 16 test players and eight test players plus an actual joined phone: configuration, lobby refresh, generation, native reroll, manual character change, independent second GM change, successful Send Roles/Night 1, native Reset and Stop. All four successful runs recorded zero browser exceptions, zero unexpected external requests and zero non-finite seating frames. Before deployment the same native-dialog test failed at reroll and captured 15 invalid seating frames with zero failed RPCs.
+
+Earlier joined-phone verification observed HTTP 400/P0001 while both GMs initialized timers after Reset. Production logs in **both** projects identify `transition_room_timer` line 39, whose inspected definition raises `TIMER_STALE_REVISION`. This is the expected concurrent-initialization conflict; recovery completed and all subsequent room operations succeeded. The test records these conflicts and permits only that exact error identifier, not arbitrary P0001 responses. Subsequent phone runs on each site passed without RPC errors. The hidden development entry also waits for initial recovery before counting emblem presses.
+
+The GitHub Pages [publish workflow](https://github.com/AnJoMort0/WerewolvesOnTheClocktower_App/actions/runs/51345728923) passed for `ff53235`; its published rulebook also passed real-browser article rendering in English, Portuguese and French with no exceptions or external requests. The pre-existing **Supabase Preview** integration still reports `Remote migration versions not found in local migrations directory`; as required, no historical migration records were changed or treated as a release prerequisite. Live schema/contracts and actual app workflows were verified independently.
+
+Supabase guidance informed the read-only contract/grant inspection; React/web guidance informed queued recovery, batched resolved-coordinate reads and retained reduced-motion behavior. Physical-device/multi-device-table playtests have not been performed. No owner SQL action is required.

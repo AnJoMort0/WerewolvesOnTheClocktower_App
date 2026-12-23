@@ -103,7 +103,11 @@ try {
       tasks.push(cdp.call("Network.getResponseBody", { requestId: params.requestId }, sessionId).then(result => {
         const body = JSON.parse(result.body), value = hosted ? body : body.data;
         const receipt = { ...response, result: value?.status, revision: value?.revision };
-        if (response.status >= 400 || body.error) failures.push({ ...receipt, code: body.code ?? body.error?.code });
+        if (response.status >= 400 || body.error) {
+          const message = body.message ?? body.error?.message;
+          failures.push({ ...receipt, code: body.code ?? body.error?.code,
+            reason: typeof message === "string" && /^[A-Z][A-Z0-9_]{1,63}$/.test(message) ? message : undefined });
+        }
         else if (value?.commandId) receipts.push(receipt);
       }).catch(() => { /* Navigation can discard an already observed response body. */ }));
     }
@@ -125,7 +129,7 @@ try {
   const code = await cdp.evaluate(gm, "[...document.querySelectorAll('button')].map(e=>e.textContent.trim()).find(t=>/^[A-Z0-9]{5}$/.test(t))");
   assert.ok(code, "Room code comes from the rendered UI");
   // Use the real hidden development-mode entry, not a gameplay-state fixture.
-  await cdp.evaluate(gm, "(()=>{const button=document.querySelector('button[aria-label=\"Narrator emblem\"]');for(let i=0;i<7;i++)button.click()})()");
+  await cdp.wait(gm, "(()=>{if(document.querySelector('[data-development-tools]'))return true;if(document.querySelector('[aria-busy=true]'))return false;document.querySelector('button[aria-label=\"Narrator emblem\"]').click();return false})()");
   await cdp.click(gm, "+8 Test Players");
   let phone;
   if (withPhone) {
@@ -178,7 +182,8 @@ try {
   assert.ok(dialogs.length >= 3, "Reroll, Reset and Stop used native confirmations");
   await Promise.all(tasks);
   assert.deepEqual(animationFailures, [], "Seating keyframes must contain finite coordinates");
-  assert.deepEqual(failures.filter(failure => failure.code !== "TIMER_STALE_REVISION"), [], "Unexpected RPC failures");
+  assert.deepEqual(failures.filter(failure => failure.code !== "TIMER_STALE_REVISION"
+    && !(failure.code === "P0001" && failure.reason === "TIMER_STALE_REVISION")), [], "Unexpected RPC failures");
   assert.deepEqual(errors, [], "Browser exceptions");
   assert.deepEqual(externalRequests, [], "Unexpected external requests");
   console.log(`PASS ${base}: ${count} players, two GMs, native dialogs, durable start/Reset/Stop; database ${api ?? 'LAN'}`);

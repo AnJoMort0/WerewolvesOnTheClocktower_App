@@ -6,7 +6,7 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Critical Fixes
 
-* [ ] Restore ordinary room commands after native confirmation dialogs, retaining multi-GM revision checks and recovery. Fix non-finite responsive seating keyframes separately. Reproduced on both deployed Cloudflare sites and prepared LAN; focused recovery tests and local hosted/LAN setup browsers now pass. Live verification after deployment is pending; see `docs/verification/room-command-regression.md`.
+* [x] Restore ordinary room commands after native confirmation dialogs, retaining multi-GM revision checks and recovery. Fix non-finite responsive seating keyframes separately. Reproduced on both Cloudflare sites and prepared LAN, then verified after PR #59 deployed: both live sites pass 16-test-player and eight-test-player/phone workflows, native Reroll/Reset/Stop, manual role changes, independent GM synchronization and Night 1 start with finite seating frames. Local hosted/LAN integrated recovery checks also pass; see `docs/verification/room-command-regression.md`. Physical devices remain untested.
 * [x] Fix missing allies in the **Reveal Evil Beings** modal. Check Ankou and every other eligible Evil Being against the reveal rules, including visibility restrictions for dead players.
 * [x] Verify in code that the Shepherd has two uses rather than three. Correct any discrepancies.
 
