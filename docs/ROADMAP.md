@@ -118,3 +118,5 @@ Verified in the skin/assets delivery: independent persisted toggles, per-pack Go
   * Miller's Hollow's adapted in-app actions.
 
 Implementation evidence for the remaining interface campaign: [interface campaign verification](interface-campaign-verification.md). Physical validation remains pending.
+
+Final delivery includes audited repository cleanup: [hygiene evidence](repository-hygiene.md). Original artwork, environment configuration, release tags and all owner requirements are preserved.
