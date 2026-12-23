@@ -82,12 +82,17 @@ try {
   const gm2 = await cdp.page(base + '/gm/' + roomId);
   await cdp.wait(gm2, "document.body.innerText.includes('End Night 2')");
   const openClothes = async page => {
+    await cdp.call('Page.bringToFront', {}, page);
+    await cdp.wait(page, "!document.querySelector('[aria-busy=true]')");
     await cdp.evaluate(page, "[...document.querySelectorAll('[data-status-trigger]')].find(b=>b.getAttribute('aria-label')?.includes('Other')).click()");
     await cdp.wait(page, "!!document.querySelector('[data-context-root]')");
     await cdp.evaluate(page, "[...document.querySelectorAll('[data-context-category]')].find(b=>b.textContent.includes('Clothing')).click()");
     await cdp.wait(page, "!!document.querySelector('[data-context-action=\"clothing:clothes_damaged\"]')");
   };
-  const select = (page, effect) => cdp.evaluate(page, `document.querySelector('[data-context-action="clothing:${effect}"]').click()`);
+  const select = async (page, effect) => {
+    await cdp.wait(page, "!document.querySelector('[aria-busy=true]')");
+    await cdp.evaluate(page, `document.querySelector('[data-context-action="clothing:${effect}"]').click()`);
+  };
   const pressed = effect => `document.querySelector('[data-context-action="clothing:${effect}"]')?.getAttribute("aria-pressed")==="true"`;
   const clothes = (s, effect) => s.playerEffects[ids.Other]?.includes(effect);
   await openClothes(gm); await select(gm, 'clothes_damaged');
@@ -102,6 +107,25 @@ try {
   await openClothes(gm); await cdp.wait(gm, pressed('clothes_bloodied'));
   await select(gm, 'clean');
   await saved(s=>!clothes(s,'clothes_damaged') && !clothes(s,'clothes_bloodied'));
+  await cdp.evaluate(gm, `document.activeElement?.blur()`);
+  await cdp.call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape' }, gm);
+  await cdp.call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape' }, gm);
+  await cdp.evaluate(gm, `document.querySelector('[data-phone-mode="evil-witch-poison"]').click()`);
+  await cdp.wait(gm, `!!document.querySelector('[role=dialog] [aria-label="Other"]')`);
+  await cdp.evaluate(gm, `document.querySelector('[role=dialog] [aria-label="Other"]').click()`);
+  await cdp.evaluate(gm, "document.querySelector('[aria-label=Minimize]').click()");
+  await cdp.wait(gm, `!document.querySelector('[role=dialog]')`);
+  await cdp.click(gm, 'Reopen');
+  await cdp.wait(gm, `document.querySelector('[role=dialog] [aria-label="Other"]')?.getAttribute('aria-pressed')==='true'`);
+  await cdp.evaluate(gm, "document.querySelector('[aria-label=Minimize]').click()");
+  await cdp.wait(gm2, `!!document.querySelector('[role=dialog]')`);
+  await cdp.wait(gm2, `!document.querySelector('[aria-busy=true]')`);
+  await cdp.evaluate(gm2, "document.querySelector('[role=dialog] [aria-label=Close]').click()");
+  await cdp.wait(gm2, `!document.querySelector('[role=dialog]') && !document.querySelector('[aria-busy=true]')`);
+  await cdp.call('Page.bringToFront', {}, gm);
+  await cdp.wait(gm, `![...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Reopen')`);
+  await cdp.call('Page.reload', {}, gm);
+  await cdp.wait(gm, `document.body.innerText.includes('End Night 2') && !document.querySelector('[role=dialog]')`);
   assert.deepEqual(errors, []); assert.deepEqual(externalRequests, []);
   console.log('PASS two-GM clothing correction, independent tags, refresh and cleaning');
 } catch (error) {

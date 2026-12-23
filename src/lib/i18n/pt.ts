@@ -75,6 +75,7 @@ export const pt: Translation = {
       alignmentChanged: "A equipa mudou.", alignmentUnchanged: "A equipa manteve-se.",
       colossusInstructions: "Assassinar",
       huntVotes: "Votos da caça em direto",
+      killManually: "Matar manualmente",
       hunt: "Caça em grupo",
       allies: "Aliados",
       poison: "Envenenar",

@@ -336,6 +336,7 @@ export interface UIStrings {
     alignmentChanged: string; alignmentUnchanged: string;
     colossusInstructions: string;
     huntVotes: string;
+    killManually: string;
     hunt: string;
     allies: string;
     poison: string;

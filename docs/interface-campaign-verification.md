@@ -21,6 +21,8 @@ Supabase (`LOCAL_SUPABASE_WORKDIR=.build/s1db`), covering two GM screens, indepe
 clothing tags, remote correction, refresh and cleaning. No storage protocol or SQL
 change was required. Physical devices were not tested.
 
-Script, modal, player interaction and phase-theme boundaries remain pending.
+Player interaction and phase-theme boundaries remain pending.
 
 Boundary B: blue compact script uses occupy a dedicated area beside the independently aligned completion control. Completed poisoned Group Hunt text now crosses out and restores on uncheck; all three translations omit parentheses and render role tokens through the standard parser. 74 script tests, TypeScript and standard lint passed. Shared analog/rulebook scripts do not use this poisoned digital-only alternate call. No mechanics or checkpoint fields changed.
+
+Boundary C: the shared minimise context now covers scheduled GM phone sessions (generic role actions, Group Hunt, Priest, Monkey, Fox, Investigator, Washerwoman, Gypsy and Gambler), existing day mirrors and direct information reveals. Modal components remain mounted with their selections; reopening is tied to the current session/result identity, so remote closure and phase invalidation remove obsolete restore controls. Nice Kid uses blue positive styling and GM Group Hunt says Kill Manually in EN/PT/FR without changing confirmation or approval commands. All 63 modal-family tests and TypeScript/lint passed. Two-GM Chromium checks on prepared LAN and disposable Supabase verified minimise/restore with an unsubmitted selection, remote close and refresh. No physical-device tests performed.

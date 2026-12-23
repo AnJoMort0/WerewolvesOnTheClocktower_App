@@ -54,7 +54,7 @@ describe("usable GM action mirrors", () => {
     render(<GMPhoneActionModal session={{ ...session, mode }} view={{ ...view, mode }} language="en"
       onClose={vi.fn()} onSend={onSend} onResolveHunt={vi.fn()} onResolveColossus={vi.fn()} onResolvePriest={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Target" }));
-    fireEvent.click(screen.getByRole("button", { name: getTranslation("en").ui.actions.confirm }));
+    fireEvent.click(screen.getByRole("button", { name: mode === PHONE_MODE.WEREWOLF_HUNT ? getTranslation("en").ui.phoneActions.killManually : getTranslation("en").ui.actions.confirm }));
     expect(onSend).toHaveBeenCalledWith("confirm", "target");
   });
 
