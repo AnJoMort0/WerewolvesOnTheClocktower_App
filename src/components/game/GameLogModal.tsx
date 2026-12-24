@@ -13,7 +13,7 @@ import { orderStatusIndicators, STATUS_EFFECT_ICONS, type PlayerStatusIndicator 
 import { PlayerCircle } from "@/components/game/PlayerCircle";
 import { formatGameRuntime } from "@/lib/gameRuntime";
 import poisonedIcon from "@/assets/display/icons/poisoned.webp";
-import illusionIcon from "@/assets/display/icons/appears_good.webp";
+import illusionIcon from "@/assets/display/icons/illusion.webp";
 import ghostIcon from "@/assets/display/icons/ghost.webp";
 import villagerIcon from "@/assets/display/icons/villager.webp";
 import cardSwitchIcon from "@/assets/display/icons/card_switch.webp";

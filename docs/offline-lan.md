@@ -54,7 +54,7 @@ The local host computer automatically has GM access when using `localhost`. Phon
 
 To use a tablet or another computer as the GM screen, open the printed **Players** address. Enter the **GM PIN** from the server window in the home screen's GM field, then press **Enable GM access**. You can now create a LAN game and use its GM screen. The server computer still must stay on.
 
-The PIN changes each time the server starts. After a restart, a remote GM needs to unlock access again. Use **one active GM browser per room**: two simultaneous GMs can overwrite each other's local game decisions and backups.
+The PIN changes each time the server starts. After a restart, a remote GM needs to unlock access again. Multiple GM devices can manage the same room through **Recover as GM**. The authoritative checkpoint uses revisions and atomic commands to reject stale changes; recovery retains pending interactions. A remote GM must re-enter the current PIN after a server restart.
 
 ## Use the repository without making a package
 
@@ -111,10 +111,10 @@ Update the application only between games, then create a new game using that ver
 
 - The server replaces **`.lan/games.json`** through a temporary file. The save contains the rooms, players, latest GM checkpoint, timer, pending day actions and latest GM broadcasts. A malformed save stops startup and leaves the file in place.
 - The GM checkpoint holds hidden assignments, effects, charges, the night script's progress and the game log. Approvals and phase transitions save the checkpoint and related shared updates together. Routine GM changes are grouped into brief background saves. After a sudden failure, recovery resumes from the latest confirmed save.
-- After a restart or on a replacement device, enter the existing LAN GM PIN if prompted. Reopen the **same GM room URL**, or enter the room code on the home screen and select **Recover as GM**. **Start LAN game** creates a new room. Phone-action and runtime presentation snapshots use the existing periodic host backup.
-- Phones reconnect automatically when the server is available again. A refresh can recover the current phase, role and action state. The latest reveal is replayed when its channel reconnects; legacy reveal caches are cleared when the phase changes. If a device was asleep during an action, reopen the action from the GM if necessary.
+- After a restart or on a replacement device, enter the existing LAN GM PIN if prompted. Reopen the **same GM room URL**, or enter the room code on the home screen and select **Recover as GM**. **Start LAN game** creates a new room. Phone authorizations/progress, effects and related phase/action changes recover from the authoritative saved checkpoint; presentation snapshots do not replace that authority.
+- Phones reconnect automatically when the server is available again. A refresh can recover the current phase, role and action state. Current authorized interactions and saved results recover when the channel reconnects; closed, corrected and obsolete interactions stay closed. If a device was asleep during an action, reopen the action from the GM if necessary.
 - To make a manual backup, **stop the server** and copy `.lan` somewhere safe. To move a game to another prepared host, copy `.lan` into the kit and use the room code or the room URL on the new host address.
-- To reset everything, stop the server and move `.lan` out of the kit. Starting again creates an empty data folder. The GM's existing old-room cleanup button also works locally and leaves active games alone.
+- To reset everything, stop the server and move `.lan` out of the kit. Starting again creates an empty data folder. The explicit Delete Old Rooms action also works locally and deletes rooms older than 24 hours from creation, including rooms marked as playing. Do not use it as a recovery step.
 
 Do not edit `games.json` during play. It contains hidden cards, tokens and private GM data.
 

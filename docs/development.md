@@ -288,7 +288,7 @@ The [database guide](database.md) describes the authoritative fresh-install base
 
 Gameplay schemas and checkpoint versions belong to the application. Hosted and LAN storage validate only the stable `{ version, state }` envelope, safe JSON, resource bounds and transaction metadata. Ordinary character/effect/checkpoint fields and structurally valid role-prefixed action identifiers need no database migration. Schema, permission or transaction/protocol changes require the affected backend contracts and a genuine database change. Keep room/actor/target checks, revisions, deduplication, locking and atomic commits.
 
-The app strictly decodes checkpoint v17. Updates happen between games, so there are no historical gameplay-save readers or conversions. Current-version reconnect, refresh, GM recovery, uncertain-write handling and LAN server restart recovery remain required. An incompatible save is rejected without deleting unrelated browser preferences or user data.
+The app strictly decodes the current application checkpoint version defined in `src/lib/gmGameState.ts`. Updates happen between games, so there are no historical gameplay-save readers or conversions. Current-version reconnect, refresh, GM recovery, uncertain-write handling and LAN server restart recovery remain required. An incompatible save is rejected without deleting unrelated browser preferences or user data.
 
 The focused character expansion browser checks are `npm run test:characters-lan` (after `npm run lan:prepare`) and `npm run test:characters-hosted-local` (against the disposable local Supabase configured through `LOCAL_SUPABASE_WORKDIR`). They seed a fixed roster, then exercise the ordinary GM and phone action controls, private results, failed-write retry, Dawn, current-poison announcements, Medium participation and recovery. They do not access production databases or replace physical multi-device acceptance.
 
@@ -404,7 +404,7 @@ Run this checklist before a release or an important play session:
 - Confirm the player appears in the GM lobby and is shown as ready and connected.
 - Assign and send roles.
 - Confirm each player receives only their own role during normal play.
-- Refresh the GM page and confirm the local GM snapshot restores the running state.
+- Refresh the GM page and confirm the authoritative checkpoint restores the running state.
 - Refresh a player phone and confirm it rejoins the same player.
 - Open the QR popup on short and tall screens and confirm it is not cropped.
 - Trigger Vidente/Menina/Faroleiro/Lobisomem Vidente/Spider/Spy reveal popups and confirm only the intended player screens receive them.
@@ -416,14 +416,14 @@ Run this checklist before a release or an important play session:
 
 - Many role actions are still mediated manually by the GM.
 - Complete backend validation is intentionally limited for this private, trusted-group use case.
-- Some advanced recovery, automation, and rules-interaction features remain on the roadmap.
+- Latest physical-device validation and the explicitly deferred projects remain on the roadmap.
 - Players should normally keep the same browser available throughout a session so the stored player identity can be reused after a refresh.
 
 Track active priorities and playtest findings in [ROADMAP.md](ROADMAP.md).
 
 ## Cleanup and security
 
-The existing housekeeping helper uses activity age, with a default five-day retention; it is not scheduled by the baseline. Hosted application callers cannot delete rooms through its SECURITY INVOKER function when the required row policy is absent. The ROADMAP’s future room-lifecycle review remains unimplemented. Do not change cleanup behavior or production permissions as part of ordinary maintenance.
+Delete Old Rooms uses the explicit expiry transaction and fixed 24-hour creation-age cutoff, including rooms marked as playing; it cascades to players/checkpoints and is never invoked for routine verification. The older activity-age housekeeping helper remains in the baseline without a scheduled job. Stop and Reset retain their records. See [database maintenance](database.md#delete-old-rooms-rollout); do not change cleanup behavior or production permissions as part of ordinary maintenance.
 
 Never commit or paste any of the following into the repository:
 
@@ -438,7 +438,7 @@ Never commit or paste any of the following into the repository:
 
 The GM resolves mechanics and randomness once in the browser. `useGMGameState.planChanges` stages the checkpoint, related roster/phase/timer/action projections and linked logs; `useGMCheckpoint.execute`/`runGameCommand` persists the resolved command before publishing or acknowledging it. Postgres serializes transactions behind the room lock; LAN durably replaces its save before sending events. Read the confirmed checkpoint revision and command identity to reconcile an uncertain response before retrying the same payload. An older GM tab cannot silently overwrite newer progress.
 
-The Slice 2 storage prerequisite adds `rooms.checkpoint_revision` as a revision-only
+The checkpoint revision signal adds `rooms.checkpoint_revision` as a revision-only
 invalidation signal on the existing room subscription. Every successful checkpoint,
 including private-only changes, updates it in the same transaction/save; duplicates,
 stale commands and failed writes produce no new signal. Reset signals both rooms.
@@ -456,7 +456,7 @@ An already acquired command may finish its atomic revision check when native-dia
 focus requests recovery during preflight; queued recovery follows that command.
 `npm run test:room-management-browser` exercises native dialogs and ordinary setup
 on prepared LAN; add `-- --hosted` for disposable hosted storage. See the
-[regression verification report](verification/room-command-regression.md).
+[historical regression evidence](archive/implementation-campaigns.md#gm-visual-corrections-and-skin-selectors).
 The mounted GM screen, open rulebook, menus and scrolling remain device-local.
 Commands check the current revision before planning, then use storage's existing
 compare-and-swap transaction. A conflicting intent is rejected and the newest
@@ -492,7 +492,7 @@ The shared display exposes public seating, deaths, phase/timer and announcements
 
 The display checks its original room before showing gameplay. A persisted Stop/Reset closure or confirmed missing/deleted room replaces that content with the localized closed-room screen and a home link. It never follows a Reset successor. Normal conclusions stay open. Room Realtime, channel recovery and visible wake/online events refresh lifecycle information without polling or reading again for ordinary heartbeat updates. A temporary read failure offers retry and is not treated as closure. `useRoomDisplayLifecycle` latches confirmed closure so an older in-flight read cannot reopen it. `usePublicRoomDisplay` accepts only matching checkpoint revisions, but retains its last valid mounted public view while reads run. Equal public content preserves snapshot identity; a memoized circle ignores private revisions. Roster heartbeats/readiness/private character changes skip redundant reads. Visible wake and channel recovery recover missed events. Bounded-backoff retries recover both projection and room revision; persistent read/channel failures show a connection warning and Retry while the local countdown keeps advancing. Confirmed closure still immediately replaces gameplay. The `stop-room.smoke.mjs` checks (with `--reset` and/or `--hosted`) cover display refresh/reconnect alongside GM/player lifecycle; `room-expiry.smoke.mjs` covers deletion and refresh on LAN.
 
-After a confirmed conclusion, Show all roles saves the final effective identities to checkpoint v18's `displayRoles`. It is null by default, and the GM can disable it without changing outcomes or running mechanics. Displays require both the confirmed room conclusion and the matching checkpoint revision before rendering this map through PlayerCircle's existing neutral public role/artwork path. Fresh start/lobby commands and Reset clear it. `conclusions.smoke.mjs` (also `--hosted`) exercises two independent displays, two phones, hidden-by-default roles, synchronized reveal/disable, refresh without a GM and post-reveal Reset. Personal phone outcomes and logs keep their separate existing behavior.
+After a confirmed conclusion, Show all roles saves the final effective identities to the checkpoint's `displayRoles`. It is null by default, and the GM can disable it without changing outcomes or running mechanics. Displays require both the confirmed room conclusion and the matching checkpoint revision before rendering this map through PlayerCircle's existing neutral public role/artwork path. Fresh start/lobby commands and Reset clear it. `conclusions.smoke.mjs` (also `--hosted`) exercises two independent displays, two phones, hidden-by-default roles, synchronized reveal/disable, refresh without a GM and post-reveal Reset. Personal phone outcomes and logs keep their separate existing behavior.
 
 ## Traffic, capacity and diagnostics
 
@@ -500,7 +500,7 @@ Preserve view/acknowledgement deduplication, targeted explicit sync and retry re
 
 Historical free-tier estimates predated durable timers and atomic GM recovery. Their quota totals and old per-second fan-out calculations are not current measurements. Recheck actual code paths and current provider limits when changing traffic; measure representative hosted dashboard usage rather than claiming a physical-load or billing result from fake timers. Static Cloudflare Pages hosting does not itself require Worker invocations. Independent games still share their project’s quotas; this remains a private trusted-table application.
 
-Useful diagnostics include browser Network/console inspection, current revision and retry checks in the existing test harnesses, and loopback-only hosted contract tests. Keep credentials, private roles and resolved secrets out of errors and shared diagnostics. The optional development-mode visibility feature in ROADMAP remains future work.
+Useful diagnostics include browser Network/console inspection, current revision and retry checks in the existing test harnesses, and loopback-only hosted contract tests. Keep credentials, private roles and resolved secrets out of errors and shared diagnostics. The existing development-mode observation toggle is described below; it does not change mechanics or public information.
 
 ## Optional repository maintenance audits
 
@@ -605,7 +605,7 @@ independent browser contexts: GM A, GM B, Dog and owner. Repeat with `--hosted` 
 hidden phones, response order, disconnection, recovery, drafts, remote completion/
 correction, phase expiry, duplicate prevention, independent source effects, and
 EN/PT/FR script/panel captures at desktop and phone widths. See
-[verification evidence](verification/paired-dog-owner.md).
+[historical verification evidence](archive/implementation-campaigns.md#character-corrections-and-paired-dogowner-interactions).
 
 ### GM observation diagnostics
 
@@ -625,7 +625,7 @@ The current checkpoint retains the public records independently from the shared 
 
 ### Closing a room
 
-Stop records `{ closed: true }` in the existing terminal result field through `commit_gm_checkpoint`. The status, marker and checkpoint share the existing atomic boundary and retry identity. Room and player records remain for cleanup under the eventual owner-approved retention policy. Player refresh/Realtime, Join and GM entry check closure before presenting gameplay.
+Stop records `{ closed: true }` in the existing terminal result field through `commit_gm_checkpoint`. The status, marker and checkpoint share the existing atomic boundary and retry identity. Room and player records remain until the explicit owner-approved expiry operation. Player refresh/Realtime, Join and GM entry check closure before presenting gameplay.
 
 Run `node src/test/e2e/stop-room.smoke.mjs` after LAN preparation. For the independent hosted run, set `LOCAL_SUPABASE_WORKDIR` to the isolated local stack and run `node src/test/e2e/stop-room.smoke.mjs --hosted`. The hosted path uses the existing loopback-only helper. Both modes exercise a rejected transaction, interrupted request, lost successful response, revision and command identity, stale and duplicate requests, Join, GM tabs and disconnected phones. Only LAN restarts the server.
 
@@ -657,6 +657,6 @@ and touch interaction.
 
 ### Room Display corrections verification
 
-After preparing LAN, run `node src/test/e2e/conclusions.smoke.mjs --multi-gm`; add `--hosted` against disposable local Supabase for the independent hosted contract. The browser check uses separate GM A/B, display A/B and phone contexts. It measures retained circle/sky nodes and zero circle mutations across private script changes, tests a running clock through genuine network emulation and recovery, confirms Day deaths at Tribunal, and captures final dead/exiled participants, display/GM reveal controls, on-demand Game Log, refresh and Reset. Evidence and limits are recorded in [the correction report](verification/room-display-corrections.md).
+After preparing LAN, run `node src/test/e2e/conclusions.smoke.mjs --multi-gm`; add `--hosted` against disposable local Supabase for the independent hosted contract. The browser check uses separate GM A/B, display A/B and phone contexts. It measures retained circle/sky nodes and zero circle mutations across private script changes, tests a running clock through genuine network emulation and recovery, confirms Day deaths at Tribunal, and captures final dead/exiled participants, display/GM reveal controls, on-demand Game Log, refresh and Reset. Evidence and limits are recorded in [the consolidated history](archive/implementation-campaigns.md#room-display-and-public-information).
 
 A confirmed conclusion stores the app's frozen final identity map in the existing result envelope. Both GM and display controls use `set_room_display_roles`, a conclusion-only setter reusing the atomic checkpoint transaction and command identity. `displayRoles` remains the synchronized disclosure projection. Final-cast seats are compacted for presentation, including historical exiled Travellers; death indicators are omitted only in that presentation. Hiding roles restores ordinary public seating/death treatments. Reset closes the original display and clears the new game's projection. The [database rollout](database.md#room-display-post-game-control-rollout) must precede dependent frontend deployment.

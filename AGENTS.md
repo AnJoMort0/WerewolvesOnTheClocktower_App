@@ -12,7 +12,7 @@ Two multiplayer paths must remain usable:
 - **Hosted:** Cloudflare Pages static frontend + Supabase database/Realtime (`src/integrations/supabase`, migrations).
 - **Fully offline LAN:** local Node server (`server/lan`, `scripts/lan.mjs`) and prepared app, without Supabase or internet during play. `npm run dev:lan` is **not** offline mode.
 
-See `docs/development.md` for architecture, commands and deployment, `docs/offline-lan.md` for LAN and recovery, and `docs/releasing-lan.md` for releases. See the operational guidance and optional maintenance checks in `docs/development.md` when changing traffic, persistence or permissions. `docs/database.md` owns the fresh-install baseline and manual hosted database workflow; `docs/archive/gameplay-overhaul-summary.md` retains concise historical context.
+See `docs/development.md` for architecture, commands and deployment, `docs/offline-lan.md` for LAN and recovery, and `docs/releasing-lan.md` for releases. See the operational guidance and optional maintenance checks in `docs/development.md` when changing traffic, persistence or permissions. `docs/database.md` owns the fresh-install baseline and manual hosted database workflow; `docs/archive/gameplay-overhaul-summary.md` and `docs/archive/implementation-campaigns.md` retain consolidated historical context.
 
 ## Where to work
 
