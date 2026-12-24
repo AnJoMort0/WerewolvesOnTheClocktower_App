@@ -20,6 +20,9 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Card Interactions
 
+* [ ] Character information/death corrections: authoritative Washerwoman delivered-value logs (including zero and poison); Spider Tamer eligible in-game wrong cards with unchanged count and an owner-approved absent-card fallback only for shortages; Santa list secrecy with private GM Nice Kid styling; source-specific Mother curse removal at permanent death. Implementation and focused tests are in progress; browser verification and delivery pending.
+* [x] Continue Secret Lover calls after success without changing its objective, success or victory eligibility. Owner chose a call-only script line with no further modal, selection or information. EN/PT/FR script/rulebook text and focused regressions pass; two-GM prepared-LAN and disposable-hosted browsers verify success, subsequent calls, absent controls/information and refresh. See `docs/verification/character-corrections.md`. Physical devices remain untested.
+
 * [x] When Group Hunt is poisoned, mark every Werewolf’s clothes as damaged but unbloodied. The hunt itself must leave the target’s clothes untouched. Preserve unrelated clothing effects.
 * [x] Make manual Execution apply permanent death immediately, including in all connected views and after refresh.
 * [x] Exclude exiled Travellers from Ghost eligibility for Angel, Archangel and every other power that checks for Ghosts. Share this rule with future abilities and update the rulebook in all languages. Keep ordinary Ghosts eligible under each power’s existing rules and preserve separate exile voting rules.

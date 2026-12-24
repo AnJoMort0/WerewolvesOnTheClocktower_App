@@ -223,7 +223,8 @@ export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
     || a.kind === "angel" && !gameplay.deaths.records.some(d => d.id === a.deathId && d.playerId === a.targetId)
     || a.kind === "conversion" && a.cycleId === gameplay.cycle.id && a.saveIds.some(id => !gameplay.attacks.events.some(e => e.id === id && e.kind === "save")))) return null;
   if (applications.some(a => a.requiredDeathIds.some(id => !gameplay.deaths.records.some(d => d.id === id))
-    || a.endedByDeathId !== undefined && !gameplay.deaths.records.some(d => d.id === a.endedByDeathId && d.playerId === a.targetId))
+    || a.endedByDeathId !== undefined && !gameplay.deaths.records.some(d => d.id === a.endedByDeathId
+      && d.playerId === (a.effect === "cursed" && a.source.mechanicalRole === "m07" ? a.source.playerId : a.targetId)))
     || applications.some(a => a.relationshipActionIds?.some(id => !relationships.actions.some(r => r.id === id)))
     || gameplay.attacks.events.some(e => e.kind === "protection" && e.effectApplications?.some(id => !appIds.has(id)))) return null;
 

@@ -2277,9 +2277,9 @@ export const RULEBOOK_CHARACTERS = {
                     en: `If poisoned:`
                 },
                 description: {
-                    pt: `Recebe a informação errada.`,
-                    fr: `Reçoit de fausses informations.`,
-                    en: `Receives incorrect information.`
+                    pt: `Vê o mesmo número de cartas, mas de personagens erradas que consegue detetar.`,
+                    fr: `Voit autant de cartes, mais de faux personnages qu’il peut détecter.`,
+                    en: `Sees the same number of cards, but incorrect characters he can perceive.`
                 }
             }
         ],
@@ -2626,6 +2626,7 @@ export const RULEBOOK_CHARACTERS = {
                 `<red>Na primeira noite</red>, a Mãe dos Lobisomens escolhe um jogador para amaldiçoar. Ela volta a dormir e o jogador amaldiçoado acorda para descobrir que está amaldiçoado.`,
                 `Enquanto estiver amaldiçoado, o jogador <red>não pode agir durante a noite</red>, mas continua a ser chamado pelo Narrador.`,
                 `O jogador amaldiçoado pode levantar a maldição ao acusar alguém durante o Tribunal.`,
+                `A maldição termina quando a Mãe dos Lobisomens morre.`,
                 `Quando o jogador amaldiçoado morre ou a maldição é levantada, a Mãe dos Lobisomens escolhe um novo jogador para amaldiçoar na noite seguinte.`,
                 `<red>Uma vez por jogo</red>, ao acordar durante a noite, a Mãe dos Lobisomens pode também mudar livremente o jogador amaldiçoado.`
             ],
@@ -2633,6 +2634,7 @@ export const RULEBOOK_CHARACTERS = {
                 `<red>La première nuit</red>, la Mère des Loups-garous choisit un joueur à maudire. Elle se rendort et le joueur maudit se réveille pour apprendre qu'il est maudit.`,
                 `Tant qu'il est maudit, le joueur <red>ne peut pas agir pendant la nuit</red>, mais le Meneur continue de l'appeler.`,
                 `Le joueur maudit peut lever la malédiction en accusant quelqu'un pendant le Tribunal.`,
+                `La malédiction prend fin à la mort de la Mère des Loups-garous.`,
                 `Lorsque le joueur maudit meurt ou que la malédiction est levée, la Mère des Loups-garous choisit un nouveau joueur à maudire la nuit suivante.`,
                 `<red>Une fois par partie</red>, lorsqu’elle se réveille pendant la nuit, la Mère des Loups-garous peut aussi changer librement le joueur maudit.`
             ],
@@ -2640,6 +2642,7 @@ export const RULEBOOK_CHARACTERS = {
                 `<red>On the first night</red>, the Mother of Werewolves chooses a player to curse. She goes back to sleep, and the cursed player wakes up to learn that they are cursed.`,
                 `While cursed, the player <red>cannot act at night</red>, but the Narrator still calls their character.`,
                 `The cursed player may lift the curse by accusing someone during the Tribunal.`,
+                `The curse ends when the Mother of Werewolves dies.`,
                 `When the cursed player dies or the curse is lifted, the Mother of Werewolves chooses a new player to curse on the following night.`,
                 `<red>Once per game</red>, when she wakes at night, the Mother of Werewolves may also freely change the cursed player.`
             ]
@@ -3319,18 +3322,21 @@ export const RULEBOOK_CHARACTERS = {
             pt: [
                 `<red>A cada noite</red>, o Amante Secreto aponta para um jogador e o Narrador informa-lhe se é um dos <red>Namorados</red> (👍) ou não (👎).`,
                 `Se o jogador for um dos Namorados, este será informado, e o Amante Secreto <red>substituirá o outro</red> Namorado sem que esse o saiba.`,
+                `Depois de conseguir, continua a ser chamado todas as noites, mas já não age nem recebe informação.`,
                 `Se o Traidor ou o Amante Secreto morrerem, o Traído não morre.`,
                 `A flecha de proteção do Cupido também protege a identidade dos Namorados (a resposta será 👎).`,
             ],
             fr: [
                 `<red>Chaque nuit</red>, l'Arnacœur montre un joueur du doigt et le Meneur lui révèle s’il s’agit d’un des Amoureux (👍) ou pas (👎).`,
                 `Si le joueur est un des Amoureux, celui-ci sera informé, et l’Arnacœur <red>remplacera l’autre Amoureux</red> sans que celui-ci le sache.`,
+                `Après sa réussite, il reste appelé chaque nuit, sans agir ni recevoir d’information.`,
                 `Si le Traître ou l’Arnacœur meurt, le Trahi ne mourra pas.`,
                 `La flèche de protection de Cupidon protège également l'identité des Amoureux (la réponse sera 👎).`,
             ],
             en: [
                 `<red>Each night</red>, the Secret Lover points at a player, and the Narrator reveals whether that player is one of the <red>Lovers</red> (👍) or not (👎).`,
                 `If the player is a Lover, that Lover is informed, and the Secret Lover <red>replaces the other Lover</red> without the other player knowing.`,
+                `After succeeding, he is still called each night, without acting or receiving information.`,
                 `If the Traitor or the Secret Lover dies, the Betrayed player does not die.`,
                 `Cupid’s protective arrow also protects the Lovers’ identities, so the answer will be 👎.`
             ]
@@ -3747,18 +3753,21 @@ export const RULEBOOK_CHARACTERS = {
                 `<red>A partir da segunda noite</red>, o Pai Natal escolhe um jogador. Se estiver na lista dos bem-comportados (Aldeões), recebe um presente que lhe dá imunidade total durante o dia e a noite seguintes.`,
                 `Se estiver na lista dos malcomportados (Criaturas Malvadas ou Personagens Independentes), recebe carvão e não pode usar os seus poderes durante o dia e a noite seguintes.`,
                 `Depois de oferecer carvão duas vezes, o Pai Natal perde o seu poder.`,
+                `O Pai Natal não descobre em que lista está o jogador escolhido.`,
             ],
             fr: [
                 `**Disponible pendant Noël — du début de l’Avent au 6 janvier.**`,
                 `<red>Dès la deuxième nuit</red>, le Père Noël choisit un joueur. S’il figure sur la liste des enfants sages (Villageois), il reçoit un cadeau qui lui donne une immunité totale pendant le jour et la nuit suivants.`,
                 `S’il figure sur la liste des enfants pas sages (Créatures Maléfiques ou Personnages indépendants), il reçoit du charbon et ne peut pas utiliser ses pouvoirs pendant le jour et la nuit suivants.`,
                 `Après avoir offert du charbon deux fois, le Père Noël perd son pouvoir.`,
+                `Le Père Noël n’apprend pas sur quelle liste figure le joueur choisi.`,
             ],
             en: [
                 `**Available during Christmas — from the beginning of Advent to January 6.**`,
                 `<red>From the second night</red>, Santa Claus chooses a player. If they are on the nice list (Villagers), they receive a gift of Full Immunity for the following day and night.`,
                 `If they are on the naughty list (Evil Beings or Independent Characters), they receive Coal and cannot use their powers during the following day and night.`,
                 `After giving Coal twice, Santa Claus loses his power.`,
+                `Santa Claus does not learn which list the chosen player is on.`,
             ],
         },
         details: [{
@@ -5263,9 +5272,9 @@ export const RULEBOOK_NIGHT_SCRIPT = {
             id: "normal-x01",
             refs: ["x01"],
             text: {
-                pt: "O {Pai Natal} acorda e escolhe um jogador. O Narrador indica se recebe um presente (imunidade total) ou carvão para o dia e a noite seguintes. Se receber carvão, o jogador será tocado para saber que não deve acordar na noite seguinte, mesmo que seja chamado. O {Pai Natal} perde o poder depois de oferecer carvão duas vezes.",
-                fr: "Le {Père Noël} se réveille et choisit un joueur. Le Narrateur indique s’il reçoit un cadeau (immunité totale) ou du charbon pour le jour et la nuit suivants. Si le joueur reçoit du charbon, il est touché pour savoir qu’il ne doit pas se réveiller la nuit suivante, même s’il est appelé. Le {Père Noël} perd son pouvoir après avoir offert du charbon deux fois.",
-                en: "{Santa Claus} wakes up and chooses a player. The Narrator indicates whether they receive a gift (Full Immunity) or Coal for the following day and night. If the player receives Coal, they are touched so they know not to wake up the following night, even if called. {Santa Claus} loses his power after giving Coal twice."
+                pt: "O {Pai Natal} acorda e escolhe um jogador, sem descobrir em que lista está. O Narrador atribui imunidade total ou carvão para o dia e a noite seguintes. Quem recebe carvão será tocado para saber que não deve acordar na noite seguinte, mesmo que seja chamado. O {Pai Natal} perde o poder depois de oferecer carvão duas vezes.",
+                fr: "Le {Père Noël} se réveille et choisit un joueur sans apprendre sur quelle liste il figure. Le Meneur attribue une immunité totale ou du charbon pour le jour et la nuit suivants. Le joueur qui reçoit du charbon est touché pour savoir qu’il ne doit pas se réveiller la nuit suivante, même s’il est appelé. Le {Père Noël} perd son pouvoir après avoir offert du charbon deux fois.",
+                en: "{Santa Claus} wakes up and chooses a player without learning their list. The Narrator assigns Full Immunity or Coal for the following day and night. A player receiving Coal is touched so they know not to wake the following night, even if called. {Santa Claus} loses his power after giving Coal twice."
             }
         },
         {

@@ -16,13 +16,17 @@ const baseView: PhoneView = {
   ],
 };
 
-it.each(["en", "pt", "fr"] as const)("labels Santa's delivered outcome privately in %s", language => {
+it.each(["en", "pt", "fr"] as const)("gives Santa identical confirmation for either list in %s while preserving GM results", language => {
   const view: PhoneView = { ...baseView, mode: PHONE_MODE.SANTA_DELIVER, completed: true,
     santaReveal: { targetPlayerId: "target", effect: "coal" } };
   const { rerender } = render(<PhoneActionScreen session={view} playerId="wolf" language={language} pending={false} connected onSend={vi.fn()} />);
-  expect(screen.getByRole("status")).toHaveTextContent(getTranslation(language).ui.phoneActions.naughtyKid);
+  const result = screen.getByRole("status").outerHTML;
+  expect(screen.queryByText(getTranslation(language).ui.phoneActions.naughtyKid)).not.toBeInTheDocument();
   rerender(<PhoneActionScreen session={{ ...view, santaReveal: { targetPlayerId: "target", effect: "immunity_full" } }} playerId="wolf" language={language} pending={false} connected onSend={vi.fn()} />);
+  expect(screen.getByRole("status").outerHTML).toBe(result);
+  rerender(<PhoneActionScreen session={{ ...view, santaReveal: { targetPlayerId: "target", effect: "immunity_full" } }} playerId="gm" gmControlled language={language} pending={false} connected onSend={vi.fn()} />);
   expect(screen.getByRole("status")).toHaveTextContent(getTranslation(language).ui.phoneActions.niceKid);
+  expect(screen.getByRole("status")).toHaveClass("text-blue-300");
 });
 
 it("distinguishes a selectable Ghost, a selected target and an unavailable living player", () => {
@@ -41,7 +45,7 @@ it("distinguishes a selectable Ghost, a selected target and an unavailable livin
 });
 
 describe("PhoneActionScreen", () => {
-  it("requires Santa's single selection and shows only the delivered outcome artwork", () => {
+  it("requires Santa's single selection and confirms delivery without its outcome artwork", () => {
     const onSend = vi.fn();
     const view = { ...baseView, mode: PHONE_MODE.SANTA_DELIVER, sourcePlayerId: "wolf", targetCount: 1, minTargetCount: 1 };
     const { rerender } = render(<PhoneActionScreen session={view} playerId="wolf" language="en" pending={false} connected onSend={onSend} />);
@@ -52,7 +56,8 @@ describe("PhoneActionScreen", () => {
     expect(onSend).toHaveBeenCalledWith("confirm", "wolf", ["wolf"]);
     rerender(<PhoneActionScreen session={{ ...view, completed: true, santaReveal: { targetPlayerId: "target", effect: "coal" } }}
       playerId="wolf" language="en" pending={false} connected onSend={onSend} />);
-    expect(screen.getByRole("img", { name: "Coal" })).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Coal" })).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Wolf chose");
     expect(screen.queryByText(/poison|alignment/i)).not.toBeInTheDocument();
   });
 

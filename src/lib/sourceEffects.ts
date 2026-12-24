@@ -98,13 +98,15 @@ export function effectSource(state: GMGameState, playerId: string, role: RoleId)
 /** Compatibility maps and status icons are views, never a second effect authority. */
 export function projectSourceEffects(state: GMGameState): GMGameState {
   const applications = state.sourceEffects.applications.map(a => {
-    if (a.effect !== "enemy" || a.reverted) return a;
+    const sourceCurse = a.effect === "cursed" && a.source.mechanicalRole === "m07";
+    if (a.effect !== "enemy" && !sourceCurse || a.reverted) return a;
     if (a.endedByDeathId && state.gameplay.deaths.records.some(d => d.id === a.endedByDeathId && d.revoked)) {
       const { endedByDeathId: _cause, ...rest } = a;
       return { ...rest, ended: false };
     }
-    if (!a.ended && state.permanentlyDead.has(a.targetId)) {
-      const death = [...state.gameplay.deaths.records].reverse().find(d => d.playerId === a.targetId && d.finalized && !d.returned && !d.revoked);
+    const endedPlayerId = sourceCurse ? a.source.playerId : a.targetId;
+    if (!a.ended && endedPlayerId && state.permanentlyDead.has(endedPlayerId)) {
+      const death = [...state.gameplay.deaths.records].reverse().find(d => d.playerId === endedPlayerId && d.finalized && !d.returned && !d.revoked);
       if (death) return { ...a, ended: true, endedByDeathId: death.id };
     }
     return a;

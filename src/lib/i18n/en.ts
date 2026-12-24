@@ -15,6 +15,7 @@ export const en: Translation = {
   scripts: localizeNightScripts("en"),
 
   scriptDynamic: {
+    secretLoverCallOnly: "The {Secret Lover} wakes up (call only, no action).",
     secretLoverBetrayed: "One of the {Lovers} was betrayed by the other with the {Secret Lover}.",
     bearGrowl: "The {Bear} growls.",
     bearSilent: "The {Bear} does not growl.",

@@ -41,7 +41,7 @@ export function Fixture() {
         </>}
         {mode === "santa" && <>
           <button onClick={() => setCoal(value => !value)}>Change delivered outcome</button>
-          <PhoneActionScreen session={{ ...session, mode: PHONE_MODE.SANTA_DELIVER, completed: true, santaReveal: { targetPlayerId: "living", effect: coal ? "coal" : "immunity_full" } }} playerId="source" language={language} pending={false} connected onSend={() => undefined} />
+          <PhoneActionScreen session={{ ...session, mode: PHONE_MODE.SANTA_DELIVER, completed: true, santaReveal: { targetPlayerId: "living", effect: coal ? "coal" : "immunity_full" } }} playerId="gm" gmControlled language={language} pending={false} connected onSend={() => undefined} />
         </>}
         {mode === "raven" && <>
           <button onClick={() => setIllusion("none")}>No Illusion</button>

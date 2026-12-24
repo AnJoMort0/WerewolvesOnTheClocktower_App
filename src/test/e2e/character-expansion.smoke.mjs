@@ -175,7 +175,7 @@ try {
     await untickScript("Shepherd", "shepherd-compare");
     await nextNight(1);
     await row("Wolf"); await cdp.contextAction(gm, `drag:role-x01:${id("Santa")}`);
-    await wait(phones.Santa, "!!document.querySelector('section [role=status] img[alt=Coal]')");
+    await wait(phones.Santa, "document.querySelector('section [role=status]')?.textContent.includes('Santa chose Wolf.')");
     await close(); await checkUses(1); await wait(gm, pending("will Coal"));
     assert.ok(await cdp.evaluate(gm,"document.querySelector('img[title=\"will Coal - Santa Claus\"]')?.classList.contains('bg-muted/70')"));
     await reload(gm,"document.body.innerText.includes('End Night 2')"); await checkUses(1);
@@ -183,7 +183,7 @@ try {
     assert.equal((await read()).checkpoint.state.sourceEffects.applications.some(a=>a.source.mechanicalRole==="x01"&&!a.reverted), false);
     console.log("PASS: Shepherd receipt correction and contextual Coal corrected through script uses");
     await open("santa-deliver"); await choose(phones.Santa, "Wolf"); await cdp.click(phones.Santa, "Confirm");
-    await wait(phones.Santa, "!!document.querySelector('section [role=status] img[alt=Coal]')"); await close(); await checkUses(1);
+    await wait(phones.Santa, "document.querySelector('section [role=status]')?.textContent.includes('Santa chose Wolf.')"); await close(); await checkUses(1);
     await revertFromPopover("Wolf"); await checkUses(0);
     await cdp.evaluate(gm, `(() => { const data=new DataTransfer(); data.setData('action','role-x01'); data.setData('sourcePlayerId',${JSON.stringify(id("Santa"))}); document.querySelector('button[data-status-trigger][aria-label^="GM actions"][aria-label$=" Villager"]').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:data})); })()`);
     await wait(phones.Santa, "!!document.querySelector('section [role=status] img[alt=\"Full Immunity\"]')");
@@ -191,7 +191,7 @@ try {
     await revertFromPopover("Villager"); await checkUses(0);
     console.log("PASS: phone Coal corrected through popover, drag Full Immunity remains free and source-labelled");
     await row("Wolf"); await cdp.contextAction(gm, `drag:role-x01:${id("Santa")}`);
-    await wait(phones.Santa, "!!document.querySelector('section [role=status] img[alt=Coal]')"); await close(); await checkUses(1);
+    await wait(phones.Santa, "document.querySelector('section [role=status]')?.textContent.includes('Santa chose Wolf.')"); await close(); await checkUses(1);
     await cdp.click(gm,"End Night 2"); await wait(gm,pending("Coal"));
     assert.equal(await cdp.evaluate(gm,pending("will Coal")),false);
     await revertFromPopover("Wolf"); await checkUses(0);
@@ -200,11 +200,11 @@ try {
     await cdp.click(gm,"Start Tribunal"); await cdp.click(gm,"Next Night");
     await wait(gm,"document.body.innerText.includes('End Night 3')");
     await row("Wolf"); await cdp.contextAction(gm, `drag:role-x01:${id("Santa")}`);
-    await wait(phones.Santa,"!!document.querySelector('section [role=status] img[alt=Coal]')"); await close(); await checkUses(1);
+    await wait(phones.Santa,"document.querySelector('section [role=status]')?.textContent.includes('Santa chose Wolf.')"); await close(); await checkUses(1);
     const earlier = await receipt();
     await nextNight(3);
     await open("santa-deliver"); await choose(phones.Santa,"Wolf"); await cdp.click(phones.Santa,"Confirm");
-    await wait(phones.Santa,"!!document.querySelector('section [role=status] img[alt=Coal]')"); await close(); await checkUses(2);
+    await wait(phones.Santa,"document.querySelector('section [role=status]')?.textContent.includes('Santa chose Wolf.')"); await close(); await checkUses(2);
     await wait(gm,"!document.querySelector('[data-phone-mode=santa-deliver]')");
     const secondUse = useSelector("Santa").replace('1"]','2"]');
     await wait(gm,`(() => { const b=document.querySelector(${JSON.stringify(secondUse)}); if(!b||document.querySelector('[aria-busy=true]'))return false;b.click();return true;})()`);
@@ -236,8 +236,8 @@ try {
   assert.equal((await read()).checkpoint.state.santaCoalCharges, 0);
   assert.equal(await cdp.evaluate(phones.Santa, "!!document.querySelector('[role=status] img[alt=Coal]')"), false);
   failSanta = false;
-  await wait(phones.Santa, "!!document.querySelector('section [role=status] img[alt=Coal]')");
-  assert.ok(await cdp.evaluate(phones.Santa, "document.querySelector('section [role=status]').textContent.includes('Naughty Kid')"));
+  await wait(phones.Santa, "document.querySelector('section [role=status]')?.textContent.includes('Santa chose Wolf.')");
+  assert.ok(await cdp.evaluate(phones.Santa, "document.querySelector('section [role=status]').textContent.includes('Santa chose Wolf.')"));
   const delivered = await read();
   assert.equal(delivered.checkpoint.state.santaCoalCharges, 1); assert.ok(!delivered.checkpoint.state.playerEffects[id("Wolf")].includes("coal"));
   assert.ok(failedCommands.length > 0);
@@ -299,7 +299,7 @@ try {
   await cdp.click(gm, "Next Night"); await wait(gm, "document.body.innerText.includes('End Night 3')");
   assert.equal(await cdp.evaluate(gm, "!!document.querySelector('[data-phone-mode=werewolf-hunt]')"), false, "Coal allowed the sole Werewolf to hunt");
   await open("santa-deliver"); await choose(phones.Santa, "Wolf"); await cdp.click(phones.Santa, "Confirm");
-  await wait(phones.Santa, "!!document.querySelector('section [role=status] img[alt=Coal]')"); await close();
+  await wait(phones.Santa, "document.querySelector('section [role=status]')?.textContent.includes('Santa chose Wolf.')"); await close();
   assert.equal((await read()).checkpoint.state.santaCoalCharges, 2);
   await row("Santa"); await cdp.contextAction(gm, "manual-permanent::manual");
   await nextNight(3);

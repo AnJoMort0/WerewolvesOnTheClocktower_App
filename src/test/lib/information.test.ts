@@ -27,6 +27,39 @@ const restored = (s: GMGameState) => { const decoded = decodeGMCheckpoint(encode
 const observer = (id: string, seat_position: number, patch: Partial<ObservationPlayer> = {}): ObservationPlayer => ({ id, seat_position, dead: false, evil: false, poisoned: false, illusion: false, alert: false, ...patch });
 
 describe("shared information resolution", () => {
+  it("keeps Spider's normal card count and uses only eligible incorrect in-game characters when poisoned", () => {
+    let s = game(); s.roleAssignments = { source: "v23", first: "e02", second: "e03", hunter: "v08", villager: "v02", immune: "v22" };
+    s.spiderCaughtBySource.source = ["first", "second"];
+    s = resolveEyeInformation(s, "source", "v23", context(s, true));
+    const result = findInformation(s, "source", "v23")!;
+    expect(result.cards).toHaveLength(2);
+    expect(new Set(result.cards.map(c => c.roleId)).size).toBe(2);
+    for (const card of result.cards) expect(["v23", "v08", "v02"]).toContain(card.roleId);
+    const saved = restored(s);
+    expect(findInformation(resolveEyeInformation(saved, "source", "v23", context(saved, true)), "source", "v23")).toEqual(result);
+  });
+  it("fills only an insufficient Spider pool with eligible absent cards and never invents an empty-night card", () => {
+    let s = game(); s.roleAssignments = { source: "v23", first: "e02", second: "e03", third: "v02", immune: "v10" };
+    s.spiderCaughtBySource.source = ["first", "second", "third"];
+    s = resolveEyeInformation(s, "source", "v23", context(s, true));
+    const cards = findInformation(s, "source", "v23")!.cards.map(c => c.roleId);
+    expect(cards).toHaveLength(3); expect(cards[0]).toBe("v23");
+    expect(cards.filter(card => Object.values(s.roleAssignments).includes(card))).toEqual(["v23"]);
+    expect(cards.some(card => ["e02", "e03", "v02", "v10", "v18", "v22"].includes(card))).toBe(false);
+    s.spiderCaughtBySource.source = [];
+    s = resolveEyeInformation(s, "source", "v23", context(s, true));
+    expect(findInformation(s, "source", "v23")?.cards).toEqual([]);
+  });
+  it("preserves Spider's real multiplicity and illusion precedence without using web-immune copied powers", () => {
+    let s = game(); s.roleAssignments = { source: "v23", first: "e02", second: "e03", wolfA: "e01", wolfB: "e01", copy: "a04" };
+    s.spiderCaughtBySource.source = ["source", "first", "second"];
+    const ctx = { ...context(s, true), abilities: { ...s.roleAssignments, copy: "v22" as const } };
+    s = resolveEyeInformation(s, "source", "v23", ctx);
+    const cards = findInformation(s, "source", "v23")!.cards.map(c => c.roleId);
+    expect(cards.slice(0, 2)).toEqual(["e01", "e01"]); expect(cards).not.toContain("a04");
+    const ordinary = game(); ordinary.spiderCaughtBySource.source = ["first", "first"];
+    expect(findInformation(resolveEyeInformation(ordinary, "source", "v23", context(ordinary)), "source", "v23")?.cards).toEqual([{ roleId: "e01" }, { roleId: "e01" }]);
+  });
   it("keeps simultaneous original/copied Spy results independently correctable when sealed in one command", () => {
     const before = game(); before.roleAssignments.source = "f02"; before.actorCopiedRole = "f02";
     let s = resolveEyeInformation(before, "source", "f02", context(before));
