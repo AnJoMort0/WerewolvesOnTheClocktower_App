@@ -186,7 +186,7 @@ try {
     await wait(phones.Santa, "document.querySelector('section [role=status]')?.textContent.includes('Santa chose Wolf.')"); await close(); await checkUses(1);
     await revertFromPopover("Wolf"); await checkUses(0);
     await cdp.evaluate(gm, `(() => { const data=new DataTransfer(); data.setData('action','role-x01'); data.setData('sourcePlayerId',${JSON.stringify(id("Santa"))}); document.querySelector('button[data-status-trigger][aria-label^="GM actions"][aria-label$=" Villager"]').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:data})); })()`);
-    await wait(phones.Santa, "!!document.querySelector('section [role=status] img[alt=\"Full Immunity\"]')");
+    await wait(phones.Santa, "document.querySelector('section [role=status]')?.textContent.includes('Santa chose Villager.')");
     await close(); await checkUses(0); await wait(gm, pending("will Full Immunity"));
     await revertFromPopover("Villager"); await checkUses(0);
     console.log("PASS: phone Coal corrected through popover, drag Full Immunity remains free and source-labelled");

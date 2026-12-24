@@ -580,6 +580,33 @@ Both setup screens and Reroll pass explicit preferences separately from seasonal
 
 Analog setup reuses the GM mode selector and preference picker. Card titles open the role selector. Message previews and copy operations use the same payloads. Its night list stays sourced from the localized analogue instructions and selected roles. A check clears with Clear checks, a lock persists until unlocked or a new deal is generated. Run `node src/test/e2e/preferences.smoke.mjs` on a prepared LAN build for setup, editing, test clipboard payloads, phase navigation, checks and locks.
 
+### Related night interactions
+
+Related Dog/owner night interactions use the existing phone-session checkpoint map.
+`useGMPhoneActions.toggleGroup` authorizes the independent sessions in one ordinary
+checkpoint command, then publishes each player's projection on the existing channel.
+Replies route by session ID. Individual progress, close, completion and correction
+preserve the other pending sessions. Group IDs/order are application metadata inside
+the existing validated envelope; no transport, SQL schema or separate coordinator is
+needed. Contextual target actions resolve in one command and retain the same resolved
+receipt through a failed-write retry.
+
+`GMInteractionWorkspace` arranges the existing `GameModal` shells as named panels
+inside one accessible dialog. Wide landscape layouts use two columns; narrower or
+portrait layouts stack and scroll in DOM order. Each panel minimizes/restores and
+closes independently. Per-session drafts/minimization use device-local session
+storage, while only the authoritative current checkpoint can restore an interaction.
+No local draft grants a power, publishes a player selection or survives as an active
+modal after its authoritative receipt is withdrawn.
+
+After LAN preparation, `node src/test/e2e/paired-dog-owner.smoke.mjs` checks four
+independent browser contexts: GM A, GM B, Dog and owner. Repeat with `--hosted` and
+`LOCAL_SUPABASE_WORKDIR` pointing at disposable local Supabase. The campaign covers
+hidden phones, response order, disconnection, recovery, drafts, remote completion/
+correction, phase expiry, duplicate prevention, independent source effects, and
+EN/PT/FR script/panel captures at desktop and phone widths. See
+[verification evidence](verification/paired-dog-owner.md).
+
 ### GM observation diagnostics
 
 Development mode can show retained observations even without their usual observer roles. Only the GM roster and circle icon strips consume the diagnostic variant of `gmDisplayEffects`. The toggle starts off and clears when development mode is disabled. Keep action construction, ordinary logs, post-game snapshots and public views independent of this local option. The GM status browser check compares the saved state and display log across the toggle.

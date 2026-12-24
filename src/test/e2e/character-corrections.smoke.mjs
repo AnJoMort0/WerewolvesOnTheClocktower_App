@@ -69,8 +69,8 @@ try {
   async function open(mode, page = gm) {
     await cdp.call("Page.bringToFront", {}, page); await delay(350);
     const title = { "washerwoman-check": "Washerwoman", "evil-witch-poison": "Poison", "santa-deliver": "Santa Claus", "mother-of-werewolves-curse": "Mother of Werewolves", "cupid-pair": "Cupid", "secret-lover-check": "Secret Lover" }[mode];
-    await cdp.wait(page, `(() => { if(document.querySelector('[aria-busy=true]'))return false;if(document.querySelector('[role=dialog] h2')?.textContent===${JSON.stringify(title)})return true; const b=document.querySelector('[data-phone-mode="${mode}"]');if(b)b.click();return false;})()`);
-    for (const device of [gm, gmB]) { await cdp.call("Page.bringToFront", {}, device); await cdp.wait(device, `document.querySelector('[role=dialog] h2')?.textContent===${JSON.stringify(title)} && !document.querySelector('[aria-busy=true]')`); }
+    await cdp.wait(page, `(() => { if(document.querySelector('[aria-busy=true]'))return false;if(document.querySelector('[role=dialog] h2')?.textContent.startsWith(${JSON.stringify(title)}))return true; const b=document.querySelector('[data-phone-mode="${mode}"]');if(b)b.click();return false;})()`);
+    for (const device of [gm, gmB]) { await cdp.call("Page.bringToFront", {}, device); await cdp.wait(device, `document.querySelector('[role=dialog] h2')?.textContent.startsWith(${JSON.stringify(title)}) && !document.querySelector('[aria-busy=true]')`); }
   }
   async function choose(page, name) {
     await cdp.call("Page.bringToFront", {}, page);

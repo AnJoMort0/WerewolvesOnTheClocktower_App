@@ -49,10 +49,6 @@
       "source": "cfbaf0272095a610c66cc1107fc738301d6280dc169be5c84fd84cf2cbf33290",
       "display": "580026c9836b0d15e0ba60d1abd478b97c1867b458472285a09c3b9bdc0ae20b"
     },
-    "icons/adoptive_dad_dog.png": {
-      "source": "ed3a450d901074b977f6902d2091f0c70478da4d86fb8327fd443a9a1243ca30",
-      "display": "9356242b3a7901051bef6d7453da73fbd3006823451a056114cf02b818bc345f"
-    },
     "icons/alert.png": {
       "source": "0d51d1575640142e7798490e79b6119a3d22fd8bfc97e4d53d41c969a2f53ea2",
       "display": "8bdcaf964168a35006f91f57decb48499e308af89ed34f0769f166f7ff714886"
@@ -80,10 +76,6 @@
     "icons/caught.png": {
       "source": "f106afb8dc0c9c2a1cfc90e38781df172f048eafb28f6dedffbb151dd6267abe",
       "display": "e282df7c6e116b78a1497c4c1046ba0a6e19ed473536f66ac1efde672cfc13b1"
-    },
-    "icons/caught_dog.png": {
-      "source": "947f696c6c5712d341a1771951414e7569029b60cae90dcf58b497f3870476c3",
-      "display": "c2ea29a1652b0a11fbfd4c26df92f216fe25f0e871550b36148a8dadb42660b2"
     },
     "icons/clothes_bloodied.png": {
       "source": "5b61d942621d59b171067c168fcc8888fe2cee19fda5d9845bf9faef1269e8d7",
@@ -117,10 +109,6 @@
       "source": "e607006aaf68ceffc00f755105ecca8342473c29368cad2cbf96ea61036426de",
       "display": "541fee39d32f95e4946d2775aaad8d0e35409d50456375f2e6feba51ae7a4c22"
     },
-    "icons/devil_advocate_used_dog.png": {
-      "source": "49ce2905dd490a5deba65c1f26641c8a105588b6804d4c515841cfba119400d1",
-      "display": "d71badc0cd1efa4e315b849b31f446aa851bbc2b08b3cceec4b4056d1c5558ed"
-    },
     "icons/disguise.png": {
       "source": "0a7a4b3e3b34b21c1657fdb9463f7c0a74e94355a08f1facf3e1d255ccbfea93",
       "display": "67e6673a8bfaeb50b15f455102302ad19ccb7cfcf083b2f0e86303ad3da7056a"
@@ -129,10 +117,6 @@
       "source": "3f53bf009db4bb7bafcfd5a83ddfe5aed7b137450067380611187e39886c1009",
       "display": "6b51b4a915d0c6a7c539f559aa5367a1d59e1a9f0e7596fbcc540d9114cbf15a"
     },
-    "icons/dug_up_dog.png": {
-      "source": "7a852ee8dc7fb0cf6e87809e8ff1f7e4a0de3f1e00a809dba1e2025e85f52811",
-      "display": "77a8cb82166a9fe6b39eefeaf30ccfd1957d1f2f41f6a813969d10b142d2d285"
-    },
     "icons/dug_up_mime.png": {
       "source": "27a6b6e7ab719d5e05174256061bf49cbe6e3874414566589874fb41c7eb85f0",
       "display": "e335c634edfa13ec8680dd5710d01c5ccb605df0b035d39ca7f32cf6fa215137"
@@ -140,10 +124,6 @@
     "icons/enemy.png": {
       "source": "54662a13d420cbba99f9b3e83c56d90a73b5a5688a177a44d07c1e5a1f5addf9",
       "display": "8d97fe69f90e2b687a5dd414843351aa344b0de3928584233c448aaee18e5bee"
-    },
-    "icons/enemy_dog.png": {
-      "source": "85008c590a2d348f58ac6e03c3a8387f03d0f99ce3ba0100f3b66679279e250e",
-      "display": "178c1b7afd634f633e75482de9dc6d77c1b3e1334b8b819b5cdd5799e1a43b6e"
     },
     "icons/evil_being.png": {
       "source": "881f1aaef8c720f6ae4fd6b9b495748bd937a0e456f1b5b65eb1e5b13f93acf8",
@@ -188,10 +168,6 @@
     "icons/idol.png": {
       "source": "2d513537ee47884318e481616302f5ea1e4439aed4468c5dbd04d53917789a23",
       "display": "f1c9d29b77b78bedde1a76c028aba9ceb45149ba3296a5dc2230aabca15b5895"
-    },
-    "icons/idol_dog.png": {
-      "source": "b361768b6f1d354a82f601bb24b3631c5bd6175871edbb481707fe93a567444a",
-      "display": "67694aca45a6ce532f38c8e37f47e0ad4553a4264f5e5d3f77a32b7dbf13cada"
     },
     "icons/illusion.png": {
       "source": "62e71d860cd24042216924b87d8bd513c6e9480f2d62edf94bc9fe84fbb37470",
@@ -285,17 +261,9 @@
       "source": "70dc57eb675e73a0f7354fcc978faa6561f44c7bf14358e9c20acb67d6a79922",
       "display": "e165d109292c1def28d0481f9a5213e36b2cd63c6af70e6bdf8c1e124f08be60"
     },
-    "icons/vote_accused_dog.png": {
-      "source": "52bc0e4ba16e869f7784493f44b325835cd3c237ecf955c2ab675c4a42496c1c",
-      "display": "4d974c1ff7c472889cf1340c745986e721b055ec553c99e5af149affa4cfcbef"
-    },
     "icons/vote_accused_last_tribunal.png": {
       "source": "cae858bf3cbc84b76b43c7bea074874a54c41aca9bb4c0fbb001f88218f50010",
       "display": "e421b561eec7c501203092e435d273da65b777cdea84d7bd8c8f1e98b1d9a222"
-    },
-    "icons/vote_accused_last_tribunal_dog.png": {
-      "source": "ef68317d3ef92698a716d218d5b1aee5b4276956585c75a3cd5c738a55dd8973",
-      "display": "46e02dd9d94be6b9c9a13fe8a984dfdff7be42da9bf41020a2b8fc4d1125fe6a"
     },
     "icons/vote_against.png": {
       "source": "03cffa9618c0d25d219a3bfd10d86cbc4ff75b1b712db71ab6267d57eca021a8",
@@ -328,10 +296,6 @@
     "icons/webbed.png": {
       "source": "39009d2d694587419ec5f665636d7dfdfbbc310cd09cfe1995d840a39625b01a",
       "display": "26c65b395a2dca18bb4da17e700643fb6a37ed8899e6a91d4f8b9938b1ffab0d"
-    },
-    "icons/webbed_dog.png": {
-      "source": "fd5846c24f2218399674b4f68eeca16935bf9e44dd77505db6c77f2170d1a697",
-      "display": "b42884f4938e99636a6bcc33892e0f564a80ef80e7f843dab27f340bc44ae23f"
     },
     "icons/werewolf.png": {
       "source": "6e8d1436d446121813e7996b09f52930713b8db7f865249edbf00465a3ce9851",

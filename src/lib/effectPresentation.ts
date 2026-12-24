@@ -2,20 +2,15 @@ import coalIcon from "@/assets/display/icons/coal.webp";
 import ghostResurrectIcon from "@/assets/display/icons/ghost_resurrect.webp";
 import villagerIcon from "@/assets/display/icons/villager.webp";
 import adoptiveDadIcon from "@/assets/display/icons/adoptive_dad.webp";
-import dogAdoptiveDadIcon from "@/assets/display/icons/adoptive_dad_dog.webp";
 import asleepIcon from "@/assets/display/icons/asleep.webp";
 import burnedIcon from "@/assets/display/icons/burned.webp";
 import caughtIcon from "@/assets/display/icons/caught.webp";
-import dogCaughtIcon from "@/assets/display/icons/caught_dog.webp";
 import cursedIcon from "@/assets/display/icons/cursed.webp";
-import dogDugUpIcon from "@/assets/display/icons/dug_up_dog.webp";
 import dugUpIcon from "@/assets/display/icons/dug_up.webp";
 import mimeDugUpIcon from "@/assets/display/icons/dug_up_mime.webp";
-import dogEnemyIcon from "@/assets/display/icons/enemy_dog.webp";
 import enemyIcon from "@/assets/display/icons/enemy.webp";
 import evilBeingIcon from "@/assets/display/icons/evil_being.webp";
 import ghostProphecyIcon from "@/assets/display/icons/ghost_prophecy.webp";
-import dogIdolIcon from "@/assets/display/icons/idol_dog.webp";
 import idolIcon from "@/assets/display/icons/idol.webp";
 import immunityCupidIcon from "@/assets/display/icons/immunity_cupid.webp";
 import immunityFullIcon from "@/assets/display/icons/immunity_full.webp";
@@ -28,8 +23,6 @@ import soldierIcon from "@/assets/display/icons/soldier.webp";
 import spiedOnIcon from "@/assets/display/icons/spied_on.webp";
 import actedTonightIcon from "@/assets/display/icons/acted_tonight.webp";
 import alertIcon from "@/assets/display/icons/alert.webp";
-import dogVoteAccusedIcon from "@/assets/display/icons/vote_accused_dog.webp";
-import dogVoteAccusedLastTribunalIcon from "@/assets/display/icons/vote_accused_last_tribunal_dog.webp";
 import clothesBloodiedIcon from "@/assets/display/icons/clothes_bloodied.webp";
 import clothesStainedIcon from "@/assets/display/icons/clothes_stained.webp";
 import clothesCharredIcon from "@/assets/display/icons/clothes_charred.webp";
@@ -42,9 +35,7 @@ import voteDoubleIcon from "@/assets/display/icons/vote_double.webp";
 import voteInnocentIcon from "@/assets/display/icons/vote_innocent.webp";
 import voteRevokedIcon from "@/assets/display/icons/vote_revoked.webp";
 import webbedIcon from "@/assets/display/icons/webbed.webp";
-import dogWebbedIcon from "@/assets/display/icons/webbed_dog.webp";
 import devilAdvocateUsedIcon from "@/assets/display/icons/devil_advocate_used.webp";
-import dogDevilAdvocateUsedIcon from "@/assets/display/icons/devil_advocate_used_dog.webp";
 import werewolfIcon from "@/assets/display/icons/werewolf.webp";
 import type { StatusEffect } from "@/lib/effects";
 import { EVIL_ROLES, WEREWOLF_ROLES, type RoleId } from "./roles";
@@ -132,24 +123,24 @@ export const STATUS_EFFECT_ICONS: Record<StatusEffect, string> = {
   spied_on: spiedOnIcon,
   acted_tonight: actedTonightIcon,
   alert: alertIcon,
-  accused_dog: dogVoteAccusedIcon,
-  accused_next_dog: dogVoteAccusedLastTribunalIcon,
+  accused_dog: voteAccusedIcon,
+  accused_next_dog: voteAccusedLastTribunalIcon,
   clothes_bloodied: clothesBloodiedIcon,
   clothes_stained: clothesStainedIcon,
   clothes_charred: clothesCharredIcon,
   clothes_damaged: clothesDamagedIcon,
   dug_up: dugUpIcon,
   idol: idolIcon,
-  idol_dog: dogIdolIcon,
-  adoptive_dad_dog: dogAdoptiveDadIcon,
-  enemy_dog: dogEnemyIcon,
-  dug_up_dog: dogDugUpIcon,
+  idol_dog: idolIcon,
+  adoptive_dad_dog: adoptiveDadIcon,
+  enemy_dog: enemyIcon,
+  dug_up_dog: dugUpIcon,
   dug_up_mime: mimeDugUpIcon,
   will_resurrect: ghostResurrectIcon,
   owner: ownerIcon,
-  webbed_dog: dogWebbedIcon,
-  caught_dog: dogCaughtIcon,
-  devil_advocate_used_dog: dogDevilAdvocateUsedIcon,
+  webbed_dog: webbedIcon,
+  caught_dog: caughtIcon,
+  devil_advocate_used_dog: devilAdvocateUsedIcon,
 };
 
 export const isPendingEffect = (effect: StatusEffect) => effect.startsWith("will_");

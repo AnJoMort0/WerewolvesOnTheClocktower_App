@@ -1378,6 +1378,47 @@ describe("NightScript Bone Collector copy", () => {
 });
 
 describe("NightScript Dog-Wolf copy", () => {
+  it("keeps an intervening Actor in the same mechanical and visible script order", () => {
+    const lines = vi.fn(), toggle = vi.fn();
+    const { container } = render(<LanguageContext.Provider value="en"><NightScript {...baseProps}
+      activeRoles={new Set(["a05", "a02", "a04"])} roleAssignments={{ owner: "a05", dog: "a02", actor: "a05", victim: "v02" }}
+      baseRoleAssignments={{ owner: "a05", dog: "a02", actor: "a04", victim: "v02" }}
+      abilityRoleAssignments={{ owner: "a05", dog: "a05", actor: "a05", victim: "v02" }}
+      actorPlayerId="actor" actorCopiedRole="a05" dogWolfPlayerIds={["dog"]} dogWolfStates={{ dog: createDogWolfState("owner") }}
+      conditionKeys={{ graveRobberHasTargets: true }} players={["owner", "actor", "dog", "victim"].map((id, seat_position) => ({ id, name: id, seat_position }))}
+      onPhoneToggle={toggle} onScriptLinesChange={lines} /></LanguageContext.Provider>);
+    const robbers = lines.mock.lastCall![0].filter((line: { requires: string[] }) => line.requires.includes("a05"));
+    const buttons = container.querySelectorAll('[data-phone-mode="grave-robber-swap"]');
+    buttons.forEach(button => fireEvent.click(button));
+    expect(toggle.mock.calls.map(call => call[1])).toEqual(robbers.map((line: { key: string }) => line.key));
+    expect(robbers.filter((line: { groupKey?: string }) => line.groupKey)).toHaveLength(2);
+    expect(buttons).toHaveLength(3);
+  });
+
+  it.each(["en", "pt", "fr"] as const)("groups the two source-owned lines without merging controls or poison in %s", language => {
+    const toggle = vi.fn(), lines = vi.fn();
+    const { container } = render(<LanguageContext.Provider value={language}><NightScript {...baseProps}
+      activeRoles={new Set(["e02", "a02"])} roleAssignments={{ owner: "e02", dog: "a02" }}
+      baseRoleAssignments={{ owner: "e02", dog: "a02" }} abilityRoleAssignments={{ owner: "e02", dog: "e02" }}
+      dogWolfPlayerIds={["dog"]} dogWolfStates={{ dog: createDogWolfState("owner") }}
+      poisonedPlayerIds={new Set(["dog"])} players={["owner", "dog"].map((id, seat_position) => ({ id, name: id, seat_position }))}
+      activePhoneLineKeys={new Set(["2:normal:11", "2:normal:11:dog:dog"])}
+      onPhoneToggle={toggle} onScriptLinesChange={lines} /></LanguageContext.Provider>);
+    const group = container.querySelector("[data-script-group]")!;
+    expect(group.querySelectorAll("[data-script-line]")).toHaveLength(2);
+    expect(group.querySelectorAll("[data-script-poisoned]")).toHaveLength(1);
+    expect(group.querySelectorAll("[data-line-checkbox]")).toHaveLength(2);
+    const phones = group.querySelectorAll("[data-phone-control]");
+    expect(phones).toHaveLength(2);
+    for (const phone of phones) { expect(phone.querySelector("svg.lucide-phone")).not.toBeNull(); expect(phone).toHaveAttribute("aria-pressed", "true"); fireEvent.click(phone); }
+    expect(toggle.mock.calls.map(call => call[2])).toEqual(["owner", "dog"]);
+    const metadata = lines.mock.lastCall![0].filter((line: { groupKey?: string }) => line.groupKey);
+    expect(metadata).toHaveLength(2);
+    expect(metadata[0].groupKey).toBe(metadata[1].groupKey);
+    expect(metadata.map((line: { sourcePlayerId: string }) => line.sourcePlayerId)).toEqual(["owner", "dog"]);
+    expect(metadata.every((line: { phoneMode: string }) => line.phoneMode === PHONE_MODE.EVIL_WITCH_POISON)).toBe(true);
+  });
+
   it("adds a parenthesized Dog line beneath the owner's line with an independent drag source", () => {
     const transfers = [
       { setData: vi.fn(), effectAllowed: "" },

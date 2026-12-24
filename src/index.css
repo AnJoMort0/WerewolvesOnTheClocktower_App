@@ -11,6 +11,19 @@
 @tailwind components;
 @tailwind utilities;
 
+.gm-interaction-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+@media (min-width: 64rem) and (min-aspect-ratio: 1/1) {
+  .gm-interaction-grid[data-multiple="true"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
 /* Scoped public-phase vocabulary. Never override card, dialog or gameplay effect tokens. */
 [data-phase="night"] {
   --phase-accent: 230 20% 80%;

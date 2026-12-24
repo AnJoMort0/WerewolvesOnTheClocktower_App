@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { GameModalMinimizeContext } from "@/lib/gameModalMinimize";
+import { GameModalGroupContext } from "@/lib/gameModalGroup";
 import { getTranslation, useLanguage } from "@/lib/i18n";
 
 function GameHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
@@ -52,9 +53,23 @@ export function GameModal({ open, onClose, title, subtitle, closeLabel, dismissi
   bodyRef?: Ref<HTMLDivElement>;
 }) {
   const minimize = useContext(GameModalMinimizeContext);
+  const group = useContext(GameModalGroupContext);
   const [expanded, setExpanded] = useState(false);
   const actions = getTranslation(useLanguage()).ui.actions;
   if (minimize?.minimized) return null;
+  if (group) return <section aria-label={group.actorLabel ? `${title} · ${group.actorLabel}` : title} data-game-modal data-interaction-id={group.interactionId}
+    className={cn("flex min-h-0 min-w-0 flex-col gap-4 rounded-xl border border-gold/25 bg-card p-4 paper-texture", className)}>
+    <GameHeader title={group.actorLabel ? `${title} · ${group.actorLabel}` : title} subtitle={subtitle} action={<div className="flex shrink-0 gap-1">
+      {minimize && <Button type="button" size="icon" variant="ghost" className="h-11 w-11 sm:h-8 sm:w-8" onClick={minimize.onMinimize} aria-label={actions.minimize}>
+        <Minus aria-hidden="true" className="h-5 w-5" />
+      </Button>}
+      {showCloseButton && <Button type="button" size="icon" variant="ghost" className="h-11 w-11 sm:h-8 sm:w-8" onClick={onClose} aria-label={closeLabel}>
+        <X aria-hidden="true" className="h-5 w-5" />
+      </Button>}
+    </div>} />
+    <div ref={bodyRef} data-game-body className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y">{children}</div>
+    {footer && <div className="shrink-0 border-t border-gold/20 pt-4">{footer}</div>}
+  </section>;
   return <Dialog open={open} onOpenChange={(next) => { if (!next && dismissible) onClose(); }}>
     <DialogContent showCloseButton={false} {...(!subtitle ? { "aria-describedby": undefined } : {})}
       onEscapeKeyDown={(event) => { if (!dismissible) event.preventDefault(); }}
