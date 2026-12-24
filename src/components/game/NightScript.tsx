@@ -83,6 +83,7 @@ interface NightScriptProps {
   // Inline checkbox state for roles with limited uses
   onPhoneToggle?: (mode: PhoneMode, lineKey: string, sourcePlayerId: string | null, progressOrder: number | null) => void;
   activePhoneLineKey?: string | null;
+  activePhoneLineKeys?: ReadonlySet<string>;
   paranoidCharges?: number;
   onParanoidChargeToggle?: (idx: number) => void;
   angelCharges?: number;
@@ -658,6 +659,7 @@ function ScriptLineDisplay({
 export const NightScript = ({
   onPhoneToggle,
   activePhoneLineKey,
+  activePhoneLineKeys,
   activeRoles: _activeRoles,
   permanentlyDead: _permanentlyDeadPlayerIds,
   poisonedPlayerId,
@@ -1359,7 +1361,7 @@ export const NightScript = ({
               const phoneMode = sourceCursed || sourceCoalBlocked || motherActionUnavailable || callOnly ? null : (configuredPhoneMode === PHONE_MODE.PRIEST_CONFESSION || configuredPhoneMode === PHONE_MODE.GAMBLER_GUESS)
                 && sourcePlayerId && isPlayerActingPoisoned(sourcePlayerId)
                 ? null : configuredPhoneMode;
-              const phoneActive = activePhoneLineKey === item.key;
+              const phoneActive = activePhoneLineKeys?.has(item.key) ?? activePhoneLineKey === item.key;
               const phoneLabel = getTranslation(lang).ui.actions[phoneActive ? "close" : "open"];
               const phonePresentation = phoneMode ? PHONE_ACTION_PRESENTATION[phoneMode] : null;
               const phoneIconClass = phonePresentation?.iconClass ?? "text-primary";

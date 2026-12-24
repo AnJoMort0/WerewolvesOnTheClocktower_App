@@ -1402,6 +1402,7 @@ describe("NightScript Dog-Wolf copy", () => {
       baseRoleAssignments={{ owner: "e02", dog: "a02" }} abilityRoleAssignments={{ owner: "e02", dog: "e02" }}
       dogWolfPlayerIds={["dog"]} dogWolfStates={{ dog: createDogWolfState("owner") }}
       poisonedPlayerIds={new Set(["dog"])} players={["owner", "dog"].map((id, seat_position) => ({ id, name: id, seat_position }))}
+      activePhoneLineKeys={new Set(["2:normal:11", "2:normal:11:dog:dog"])}
       onPhoneToggle={toggle} onScriptLinesChange={lines} /></LanguageContext.Provider>);
     const group = container.querySelector("[data-script-group]")!;
     expect(group.querySelectorAll("[data-script-line]")).toHaveLength(2);
@@ -1409,7 +1410,7 @@ describe("NightScript Dog-Wolf copy", () => {
     expect(group.querySelectorAll("[data-line-checkbox]")).toHaveLength(2);
     const phones = group.querySelectorAll("[data-phone-control]");
     expect(phones).toHaveLength(2);
-    for (const phone of phones) { expect(phone.querySelector("svg.lucide-phone")).not.toBeNull(); fireEvent.click(phone); }
+    for (const phone of phones) { expect(phone.querySelector("svg.lucide-phone")).not.toBeNull(); expect(phone).toHaveAttribute("aria-pressed", "true"); fireEvent.click(phone); }
     expect(toggle.mock.calls.map(call => call[2])).toEqual(["owner", "dog"]);
     const metadata = lines.mock.lastCall![0].filter((line: { groupKey?: string }) => line.groupKey);
     expect(metadata).toHaveLength(2);

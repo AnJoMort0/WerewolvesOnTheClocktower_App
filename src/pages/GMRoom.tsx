@@ -5332,7 +5332,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                     nightNumber={nightNumber}
                     onEndNight={endNight}
                     onPhoneToggle={toggleScriptPhone}
-                    activePhoneLineKey={phone.session?.lineKey}
+                    activePhoneLineKeys={new Set(phone.sessions.map(session => session.lineKey))}
                     shamanCharges={shamanCharges}
                     onShamanChargeToggle={handleShamanChargeToggle}
                     lastNightDeadPlayerIds={lastNightDeadPlayerIds}
