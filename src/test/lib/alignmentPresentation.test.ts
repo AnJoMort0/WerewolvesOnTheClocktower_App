@@ -128,7 +128,7 @@ describe("Alignment, action presentation and historical projection", () => {
   });
 
   it.each(["en", "pt", "fr"] as const)("uses established effect names/artwork and retained prevented/saved attack identity in %s", language => {
-    expect(contextActionPresentation({ id: "drag:illusion:source", category: "effect" }, language).artwork).toContain("appears_good.webp");
+    expect(contextActionPresentation({ id: "drag:illusion:source", category: "effect" }, language).artwork).toContain("illusion.webp");
     const event = { id: "icon", createdAt: 1, phase: "night" as const, phaseNumber: 1 };
     expect(logActionPresentation({ ...event, action: "traveller_join" }, language).artwork).toContain("flexible.webp");
     expect(logActionPresentation({ ...event, action: "role_action", actorRole: "e04" }, language).artwork).toContain("inspect.webp");

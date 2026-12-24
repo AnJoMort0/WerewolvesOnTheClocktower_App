@@ -9,7 +9,7 @@ import executedIcon from "@/assets/display/icons/ghost_executed.webp";
 import exiledIcon from "@/assets/display/icons/ghost_exiled.webp";
 import resurrectIcon from "@/assets/display/icons/ghost_resurrect.webp";
 import poisonedIcon from "@/assets/display/icons/poisoned.webp";
-import illusionIcon from "@/assets/display/icons/appears_good.webp";
+import illusionIcon from "@/assets/display/icons/illusion.webp";
 import inspectIcon from "@/assets/display/icons/inspect.webp";
 import flexibleIcon from "@/assets/display/icons/flexible.webp";
 import cardSwitchIcon from "@/assets/display/icons/card_switch.webp";
