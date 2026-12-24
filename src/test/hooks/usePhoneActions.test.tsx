@@ -62,6 +62,55 @@ const world: PhoneWorld = { packBlocked: false, players: [
 beforeEach(() => { vi.useFakeTimers(); window.localStorage.clear(); bus.dropStates(false); bus.sent.length = 0; });
 afterEach(() => { cleanup(); bus.receivers.clear(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
+it("authorizes related sessions atomically and routes independent player responses by session identity", async () => {
+  const pairedWorld = { ...world, players: [...world.players, player("dog", "e02")] };
+  let finish!: (saved: boolean) => void;
+  const commitSessions = vi.fn<(sessions: PhoneSession[]) => Promise<boolean>>(() => new Promise(resolve => { finish = resolve; }));
+  const commitAction = vi.fn(async (_action: unknown, resolved: PhoneSession) => resolved);
+  const gm = renderHook(() => useGMPhoneActions({ roomId: "pair", contextKey: "night:2", enabled: true, world: pairedWorld,
+    onAction: vi.fn(), commitSessions, commitAction }));
+  const dog = renderHook(() => usePlayerPhoneActions("pair", "dog"));
+  const owner = renderHook(() => usePlayerPhoneActions("pair", "witch"));
+  let opening!: Promise<boolean>;
+  act(() => { opening = gm.result.current.toggleGroup([
+    { mode: PHONE_MODE.EVIL_WITCH_POISON, sourcePlayerId: "witch", lineKey: "owner" },
+    { mode: PHONE_MODE.EVIL_WITCH_POISON, sourcePlayerId: "dog", lineKey: "dog" },
+  ]); });
+  expect(dog.result.current.session).toBeNull(); expect(owner.result.current.session).toBeNull();
+  expect(commitSessions).toHaveBeenCalledOnce();
+  await act(async () => { finish(true); await opening; });
+  expect(gm.result.current.sessions).toHaveLength(2);
+  expect(dog.result.current.session?.sourcePlayerId).toBe("dog");
+  expect(owner.result.current.session?.sourcePlayerId).toBe("witch");
+  const dogId = dog.result.current.session!.id, ownerId = owner.result.current.session!.id;
+  expect(dogId).not.toBe(ownerId);
+  await act(async () => { dog.result.current.send("confirm", "victim"); await Promise.resolve(); });
+  expect(commitAction.mock.calls[0][1].sourcePlayerId).toBe("dog");
+  expect(owner.result.current.session?.pendingTargetPlayerId).toBeUndefined();
+  await act(async () => { owner.result.current.send("confirm", "wolf"); await Promise.resolve(); });
+  expect(commitAction.mock.calls[1][1].sourcePlayerId).toBe("witch");
+  expect(gm.result.current.sessions.find(s => s.id === dogId)?.pendingTargetPlayerId).toBe("victim");
+  expect(gm.result.current.sessions.find(s => s.id === ownerId)?.pendingTargetPlayerId).toBe("wolf");
+  await act(async () => { gm.result.current.closeSession(dogId); });
+  expect(gm.result.current.sessions.map(s => s.id)).toEqual([ownerId]);
+  expect(owner.result.current.session?.pendingTargetPlayerId).toBe("wolf");
+});
+
+it("restores both authorized sessions on an independent GM and removes only a remotely closed interaction", () => {
+  const pairedWorld = { ...world, players: [...world.players, player("dog", "e02")] };
+  const active = (sourcePlayerId: string, groupOrder: number): PhoneSession => ({ id: `session-${sourcePlayerId}`, mode: PHONE_MODE.EVIL_WITCH_POISON,
+    sourcePlayerId, lineKey: sourcePlayerId, participantIds: [sourcePlayerId], votes: {}, sequences: {}, visible: true, groupId: "paired", groupOrder });
+  const original = active("witch", 0), copied = active("dog", 1);
+  const props = { roomId: "pair", contextKey: "night:2", enabled: true, world: pairedWorld, onAction: vi.fn(), commitSession: vi.fn() };
+  const gm = renderHook(({ savedSessions }) => useGMPhoneActions({ ...props, savedSessions }),
+    { initialProps: { savedSessions: { copy: copied, original } as Record<string, PhoneSession> } });
+  expect(gm.result.current.sessions.map(s => s.sourcePlayerId)).toEqual(["witch", "dog"]);
+  gm.rerender({ savedSessions: { copy: { ...copied, visible: false }, original: { ...original, pendingTargetPlayerId: "victim" } } });
+  expect(gm.result.current.sessions).toEqual([{ ...original, pendingTargetPlayerId: "victim" }]);
+  gm.rerender({ savedSessions: {} });
+  expect(gm.result.current.sessions).toEqual([]);
+});
+
 it("persists a partial pack vote before acknowledging it and restores that vote on another GM", async () => {
   const active: PhoneSession = { id: "pack", cycleId: "cycle", lineKey: "hunt", mode: PHONE_MODE.WEREWOLF_HUNT,
     sourcePlayerId: null, participantIds: ["wolf", "puppet"], votes: {}, sequences: {}, visible: true };
@@ -378,13 +427,13 @@ describe("phone synchronization across GM and player devices", () => {
     const monkey = renderHook(() => usePlayerPhoneActions("room", "monkey"));
     act(() => {
       gm.result.current.toggle(PHONE_MODE.MONKEY_TAMER_REVEAL, "1:drag:monkey:monkey", "monkey");
-      gm.result.current.confirmMonkey("wolf");
+      gm.result.current.sendGM("confirm", "wolf");
     });
     expect(monkey.result.current.session?.monkeyReveal).toMatchObject({ targetPlayerId: "wolf", roleId: "e01", evil: true });
     act(() => gm.result.current.close());
     act(() => gm.result.current.toggle(PHONE_MODE.MONKEY_TAMER_REVEAL, "1:first:monkey", "monkey", null));
     expect(gm.result.current.session?.monkeyReveal?.targetPlayerId).toBe("wolf");
-    act(() => gm.result.current.confirmMonkey("victim"));
+    act(() => gm.result.current.sendGM("confirm", "victim"));
     expect(onAction).toHaveBeenCalledTimes(1);
     act(() => monkey.result.current.send("close"));
     expect(gm.result.current.session?.visible).toBe(true);
@@ -528,7 +577,7 @@ describe("phone synchronization across GM and player devices", () => {
     expect(monkey.result.current.session?.mode).toBe(PHONE_MODE.MONKEY_TAMER_REVEAL);
     expect(outsider.result.current.session).toBeNull();
     expect(onComplete).not.toHaveBeenCalled();
-    act(() => gm.result.current.confirmMonkey("wolf"));
+    act(() => gm.result.current.sendGM("confirm", "wolf"));
     expect(monkey.result.current.session?.monkeyReveal?.roleId).toBe("e01");
     act(() => monkey.result.current.send("confirm", "victim"));
     expect(onAction).toHaveBeenCalledTimes(1);
@@ -860,6 +909,21 @@ it("keeps a phone action pending through a failed durable write and acknowledges
   expect(onAction).not.toHaveBeenCalled();
   act(() => vi.advanceTimersByTime(10000));
   expect(commitAction).toHaveBeenCalledTimes(2);
+});
+
+it("resolves a contextual target without an intermediate authorization and retains its exact receipt on retry", async () => {
+  const commitAction = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true), commitSession = vi.fn();
+  const gm = renderHook(() => useGMPhoneActions({ roomId: "room", contextKey: "playing:night:2", enabled: true, world,
+    onAction: vi.fn(), commitAction, commitSession }));
+  const request = { mode: PHONE_MODE.EVIL_WITCH_POISON, lineKey: "witch-line", sourcePlayerId: "witch" };
+  await act(async () => { expect(await gm.result.current.confirmTarget(request, "victim")).toBe(false); });
+  expect(gm.result.current.session).toBeNull();
+  expect(commitSession).not.toHaveBeenCalled();
+  await act(async () => { expect(await gm.result.current.confirmTarget(request, "wolf")).toBe(false); });
+  expect(commitAction).toHaveBeenCalledTimes(1);
+  await act(async () => { expect(await gm.result.current.confirmTarget(request, "victim")).toBe(true); });
+  expect(commitAction.mock.calls[1]).toEqual(commitAction.mock.calls[0]);
+  expect(gm.result.current.session).toMatchObject({ completed: true, pendingTargetPlayerId: "victim" });
 });
 
 it("retains a failed Gambler opening identity, creates no render/sync command loop and releases the action lock on retry", async () => {

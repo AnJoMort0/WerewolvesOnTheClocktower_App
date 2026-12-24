@@ -1,9 +1,11 @@
 import { PHONE_MODE } from "@/lib/phoneActionModes";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PhoneActionScreen } from "@/components/game/PhoneActionScreen";
 import { getTranslation } from "@/lib/i18n";
 import type { PhoneView } from "@/lib/phoneActions";
+
+beforeEach(() => sessionStorage.clear());
 
 const baseView: PhoneView = {
   id: "phone-session",

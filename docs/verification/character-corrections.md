@@ -17,6 +17,11 @@ There is no database structure or RPC change and no production SQL.
   illusion precedence. The owner authorized eligible absent cards only for
   shortages. Empty ordinary information remains empty. Candidate corrections
   retain valid saved random items; recovery reuses the authoritative result.
+  One further extreme edge remains owner-controlled: the app permits up to 100
+  players, so even distinct eligible absent cards can be exhausted. Repeating
+  wrong cards after exhausting that pool has been requested as a narrow owner
+  decision. Until approved, this case fails rather than silently returning
+  correct cards, extra duplicates or a shortened answer.
 - Santa: list classification and gift consequences stay in the GM checkpoint.
   Player projections omit the classification; the player renderer also suppresses
   it. Both lists produce the same selection confirmation and visual treatment.
@@ -67,7 +72,11 @@ The older `character-expansion.smoke.mjs --santa-sync` campaign exposed an
 existing immediate contextual Santa open/confirm failure: it remains at target
 selection. An isolated unchanged `2599e39` checkout reproduces the same failure
 at the original Coal-result wait. This is not evidence that Delivery A fixed
-that interaction. It is retained for the session-routing work in Delivery B.
+that interaction. Delivery B resolves contextual target actions in one durable
+command; the complete focused Santa synchronization campaign now passes,
+including both list consequences, source-labelled status, use correction,
+exhaustion and subsequent cycles. Its player assertions use the approved generic
+confirmation for both lists.
 
 React guidance kept derived presentation separate from durable mechanics.
 Supabase guidance retained the existing transaction and revision contract.

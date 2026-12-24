@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { X, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getRoleLabel, getTranslation, type Language } from "@/lib/i18n";
@@ -6,6 +6,7 @@ import type { PhoneView } from "@/lib/phoneActions";
 import type { RoleId } from "@/lib/roles";
 import { GameModal, GamePanel } from "./GameModal";
 import { PhoneActionScreen } from "./PhoneActionScreen";
+import { usePhoneSelection } from "@/hooks/usePhoneSelection";
 
 export type PhoneRevealSelectionProps = {
   session: PhoneView;
@@ -28,7 +29,7 @@ export function PhoneRevealSelection({
   showMapAfterReveal?: boolean;
   selectionFeedback?: ReactNode;
 }) {
-  const [selected, setSelected] = useState<string | null>(null);
+  const { selectedId: selected, setSelectedId: setSelected } = usePhoneSelection(session.id);
   const { actions } = getTranslation(language).ui;
   const unavailable = pending || !connected;
   const targetId = revealedTargetId ?? selected;

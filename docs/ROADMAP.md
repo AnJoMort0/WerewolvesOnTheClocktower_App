@@ -20,7 +20,7 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Card Interactions
 
-* [ ] Character information/death corrections: authoritative Washerwoman delivered-value logs (including zero and poison); Spider Tamer eligible in-game wrong cards with unchanged count and an owner-approved absent-card fallback only for shortages; Santa list secrecy with private GM Nice Kid styling; source-specific Mother curse removal at permanent death. Implementation and focused tests are in progress; browser verification and delivery pending.
+* [ ] Character information/death corrections: authoritative Washerwoman delivered-value logs (including zero and poison); Spider Tamer eligible in-game wrong cards with unchanged count and an owner-approved absent-card fallback only for shortages; Santa list secrecy with private GM Nice Kid styling; source-specific Mother curse removal at permanent death. Delivered in PR #64 with two-GM prepared-LAN/disposable-hosted browser evidence; ordinary fixes, source-specific correction and resurrection behavior pass. Only the extreme Spider case that exhausts even the distinct eligible absent-card catalogue awaits the owner's duplicate-card decision. No duplicate/correct/reduced-count fallback is silently introduced. See `docs/verification/character-corrections.md`.
 * [x] Continue Secret Lover calls after success without changing its objective, success or victory eligibility. Owner chose a call-only script line with no further modal, selection or information. EN/PT/FR script/rulebook text and focused regressions pass; two-GM prepared-LAN and disposable-hosted browsers verify success, subsequent calls, absent controls/information and refresh. See `docs/verification/character-corrections.md`. Physical devices remain untested.
 
 * [x] When Group Hunt is poisoned, mark every Werewolf’s clothes as damaged but unbloodied. The hunt itself must leave the target’s clothes untouched. Preserve unrelated clothing effects.
@@ -30,6 +30,8 @@ Codex maintains implementation progress during development: tick an implementati
 * [x] Allow the Werewolf Seer to use their power when the victim is immune, saved or both. Keep protection against the kill intact.
 
 ## GM Screen
+
+* [x] Present Dog/owner source-owned actions together: atomic paired authorization, independent hidden-phone delivery and responsive GM panels, independent selections/minimization/closure, current-version recovery and simultaneous GM completion/correction. Group script lines with their own Lucide Phone, completion/use controls and poison indications; preserve copied-action order. Remove only the nine redundant Dog status originals and nine generated copies, aliasing canonical artwork while retaining source identities. Four-context prepared-LAN/disposable-hosted browsers and inspected EN/PT/FR screenshots pass. All 297 remaining original/display hashes are unchanged; see `docs/verification/paired-dog-owner.md`. Physical devices remain untested.
 
 * [x] Keep a discreet floating Secret Mode EyeOff indicator visible while scrolling and remove it when disabled.
 * [x] Show the current (Were)wolf Tamer's intrinsic Appears Good reminder in the private GM circle and roster without adding a mechanical effect.

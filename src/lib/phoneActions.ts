@@ -139,6 +139,8 @@ export type PhoneSession = {
   mode: PhoneMode;
   sourcePlayerId: string | null;
   progressOrder?: number | null;
+  groupId?: string;
+  groupOrder?: number;
   participantIds: string[];
   votes: Record<string, string>;
   sequences: Record<string, number>;
@@ -247,6 +249,8 @@ export function isSavedPhoneSessions(value: unknown): value is Record<string, Ph
       || s.conditions !== undefined && (!isInformationConditions(s.conditions) || s.conditions.receiverId !== s.sourcePlayerId)
       || s.pendingTargetPlayerId !== undefined && !id(s.pendingTargetPlayerId)
       || s.progressOrder !== undefined && s.progressOrder !== null && !integer(s.progressOrder)
+      || (s.groupId === undefined) !== (s.groupOrder === undefined)
+      || s.groupId !== undefined && (!id(s.groupId) || !integer(s.groupOrder) || Number(s.groupOrder) >= 200)
       || ["minTargetCount", "targetCount", "resultRevision"].some(k => s[k] !== undefined && !integer(s[k]))
       || s.error !== undefined && s.error !== "noSafeCard"
       || s.approvalResult !== undefined && s.approvalResult !== "accepted" && s.approvalResult !== "denied") return false;

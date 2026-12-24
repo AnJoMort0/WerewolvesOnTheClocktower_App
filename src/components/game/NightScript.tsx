@@ -38,6 +38,8 @@ export type ScriptActionLine = {
   participantIds: string[];
   progressOrder: number | null;
   countsAsAction: boolean;
+  groupKey?: string;
+  phoneMode?: PhoneMode | null;
 };
 
 const DRAG_ACTION_BY_ROLE: Partial<Record<RoleId, string>> = {
@@ -130,6 +132,7 @@ interface NightScriptProps {
 }
 
 type ScriptRenderItem = {
+  groupKey?: string;
   line: ScriptLine;
   key: string;
   progressOrder: number | null;
@@ -148,6 +151,19 @@ type ScriptRenderItem = {
   actingCursed?: boolean;
   sourcePlayerId?: string | null;
 };
+
+/** Keep intervening copied actions in their established script order. */
+function groupScriptPresentation(items: ScriptRenderItem[]): ScriptRenderItem[][] {
+  const groups: ScriptRenderItem[][] = [];
+  for (let start = 0; start < items.length;) {
+    let end = start;
+    const key = items[start].groupKey;
+    if (key) for (let index = start + 1; index < items.length; index++) if (items[index].groupKey === key) end = index;
+    groups.push(items.slice(start, end + 1));
+    start = end + 1;
+  }
+  return groups;
+}
 
 function isLineRelevant(
   line: ScriptLine,
@@ -1223,7 +1239,16 @@ export const NightScript = ({
         colossusNightSeed, (item) => item.sourcePlayerId ?? item.key,
         { getOrder: (item) => item.progressOrder, lastOrder: localizedScripts.normalNight.length - 1 });
       let previousOrder: number | null = null;
-      return { ...section, items: items.map((item) => {
+      const related = items.map(item => {
+        const source = item.sourcePlayerId ?? (item.actorLine ? actorPlayerId : item.mimeLine ? mimePlayerId : null);
+        const owner = item.dogWolfLine && !item.dogWolfStandalone && source ? dogWolfStates[source]?.ownerPlayerId : source;
+        if (!owner || !items.some(dog => dog.dogWolfLine && !dog.dogWolfStandalone && dog.sourcePlayerId
+          && dogWolfStates[dog.sourcePlayerId]?.ownerPlayerId === owner && dog.line === item.line)
+          || !items.some(original => !original.dogWolfLine && original.line === item.line
+            && (original.sourcePlayerId ?? (original.actorLine ? actorPlayerId : original.mimeLine ? mimePlayerId : null)) === owner)) return item;
+        return { ...item, groupKey: `${nightNumber}:${item.progressOrder}:${item.line.requires?.join(":")}:${item.line.conditionKey ?? ""}:${owner}` };
+      });
+      return { ...section, items: related.map((item) => {
         if (item.line.conditionKey === "colossusAttacked") return { ...item, progressOrder: previousOrder };
         if (item.progressOrder !== null) previousOrder = item.progressOrder;
         return item;
@@ -1252,6 +1277,7 @@ export const NightScript = ({
   useEffect(() => {
     onScriptLinesChange?.(scriptLines.flatMap((section) => section.items.map((item) => ({
       key: item.key, requires: item.line.requires ?? [], sourcePlayerId: item.sourcePlayerId,
+      groupKey: item.groupKey, phoneMode: getScriptPhoneMode(item.line),
       participantIds: getItemParticipants(item), progressOrder: item.progressOrder,
       countsAsAction: !(item.line.requires?.[0] === "as01b" && getItemParticipants(item).some(id => _playerEffects[id]?.has("lover")))
         && ((!!item.line.phoneMode && item.line.phoneMode !== PHONE_MODE.WEREWOLF_ALLIES)
@@ -1314,7 +1340,9 @@ export const NightScript = ({
             <h3 data-script-section className="phase-accent font-display text-xs tracking-widest uppercase">
               {section.section}
             </h3>
-            {section.items.map((item) => {
+            {groupScriptPresentation(section.items).map(related => {
+              const leading = related[0];
+              const rendered = related.map((item) => {
               const lineRole = item.line.requires?.length === 1 ? item.line.requires[0] : null;
               const sourcePlayerId = item.sourcePlayerId ?? (item.actorLine
                 ? actorPlayerId
@@ -1450,6 +1478,9 @@ export const NightScript = ({
                 actingCursed={sourceCursed}
               />
               );
+              });
+              return leading.groupKey ? <div key={leading.groupKey} data-script-group={leading.groupKey}
+                className="space-y-1 rounded-xl border border-gold/25 bg-card/20 p-1">{rendered}</div> : rendered;
             })}
           </div>
         ))}

@@ -52,15 +52,10 @@ import { PlayerStatusPopover, type ContextAction } from "@/components/game/Playe
 import { RevealModal } from "@/components/game/RevealModal";
 import { RulebookModal } from "@/components/game/RulebookModal";
 import { GameLogModal } from "@/components/game/GameLogModal";
-import { GMPhoneActionModal } from "@/components/game/GMPhoneActionModal";
+import { GMPhoneInteraction } from "@/components/game/GMPhoneInteraction";
+import { GMInteractionWorkspace } from "@/components/game/GMInteractionWorkspace";
 import { GMPlayerActionModal, type GMPlayerActionModalMode } from "@/components/game/GMPlayerActionModal";
 import { useGMPlayerActionMirrors } from "@/hooks/usePlayerActionMirrors";
-import { MonkeyRevealModal } from "@/components/game/MonkeyRevealModal";
-import { FoxRevealModal } from "@/components/game/FoxRevealModal";
-import { InvestigatorRevealModal } from "@/components/game/InvestigatorRevealModal";
-import { WasherwomanRevealModal } from "@/components/game/WasherwomanRevealModal";
-import { GypsyRevealModal } from "@/components/game/GypsyRevealModal";
-import { GamblerGuessModal } from "@/components/game/GamblerGuessModal";
 import { GMPlayerActionApprovalPanel } from "@/components/game/GMPlayerActionApprovalPanel";
 import { TravellerAlignmentModal } from "@/components/game/TravellerAlignmentModal";
 import {
@@ -117,12 +112,12 @@ import { brotherRescueTargets, currentDeath, identifyDeaths, finalizeDeaths, ret
 import { useGMPhoneActions } from "@/hooks/usePhoneActions";
 import { useGameRuntime } from "@/hooks/useGameRuntime";
 import { formatGameRuntime } from "@/lib/gameRuntime";
-import { getCompletedPhoneActionParticipants, getPhoneView, getRoleActionPhoneConfig, isRoleActionPhoneMode, phoneCompletionKey, shouldExhaustMonkeyPower, type PhoneAction, type PhoneSession, type PhoneWorld } from "@/lib/phoneActions";
+import { getCompletedPhoneActionParticipants, getRoleActionPhoneConfig, isRoleActionPhoneMode, phoneCompletionKey, shouldExhaustMonkeyPower, type PhoneAction, type PhoneSession, type PhoneWorld } from "@/lib/phoneActions";
 import { playerActionUses, planPlayerActionSync } from "@/lib/gmPlayerActionSync";
 import { reconcileCurrentInformation } from "@/lib/informationWorld";
 import { setLimitedInformationUses, sealPhoneActions, reconcileActionSessions, revertPhoneAction } from "@/lib/phoneActionCorrection";
 import { changedPowerUse, nightPowerUseKey } from "@/lib/scriptActionTracking";
-import { PHONE_MODE } from "@/lib/phoneActionModes";
+import { PHONE_MODE, type PhoneMode } from "@/lib/phoneActionModes";
 import { getPhoneActionTitle } from "@/lib/phoneActionPresentation";
 import { isProphecyRetentionActive } from "@/lib/prophecy";
 import { canColossusRetaliate, isColossusTarget, resolveColossusTarget } from "@/lib/colossus";
@@ -4243,20 +4238,35 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       gmSet.phoneSessions(previous => ({ ...Object.fromEntries(Object.entries(previous).map(([key, saved]) => [key, { ...saved, visible: false }])),
         ...(session ? { [`${session.mode}:${session.sourcePlayerId ?? "pack"}`]: { ...session, visible: true } } : {}) }));
     }, {}, intent === "progress" ? `phone-progress:${JSON.stringify(session)}` : `phone-visibility:${session?.id ?? "close"}`),
+    commitSessions: async sessions => !!await runGameCommand(() => {
+      for (const session of sessions) if (session.visible !== false && session.progressOrder !== null && session.progressOrder !== undefined) clearEffectsFromDeadSources(session.progressOrder);
+      gmSet.phoneSessions(previous => ({ ...Object.fromEntries(Object.entries(previous).map(([key, saved]) => [key, { ...saved, visible: false }])),
+        ...Object.fromEntries(sessions.map(session => [`${session.mode}:${session.sourcePlayerId ?? "pack"}`, session])) }));
+    }, {}, `phone-group:${sessions.map(session => `${session.id}:${session.visible}`).join(":")}`),
     commitAction: async (action, session) => {
       const id = phoneCompletionKey(session);
       const key = `${session.mode}:${session.sourcePlayerId ?? "pack"}`;
       if (getState().gameplay.completedPhoneActionIds.includes(id)) return getState().phoneSessions[key] ?? session;
       const saved = await runGameCommand(() => {
+        if (getState().gameplay.completedPhoneActionIds.includes(id)) return;
+        if (!Object.values(getState().phoneSessions).some(saved => saved.id === session.id)) {
+          gmSet.phoneSessions(previous => Object.fromEntries(Object.entries(previous).map(([key, saved]) => [key, { ...saved, visible: false }])));
+        }
         const completed = { ...session, requiredDeathIds: session.sourcePlayerId ? powerDeathSupport(getState(), session.sourcePlayerId) : [] };
         if (action) applyPhoneAction(action, session.id);
         completePhoneLine(completed);
         gmSet.phoneSessions(previous => ({ ...previous, [key]: completed }));
         gmSet.gameplay(previous => ({ ...previous, completedPhoneActionIds: [...previous.completedPhoneActionIds, id] }));
       }, {}, `phone:${id}`);
-      return saved ? getState().phoneSessions[key] ?? session : false;
+      return saved && getState().phoneSessions[key]?.id === session.id ? getState().phoneSessions[key] : false;
     },
   });
+  const toggleScriptPhone = (mode: PhoneMode, lineKey: string, sourcePlayerId: string | null, progressOrder: number | null) => {
+    const groupKey = scriptLinesRef.current.find(line => line.key === lineKey)?.groupKey;
+    if (!groupKey) return phone.toggle(mode, lineKey, sourcePlayerId, progressOrder);
+    return phone.toggleGroup(scriptLinesRef.current.filter(line => line.groupKey === groupKey && line.phoneMode)
+      .map(line => ({ mode: line.phoneMode!, lineKey: line.key, sourcePlayerId: line.sourcePlayerId ?? line.participantIds[0] ?? null, progressOrder: line.progressOrder })));
+  };
   const actionMirrors = useGMPlayerActionMirrors(roomId, gmSnapshotLoaded && room?.status === "playing", (mode) => (
     abilityRoleAssignments[mode.actorPlayerId] === getPlayerActionRole(mode.kind)
     && ((!permanentlyDead.has(mode.actorPlayerId) && playerStatuses[mode.actorPlayerId] !== "dead-this-night")
@@ -4264,12 +4274,10 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     && !powerlessPlayerIds.has(mode.actorPlayerId)
   ));
   santaDragRef.current = (sourcePlayerId, targetPlayerId) => {
-    void Promise.resolve(phone.toggle(PHONE_MODE.SANTA_DELIVER, `${nightNumber}:drag:santa:${sourcePlayerId}`, sourcePlayerId))
-      .then(opened => { if (opened) phone.sendGM("confirm", targetPlayerId, [targetPlayerId]); });
+    void phone.confirmTarget({ mode: PHONE_MODE.SANTA_DELIVER, lineKey: `${nightNumber}:drag:santa:${sourcePlayerId}`, sourcePlayerId }, targetPlayerId);
   };
   monkeyDragRef.current = (sourcePlayerId, targetPlayerId) => {
-    void Promise.resolve(phone.toggle(PHONE_MODE.MONKEY_TAMER_REVEAL, `${nightNumber}:drag:monkey:${sourcePlayerId}`, sourcePlayerId))
-      .then(opened => { if (opened) phone.confirmMonkey(targetPlayerId); });
+    void phone.confirmTarget({ mode: PHONE_MODE.MONKEY_TAMER_REVEAL, lineKey: `${nightNumber}:drag:monkey:${sourcePlayerId}`, sourcePlayerId }, targetPlayerId);
   };
 
   const handleListDrop = (e: React.DragEvent, targetPlayerId: string) => {
@@ -4448,7 +4456,9 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const getRevealRecipientIds = useCallback((role: EyeRole, sourcePlayerId?: string | null) => {
     const source = sourcePlayerId ?? getRolePlayerId(role);
     if (!source) return [];
-    const ids = [source, ...activeDogWolfPlayerIds.filter(id => role !== "m02" && role !== "a03" && dogWolfStates[id]?.ownerPlayerId === source && abilityRoleAssignments[id] === role)];
+    const scriptGroup = scriptLinesRef.current.find(line => line.sourcePlayerId === source && line.requires.includes(role))?.groupKey;
+    const grouped = scriptGroup ? scriptLinesRef.current.filter(line => line.groupKey === scriptGroup).flatMap(line => line.sourcePlayerId ? [line.sourcePlayerId] : line.participantIds) : [];
+    const ids = grouped.length ? grouped : [source, ...activeDogWolfPlayerIds.filter(id => role !== "m02" && role !== "a03" && dogWolfStates[id]?.ownerPlayerId === source && abilityRoleAssignments[id] === role)];
     return [...new Set(ids)].filter(id => (!permanentlyDead.has(id) || prophecyGhostPlayerIds.has(id)) && !powerlessPlayerIds.has(id));
   }, [abilityRoleAssignments, activeDogWolfPlayerIds, dogWolfStates, getRolePlayerId, permanentlyDead, prophecyGhostPlayerIds, powerlessPlayerIds]);
 
@@ -4600,8 +4610,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     handleIndependentPowerStateChange(playerId, state);
   }
 
-  const activeInformation = room?.status === "playing" && gameCyclePhase === "night" ? gmGameState.informationResults.find(r => r.visible && r.cycleId === gmGameState.gameplay.cycle.id) : undefined;
-  const closeInformation = () => { void runGameCommand(() => gmSet.informationResults(previous => previous.map(r => ({ ...r, visible: false }))), {}, "information:close"); };
+  const activeInformation = room?.status === "playing" && gameCyclePhase === "night" ? gmGameState.informationResults.filter(r => r.visible && r.cycleId === gmGameState.gameplay.cycle.id) : [];
+  const closeInformation = (id: string) => { void runGameCommand(() => gmSet.informationResults(previous => previous.map(r => r.id === id ? { ...r, visible: false } : r)), {}, `information:close:${id}`); };
 
   // Tribunal lines
   const tribunalLines = useMemo(() => {
@@ -4915,16 +4925,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const scriptPowerlessPlayerIds = new Set(powerlessPlayerIds);
   // This night's resolved line can reopen the card, even after power loss.
   phone.monkeySourceIds.forEach((id) => scriptPowerlessPlayerIds.delete(id));
-  const phoneView = phone.session && phone.session.mode !== PHONE_MODE.MONKEY_TAMER_REVEAL
-    && phone.session.mode !== PHONE_MODE.FOX_TAMER_CHECK
-    && phone.session.mode !== PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK
-    && phone.session.mode !== PHONE_MODE.WASHERWOMAN_CHECK
-    && phone.session.mode !== PHONE_MODE.GYPSY_POISON_CHECK
-    && phone.session.mode !== PHONE_MODE.GAMBLER_GUESS
-    ? getPhoneView(phone.session, phone.session.participantIds[0], phoneWorld, "gm") : null;
   const playerActionModal: GMPlayerActionModalMode | null = completedPlayerActionMirror ?? actionMirrors.mode;
-  const activeGmActionId = phone.session ? `phone:${phone.session.id}`
-    : activeInformation ? `information:${activeInformation.id}:${activeInformation.revision}` : playerActionModal?.id ?? null;
+  const activeGmActionId = playerActionModal?.id ?? null;
   const gmModalMinimize = activeGmActionId ? {
     minimized: minimizedGmActionId === activeGmActionId,
     onMinimize: () => setMinimizedGmActionId(activeGmActionId),
@@ -4989,46 +4991,15 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         />
       )}
       <GameModalMinimizeContext.Provider value={gmModalMinimize}>
-      {phone.session?.mode === PHONE_MODE.MONKEY_TAMER_REVEAL && !hideScreenMode && (
-        <MonkeyRevealModal key={phone.session.id}
-          session={getPhoneView(phone.session, phone.session.participantIds[0], phoneWorld)!}
-          language={lang} onConfirm={phone.confirmMonkey} onClose={phone.close}
-          onRoleClick={(roleId) => openRulebook(roleId)} />
-      )}
-      {phone.session?.mode === PHONE_MODE.FOX_TAMER_CHECK && !hideScreenMode && (
-        <FoxRevealModal key={phone.session.id}
-          session={getPhoneView(phone.session, phone.session.participantIds[0], phoneWorld)!}
-          language={lang} onConfirm={phone.confirmFox} onClose={phone.close} />
-      )}
-      {phone.session?.mode === PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK && !hideScreenMode && (
-        <InvestigatorRevealModal key={phone.session.id}
-          session={getPhoneView(phone.session, phone.session.participantIds[0], phoneWorld)!}
-          language={lang} onConfirm={phone.confirmInvestigator} onClose={phone.close} />
-      )}
-      {phone.session?.mode === PHONE_MODE.WASHERWOMAN_CHECK && !hideScreenMode && (
-        <WasherwomanRevealModal key={phone.session.id}
-          session={getPhoneView(phone.session, phone.session.participantIds[0], phoneWorld)!}
-          language={lang} onConfirm={phone.confirmWasherwoman} onClose={phone.close} />
-      )}
-      {phone.session?.mode === PHONE_MODE.GYPSY_POISON_CHECK && !hideScreenMode && (
-        <GypsyRevealModal key={phone.session.id}
-          session={getPhoneView(phone.session, phone.session.participantIds[0], phoneWorld)!}
-          language={lang} onConfirm={phone.confirmGypsy} onClose={phone.close} />
-      )}
-      {phone.session?.mode === PHONE_MODE.GAMBLER_GUESS && !hideScreenMode && (
-        <GamblerGuessModal key={phone.session.id}
-          session={getPhoneView(phone.session, phone.session.participantIds[0], phoneWorld)!}
-          language={lang}
-          onConfirmPlayers={(playerIds) => phone.sendGM("confirm", playerIds[0], playerIds)}
-          onConfirmRole={(roleId) => phone.sendGM("guess", undefined, undefined, roleId)}
-          onClose={phone.close} />
-      )}
-      {phoneView && phone.session && !hideScreenMode && !displayedPlayerActionRequest && (
-        <GMPhoneActionModal session={phone.session} view={phoneView} language={lang}
-          onClose={phone.close} onSend={phone.sendGM}
+      {!hideScreenMode && !displayedPlayerActionRequest && <GMInteractionWorkspace language={lang} items={phone.sessions.map(session => ({
+        id: session.id, label: `${getPhoneActionTitle(session.mode, getTranslation(lang))} · ${players.find(p => p.id === session.sourcePlayerId)?.name ?? ''}`,
+        actorLabel: players.find(p => p.id === session.sourcePlayerId)?.name,
+        content: <GMPhoneInteraction session={session} world={phoneWorld} language={lang}
+          onClose={() => phone.closeSession(session.id)}
+          onSend={(type, target, targets, role) => phone.sendGM(type, target, targets, role, session.id)}
           onResolveHunt={phone.resolveHunt} onResolveColossus={phone.resolveColossus}
-          onResolvePriest={phone.resolvePriest} onRoleClick={(roleId) => openRulebook(roleId)} />
-      )}
+          onResolvePriest={phone.resolvePriest} onRoleClick={role => openRulebook(role)} />,
+      }))} />}
       {playerActionModal && !phone.session && !hideScreenMode && !displayedPlayerActionRequest && (
         <GMPlayerActionModal mode={playerActionModal} language={lang}
           advancedEnabled={advancedEnabled} beginnerMode={beginnerMode}
@@ -5360,7 +5331,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                     baseRoleAssignments={roleAssignments}
                     nightNumber={nightNumber}
                     onEndNight={endNight}
-                    onPhoneToggle={phone.toggle}
+                    onPhoneToggle={toggleScriptPhone}
                     activePhoneLineKey={phone.session?.lineKey}
                     shamanCharges={shamanCharges}
                     onShamanChargeToggle={handleShamanChargeToggle}
@@ -5995,12 +5966,12 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         )}
       </div>
 
-      <GameModalMinimizeContext.Provider value={gmModalMinimize}>
-      <RevealModal language={lang} open={!!activeInformation} onClose={closeInformation}
-        title={activeInformation ? getRoleLabel(activeInformation.role, lang) : ""}
-        cards={activeInformation?.cards.map(card => presentInformationCard(card, lang)) ?? []}
-        onRoleClick={(roleId) => openRulebook(roleId)} />
-      </GameModalMinimizeContext.Provider>
+      {!hideScreenMode && <GMInteractionWorkspace language={lang} items={activeInformation.map(result => ({
+        id: result.id, label: `${getRoleLabel(result.role, lang)} · ${players.find(p => p.id === result.receiverId)?.name ?? ''}`,
+        actorLabel: players.find(p => p.id === result.receiverId)?.name,
+        content: <RevealModal language={lang} open onClose={() => closeInformation(result.id)} title={getRoleLabel(result.role, lang)}
+          cards={result.cards.map(card => presentInformationCard(card, lang))} onRoleClick={role => openRulebook(role)} />,
+      }))} />}
 
       <RulebookModal
         open={rulebookOpen}
