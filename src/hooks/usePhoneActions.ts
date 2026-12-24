@@ -250,6 +250,7 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
 
   const toggle = useCallback((mode: PhoneMode, lineKey: string, sourcePlayerId: string | null, progressOrder: number | null = null) => {
     if (!current.current.enabled) return false;
+    if (mode === PHONE_MODE.SECRET_LOVER_CHECK && !getPhoneParticipants(mode, sourcePlayerId, current.current.world).length) return false;
     if (pendingAuthorization.current) {
       const pending = pendingAuthorization.current.session;
       if (pending?.mode !== mode || pending.sourcePlayerId !== sourcePlayerId || pending.lineKey !== lineKey) return false;

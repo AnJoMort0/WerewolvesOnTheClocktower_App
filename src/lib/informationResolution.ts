@@ -2,7 +2,7 @@ import { getChargePower } from "@/lib/powerState";
 import type { GMGameState } from "./gmGameState";
 import { findInformation, resolveIdentity, saveInformation, captureInformationConditions, type InformationConditions, type EyeRole, type InformationCard, type InformationResult } from "./information";
 import { getLittleGirlAnswerKind, LITTLE_GIRL_POISONED_ANSWERS } from "./gameRules";
-import { LIMITED_USE_ROLES, ROLES, isRoleId, type RoleId } from "./roles";
+import { LIMITED_USE_ROLES, ROLES, WEB_IMMUNE_ROLES, isRoleId, type RoleId } from "./roles";
 import { replayAttacks } from "./attackResolution";
 import { applySourceEffect, effectSource, sourceHasHistory, revertSourceEffect } from "./sourceEffects";
 import { readPowerState, writePowerState, spentPowerUses, powerRoles } from "./powerUsage";
@@ -79,10 +79,34 @@ export function resolveEyeInformation(state: GMGameState, receiver: string, role
       cards = [{ roleId, checkboxes }];
       break;
     }
-    case "v23":
+    case "v23": {
       targetIds = state.spiderCaughtBySource[receiver] ?? [];
-      cards = targetIds.length ? targetIds.map(id => ({ roleId: identity(id) })) : context.poisoned ? [{ roleId: pick(pool) }] : [];
+      const normal = targetIds.map(id => ({ roleId: context.illusions.has(id) ? "a06" as const : state.roleAssignments[id] }));
+      cards = normal;
+      if (!context.poisoned) break;
+      const correct = new Set(normal.map(card => card.roleId));
+      // One entry per actual player preserves the existing roster multiplicity.
+      const eligible = Object.entries(state.roleAssignments).filter(([id, card]) =>
+        !WEB_IMMUNE_ROLES.includes(context.abilities[id] ?? card) && !correct.has(card)).map(([, card]) => card);
+      const inPlay = new Set(pool);
+      const absent = (Object.keys(ROLES) as RoleId[]).filter(card => !inPlay.has(card)
+        && !WEB_IMMUNE_ROLES.includes(card) && !correct.has(card));
+      const priorInputs: unknown[] = old ? JSON.parse(old.inputs) : [];
+      const nextInputs: unknown[] = JSON.parse(eyeInputs(state, { role, receiverId: receiver, targetIds }, context));
+      // Keep valid random items on correction; resolve remaining slots from in-game cards first.
+      cards = normal.map((card, index) => {
+        if (context.illusions.has(targetIds[index])) return card;
+        const priorIndex = old?.targetIds.indexOf(targetIds[index]) ?? -1;
+        const previous = old?.cards[priorIndex];
+        const unchanged = priorIndex >= 0 && JSON.stringify(priorInputs[priorIndex]) === JSON.stringify(nextInputs[index]);
+        const available = eligible.length ? eligible : absent;
+        const retained = unchanged && previous ? available.indexOf(previous.roleId) : -1;
+        const selected = retained >= 0 ? retained : Math.floor(random() * available.length);
+        if (!available.length) throw new Error("No permitted false Spider Tamer card is available.");
+        return { roleId: available.splice(selected, 1)[0] };
+      });
       break;
+    }
     case "f02": {
       const targets = context.players.filter(p => p.seat_position !== null && !state.permanentlyDead.has(p.id) && !p.is_traveller && p.id !== receiver && !sourceHasHistory(state, receiver, p.id, ["spied_on"]));
       const id = old?.targetIds[0] ?? (targets.length ? pick(targets).id : undefined);
@@ -119,7 +143,7 @@ export function resolveEyeInformation(state: GMGameState, receiver: string, role
     ? [{ playerId: receiver, effect: "clothes_charred" as const }] : [];
   const inputs = eyeInputs(next, { role, receiverId: receiver, targetIds }, context);
   // Preserve each unaffected item, including its already resolved random answer.
-  if (old?.inputs && changed && ["e04", "v01", "v23"].includes(role)) {
+  if (old?.inputs && changed && ["e04", "v01"].includes(role)) {
     const previous: unknown[] = JSON.parse(old.inputs), current: unknown[] = JSON.parse(inputs);
     cards = cards.map((card, i) => {
       const index = previous.findIndex(input => JSON.stringify(input) === JSON.stringify(current[i]));
@@ -147,7 +171,8 @@ function eyeInputs(state: GMGameState, result: Pick<InformationResult, "role" | 
       .map(a => [a.id, a.targetId, a.source.playerId && context.illusions.has(a.source.playerId) ? "a06" : [a.source.label, a.source.mechanicalRole, context.poisoned]]));
     case "v23": {
       const targets = state.spiderCaughtBySource[receiverId] ?? [];
-      return JSON.stringify(targets.length ? targets.map(id => identity(id)) : [["empty", context.poisoned]]);
+      return JSON.stringify(targets.map(id => [...identity(id), ...(context.poisoned && !context.illusions.has(id)
+        ? [Object.entries(state.roleAssignments).map(([playerId, card]) => [playerId, card, context.abilities[playerId]])] : [])]));
     }
     case "v21": return JSON.stringify(targetIds.map(id => [identity(id), context.illusions.has(id) ? null : [context.abilities[id], spentPowerUses(state, id, context.abilities[id])]]));
     case "f02":

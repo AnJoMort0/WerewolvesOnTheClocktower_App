@@ -16,7 +16,7 @@ import { scheduleSantaGift } from "@/lib/santa";
 import { correctionControl, correctionSlotId, contextCharacterKey, contextControlLabel, contextSlotId, placeContextSlots, type ContextControl } from "@/lib/contextualControls";
 import { convertPoisonedSisters, poisonedSisterIds } from "@/lib/sisterConversion";
 import { sealSelection, revertSelection } from "@/lib/selectionActions";
-import { phoneInformationLogDetail, presentInformationCard } from "@/lib/informationPresentation";
+import { phoneInformationLogDetail, presentInformationCard, reconcilePhoneInformationLogs } from "@/lib/informationPresentation";
 import { cleanClothes, toggleClothing, observedActors, isObservationEffect } from "@/lib/observations";
 import cleanClothesIcon from "@/assets/display/icons/clothes_clean.webp";
 import { gmEffectLabel, gmDisplayEffects } from "@/lib/gmEffectPresentation";
@@ -1348,7 +1348,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           role => getRoleLabel(role, coerceLanguage(room?.language)));
         const sealed = sealDeathCommand(before, sealAttackCommand(before, returns, snapshot), snapshot,
           id => isRoleId(id) ? getRoleLabel(id, coerceLanguage(room?.language)) : id);
-        const next = reconcileChronicle(sealPhoneActions(before, sealInformationActions(before, sealed)), players, before);
+        const next = reconcileChronicle(reconcilePhoneInformationLogs(sealPhoneActions(before, sealInformationActions(before, sealed)),
+          coerceLanguage(room?.language), id => players.find(player => player.id === id)?.name), players, before);
         changes.actionSync = planPlayerActionSync(next, playerActionState, players);
         replaceState(next);
         for (const conversion of next.sourceEffects.conversions ?? []) {
@@ -4920,7 +4921,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     && phone.session.mode !== PHONE_MODE.WASHERWOMAN_CHECK
     && phone.session.mode !== PHONE_MODE.GYPSY_POISON_CHECK
     && phone.session.mode !== PHONE_MODE.GAMBLER_GUESS
-    ? getPhoneView(phone.session, phone.session.participantIds[0], phoneWorld) : null;
+    ? getPhoneView(phone.session, phone.session.participantIds[0], phoneWorld, "gm") : null;
   const playerActionModal: GMPlayerActionModalMode | null = completedPlayerActionMirror ?? actionMirrors.mode;
   const activeGmActionId = phone.session ? `phone:${phone.session.id}`
     : activeInformation ? `information:${activeInformation.id}:${activeInformation.revision}` : playerActionModal?.id ?? null;

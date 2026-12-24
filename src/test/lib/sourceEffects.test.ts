@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createGMGameState, decodeGMCheckpoint, encodeGMCheckpoint } from "@/lib/gmGameState";
 import { applySourceEffect, effectSource, expireSourceEffects, revertSourceEffect, sealSourceEffects, sourceHasHistory, transferPoison, enemyDiedSinceLastNight, projectSourceEffects } from "@/lib/sourceEffects";
-import { applyAttack, revertAttackEvent } from "@/lib/attackState";
+import { applyAttack, revertAttackEvent, saveAttacks } from "@/lib/attackState";
 import { collectDeadPower, finalizeDeaths, returnFromDeath, reconcileDeaths } from "@/lib/deathLifecycle";
 import { startGameplayCycle } from "@/lib/gameplayActions";
 import type { GMGameState } from "@/lib/gmGameState";
@@ -16,6 +16,34 @@ const hit = (s: GMGameState, targetId = "a") => applyAttack(s, { attackKind: "ma
 const nextNight = (s: GMGameState): GMGameState => ({ ...s, nightNumber: s.nightNumber + 1, gameplay: startGameplayCycle(s.gameplay, s.nightNumber + 1) });
 
 describe("source application lifecycle", () => {
+  it("lifts only the dead Mother's curse at permanent death, restores an erroneous death, and retains legitimate return consequences", () => {
+    let s = createGMGameState(); s.roleAssignments = { mother: "m07", copy: "a04", a: "v02", other: "v03" }; s.actorCopiedRole = "m07";
+    s = apply(s, "mother", "m07", "cursed");
+    s = apply(s, "copy", "m07", "cursed");
+    const attack = hit(s, "mother"); s = projectSourceEffects(attack.state);
+    expect(s.playerEffects.a.has("cursed")).toBe(true);
+    s = finalizeDeaths(s, ["mother"]);
+    const original = s.sourceEffects.applications.find(a => a.source.playerId === "mother")!;
+    expect(original.ended).toBe(true);
+    expect(s.sourceEffects.applications.find(a => a.source.playerId === "copy")?.ended).toBe(false);
+    expect(s.playerEffects.a.has("cursed")).toBe(true);
+    const recovered = decodeGMCheckpoint(encodeGMCheckpoint(s))!;
+    const returned = projectSourceEffects(returnFromDeath(recovered, "mother"));
+    expect(returned.sourceEffects.applications.find(a => a.id === original.id)?.ended).toBe(true);
+    const corrected = reconcileDeaths(revertAttackEvent(recovered, attack.attack.id));
+    expect(corrected.sourceEffects.applications.find(a => a.id === original.id)?.ended).toBe(false);
+    expect(corrected.permanentlyDead.has("mother")).toBe(false);
+  });
+  it.each(["group-hunt", "individual", "execution", "suicide", "manual", "permanent"] as const)("ends a Mother's curse after %s death, preserving saves", attackKind => {
+    let s = createGMGameState(); s.roleAssignments = { mother: "m07", a: "v02" };
+    s = apply(s, "mother", "m07", "cursed");
+    const attack = applyAttack(s, { attackKind, source: effectSource(s, "a", "v08"), targetId: "mother", selectedTargetId: "mother",
+      blocked: false, intrinsicProtection: false, bypassProtection: false, observations: [] });
+    const dead = finalizeDeaths(attack.state, ["mother"]);
+    expect(dead.playerEffects.a.has("cursed")).toBe(false);
+    expect(projectSourceEffects(decodeGMCheckpoint(encodeGMCheckpoint(dead))!).playerEffects.a.has("cursed")).toBe(false);
+    expect(finalizeDeaths(saveAttacks(attack.state, "mother", effectSource(s, "a", "e03")), ["mother"]).playerEffects.a.has("cursed")).toBe(true);
+  });
   it("persists manual clothing corrections, preserving unrelated tags and later independent causes", () => {
     let s = createGMGameState(); s.roleAssignments = { a: "v02", visitor: "v16", cupid: "s01" };
     s = apply(s, "cupid", "s01", "immunity_cupid");

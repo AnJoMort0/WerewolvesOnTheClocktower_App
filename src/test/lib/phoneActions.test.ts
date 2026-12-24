@@ -22,6 +22,26 @@ const hunt = (): PhoneSession => ({
   participantIds: ["wolf", "hiddenWolf", "puppeteer"], votes: {}, sequences: {},
 });
 
+it.each(["coal", "immunity_full"] as const)("keeps Santa's %s classification in the GM view only", effect => {
+  const currentWorld = { ...world, nightNumber: 2, players: [...world.players, phonePlayer("santa", "x01")] };
+  const session: PhoneSession = { ...hunt(), mode: PHONE_MODE.SANTA_DELIVER, participantIds: ["santa"], sourcePlayerId: "santa",
+    completed: true, pendingTargetPlayerId: "villager", santaReveal: { targetPlayerId: "villager", effect } };
+  const view = getPhoneView(session, "santa", currentWorld)!;
+  expect(view).not.toHaveProperty("santaReveal");
+  expect(view.completed).toBe(true);
+  expect(getPhoneView(session, "santa", currentWorld, "gm")?.santaReveal?.effect).toBe(effect);
+  expect(getPhoneView(session, "villager", currentWorld)).toBeNull();
+});
+
+it("retires Secret Lover interaction after success without changing the established relationship", () => {
+  const currentWorld = { ...world, players: [phonePlayer("secret", "as01b", { lover: true }), phonePlayer("partner", "v02", { lover: true })] };
+  const pending: PhoneSession = { ...hunt(), mode: PHONE_MODE.SECRET_LOVER_CHECK, sourcePlayerId: "secret", participantIds: ["secret"] };
+  expect(getPhoneParticipants(PHONE_MODE.SECRET_LOVER_CHECK, "secret", currentWorld)).toEqual([]);
+  const attempt = applyPhoneCommand(pending, "secret", { id: "later", sessionId: pending.id, sequence: 1, type: "confirm", targetPlayerId: "partner" }, currentWorld);
+  expect(attempt.session).toBeNull(); expect(attempt.action).toBeUndefined();
+  expect(currentWorld.players.every(p => p.lover)).toBe(true);
+});
+
 it.each([PHONE_MODE.GAMBLER_GUESS, PHONE_MODE.MONKEY_TAMER_REVEAL, PHONE_MODE.EVIL_WITCH_POISON])("rejects player close/reopen and submission against a closed %s session", mode => {
   const sourceRole = mode === PHONE_MODE.GAMBLER_GUESS ? "t02" : mode === PHONE_MODE.MONKEY_TAMER_REVEAL ? "v26" : "e02";
   const currentWorld: PhoneWorld = { ...world, nightNumber: 2, players: [...world.players, phonePlayer("source", sourceRole)] };

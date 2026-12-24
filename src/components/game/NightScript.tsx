@@ -811,6 +811,7 @@ export const NightScript = ({
   };
 
   const getDynamicText = (line: ScriptLine, sourcePlayerId?: string | null, dogWolfLine = false, _mimeLine = false): string | undefined => {
+    if (line.requires?.length === 1 && line.requires[0] === "as01b" && sourcePlayerId && _playerEffects[sourcePlayerId]?.has("lover")) return dyn.secretLoverCallOnly;
     const role = line.requires?.length === 1 ? line.requires[0] : null;
     const receiver = sourcePlayerId ?? (role ? Object.entries(abilityRoleAssignments).find(([id, r]) => r === role && !effectivelyDead.has(id))?.[0] : null);
     if (receiver) {
@@ -873,22 +874,14 @@ export const NightScript = ({
         && !actorPowerState.foxDisabled;
       if (!copiedFoxIsAvailable && !nestedActorFoxIsAvailable) return false;
     }
-    if (l.requires?.length === 1 && l.requires[0] === ("as01b" as RoleId) && !l.conditionKey) {
-      const secretLoverId = Object.entries(roleAssignments).find(([, role]) => role === "as01b")?.[0];
-      if (secretLoverId && _playerEffects[secretLoverId]?.has("lover")) return false;
-    }
     return true;
-  }, [abilityRoleAssignments, roleAssignments, effectivelyDead, conditionKeys, shamanCharges, shouldShowFortuneTellerLine, foxDisabled, prophecyGhostPlayerIds, _playerEffects, actorCopiedRole, actorPowerState.foxDisabled, drunkardReplacementRole, independentPowerStates]);
+  }, [abilityRoleAssignments, roleAssignments, effectivelyDead, conditionKeys, shamanCharges, shouldShowFortuneTellerLine, foxDisabled, prophecyGhostPlayerIds, actorCopiedRole, actorPowerState.foxDisabled, drunkardReplacementRole, independentPowerStates]);
 
   const shouldShowMimeCopiedLine = useCallback((l: ScriptLine): boolean => {
     if (l.conditionKey && !conditionKeys[l.conditionKey]) return false;
     if (l.requires?.length === 1 && l.requires[0] === ("e04" as RoleId) && !shouldShowFortuneTellerLine) return false;
-    if (l.requires?.length === 1 && l.requires[0] === ("as01b" as RoleId) && !l.conditionKey) {
-      const secretLoverId = Object.entries(roleAssignments).find(([, role]) => role === "as01b")?.[0];
-      if (secretLoverId && _playerEffects[secretLoverId]?.has("lover")) return false;
-    }
     return true;
-  }, [conditionKeys, roleAssignments, shouldShowFortuneTellerLine, _playerEffects]);
+  }, [conditionKeys, shouldShowFortuneTellerLine]);
 
   const localizedScripts = useMemo(() => getScripts(lang), [lang]);
   // A remounted script must not replay an action from the previous night.
@@ -1260,10 +1253,11 @@ export const NightScript = ({
     onScriptLinesChange?.(scriptLines.flatMap((section) => section.items.map((item) => ({
       key: item.key, requires: item.line.requires ?? [], sourcePlayerId: item.sourcePlayerId,
       participantIds: getItemParticipants(item), progressOrder: item.progressOrder,
-      countsAsAction: (!!item.line.phoneMode && item.line.phoneMode !== PHONE_MODE.WEREWOLF_ALLIES)
-        || !!item.line.requires?.some((role) => ["v26", "m01", "m02", "m03", "s01"].includes(role)),
+      countsAsAction: !(item.line.requires?.[0] === "as01b" && getItemParticipants(item).some(id => _playerEffects[id]?.has("lover")))
+        && ((!!item.line.phoneMode && item.line.phoneMode !== PHONE_MODE.WEREWOLF_ALLIES)
+        || !!item.line.requires?.some((role) => ["v26", "m01", "m02", "m03", "s01"].includes(role))),
     }))));
-  }, [onScriptLinesChange, scriptLines, getItemParticipants]);
+  }, [onScriptLinesChange, scriptLines, getItemParticipants, _playerEffects]);
 
   useEffect(() => {
     if (!onScriptRolesVisible) return;
@@ -1333,7 +1327,8 @@ export const NightScript = ({
               const sourceCoalBlocked = !!sourcePlayerId && !!_playerEffects[sourcePlayerId]?.has("coal");
               const motherActionUnavailable = configuredPhoneMode === PHONE_MODE.MOTHER_OF_WEREWOLVES_CURSE
                 && (!sourcePlayerId || !motherCurseActionSourcePlayerIds.has(sourcePlayerId));
-              const phoneMode = sourceCursed || sourceCoalBlocked || motherActionUnavailable ? null : (configuredPhoneMode === PHONE_MODE.PRIEST_CONFESSION || configuredPhoneMode === PHONE_MODE.GAMBLER_GUESS)
+              const callOnly = configuredPhoneMode === PHONE_MODE.SECRET_LOVER_CHECK && !!sourcePlayerId && !!_playerEffects[sourcePlayerId]?.has("lover");
+              const phoneMode = sourceCursed || sourceCoalBlocked || motherActionUnavailable || callOnly ? null : (configuredPhoneMode === PHONE_MODE.PRIEST_CONFESSION || configuredPhoneMode === PHONE_MODE.GAMBLER_GUESS)
                 && sourcePlayerId && isPlayerActingPoisoned(sourcePlayerId)
                 ? null : configuredPhoneMode;
               const phoneActive = activePhoneLineKey === item.key;
@@ -1435,7 +1430,7 @@ export const NightScript = ({
                 actorCopiedRole={actorCopiedRole}
                 sourcePlayerId={sourcePlayerId}
                 sourcePlayerName={players.find(player => player.id === sourcePlayerId)?.name}
-                disableDrag={item.actorNotice || sourceCoalBlocked || motherActionUnavailable || (configuredPhoneMode === PHONE_MODE.WEREWOLF_HUNT && getItemParticipants(item).length === 0) || (!!item.dogWolfLine && !!sourcePlayerId && (
+                disableDrag={item.actorNotice || sourceCoalBlocked || motherActionUnavailable || callOnly || (configuredPhoneMode === PHONE_MODE.WEREWOLF_HUNT && getItemParticipants(item).length === 0) || (!!item.dogWolfLine && !!sourcePlayerId && (
                   abilityRoleAssignments[sourcePlayerId] === "s01"
                   || (abilityRoleAssignments[sourcePlayerId] === "a04" && (
                     (dogWolfStates[sourcePlayerId]?.actorIdolUses ?? 0) >= 2

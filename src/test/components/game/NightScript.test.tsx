@@ -25,6 +25,26 @@ const baseProps = {
 
 const phoneModeSelector = (mode: string) => `[data-phone-mode="${mode}"]`;
 
+it.each(["en", "pt", "fr"] as const)("keeps Secret Lover's successful nightly call without an action in %s", language => {
+  const onScriptLinesChange = vi.fn();
+  const props = { ...baseProps, activeRoles: new Set(["as01b" as const]), roleAssignments: { source: "as01b" as const },
+    players: [{ id: "source", name: "Source", seat_position: 0 }], onPhoneToggle: vi.fn(), onScriptLinesChange };
+  const content = (success: boolean, nightNumber = 2) => <LanguageContext.Provider value={language}><NightScript {...props} nightNumber={nightNumber}
+    playerEffects={{ source: new Set(success ? ["lover" as const] : []) }} /></LanguageContext.Provider>;
+  const { container, rerender, unmount } = render(content(false));
+  expect(container.querySelector(phoneModeSelector(PHONE_MODE.SECRET_LOVER_CHECK))).not.toBeNull();
+  rerender(content(true, 3));
+  const call = getTranslation(language).scriptDynamic.secretLoverCallOnly.replace(/[{}]/g, "");
+  expect(container.textContent).toContain(call);
+  expect(container.querySelector(phoneModeSelector(PHONE_MODE.SECRET_LOVER_CHECK))).toBeNull();
+  expect(onScriptLinesChange.mock.lastCall?.[0].find((line: { requires: string[] }) => line.requires.includes("as01b")).countsAsAction).toBe(false);
+  expect(container.querySelector('[data-line-checkbox]')).not.toBeNull();
+  unmount();
+  const recovered = render(content(true, 4));
+  expect(recovered.container.textContent).toContain(call);
+  expect(recovered.container.querySelector(phoneModeSelector(PHONE_MODE.SECRET_LOVER_CHECK))).toBeNull();
+});
+
 it.each(["en", "pt", "fr"] as const)("formats and crosses out a completed poisoned Group Hunt in %s", language => {
   const completed = vi.fn();
   const props = { ...baseProps, activeRoles: new Set(["e01" as const, "m01" as const]),

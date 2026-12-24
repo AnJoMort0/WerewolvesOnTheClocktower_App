@@ -1,4 +1,4 @@
-import { reconcileSourceEffects, removeSourceEffect, currentApplications, isSupportedEffect } from "@/lib/sourceEffects";
+import { reconcileSourceEffects, removeSourceEffect, currentApplications, isSupportedEffect, projectSourceEffects } from "@/lib/sourceEffects";
 import { resetPowerUses, powerRoles, changeCharacter } from "@/lib/powerUsage";
 import { getScriptOrderIndex } from "@/lib/nightScript";
 import { reconcileSisterConversions } from "./sisterConversion";
@@ -184,7 +184,7 @@ export function finalizeDeaths(state: GMGameState, playerIds: string[], abilitie
       powerAllocationIds: { ...next.powerAllocationIds, [id]: createRandomId() } },
       [currentDeath(next, dog.actorIdolPlayerId)!.id], "inheritance");
   }
-  return next;
+  return projectSourceEffects(next);
 }
 
 /** Exile is an administrative departure, never a Knight/Hunter death trigger. */

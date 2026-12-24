@@ -15,6 +15,7 @@ export const fr: Translation = {
   scripts: localizeNightScripts("fr"),
 
   scriptDynamic: {
+    secretLoverCallOnly: "L'{Arnacœur} se réveille (appel uniquement, sans action).",
     secretLoverBetrayed: "L'un des {Amoureux} a été trahi par l'autre avec l'{Arnacœur}.",
     bearGrowl: "L'{Ours} grogne.",
     bearSilent: "L'{Ours} ne grogne pas.",

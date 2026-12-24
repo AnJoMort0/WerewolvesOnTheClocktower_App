@@ -406,6 +406,7 @@ export function getPhoneParticipants(mode: PhoneMode, sourcePlayerId: string | n
   if (sourcePlayerId) {
     const player = world.players.find((p) => p.id === sourcePlayerId);
     if (!player || player.powerless) return [];
+    if (mode === PHONE_MODE.SECRET_LOVER_CHECK && player.lover) return [];
     if (!player.mime && (mode === PHONE_MODE.SANTA_DELIVER && (player.santaCoalCharges ?? 0) >= CHARGE_POWERS.x01.max || mode === PHONE_MODE.SHEPHERD_COMPARE && (player.shepherdCharges ?? 0) >= CHARGE_POWERS.v30.max)) return [];
     if (isRoleActionPhoneMode(mode)) {
       const config = getRoleActionPhoneConfig(mode);
@@ -725,7 +726,7 @@ export function applyPhoneCommand(session: PhoneSession | null, actorId: string,
   return { session: next };
 }
 
-export function getPhoneView(session: PhoneSession | null, viewerId: string, world: PhoneWorld): PhoneView | null {
+export function getPhoneView(session: PhoneSession | null, viewerId: string, world: PhoneWorld, audience: "player" | "gm" = "player"): PhoneView | null {
   if (!session?.participantIds.includes(viewerId)) return null;
   const viewerIsMime = world.players.some((p) => p.id === viewerId && p.mime);
   return {
@@ -739,7 +740,7 @@ export function getPhoneView(session: PhoneSession | null, viewerId: string, wor
     minTargetCount: session.minTargetCount,
     targetCount: session.targetCount,
     approvalResult: session.approvalResult,
-    santaReveal: session.santaReveal,
+    ...(audience === "gm" ? { santaReveal: session.santaReveal } : {}),
     shepherdReveal: session.shepherdReveal,
     alignmentChanged: session.alignmentChanged,
     completed: session.completed,

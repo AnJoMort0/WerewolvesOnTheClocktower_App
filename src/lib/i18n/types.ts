@@ -607,6 +607,7 @@ export interface UIStrings {
 }
 
 export interface ScriptDynamicStrings {
+  secretLoverCallOnly: string;
   secretLoverBetrayed: string;
   bearGrowl: string;
   bearSilent: string;

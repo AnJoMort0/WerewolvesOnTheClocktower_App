@@ -3,6 +3,21 @@ import { format, getTranslation, getRoleLabel, type Language } from "./i18n";
 import type { PhoneSession } from "./phoneActions";
 import { resolveKillerCard } from "./killerCard";
 import { ROLES } from "./roles";
+import type { GMGameState } from "./gmGameState";
+
+/** Format the final saved answer, including corrections made while sealing the command. */
+export function reconcilePhoneInformationLogs(state: GMGameState, language: Language,
+  playerName: (id: string) => string | undefined): GMGameState {
+  const answers = Object.values(state.phoneSessions).flatMap(session => {
+    const detail = phoneInformationLogDetail(session, language, playerName);
+    return detail === undefined ? [] : [{ session, detail }];
+  });
+  return { ...state, gameLogEvents: state.gameLogEvents.map(event => {
+    if (event.action !== "role_action" && event.action !== "traveller_power") return event;
+    const answer = answers.find(({ session }) => session.sourcePlayerId === event.actor?.id && session.logIds?.includes(event.id));
+    return answer ? { ...event, detail: answer.detail } : event;
+  }) };
+}
 
 export function phoneInformationLogDetail(result: Pick<PhoneSession, "washerwomanReveal" | "investigatorReveal" | "gamblerReveal" | "shepherdReveal">,
   language: Language, playerName: (id: string) => string | undefined): string | undefined {
