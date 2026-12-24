@@ -85,12 +85,12 @@ export function resolveEyeInformation(state: GMGameState, receiver: string, role
       cards = normal;
       if (!context.poisoned) break;
       const correct = new Set(normal.map(card => card.roleId));
-      // One entry per actual player preserves the existing roster multiplicity.
-      const eligible = Object.entries(state.roleAssignments).filter(([id, card]) =>
-        !WEB_IMMUNE_ROLES.includes(context.abilities[id] ?? card) && !correct.has(card)).map(([, card]) => card);
+      const eligible = [...new Set(Object.entries(state.roleAssignments).filter(([id, card]) =>
+        !WEB_IMMUNE_ROLES.includes(context.abilities[id] ?? card) && !correct.has(card)).map(([, card]) => card))];
       const inPlay = new Set(pool);
       const absent = (Object.keys(ROLES) as RoleId[]).filter(card => !inPlay.has(card)
         && !WEB_IMMUNE_ROLES.includes(card) && !correct.has(card));
+      const repeatable = [...eligible, ...absent];
       const priorInputs: unknown[] = old ? JSON.parse(old.inputs) : [];
       const nextInputs: unknown[] = JSON.parse(eyeInputs(state, { role, receiverId: receiver, targetIds }, context));
       // Keep valid random items on correction; resolve remaining slots from in-game cards first.
@@ -98,12 +98,14 @@ export function resolveEyeInformation(state: GMGameState, receiver: string, role
         if (context.illusions.has(targetIds[index])) return card;
         const priorIndex = old?.targetIds.indexOf(targetIds[index]) ?? -1;
         const previous = old?.cards[priorIndex];
-        const unchanged = priorIndex >= 0 && JSON.stringify(priorInputs[priorIndex]) === JSON.stringify(nextInputs[index]);
-        const available = eligible.length ? eligible : absent;
+        const unchanged = priorIndex >= 0 && Array.isArray(priorInputs[0]) && Array.isArray(nextInputs[0])
+          && JSON.stringify(priorInputs[0][priorIndex]) === JSON.stringify(nextInputs[0][index])
+          && JSON.stringify(priorInputs[1]) === JSON.stringify(nextInputs[1]);
+        const available = eligible.length ? eligible : absent.length ? absent : repeatable;
         const retained = unchanged && previous ? available.indexOf(previous.roleId) : -1;
         const selected = retained >= 0 ? retained : Math.floor(random() * available.length);
         if (!available.length) throw new Error("No permitted false Spider Tamer card is available.");
-        return { roleId: available.splice(selected, 1)[0] };
+        return { roleId: available === repeatable ? available[selected] : available.splice(selected, 1)[0] };
       });
       break;
     }
@@ -171,8 +173,8 @@ function eyeInputs(state: GMGameState, result: Pick<InformationResult, "role" | 
       .map(a => [a.id, a.targetId, a.source.playerId && context.illusions.has(a.source.playerId) ? "a06" : [a.source.label, a.source.mechanicalRole, context.poisoned]]));
     case "v23": {
       const targets = state.spiderCaughtBySource[receiverId] ?? [];
-      return JSON.stringify(targets.map(id => [...identity(id), ...(context.poisoned && !context.illusions.has(id)
-        ? [Object.entries(state.roleAssignments).map(([playerId, card]) => [playerId, card, context.abilities[playerId]])] : [])]));
+      return JSON.stringify([targets.map(id => identity(id)), context.poisoned
+        ? Object.entries(state.roleAssignments).map(([playerId, card]) => [playerId, card, context.abilities[playerId]]) : null]);
     }
     case "v21": return JSON.stringify(targetIds.map(id => [identity(id), context.illusions.has(id) ? null : [context.abilities[id], spentPowerUses(state, id, context.abilities[id])]]));
     case "f02":

@@ -1,6 +1,6 @@
 # Gameplay overhaul: decisions and failure modes
 
-This compact history replaces the phase audits and implementation handoffs. Current behavior belongs in the [gameplay lifecycle contract](../gameplay-lifecycle.md), architecture/recovery in [development](../development.md), and database setup in the [database guide](../database.md). The owner physically accepted the overhaul, including Phases 8, 8B and 8C, before final consolidation. That acceptance is owner-reported; it is not a claim that this consolidation session performed physical-device tests. Outstanding broad audits and balancing questions remain in [ROADMAP](../ROADMAP.md).
+This compact history replaces the phase audits and implementation handoffs. Current behavior belongs in the [gameplay lifecycle contract](../gameplay-lifecycle.md), architecture/recovery in [development](../development.md), and database setup in the [database guide](../database.md). The owner physically accepted the overhaul, including Phases 8, 8B and 8C, before final consolidation. That acceptance is owner-reported; it is not a claim that this consolidation session performed physical-device tests. The [current roadmap](../ROADMAP.md) tracks only outstanding owner requirements; subsequent campaigns are summarized in [implementation history](implementation-campaigns.md).
 
 ## Architectural evolution
 
@@ -8,7 +8,7 @@ The app began as a GM-mediated browser companion. The overhaul made independent 
 
 The authoritative command boundary is a GM-resolved staged operation followed by one durable checkpoint commit with related roster, phase, timer and action projections. Commands retain identity and resolved randomness through retry. Postgres and offline LAN have independent contracts. Storage originally enumerated gameplay details; this was superseded by a safe bounded `{ version, state }` envelope, with strict application decoding. Character and checkpoint changes consequently do not require backend gameplay-catalogue updates.
 
-Application updates happen between games. Historical save formats and conversions are outside scope. Checkpoint v12 replaces the final v11 application format without a historical reader, while same-version refresh/reconnect/sleep, uncertain writes, GM replacement and LAN restart remain required. The database envelope is independent of this application version change.
+Application updates happen between games. Historical save formats and conversions are outside scope. The historical v11-to-v12 consolidation removed the old format reader. Same-version refresh/reconnect/sleep, uncertain writes, GM replacement and LAN restart remain required. The database envelope is independent of application version changes.
 
 ## Failures worth remembering
 
@@ -33,27 +33,6 @@ The owner applies authorized SQL manually in two SQL Editors. Production migrati
 
 Older free-tier figures included per-second timer broadcasting and predated durable recovery. Timers now project deadlines locally, and views deduplicate broadcasts. Treat quota totals and fifty-phone fake-timer estimates as dated synthetic evidence rather than billing, device-load or current provider guarantees. Preserve bounded active recovery and targeted sync; avoid extra polling and room-wide heartbeat traffic.
 
-## Evidence and remaining ownership
+## Historical verification
 
-Historical handoffs reported growth from 526 tests after recovery work to 948 tests in 84 files at Phase 8C, plus independent local hosted and prepared-LAN browser/SQL checks. These counts record prior evidence only; final consolidation verification belongs in its own delivery handoff. Simulated touch input was never equivalent to a physical-device session.
-
-The owner’s accepted overhaul does not complete broad all-character/privacy/victory audits, Lovers balancing, unrelated historical iPhone-browser reconnection/timer notes, room-lifecycle work or future features. The full Visual and User Experience Overhaul, including optional development-mode diagnostic visibility, remains unstarted by this initiative. Original artwork and checked-in display copies remain protected.
-
-## Final consolidation verification — 7 December 2026
-
-The final corrections remove redundant generic reveal-use logs only when a linked operation provides a meaningful record, expose newly confirmed Gambler answers in the existing scrolling body, identify actual acting characters in original/copied contextual labels, and use checkbox-only usage controls with accessible names. Checkpoint v12 removes historical aliases, script-index gaps, unsourced compatibility paths and completed-result descriptor adoption. Current-version recovery and atomic command identity remain intact. Rulebook content moved byte-identically to `src/lib/i18n/rulebookContent.ts`.
-
-Two compatibility-only tests and obsolete alias assertions were removed; mixed fixtures retain canonical log/victory/recovery assertions. Repeated historical storage-version fixtures were simplified while preserving the opaque-envelope contract. Four phase-named test files now use behavior names without losing their distinct cases. Copied-source labels, result scrolling and linked logging gained permanent regressions. Unused internal exports and the superseded standalone client queue-sync writer were removed; the backend sync RPC and independent contracts remain. Twelve obsolete documents and the manual upgrade pack were replaced by current contracts, this summary and the database guide. ROADMAP removed 76 completed entries and accepted overhaul tasks; 71 unchecked requirements remain. The complete visual-overhaul section, Future Plans and unrelated human notes were checked against the original.
-
-| Session verification | Result |
-| --- | --- |
-| Retained Vitest suite | 84 files / 958 tests passed; affected night-script/roster checks also passed after the final checkbox markup adjustment. |
-| App/Node TypeScript and ESLint | Passed. |
-| Hosted, standalone rulebook and prepared Windows LAN builds/package | Passed; existing Vite chunk-size advisories remain non-fatal. |
-| Ordinary-control continuous game | Passed independently in prepared LAN and built hosted mode, including setup, copies, corrections, failed identical retries, refresh, phase boundaries and private conclusions. |
-| Focused browsers | Session/Gambler/Spy checks passed independently in LAN and built hosted mode; LAN recovery, contextual, touch/drag, information, relationships, objectives, returns, source effects, status presentation and rulebook checks passed. Hosted timer/phase recovery passed. |
-| Database | Fresh baseline versus original ten-migration catalog equivalence, four SQL contracts on both databases, production ACL-profile preservation, all ten supplied function fingerprints and actual v12 commit/read passed. No production SQL is required. |
-| Preservation/repository | All 488 tracked artwork files byte-identical; all 242 display copies present; moved rulebook content identical; Markdown links/anchors, ZIP checksum/inventory/guide links, whitespace and intended-content review passed. |
-| Packaged runtime | Extracted bundled Node 26.13.1, launcher preparation without downloads, hidden local server/app/config/bundle/query HTTP smoke and shutdown passed. |
-
-The pinned unused-code scan retains only compiler-consumed LAN declarations and generated Supabase helpers. Browser harnesses now address current contextual IDs and wait for animated submenu disposal. Two dev-server hosted runs timed out during DevTools setup; the complete built-hosted scenario passed with unchanged assertions and timeouts. This is not evidence of a reproduced production gameplay defect. No physical devices or Safari/Firefox were independently tested during this session; the owner’s previously completed physical acceptance remains separate. Production databases, data and migration histories were untouched.
+The 7 December 2026 consolidation passed 958 tests in 84 files, strict TypeScript/lint, hosted/rulebook/portable-LAN builds, packaged runtime/checksum checks, and independent LAN/hosted continuous-game, browser and disposable database contracts. All 488 then-tracked artwork files were byte-identical. Permanent failure regressions remain in the test suite; detailed transient plans and environment output remain only in Git/PR history. These are dated outcomes, not the current test or asset count. The owner physically accepted the earlier overhaul. The latest pending physical checks are listed only in ROADMAP. Production databases, ACLs and migration histories were preserved.

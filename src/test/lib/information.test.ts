@@ -12,7 +12,7 @@ import { createDogWolfState } from "@/lib/dogWolf";
 import { clothingNumbers } from "@/lib/washerwoman";
 import { resolveFoxReveal, resolveInvestigatorReveal, resolveMonkeyReveal, resolveWasherwomanReveal, resolveGypsyReveal, reconcilePhoneInformation, type PhoneWorld, type PhoneSession } from "@/lib/phoneActions";
 import { PHONE_MODE } from "@/lib/phoneActionModes";
-import type { RoleId } from "@/lib/roles";
+import { ROLES, WEB_IMMUNE_ROLES, type RoleId } from "@/lib/roles";
 
 const roster = (ids: string[]) => ids.map((id, seat_position) => ({ id, name: id, seat_position }));
 function game(): GMGameState {
@@ -56,9 +56,26 @@ describe("shared information resolution", () => {
     const ctx = { ...context(s, true), abilities: { ...s.roleAssignments, copy: "v22" as const } };
     s = resolveEyeInformation(s, "source", "v23", ctx);
     const cards = findInformation(s, "source", "v23")!.cards.map(c => c.roleId);
-    expect(cards.slice(0, 2)).toEqual(["e01", "e01"]); expect(cards).not.toContain("a04");
+    expect(cards[0]).toBe("e01"); expect(new Set(cards).size).toBe(3); expect(cards).not.toContain("a04");
     const ordinary = game(); ordinary.spiderCaughtBySource.source = ["first", "first"];
     expect(findInformation(resolveEyeInformation(ordinary, "source", "v23", context(ordinary)), "source", "v23")?.cards).toEqual([{ roleId: "e01" }, { roleId: "e01" }]);
+  });
+  it("exhausts distinct in-play and absent wrong cards before repeating, preserving all 99 caught-player cards and recovery", () => {
+    let s = createGMGameState();
+    s.roleAssignments = { source: "v23", wolfA: "e01", wolfB: "e01", ...Object.fromEntries(Array.from({ length: 97 }, (_, i) => [`caught${i}`, "e02" as const])) };
+    s.spiderCaughtBySource.source = Object.keys(s.roleAssignments).filter(id => id !== "source");
+    const ordinary = findInformation(resolveEyeInformation(s, "source", "v23", context(s)), "source", "v23")!;
+    const wrong = (Object.keys(ROLES) as RoleId[]).filter(role => !WEB_IMMUNE_ROLES.includes(role) && !["e01", "e02"].includes(role));
+    s = resolveEyeInformation(s, "source", "v23", context(s, true));
+    const result = findInformation(s, "source", "v23")!;
+    const cards = result.cards.map(card => card.roleId);
+    expect(cards).toHaveLength(ordinary.cards.length);
+    expect(cards[0]).toBe("v23");
+    expect(new Set(cards.slice(0, wrong.length))).toEqual(new Set(wrong));
+    expect(cards.slice(wrong.length).length).toBeGreaterThan(0);
+    expect(cards.every(role => wrong.includes(role))).toBe(true);
+    const saved = restored(s);
+    expect(findInformation(resolveEyeInformation(saved, "source", "v23", context(saved, true)), "source", "v23")).toEqual(result);
   });
   it("keeps simultaneous original/copied Spy results independently correctable when sealed in one command", () => {
     const before = game(); before.roleAssignments.source = "f02"; before.actorCopiedRole = "f02";

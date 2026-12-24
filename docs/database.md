@@ -1,11 +1,15 @@
 # Database setup and maintenance
 
+The rollout records below describe completed owner-applied installations. Do
+not reapply them or repair migration history as a merge/release prerequisite.
+For a genuinely new installation, use the fresh-install sequence below.
+
 ## Room Display post-game control rollout
 
-Before deploying the Room Display corrections, apply only
+The owner already applied and verified
 [`20261223192545_room_display_reveal.sql`](../supabase/migrations/20261223192545_room_display_reveal.sql)
 through each SQL Editor: `ahbkwclivorvwndnmblz` (`wotct.pages.dev`) and
-`rpyvtgprvuuapywbwfiv` (`werewolvesontheclocktower.pages.dev`). Then run
+`rpyvtgprvuuapywbwfiv` (`werewolvesontheclocktower.pages.dev`). For a read-only installation check, run
 [`verify_room_display.sql`](../supabase/tests/verify_room_display.sql); expect two
 rows with all checks true. Do not replay the baseline or alter migration records.
 
@@ -48,17 +52,17 @@ For a future real database change, provide the smallest reviewed SQL Editor tran
 
 The application owns gameplay validation. Storage accepts only a safe, bounded `{ version, state }` envelope: a positive integral JavaScript-safe version, an object state, at most 750,000 bytes, depth at most 64, finite representable numbers, and no prototype-pollution keys. Storage does not enumerate roles, effects, uses, actions or frontend save versions. The frontend strictly accepts its current checkpoint version; current-version recovery is separate from historical-save compatibility.
 
-Checkpoint v12 is accepted by the unchanged storage predicate and commit/read RPCs. This consolidation requires **no production SQL change**. The ten application-relevant function definitions reproduce all ten fingerprints supplied by the owner, allowing only CRLF/LF differences inside function bodies. This is strong evidence of the supplied function contract, not a complete production schema certification: no production connection, query or modification was performed, and the supplied inventory is not a full schema dump.
+The current application version is defined and strictly decoded in `src/lib/gmGameState.ts`; the storage predicate is independent of that version. Character-only checkpoint changes require **no production SQL change**. Historical function fingerprints and manual migration records are partial evidence, not a complete current production schema inventory.
 
-The checkpoint RPC holds the same room lock as timer and player-action changes. It commits private checkpoint state with associated roster, phase, timer, approval and queue-use changes, preserving revision checks, command deduplication, failed-write rollback and unlisted concurrent requests. Realtime publishes `rooms` and `players`; it excludes `gm_checkpoints`. Existing cleanup behavior is retained; the future room lifecycle overhaul is not implemented here.
+The checkpoint RPC holds the same room lock as timer and player-action changes. It commits private checkpoint state with associated roster, phase, timer, approval and queue-use changes, preserving revision checks, command deduplication, failed-write rollback and unlisted concurrent requests. Realtime publishes `rooms` and `players`; it excludes `gm_checkpoints`. Stop, Reset and explicit expiry use their installed transactions described above.
 
 ## Permissions
 
-### Slice 2 checkpoint revision prerequisite
+### Checkpoint revision signal
 
-Before deploying frontend code that relies on multi-GM checkpoint invalidation, apply
+The owner installed and verified the multi-GM checkpoint invalidation prerequisite
 [`20261221213452_checkpoint_revision_signal.sql`](../supabase/migrations/20261221213452_checkpoint_revision_signal.sql)
-once in each existing database's SQL Editor. This is the complete owner-applied
+in both existing databases before dependent frontend delivery. This is the complete owner-applied
 transaction; do not replay the baseline or change migration history. It adds
 `rooms.checkpoint_revision`, backfills it from the current checkpoint and installs
 an invoker trigger that changes only that numeric signal when a checkpoint commits.
@@ -69,7 +73,7 @@ Run [`verify_checkpoint_revision_signal.sql`](../supabase/tests/verify_checkpoin
 afterward: expect one non-null bigint column with default zero, zero mismatches,
 one enabled invoker trigger with an empty search path, `rooms` in the publication
 and `gm_checkpoints` absent. This read-only check changes no game data or history.
-The protocol prerequisite alone does not implement simultaneous GM management.
+The application implements simultaneous GM recovery and command fencing; see [the authority contract](development.md#authority-and-current-game-recovery).
 
 
 RLS is enabled on all three application tables. Table grants and RLS policies are separate requirements. The trusted physical-table application uses anonymous browser calls and `SECURITY INVOKER` RPCs; it has no service-role browser client.
@@ -106,13 +110,13 @@ Set `LOCAL_SUPABASE_WORKDIR` to the directory containing the intended disposable
 
 `supabase/tests/catalog.sql` is a read-only catalog inspection query. The comparison covers columns/types/nullability/defaults, all constraints and their validation state, foreign keys/cascades, indexes, function definitions and execution grants, triggers, RLS policies, table privileges, replica identity and publication membership. Only CRLF/LF function text is normalized. A structural or permission discrepancy fails the comparison.
 
-During this consolidation, the complete original ten-migration chain and the fresh baseline were independently applied to disposable PostgreSQL 17.11 databases. Catalog comparison and all four SQL suites passed for both. The production ACL fixture also passed all four suites and retained identical table ACLs. The ten production function fingerprints matched after restoring CRLF in the SQL function bodies. Original source chains and raw investigation output are temporary ignored evidence, not a second maintained installation path.
+In the historical baseline consolidation, the complete original ten-migration chain and the fresh baseline were independently applied to disposable PostgreSQL 17.11 databases. Catalog comparison and all four SQL suites passed for both. The production ACL fixture also passed all four suites and retained identical table ACLs. The ten production function fingerprints matched after restoring CRLF in the SQL function bodies. Original source chains and raw investigation output are temporary ignored evidence, not a second maintained installation path.
 
 For an optional read-only check in a SQL Editor, the owner may run:
 
 ```sql
 BEGIN READ ONLY;
-SELECT public.is_gameplay_checkpoint('{"version":12,"state":{"safe":true}}'::jsonb) AS accepts_v12;
+SELECT public.is_gameplay_checkpoint('{"version":12,"state":{"safe":true}}'::jsonb) AS accepts_envelope;
 SELECT p.oid::regprocedure AS signature, md5(pg_get_functiondef(p.oid)) AS definition_hash
 FROM pg_proc AS p
 WHERE p.pronamespace = 'public'::regnamespace
