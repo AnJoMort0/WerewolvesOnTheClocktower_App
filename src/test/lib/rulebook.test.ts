@@ -84,7 +84,7 @@ describe("in-app rulebook rendering", () => {
       expect(html).not.toContain('id="normal-t06"');
     }
     expect(ROLE_DISPLAY_ORDER.indexOf("t06")).toBeLessThan(ROLE_DISPLAY_ORDER.indexOf("t10"));
-    expect(ROLE_DISPLAY_ORDER.slice(-2)).toEqual(["t10", "x01"]);
+    expect(ROLE_DISPLAY_ORDER.slice(-3)).toEqual(["t10", "t11", "x01"]);
   });
 
   it("calls the Washerwoman only from the second night", () => {

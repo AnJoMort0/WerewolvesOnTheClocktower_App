@@ -141,7 +141,7 @@ function costPath(path: unknown): boolean {
   if (path.length === 1) return charge(root);
   if (["actorPowerState", "mimePowerState", "drunkardPowerState"].includes(root)) return path.length === 2 && charge(owner);
   if (root === "dogWolfStates" || root === "collectorCopies") return path.length === 4 && store === "powerState" && charge(field);
-  return path.length === 2 && (root === "colossusUsedPlayerIds" || root === "usedTravellerPowerIds");
+  return path.length === 2 && (root === "travellerUses" || root === "colossusUsedPlayerIds" || root === "usedTravellerPowerIds");
 }
 export function isAttackLedger(v: unknown): v is AttackLedger {
   if (!object(v) || !Array.isArray(v.events) || !Array.isArray(v.observationBaseline) || !v.observationBaseline.every(observation)
@@ -179,9 +179,10 @@ export function isAttackLedger(v: unknown): v is AttackLedger {
   return v.finalizedIds.every(a => attacks.has(a)) && allEvents.every(e => {
     if (!object(e) || e.companionIds === undefined) return true;
     const actor = object(e.source) ? e.source.playerId : null;
-    return e.kind !== "protection" && object(e.source) && e.source.mechanicalRole === "l06" && strings(e.companionIds)
+    const role = object(e.source) ? e.source.mechanicalRole : null;
+    return e.kind !== "protection" && object(e.source) && ["l06", "t11"].includes(String(e.source.mechanicalRole)) && strings(e.companionIds)
       && e.companionIds.every(otherId => allEvents.some(other => object(other) && other.id === otherId && other.kind !== "protection"
-        && object(other.source) && other.source.mechanicalRole === "l06" && other.source.playerId === actor
+        && object(other.source) && other.source.mechanicalRole === role && other.source.playerId === actor
         && strings(other.companionIds) && other.companionIds.includes(String(e.id))));
   });
 }

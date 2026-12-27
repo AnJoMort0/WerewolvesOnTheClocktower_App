@@ -9,7 +9,7 @@ export const BEGINNER_PLAYER_ROLES: readonly RoleId[] = [
   "s02",
   "v01", "v02", "v03", "v05", "v07", "v08", "v08b", "v10", "v11", "v13", "v14",
   "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v26", "v27", "v28", "v29", "v30",
-  "t01", "t03", "t04", "t06", "t07", "t08", "t09",
+  "t11", "t01", "t03", "t04", "t06", "t07", "t08", "t09",
 ];
 
 export function beginnerEligible(role: RoleId) {

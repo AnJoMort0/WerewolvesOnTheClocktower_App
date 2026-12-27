@@ -3376,6 +3376,27 @@ export const RULEBOOK_CHARACTERS = {
 
     // ---- TRAVELLERS ---------------------------------------------
 
+    // t11 | Doomsayer
+    "t11": {
+        name: { en: "Doomsayer", pt: "Fatalista", fr: "Fataliste" },
+        mainDescription: {
+            en: ["Twice per game, the Doomsayer can kill a random player."],
+            pt: ["Duas vezes por jogo, o Fatalista pode matar um jogador aleat?rio."],
+            fr: ["Deux fois par partie, le Fataliste peut tuer un joueur au hasard."],
+        },
+        details: [{
+            title: { en: "If poisoned:", pt: "Se envenenado:", fr: "Si empoisonn? :" },
+            description: { en: "Kills two random players instead.", pt: "Mata dois jogadores aleat?rios em vez de um.", fr: "Tue deux joueurs au hasard au lieu d'un." },
+        }],
+        objective: TRAVELLER_OBJECTIVE,
+        origin: WOTCT,
+        lore: [{ text: {
+            en: "No one can escape their fate. Not even the Doomsayer knows whose time has come.",
+            pt: "Ningu?m pode escapar ao seu destino. Nem o Fatalista sabe de quem chegou a hora.",
+            fr: "Nul ne peut ?chapper ? son destin. M?me le Fataliste ignore ? qui le tour est venu.",
+        } }],
+    },
+
     // t02 | Gambler
     "t02": {
         name: { pt: "Apostador", fr: "Parieur", en: "Gambler" },

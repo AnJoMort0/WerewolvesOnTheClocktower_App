@@ -545,6 +545,14 @@
       "source": "aa44e4923f6934c9e1fff3d42a8ac43e4b58fe91d7d5751780cde57ee187d500",
       "display": "f8e26d22a7aa43338fac17f190e7fcf912dbd527d29ccb49f4e7d35bd061e91c"
     },
+    "roles/skin_packs/dynamic_flexibles/t11_evil.png": {
+      "source": "a41489cdf948af5431c725c1895a6e07e3ec56b207a069b006e93788736d3782",
+      "display": "14ba48643c7728a966da8247ab7586396d502b1e57618a6b6765e3607c9f8d00"
+    },
+    "roles/skin_packs/dynamic_flexibles/t11_good.png": {
+      "source": "75aac1b2ded45cd6434cbb8c33fe70dcc1e718d283153b942526eda2a7ff996b",
+      "display": "a41df7c5facbda3e7bc6de0dbcf6199bf6716486050ee5006e004ad74ccc22f5"
+    },
     "roles/skin_packs/seasonals/advent/v25_advent.png": {
       "source": "ac526a524ed14d74ce862fc8c0d80e06a15e55d3f5cdc06cef894a93258b1d4e",
       "display": "b8848b752e3480b32bb09b52fa97950150db3d3fdd4157a65e422517ef234f71"
@@ -780,6 +788,14 @@
     "roles/skin_packs/thiercelieux/dynamic_flexibles/t10_good.png": {
       "source": "6d5522412b14561ada7ef2c515af123beac61eaaa5526f6b838e925ebf391ace",
       "display": "19ad43131ae71a7763f554335faaf25e3c8e00447a37de2583c13bb4aa0a4014"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/t11_evil.png": {
+      "source": "0d8129977aaba4d4a3c08df8d4a8aefbc10995c9043b35d441c5aaffae7897b8",
+      "display": "3832e0177d0e0d69a3624f5819637dd8c48dce97d0d93b671cb0cedf2bbc0d7e"
+    },
+    "roles/skin_packs/thiercelieux/dynamic_flexibles/t11_good.png": {
+      "source": "7ec42bf9c90ea8a7ee7e56934e6559a20cee1a2623bcd454afddcdf76654bdec",
+      "display": "79625fbb6237a3757ae1c12390b927f891af7f82b04959eb4aa7ce1e88ef6508"
     },
     "roles/skin_packs/thiercelieux/e02_thiercelieux.png": {
       "source": "7a4dd7c35cae5055d278671bcdaf180dbf44a58303ea1c5643b387bb68e83b35",
@@ -1060,6 +1076,10 @@
     "roles/t10.png": {
       "source": "27296caad83c7834b5048898e28832579a2c968e553864550347500496fed4c4",
       "display": "00a1c812560221129ad5240b6a5ca40c6714f894b8628f48cfd9b3abfff4b91f"
+    },
+    "roles/t11.png": {
+      "source": "41864c94021c7d873857a0c8701136c4f5f71d506c85f2783e7133263b231c20",
+      "display": "e095a0bb1b87081dc395178e9bf4035389f9afc14da170b9ea2ae43295f40827"
     },
     "roles/v01.png": {
       "source": "bc96445a8fee5abeaf380a656f26c3f71f06cf5b4f5929c1e748b625be684c79",

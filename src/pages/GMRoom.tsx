@@ -105,6 +105,7 @@ import { PlayerEffectIcons } from "@/components/game/PlayerEffectIcons";
 import { WASHERWOMAN_CLOTHES, type ClothingEffect } from "@/lib/washerwoman";
 import { resolveGangsterTarget } from "@/lib/gangster";
 import { hasIntrinsicProtection } from "@/lib/immunity";
+import { planDoomsayerActivation } from "@/lib/doomsayer";
 import { applyAttack, syncAttackProtection, saveAttacks, sealAttackCommand, revertAttackEvent, paranoidVictimIds, seerTargets, makeAttackObservations } from "@/lib/attackState";
 import { replayAttacks, type AttackKind, type AttackSource } from "@/lib/attackResolution";
 import { brotherRescueTargets, currentDeath, identifyDeaths, finalizeDeaths, returnFromDeath, exilePlayer, reconcileDeaths, reconcileLovers,
@@ -4312,7 +4313,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       ?? abilityGhosts[0]?.id
       ?? null;
     const shouldApply = accepted && actorExists && actorCanAct && targetExists && (
-      (request.kind === "t09-resurrect" && !permanentlyDead.has(request.actorPlayerId) && (travellerUses[request.actorPlayerId] ?? 0) < 2)
+      (request.kind === "t11-assassinate" && !permanentlyDead.has(request.actorPlayerId) && (travellerUses[request.actorPlayerId] ?? 0) < 2)
+      || (request.kind === "t09-resurrect" && !permanentlyDead.has(request.actorPlayerId) && (travellerUses[request.actorPlayerId] ?? 0) < 2)
       || (request.kind === "v10-assassinate" && !targetIsDead && request.actorPlayerId !== request.targetPlayerId)
       || (request.kind === "v18-resurrect" && abilityGhosts.some(p => p.id === request.targetPlayerId) && !pendingAngelTargetIds(getState()).includes(request.targetPlayerId))
       || (request.kind === "v23-web" && !targetIsDead)
@@ -4345,7 +4347,15 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     try {
       const committed = await runGameCommand(() => {
         if (!decision.accepted) return;
-        if (request.kind === "t09-resurrect") {
+        if (request.kind === "t11-assassinate") {
+          const plan = planDoomsayerActivation(getState(), players, request.actorPlayerId, isPlayerActingPoisoned(request.actorPlayerId));
+          if (!plan) throw new Error("The Doomsayer activation is unavailable.");
+          const { targets } = plan;
+          for (const target of targets) handlePlayerStatusChange(target, "dead-this-night", "t11", request.actorPlayerId, { kind: "individual", mechanicalRole: "t11", selectedTargetId: target });
+          setDayKilledPlayerIds(previous => [...new Set([...previous, ...targets])]);
+          setTravellerUses(previous => ({ ...previous, [request.actorPlayerId]: plan.uses }));
+          decision.uses = getState().travellerUses[request.actorPlayerId];
+        } else if (request.kind === "t09-resurrect") {
           if (!isRoleId(request.targetPlayerId)) throw new Error("Invalid Archangel target role.");
           const ghosts = abilityGhosts;
           const chosenId = chooseArchangelGhost(ghosts.map(player => ({ id: player.id, role: roleAssignments[player.id] })),
@@ -4360,7 +4370,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
             requestId: request.id,
           });
         }
-      }, { decision }, (request.kind === "v18-resurrect" || request.kind === "v10-assassinate" && roleAssignments[request.actorPlayerId] === "v10")
+      }, { decision }, (request.kind === "t11-assassinate" || request.kind === "v18-resurrect" || request.kind === "v10-assassinate" && roleAssignments[request.actorPlayerId] === "v10")
         ? `day-request:${request.id}:${accepted}` : undefined);
       if (!committed) return null;
       resolvedPlayerActionRequestIdsRef.current.add(request.id);
@@ -4378,7 +4388,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       playerActionResolutionsInFlight.current.delete(request.id);
       setResolvingPlayerAction(false);
     }
-  }, [roomId, checkpointReady, checkpointExecuting, players, abilityGhosts, abilityRoleAssignments, permanentlyDead, playerStatuses, prophecyPowerPlayerIds, powerlessPlayerIds, lastNightDeadPlayerIds, travellerUses, collectorCopies, usedTravellerPowerIds, playerActionPowerUsesByRole, spiderWebbedDiedSourcePlayerIds, independentPowerStates, getStoredDogWolfFallbackState, mimePlayerId, mimeMechanicalRole, playerActionState.powerUses, isPlayerActingPoisoned, runGameCommand, handleDragAction, getState, roleAssignments, beginBoneCollectorCopy]);
+  }, [roomId, checkpointReady, checkpointExecuting, players, abilityGhosts, abilityRoleAssignments, permanentlyDead, playerStatuses, prophecyPowerPlayerIds, powerlessPlayerIds, lastNightDeadPlayerIds, travellerUses, collectorCopies, usedTravellerPowerIds, playerActionPowerUsesByRole, spiderWebbedDiedSourcePlayerIds, independentPowerStates, getStoredDogWolfFallbackState, mimePlayerId, mimeMechanicalRole, playerActionState.powerUses, isPlayerActingPoisoned, runGameCommand, handleDragAction, getState, roleAssignments, beginBoneCollectorCopy, handlePlayerStatusChange, setDayKilledPlayerIds, setTravellerUses]);
 
   const getListDragProps = (playerId: string) => {
     if (!isPlaying) return {};
@@ -5141,6 +5151,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                   abilityRoleAssignments={rolesAssigned ? abilityRoleAssignments : undefined}
                   colossusReadyPlayerIds={colossusReadyPlayerIds}
                   usedTravellerPowerIds={usedTravellerPowerIds}
+                  travellerUses={travellerUses}
+                  onTravellerUseToggle={(id, index) => setTravellerUses(previous => ({ ...previous, [id]: (previous[id] ?? 0) > index ? index : index + 1 }))}
                   onTravellerPowerUsedToggle={toggleTravellerPowerUsed}
                   bureaucratUsesByPlayer={bureaucratUsesByPlayer}
                   onBureaucratUseToggle={toggleBureaucratUse}
@@ -5605,7 +5617,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                     }} />
                             </div>
                           )}
-          {mechanicalRoleId === "t09" && !isPermanentDead && <div className="flex gap-1">
+          {(mechanicalRoleId === "t09" || mechanicalRoleId === "t11") && !isPermanentDead && <div className="flex gap-1">
             <LimitedPowerUses consumedUses={(travellerUses[player.id] ?? 0)} maxUses={2}
                 accessibleName={`${tt("powerUsed")} · ${player.name}`} onToggle={index => setTravellerUses(previous => ({ ...previous, [player.id]: (previous[player.id] ?? 0) > index ? index : index + 1 }))} />
           </div>}

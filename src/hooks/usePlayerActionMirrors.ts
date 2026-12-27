@@ -4,7 +4,7 @@ import { createPlayerActionRequestId, type PlayerActionKind } from "@/lib/player
 import { broadcastMirror, broadcastOnSubscription } from "@/lib/realtimeBroadcast";
 
 export type PlayerActionMirror = { id: string; actorPlayerId: string; kind: PlayerActionKind };
-const kinds = new Set<PlayerActionKind>(["t09-resurrect", "v10-assassinate", "v18-resurrect", "v23-web"]);
+const kinds = new Set<PlayerActionKind>(["t11-assassinate", "t09-resurrect", "v10-assassinate", "v18-resurrect", "v23-web"]);
 type Channel = ReturnType<typeof supabase.channel>;
 
 /** Announce an open selection screen independently of submitting its action.
