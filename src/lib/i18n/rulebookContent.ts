@@ -3750,22 +3750,22 @@ export const RULEBOOK_CHARACTERS = {
         mainDescription: {
             pt: [
                 `**Disponível durante o Natal — do início do Advento a 6 de janeiro.**`,
-                `<red>A partir da segunda noite</red>, o Pai Natal escolhe um jogador. Se estiver na lista dos bem-comportados (Aldeões), recebe um presente que lhe dá imunidade total durante o dia e a noite seguintes.`,
-                `Se estiver na lista dos malcomportados (Criaturas Malvadas ou Personagens Independentes), recebe carvão e não pode usar os seus poderes durante o dia e a noite seguintes.`,
-                `Depois de oferecer carvão duas vezes, o Pai Natal perde o seu poder.`,
+                `<red>Todas as noites</red>, o Pai Natal escolhe um jogador. Se estiver na lista dos bem-comportados (Aldeões), recebe um presente que lhe dá Imunidade Total durante o dia e a noite seguintes.`,
+                `Se estiver na lista dos malcomportados (Criaturas Malvadas ou Personagens Independentes), recebe Carvão e não pode usar os seus poderes durante o dia e a noite seguintes.`,
+                `Depois de dar Carvão duas vezes, o Pai Natal perde o seu poder.`,
                 `O Pai Natal não descobre em que lista está o jogador escolhido.`,
             ],
             fr: [
                 `**Disponible pendant Noël — du début de l’Avent au 6 janvier.**`,
-                `<red>Dès la deuxième nuit</red>, le Père Noël choisit un joueur. S’il figure sur la liste des enfants sages (Villageois), il reçoit un cadeau qui lui donne une immunité totale pendant le jour et la nuit suivants.`,
-                `S’il figure sur la liste des enfants pas sages (Créatures Maléfiques ou Personnages indépendants), il reçoit du charbon et ne peut pas utiliser ses pouvoirs pendant le jour et la nuit suivants.`,
-                `Après avoir offert du charbon deux fois, le Père Noël perd son pouvoir.`,
+                `<red>Toutes les nuits</red>, le Père Noël choisit un joueur. S’il figure sur la liste des enfants sages (Villageois), il reçoit un cadeau qui lui donne une Immunité totale pendant le jour et la nuit suivants.`,
+                `S’il figure sur la liste des enfants turbulents (Créatures Maléfiques ou Personnages indépendants), il reçoit du Charbon et ne peut pas utiliser ses pouvoirs pendant le jour et la nuit suivants.`,
+                `Après avoir donné du Charbon deux fois, le Père Noël perd son pouvoir.`,
                 `Le Père Noël n’apprend pas sur quelle liste figure le joueur choisi.`,
             ],
             en: [
                 `**Available during Christmas — from the beginning of Advent to January 6.**`,
-                `<red>From the second night</red>, Santa Claus chooses a player. If they are on the nice list (Villagers), they receive a gift of Full Immunity for the following day and night.`,
-                `If they are on the naughty list (Evil Beings or Independent Characters), they receive Coal and cannot use their powers during the following day and night.`,
+                `<red>Every night</red>, Santa Claus chooses a player. If they are on the nice list (Villagers), they receive a gift of Full Immunity for the following day and night.`,
+                `If they are on the naughty list (Evil Beings or Solo Characters), they receive Coal and cannot use their powers during the following day and night.`,
                 `After giving Coal twice, Santa Claus loses his power.`,
                 `Santa Claus does not learn which list the chosen player is on.`,
             ],
@@ -5272,9 +5272,9 @@ export const RULEBOOK_NIGHT_SCRIPT = {
             id: "normal-x01",
             refs: ["x01"],
             text: {
-                pt: "O {Pai Natal} acorda e escolhe um jogador, sem descobrir em que lista está. O Narrador atribui imunidade total ou carvão para o dia e a noite seguintes. Quem recebe carvão será tocado para saber que não deve acordar na noite seguinte, mesmo que seja chamado. O {Pai Natal} perde o poder depois de oferecer carvão duas vezes.",
-                fr: "Le {Père Noël} se réveille et choisit un joueur sans apprendre sur quelle liste il figure. Le Meneur attribue une immunité totale ou du charbon pour le jour et la nuit suivants. Le joueur qui reçoit du charbon est touché pour savoir qu’il ne doit pas se réveiller la nuit suivante, même s’il est appelé. Le {Père Noël} perd son pouvoir après avoir offert du charbon deux fois.",
-                en: "{Santa Claus} wakes up and chooses a player without learning their list. The Narrator assigns Full Immunity or Coal for the following day and night. A player receiving Coal is touched so they know not to wake the following night, even if called. {Santa Claus} loses his power after giving Coal twice."
+                pt: "O {Pai Natal} acorda e escolhe um jogador. Se o jogador estiver na lista dos bem-comportados, receberá Imunidade Total durante o dia e a noite seguintes; se estiver na lista dos malcomportados, receberá Carvão e será tocado para saber que não deve acordar na noite seguinte, mesmo que seja chamado. O {Pai Natal} perde o poder depois de dar Carvão duas vezes.",
+                fr: "Le {Père Noël} se réveille et choisit un joueur. Si le joueur figure sur la liste des enfants sages, il reçoit une Immunité totale pendant le jour et la nuit suivants ; s’il figure sur la liste des enfants turbulents, il reçoit du Charbon et est touché pour savoir qu’il ne doit pas se réveiller la nuit suivante, même s’il est appelé. Le {Père Noël} perd son pouvoir après avoir donné du Charbon deux fois.",
+                en: "{Santa Claus} wakes up and chooses a player. If the player is in the nice list, they will receive Full Immunity for the following day and night; if the player is in the naughty list, they will receiving Coal and are touched so they know not to wake the following night, even if called. {Santa Claus} loses his power after giving Coal twice."
             }
         },
         {
