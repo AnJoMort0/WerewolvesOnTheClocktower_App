@@ -1,6 +1,6 @@
 import { GameModal } from "./GameModal";
 import { PhoneActionScreen } from "./PhoneActionScreen";
-import { getTranslation, t, type Language } from "@/lib/i18n";
+import { format, getTranslation, t, type Language } from "@/lib/i18n";
 import type { PlayerActionMirror } from "@/hooks/usePlayerActionMirrors";
 import type { PhoneView } from "@/lib/phoneActions";
 import { PHONE_MODE } from "@/lib/phoneActionModes";
@@ -39,7 +39,7 @@ export function GMPlayerActionModal({ mode, players, language, onClose, onConfir
   };
   return <GameModal open title={title} subtitle={players.find((player) => player.id === mode.actorPlayerId)?.name}
     onClose={onClose} closeLabel={getTranslation(language).ui.actions.close}>
-    {archangel ? mode.completedTargetPlayerId ? <p role="status">{getRoleLabel(mode.completedTargetPlayerId as RoleId, language)}</p> : <div className="space-y-4">
+    {mode.kind === "t11-assassinate" ? mode.completedTargetPlayerId ? <p role="status">{format(t("gmT11AssassinationComplete", language), { actor: players.find(player => player.id === mode.actorPlayerId)?.name ?? "", role: getRoleLabel("t11", language) })}</p> : <div className="space-y-4"><p>{t("doomsayerConfirm", language)}</p><Button onClick={() => onConfirm(mode.actorPlayerId)}>{getTranslation(language).ui.actions.confirm}</Button></div> : archangel ? mode.completedTargetPlayerId ? <p role="status">{getRoleLabel(mode.completedTargetPlayerId as RoleId, language)}</p> : <div className="space-y-4">
       <p>{getTranslation(language).ui.phoneActions.chooseCharacter}</p>
       <RoleSelector value={character} onChange={setCharacter} advancedEnabled={advancedEnabled} beginnerMode={beginnerMode} />
       <Button onClick={() => onConfirm(character)}>{getTranslation(language).ui.actions.confirm}</Button>

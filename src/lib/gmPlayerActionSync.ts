@@ -13,7 +13,7 @@ export function retainedPowerPlayers(state: GMGameState): Set<string> {
 
 /** The same source/allocation uses drive GM controls and durable phone eligibility. */
 export function playerActionUses(state: GMGameState): Partial<Record<RoleId, Record<string, number>>> {
-  const result: Partial<Record<RoleId, Record<string, number>>> = { v10: {}, v18: {}, v23: {}, t09: {} };
+  const result: Partial<Record<RoleId, Record<string, number>>> = { v10: {}, v18: {}, v23: {}, t09: {}, t11: {} };
   const abilities = powerRoles(state, retainedPowerPlayers(state));
   const deadWebs = Object.entries(state.playerEffects).filter(([id, effects]) => state.permanentlyDead.has(id) && (effects.has("webbed") || effects.has("webbed_dog"))).map(([id]) => id);
   const sourced = new Set(Object.values(state.sourcedEffectTargets).flatMap(targets => [targets.webbed, targets.webbed_dog]).filter(Boolean));

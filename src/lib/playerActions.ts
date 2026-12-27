@@ -3,6 +3,7 @@ import { isRoleId, type RoleId } from "@/lib/roles";
 const PLAYER_ACTION_STATE_VERSION = 1;
 
 const PLAYER_ACTION_ROLES = {
+  "t11-assassinate": "t11",
   "t09-resurrect": "t09",
   "v10-assassinate": "v10",
   "v18-resurrect": "v18",
@@ -17,6 +18,8 @@ export function getPlayerActionRole(kind: PlayerActionKind) {
 }
 export type PlayerActionNotice = "request" | "complete" | "denied";
 export type PlayerActionNoticeKey =
+  | "gmT11AssassinationRequest"
+  | "gmT11AssassinationComplete"
   | "gmT09ResurrectionRequest"
   | "gmT09ResurrectionComplete"
   | "gmV10AssassinationRequest"
@@ -31,6 +34,7 @@ export type PlayerActionNoticeKey =
   | "gmT05CopyDenied";
 
 export function getPlayerActionNoticeKey(kind: PlayerActionKind, notice: PlayerActionNotice): PlayerActionNoticeKey {
+  if (kind === "t11-assassinate") return notice === "request" ? "gmT11AssassinationRequest" : notice === "complete" ? "gmT11AssassinationComplete" : "gmPlayerActionDenied";
   if (kind === "t09-resurrect") return notice === "request" ? "gmT09ResurrectionRequest" : notice === "complete" ? "gmT09ResurrectionComplete" : "gmPlayerActionDenied";
   if (notice === "denied") return kind === "t05-copy" ? "gmT05CopyDenied" : "gmPlayerActionDenied";
   if (kind === "t05-copy") return notice === "request" ? "gmT05CopyRequest" : "gmT05CopyComplete";

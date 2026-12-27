@@ -428,6 +428,9 @@ export interface UIStrings {
   assassinationRequestPending: string;
   assassinationRequestError: string;
   gmPlayerActionTitle: string;
+  gmT11AssassinationRequest: string;
+  gmT11AssassinationComplete: string;
+  doomsayerConfirm: string;
   gmV10AssassinationRequest: string;
   gmV18ResurrectionRequest: string;
   gmT09ResurrectionRequest: string;

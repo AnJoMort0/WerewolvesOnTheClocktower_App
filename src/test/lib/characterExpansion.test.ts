@@ -44,7 +44,7 @@ describe("Seasonals and shared roster generation", () => {
 
   it("keeps category, alignment, copying and Beginner Mode independent", () => {
     expect(ROLES.x01.category).toBe("x"); expect(getRoleGroup("x01")).toBe("seasonal"); expect(getRoleTeam("x01")).toBe("villagers");
-    expect(ROLE_DISPLAY_ORDER.indexOf("x01")).toBe(ROLE_DISPLAY_ORDER.indexOf("t10") + 1);
+    expect(ROLE_DISPLAY_ORDER.indexOf("x01")).toBe(ROLE_DISPLAY_ORDER.indexOf("t11") + 1);
     expect(BEGINNER_ROLE_SET.has("x01")).toBe(false); expect(BEGINNER_ROLE_SET.has("v30")).toBe(false);
     expect(getDrunkardReplacementCandidates()).not.toContain("v30");
     expect(INFO_ROLES).toEqual(expect.arrayContaining(["x01", "v30"]));

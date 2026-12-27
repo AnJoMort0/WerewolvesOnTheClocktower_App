@@ -4,6 +4,12 @@ This file is intentionally human-owned. Codex can add items, reorganize items, o
 
 Codex maintains implementation progress during development: tick an implementation entry only when its full requirement and subordinate clauses are implemented and verified. Leave partial or blocked work unchecked with a concise progress/pending note and evidence. Physical playtests and owner-controlled validation remain unchecked until confirmed by the owner. Revise affected requirements when the owner approves superseding decisions, synchronize the current lifecycle documentation, and reopen completed entries when they no longer meet the agreed requirement. Report these tracking changes at each implementation handoff; proposed alternatives do not change the agreed requirements.
 
+## Doomsayer
+
+* [x] Complete Doomsayer / Fatalista / Fataliste playable Traveller integration.
+  * Implemented: canonical card and four alignment variants, EN/PT/FR rulebook, Beginner Traveller registration, two player-owned uses, player confirmation without target selection, GM approval, ordinary assassination/correction/recovery and Paranoid-style Tribunal announcements. Owner superseded the initial night-script request: no digital or analog night line. Verified with 1,298 unit/integration tests, typecheck, standard lint, asset inventory, all three builds, rulebook browser checks, hosted-local storage contracts and hosted/LAN browser activation including poisoned victims and concurrent GM approvals.
+* [ ] Physical playtest on hosted and fully offline LAN: healthy/poisoned activations, two independent charges, protection, exile, phone sleep/reconnect, refresh and simultaneous GM devices.
+
 ## Victory and Game Conclusion Presentation
 
 * [ ] Redesign the victory pop-ups and Shared Display conclusion presentation once the dedicated victory banner artwork has been added to the repository.

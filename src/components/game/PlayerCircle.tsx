@@ -58,6 +58,8 @@ interface PlayerCircleProps {
   abilityRoleAssignments?: Record<string, RoleId>;
   colossusReadyPlayerIds?: Set<string>;
   usedTravellerPowerIds?: Set<string>;
+  travellerUses?: Record<string, number>;
+  onTravellerUseToggle?: (playerId: string, index: number) => void;
   onTravellerPowerUsedToggle?: (playerId: string) => void;
   bureaucratUsesByPlayer?: Record<string, number>;
   onBureaucratUseToggle?: (playerId: string, index: number) => void;
@@ -145,6 +147,7 @@ export const PlayerCircle = ({
   abilityRoleAssignments,
   colossusReadyPlayerIds = new Set(),
   usedTravellerPowerIds = new Set(),
+  travellerUses = {}, onTravellerUseToggle,
   onTravellerPowerUsedToggle,
   bureaucratUsesByPlayer = {},
   onBureaucratUseToggle,
@@ -673,6 +676,7 @@ export const PlayerCircle = ({
                     }}
                   />
               )}
+              {isGM && !isPermanentlyDead && mechanicalRole === "t11" && onTravellerUseToggle && <LimitedPowerUses consumedUses={travellerUses[seated.id] ?? 0} maxUses={2} accessibleName={roleLabel("t11") + " ? " + seated.name} onToggle={index => onTravellerUseToggle(seated.id, index)} />}
               {isGM && !isPermanentlyDead && (mechanicalRole === "t01" || mechanicalRole === "t03" || isBoneCollector) && onTravellerPowerUsedToggle && (
                 <PowerUseCheckbox
                     checked={usedTravellerPowerIds.has(seated.id)}

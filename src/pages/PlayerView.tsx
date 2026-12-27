@@ -131,7 +131,7 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
   const [resurrectionSubmitting, setResurrectionSubmitting] = useState(false);
   const [webMode, setWebMode] = useState(false);
   const getMirroredRequestId = usePlayerActionMirror(player?.room_id, playerId,
-    roomStatus === "playing" ? assassinationMode ? "v10-assassinate" : resurrectionMode ? player?.character?.startsWith("t09") ? "t09-resurrect" : "v18-resurrect" : webMode ? "v23-web" : null : null,
+    roomStatus === "playing" ? assassinationMode ? player?.character?.startsWith("t11") ? "t11-assassinate" : "v10-assassinate" : resurrectionMode ? player?.character?.startsWith("t09") ? "t09-resurrect" : "v18-resurrect" : webMode ? "v23-web" : null : null,
     () => { setAssassinationMode(false); setResurrectionMode(false); setWebMode(false); });
   const [webTargetId, setWebTargetId] = useState<string | null>(null);
   const [webSubmitting, setWebSubmitting] = useState(false);
@@ -677,7 +677,8 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
     phaseInfo,
   );
   const currentRoomId = player?.room_id ?? null;
-  const isParanoidPower = copiedActionRole === "v10";
+  const isDoomsayerPower = copiedActionRole === "t11";
+  const isParanoidPower = copiedActionRole === "v10" || isDoomsayerPower;
   const isArchangelPower = copiedActionRole === "t09";
   const isAngelPower = copiedActionRole === "v18" || isArchangelPower;
   const isSpiderPower = copiedActionRole === "v23";
@@ -687,15 +688,15 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
   const hasPendingAction = useCallback((kind: PlayerActionKind) => !!playerId && playerActionState.requests.some((request) => (
     request.kind === kind && request.actorPlayerId === playerId
   )), [playerActionState.requests, playerId]);
-  const pendingV10Request = hasPendingAction("v10-assassinate");
+  const pendingV10Request = hasPendingAction(isDoomsayerPower ? "t11-assassinate" : "v10-assassinate");
   const pendingV18Request = hasPendingAction(isArchangelPower ? "t09-resurrect" : "v18-resurrect");
   const pendingV23Request = hasPendingAction("v23-web");
   const pendingT05Request = hasPendingAction("t05-copy");
   const hasActualPendingPlayerAction = pendingV10Request || pendingV18Request || pendingV23Request || pendingT05Request;
-  const visiblePendingV10Request = pendingV10Request || fakePlayerActionKind === "v10-assassinate";
+  const visiblePendingV10Request = pendingV10Request || fakePlayerActionKind === (isDoomsayerPower ? "t11-assassinate" : "v10-assassinate");
   const visiblePendingV18Request = pendingV18Request || fakePlayerActionKind === "v18-resurrect";
   const visiblePendingV23Request = pendingV23Request || fakePlayerActionKind === "v23-web";
-  const v10Uses = playerId ? playerActionState.powerUses.v10?.[playerId] ?? 0 : 0;
+  const v10Uses = playerId ? playerActionState.powerUses[isDoomsayerPower ? "t11" : "v10"]?.[playerId] ?? 0 : 0;
   const v18Uses = playerId ? playerActionState.powerUses[isArchangelPower ? "t09" : "v18"]?.[playerId] ?? 0 : 0;
   const v23Uses = playerId ? playerActionState.powerUses.v23?.[playerId] ?? 0 : 0;
   const canStartAssassination = isParanoidPower
@@ -837,13 +838,13 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
   }, [applyRoomPlayerActionState, currentRoomId, getMirroredRequestId, language, playerId, showFakePlayerActionPending]);
 
   const sendAssassinationRequest = useCallback(async () => {
-    if (!assassinationTargetId || !isParanoidPower || assassinationTargetId === playerId) return;
+    if (!isParanoidPower || !playerId || !isDoomsayerPower && (!assassinationTargetId || assassinationTargetId === playerId)) return;
     setAssassinationSubmitting(true);
     try {
       await sendPlayerActionRequest({
-        kind: "v10-assassinate",
-        role: "v10",
-        targetPlayerId: assassinationTargetId,
+        kind: isDoomsayerPower ? "t11-assassinate" : "v10-assassinate",
+        role: isDoomsayerPower ? "t11" : "v10",
+        targetPlayerId: isDoomsayerPower ? playerId : assassinationTargetId!,
         maxUses: 2,
         currentUses: v10Uses,
         hasUnlimitedUses: v10HasUnlimitedUses,
@@ -855,7 +856,7 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
     } finally {
       setAssassinationSubmitting(false);
     }
-  }, [assassinationTargetId, isParanoidPower, playerId, sendPlayerActionRequest, v10HasUnlimitedUses, v10Uses]);
+  }, [assassinationTargetId, isDoomsayerPower, isParanoidPower, playerId, sendPlayerActionRequest, v10HasUnlimitedUses, v10Uses]);
 
   const sendResurrectionRequest = useCallback(async () => {
     if (!resurrectionTargetId || !isAngelPower) return;
@@ -1254,6 +1255,7 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
                       {actionTitle}
                     </h2>
                   </div>
+                  {isDoomsayerPower && actionMode === "v10" ? <p>{t("doomsayerConfirm", language)}</p> : <>
                   <ActionSelectionPrompt instruction={getTranslation(language).ui.phoneActions[isArchangelPower && actionMode === "v18" ? "chooseCharacter" : "chooseOnePlayer"]}
                     selection={isArchangelPower && actionMode === "v18" ? actionTargetId ? getRoleLabel(actionTargetId as RoleId, language) : undefined : actionPlayers.find((candidate) => candidate.id === actionTargetId)?.name}
                     selectionLabel={getTranslation(language).ui.phoneActions.selectedTarget}
@@ -1302,6 +1304,7 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
                     })}
                   </div>
                   }
+                  </>}
                   <div className="grid grid-cols-2 gap-2">
                     <Button
                       type="button"
@@ -1314,7 +1317,7 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
                     <Button
                       type="button"
                       variant={actionMode === "v10" ? "destructive" : "default"}
-                      disabled={!actionTargetId || actionSubmitting}
+                      disabled={(!isDoomsayerPower && !actionTargetId) || actionSubmitting}
                       onClick={confirmActionMode}
                       className="font-display"
                     >

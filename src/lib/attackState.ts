@@ -89,7 +89,7 @@ export function applyAttack(state: GMGameState, input: Omit<Attack, "id" | "kind
 export function paranoidVictimIds(state: GMGameState): string[] {
   const outcomes = replayAttacks(state.gameplay.attacks).outcomes;
   return [...new Set(state.gameplay.attacks.events
-    .filter((a): a is Attack => a.kind === "attack" && outcomes[a.id] === "successful" && a.source.mechanicalRole === "v10" && state.playerStatuses[a.targetId] !== "alive")
+    .filter((a): a is Attack => a.kind === "attack" && outcomes[a.id] === "successful" && ["v10", "t11"].includes(a.source.mechanicalRole) && state.playerStatuses[a.targetId] !== "alive")
     .map(a => a.targetId))];
 }
 
@@ -130,6 +130,7 @@ function resources(state: GMGameState): Array<{ path: string[]; value: number | 
     for (const field of ["paranoidCharges", "shamanCharges"] as const) values.push({ path: ["dogWolfStates", id, "powerState", field], value: dog.powerState[field] });
   }
   for (const id of new Set([...Object.keys(state.roleAssignments), ...state.colossusUsedPlayerIds, ...state.usedTravellerPowerIds])) {
+    values.push({ path: ["travellerUses", id], value: state.travellerUses[id] ?? 0 });
     values.push({ path: ["colossusUsedPlayerIds", id], value: state.colossusUsedPlayerIds.has(id) });
     values.push({ path: ["usedTravellerPowerIds", id], value: state.usedTravellerPowerIds.has(id) });
   }
@@ -168,7 +169,8 @@ export function sealAttackCommand(before: GMGameState, state: GMGameState,
       return (candidates[candidates.length - 1] ?? added[added.length - 1]).id === event.id;
     });
     const companions = added.filter(e => e.id !== event.id && e.source.playerId === event.source.playerId
-      && e.source.mechanicalRole === "l06" && event.source.mechanicalRole === "l06");
+      && (e.source.mechanicalRole === "l06" && event.source.mechanicalRole === "l06"
+        || e.source.mechanicalRole === "t11" && event.source.mechanicalRole === "t11"));
     return { ...event, ...(companions.length ? { companionIds: companions.map(e => e.id) } : {}), costs: assignedCosts.map(cost => ({ ...cost, allocationId: event.source.playerId ? state.powerAllocationIds[event.source.playerId] ?? null : null })),
       logIds: [...existing, ...linked.filter(log => log.actionId === event.id)].map(log => log.id) };
   });
@@ -226,6 +228,7 @@ function adjustAttackCosts(state: GMGameState, event: Attack | AttackSave, direc
       ? Math.max(0, current.value + direction * (cost.after - cost.before)) : direction === 1 ? cost.after : cost.before;
     const [key, owner, power, field] = cost.path;
     if (key === "paranoidCharges" || key === "shamanCharges") next = { ...next, [key]: value };
+    else if (key === "travellerUses" && typeof value === "number") next = { ...next, travellerUses: { ...next.travellerUses, [owner]: value } };
     else if (key === "colossusUsedPlayerIds" || key === "usedTravellerPowerIds") {
       const uses = new Set(next[key]);
       if (value) uses.add(owner); else uses.delete(owner);

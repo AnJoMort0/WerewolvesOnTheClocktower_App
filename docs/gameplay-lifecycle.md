@@ -108,6 +108,16 @@ Report executed checks separately from source review, historical evidence and ow
 
 ## Owner decisions
 
+Doomsayer: two voluntary activations per game, consuming
+one charge each. Healthy activation samples one victim; poison samples up to two
+distinct victims. Select living seated players, including Travellers and Red-X
+players. Exclude the source whenever another eligible player exists; select the
+source only when none exist. A shortage produces one attempt, without adding the
+source as a second victim. Immunity and protection resolve through ordinary
+attacks, without rerolls. Resolve targets once in the authoritative checkpoint
+command with charge consumption and day-action approval; retries must reuse that
+resolved command. Supplied card art and four flexible variants are available. The owner superseded the original nightly call: no digital or analog script line. Use the player activation confirmation and GM approval flow shared with Paranoid; successful deaths are announced at the Tribunal, with ordinary permanent death and Chronicle publication.
+
 These are the lasting rulings from the gameplay overhaul. Later decisions explicitly supersede earlier wording where stated; D32 governs Housemaid, and D15/D31 refine the applicable indirect-illusion scope. D30 describes random assignment, preserving deliberate GM choices. The current behavior above also incorporates later accepted corrections, including Gambler’s eligible self/Traveller selection and neutral Spy/Thief presentation.
 
 | ID | Ruling |
