@@ -20,6 +20,7 @@ export type CheckpointCommand = {
   roomStatus?: "lobby" | "playing" | "finished";
   gameOver?: Json;
   resetCode?: string;
+  removeTestPlayerId?: string;
 };
 
 function envelope(data: Json) {
@@ -68,7 +69,7 @@ export async function commitGMCheckpoint(roomId: string, command: CheckpointComm
   if (!decodeGMCheckpoint(command.checkpoint)) return { kind: "failed" } as const;
   // Retry the identical resolved plan once. Only compute a new plan after recovering the room.
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const response = await Promise.resolve(supabase.rpc(command.resetCode ? "reset_game_room" : "commit_gm_checkpoint", {
+    const response = await Promise.resolve(supabase.rpc(command.resetCode ? "reset_game_room" : command.removeTestPlayerId ? "remove_test_player" : "commit_gm_checkpoint", {
       p_room_id: roomId, p_command: command,
     })).catch(() => null);
     const result = response && !response.error ? envelope(response.data) : null;

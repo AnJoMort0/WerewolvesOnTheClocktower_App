@@ -75,6 +75,37 @@ afterEach(async () => {
   rmSync(root, { recursive: true, force: true });
 });
 
+it("atomically removes only a generated lobby player, preserves sparse seating and rejects stale/concurrent removals", async () => {
+  const gm = await device(true), gm2 = await device(true), game = await room(gm);
+  const seated = "7e57c0de-1234-4123-8123-123456789abc", unseated = "7e57c0de-1234-4123-8123-123456789abd";
+  const real = await player(gm, game.id, "Teste1");
+  await gm.query({ table: "players", operation: "insert", values: [
+    { id: seated, room_id: game.id, name: "Renamed generated", seat_position: 4 },
+    { id: unseated, room_id: game.id, name: "Generated", seat_position: null },
+  ] });
+  const checkpoint = encodeGMCheckpoint(createGMGameState());
+  const remove = (client: typeof gm, id: string, expectedRevision: number, removeTestPlayerId: string) => client.request("rpc", {
+    name: "remove_test_player", args: { p_room_id: game.id, p_command: { id, expectedRevision, checkpoint, removeTestPlayerId } },
+  });
+  expect((await remove(gm, "real", 0, real.id)).status).toBe(400);
+  const concurrent = await Promise.all([remove(gm, "seated", 0, seated), remove(gm2, "unseated", 0, unseated)]);
+  expect(concurrent.map(result => result.data.status).sort()).toEqual(["saved", "stale"]);
+  const winner = concurrent[0].data.status === "saved" ? seated : unseated;
+  const remaining = winner === seated ? unseated : seated;
+  const retryId = winner === seated ? "seated" : "unseated";
+  expect((await remove(gm2, retryId, 0, winner)).data.status).toBe("duplicate");
+  const current = (await gm.query({ table: "players", filters: [["room_id", game.id]] })).data;
+  expect(current).toHaveLength(2);
+  expect(current.find((p: { id: string }) => p.id === real.id)).toMatchObject({ name: "Teste1", seat_position: null });
+  expect(current.find((p: { id: string }) => p.id === remaining).seat_position).toBe(remaining === seated ? 4 : null);
+  expect((await remove(gm, "second", 1, remaining)).data.status).toBe("saved");
+  await lan.close(); await start();
+  const recovered = await device(true);
+  expect((await recovered.query({ table: "players", filters: [["room_id", game.id]] })).data).toEqual([real]);
+  const saved = await recovered.request("rpc", { name: "read_gm_checkpoint", args: { p_room_id: game.id } });
+  expect(saved.data.revision).toBe(2);
+});
+
 it("lets a display disclose only confirmed final roles without acquiring GM access", async () => {
   const gm = await device(true), display = await device();
   const game = await room(gm);

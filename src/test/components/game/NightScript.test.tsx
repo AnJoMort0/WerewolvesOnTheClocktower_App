@@ -1302,6 +1302,45 @@ describe("NightScript Actor copy", () => {
 });
 
 describe("NightScript Bone Collector copy", () => {
+  it("preserves only completed Vigilante calls after a copied source produces a death", () => {
+    const changed = vi.fn();
+    const props = { ...baseProps, roleAssignments: { source: "v32" as const, mime: "a03" as const },
+      baseRoleAssignments: { source: "v32" as const, mime: "a03" as const }, abilityRoleAssignments: { source: "v32" as const, mime: "v32" as const },
+      players: [{ id: "source", name: "Vigilante", seat_position: 0 }, { id: "mime", name: "Mime", seat_position: 1 }],
+      mimeMechanicalRole: "v32" as const, mimePlayerId: "mime", onScriptLinesChange: changed, onPhoneToggle: vi.fn() };
+    const content = (canAct: boolean, completedLineKeys = new Set<string>()) => <LanguageContext.Provider value="en">
+      <NightScript {...props} completedLineKeys={completedLineKeys} conditionKeys={{ vigilanteEligible: true, vigilanteCanAct: canAct }} />
+    </LanguageContext.Provider>;
+    const { container, rerender } = render(content(true));
+    const lines = changed.mock.lastCall![0] as Array<{ key: string; sourcePlayerId?: string }>;
+    const mimeKey = lines.find(line => line.sourcePlayerId === "mime")!.key;
+    expect(container.querySelectorAll(phoneModeSelector(PHONE_MODE.VIGILANTE_ASSASSINATION))).toHaveLength(2);
+    rerender(content(false, new Set([mimeKey])));
+    expect(container.querySelectorAll(phoneModeSelector(PHONE_MODE.VIGILANTE_ASSASSINATION))).toHaveLength(1);
+    expect(changed.mock.lastCall![0].some((line: { sourcePlayerId?: string }) => line.sourcePlayerId === "source")).toBe(false);
+    expect(container.querySelector('[data-line-checkbox][aria-checked=true]')).not.toBeNull();
+  });
+
+  it("keeps ordinary Vigilante calls after separate Collector actions and preserves the Mime position", () => {
+    const onScriptLinesChange = vi.fn();
+    render(<LanguageContext.Provider value="en"><NightScript {...baseProps}
+      roleAssignments={{ source: "v32", collector: "t05", mime: "a03", wolf: "e01" }}
+      baseRoleAssignments={{ source: "v32", collector: "t05", mime: "a03", wolf: "e01" }}
+      abilityRoleAssignments={{ source: "v32", collector: "v11", mime: "v32", wolf: "e01" }}
+      players={[{ id: "source", name: "Vigilante", seat_position: 0 }, { id: "collector", name: "Collector", seat_position: 1 },
+        { id: "mime", name: "Mime", seat_position: 2 }, { id: "wolf", name: "Wolf", seat_position: 3 }]}
+      collectorCopies={{ collector: { id: "copy", role: "v11", playerId: "elder", expiresAfterNight: 3, powerState: { ...EMPTY_POWER_STATE } } }}
+      mimeMechanicalRole="v32" mimePlayerId="mime" conditionKeys={{ vigilanteEligible: true }} onScriptLinesChange={onScriptLinesChange} />
+    </LanguageContext.Provider>);
+    const lines = onScriptLinesChange.mock.lastCall![0] as Array<{ sourcePlayerId?: string; requires: string[] }>;
+    const original = lines.findIndex(line => line.requires.includes("v32") && line.sourcePlayerId === "source");
+    const collector = lines.findIndex(line => line.sourcePlayerId === "collector");
+    const mime = lines.findIndex(line => line.sourcePlayerId === "mime");
+    expect(original).toBe(lines.length - 1);
+    expect(collector).toBeGreaterThan(mime);
+    expect(collector).toBeLessThan(original);
+  });
+
   it("renders separate copied lines for repeated Collectors without sharing source identity", () => {
     const { container } = render(<LanguageContext.Provider value="en"><NightScript {...baseProps}
       nightNumber={3} roleAssignments={{ c1: "t05", c2: "t05" }} baseRoleAssignments={{ c1: "t05", c2: "t05" }}

@@ -21,6 +21,8 @@ export const ROLE_DRAG_ACTIONS = {
   v24: "role-v24",
   v26: "role-v26",
   v27: "role-v27",
+  v32: "role-v32",
+  t11: "role-t11",
   m03: "role-m03",
   m05: "role-m05",
   m07: "role-m07",

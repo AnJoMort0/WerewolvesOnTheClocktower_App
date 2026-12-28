@@ -11,6 +11,7 @@ import { currentApplications, sourceHasHistory, type EffectKind } from "./source
 import { hasFirstNightAction } from "./nightScript";
 import { pendingAngelTargetIds } from "./returnActions";
 import { resolveSantaReveal } from "./characterInformation";
+import { vigilanteCompleted, vigilanteEligible } from "./vigilante";
 
 type ContextCategory = "kill" | "permanent" | "poison" | "protection" | "relationship" | "effect" | "copy" | "resurrect";
 export type ContextIntent = { id: string; category: ContextCategory; sourceId?: string; role?: RoleId; effect?: EffectKind;
@@ -61,6 +62,9 @@ export function contextualIntents(state: GMGameState, world: PhoneWorld, targetI
     const drag = (category: ContextCategory, action = `role-${role}`, effect?: EffectKind) => add(category, "drag", source.id, role, action, effect);
     const own = source.id === targetId;
     if (!target.dead) {
+      // Source attribution is independent of the Doomsayer's voluntary random activation.
+      if (role === "t11") drag("kill");
+      if (role === "v32" && night && world.vigilanteReadyPlayerIds?.includes(source.id) && vigilanteEligible(state) && !vigilanteCompleted(state, source.id)) drag("kill");
       if (night && role === "x01" && (mime || power.santaCoalCharges < CHARGE_POWERS.x01.max)) {
         const outcome = resolveSantaReveal(source.id, targetId, world);
         if (outcome) drag(outcome.effect === "coal" ? "effect" : "protection", undefined, outcome.effect);

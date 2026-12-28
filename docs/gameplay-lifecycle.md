@@ -108,6 +108,47 @@ Report executed checks separately from source review, historical evidence and ow
 
 ## Owner decisions
 
+Vigilante / Justiceira / Justicière (`v32`) is a female Villager inspired by
+Zombuul (Blood on the Clocktower), with no limited uses, starting-information
+card or assignment prerequisite. She is excluded from room-wide Beginner Mode.
+The owner confirmed that she begins on Night 2: Night 1 remains setup-only with
+no deaths. Her ordinary call is the last character action, after saves and information,
+before administrative night settlement. Copied powers use their existing source
+ownership; Mime retains its established position exception.
+
+Eligibility reads the current cycle's unsaved successful attacks and non-revoked
+finalized night deaths. A pending Red X counts; a prevented/immune attack or a
+successfully saved victim does not. Legitimate resurrection retains a real
+night death; correcting the erroneous death withdraws it. Previous-cycle,
+Day and Tribunal deaths do not block a new night. Evaluation never finalizes a
+pending victim early. Earlier script actions must be completed before the call
+can authorize a phone interaction. A completed Vigilante receipt remains
+available after her own assassination, and dawn requires eligible unresolved
+calls to be completed or declined.
+
+Healthy selection attacks one living seated player; declining attacks nobody.
+Poison retains the same activation condition and replaces the chosen player
+with one random living seated alternative, excluding the choice and source,
+following the poisoned Gunslinger/Paranoid convention. If there is no
+alternative, there is no attack. There is no immunity/protection reroll.
+Selection and actual victim are retained separately in the authoritative
+checkpoint/attack receipt. Only the private GM view shows the resolved victim;
+the phone retains the original choice. Shared attack, death, clothing,
+correction, log and Chronicle operations own all resulting consequences.
+
+Run `node src/test/e2e/vigilante.smoke.mjs` after LAN preparation; add `--hosted`
+with `LOCAL_SUPABASE_WORKDIR` pointing to disposable local Supabase for the
+independent hosted run. The browser workflow covers source menus, Night 1
+omission, current-night death/correction/save eligibility, healthy/declined/poisoned
+phone actions, two GM views, concurrent submission, reconnect, durable recovery,
+dawn gating and Chronicle publication. Physical devices remain separate.
+
+Manual Kill sources include Doomsayer (`t11`) and Vigilante (`v32`). The
+Doomsayer's manually attributed attack uses the ordinary attack pipeline without
+activating its voluntary random ability or consuming a charge. The owner
+reported positive physical testing of the existing Doomsayer ability; the new
+manual-source correction still needs physical validation.
+
 Doomsayer: two voluntary activations per game, consuming
 one charge each. Healthy activation samples one victim; poison samples up to two
 distinct victims. Select living seated players, including Travellers and Red-X

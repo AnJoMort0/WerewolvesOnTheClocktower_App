@@ -27,6 +27,7 @@ export const PHONE_MODE = {
   HUNTER_ASSASSINATION: "hunter-assassination",
   SOLDIER_ASSASSINATION: "soldier-assassination",
   WHITE_WEREWOLF_ASSASSINATION: "white-werewolf-assassination",
+  VIGILANTE_ASSASSINATION: "vigilante-assassination",
   CAPTAIN_APPOINT_SOLDIER: "captain-appoint-soldier",
   VILLAGE_ELDER_ASSIGN_VOTES: "village-elder-assign-votes",
   SAVIOUR_PROTECT: "saviour-protect",
@@ -56,6 +57,7 @@ const ASSASSINATION_PHONE_MODES = new Set<PhoneMode>([
   PHONE_MODE.HUNTER_ASSASSINATION,
   PHONE_MODE.SOLDIER_ASSASSINATION,
   PHONE_MODE.WHITE_WEREWOLF_ASSASSINATION,
+  PHONE_MODE.VIGILANTE_ASSASSINATION,
 ]);
 
 export function isAssassinationPhoneMode(mode: PhoneMode): boolean {

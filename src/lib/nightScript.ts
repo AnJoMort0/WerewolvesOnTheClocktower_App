@@ -104,6 +104,7 @@ const NIGHT_SCRIPT_STEPS = {
     { id: "normal-x01", requires: ["x01"], phoneMode: PHONE_MODE.SANTA_DELIVER },
     { id: "normal-v23.2", requires: ["v23"], conditionKey: "spiderHasCaught" },
     { id: "normal-v29", requires: ["v29"], phoneMode: PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK },
+    { id: "normal-v32", requires: ["v32"], conditionKey: "vigilanteEligible", phoneMode: PHONE_MODE.VIGILANTE_ASSASSINATION },
   ],
 } as const satisfies Record<NightScriptPhase, readonly ScriptDefinition[]>;
 

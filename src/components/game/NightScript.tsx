@@ -1236,10 +1236,18 @@ export const NightScript = ({
     }
 
     return lines.map((section) => {
-      const items = placeColossusLines(section.items,
+      const eligibleItems = section.items.filter(item => item.line.conditionKey !== "vigilanteEligible"
+        || conditionKeys.vigilanteCanAct !== false || completedLineKeys.has(item.key));
+      const placed = placeColossusLines(eligibleItems,
         (item) => item.line.conditionKey === "colossusAttacked", (item) => item.line.phoneMode === PHONE_MODE.WEREWOLF_HUNT && !item.mimeLine,
         colossusNightSeed, (item) => item.sourcePlayerId ?? item.key,
-        { getOrder: (item) => item.progressOrder, lastOrder: localizedScripts.normalNight.length - 1 });
+        // Retaliation slots stop before the final Vigilante call.
+        { getOrder: (item) => item.progressOrder, lastOrder: localizedScripts.normalNight.length - 2 });
+      // Collector keeps its separate call; ordinary Vigilante calls still close
+      // the character sequence. Mime keeps its established earlier position.
+      const finalVigilante = (item: ScriptRenderItem) => item.line.phoneMode === PHONE_MODE.VIGILANTE_ASSASSINATION
+        && item.progressOrder !== null && !item.mimeLine;
+      const items = [...placed.filter(item => !finalVigilante(item)), ...placed.filter(finalVigilante)];
       let previousOrder: number | null = null;
       const related = items.map(item => {
         const source = item.sourcePlayerId ?? (item.actorLine ? actorPlayerId : item.mimeLine ? mimePlayerId : null);
@@ -1256,7 +1264,7 @@ export const NightScript = ({
         return item;
       }) };
     });
-  }, [collectorCopies, sourceEffects, colossusNightSeed, nightNumber, filterLine, roleAssignments, effectivelyDead, _permanentlyDeadPlayerIds, prophecyGhostPlayerIds, localizedScripts, lang, sectionLabels, actorCopiedRole, actorPlayerId, actorCopyNoticeNight, actorPowerState.santaCoalCharges, actorPowerState.shepherdCharges, actorPowerState.shamanCharges, actorPowerState.foxDisabled, baseRoleAssignments, conditionKeys, shouldShowFortuneTellerLine, shouldShowMimeCopiedLine, deathTriggeredSourcePlayerIds, drunkardMechanicPlayerIds, drunkardReplacementRole, poisonedPlayerIds, mimeMechanicalRole, mimePlayerId, dogWolfPlayerIds, dogWolfStates, abilityRoleAssignments, independentPowerStates, isPlayerActingPoisoned, spiderCaughtBySource, _playerEffects]);
+  }, [completedLineKeys, collectorCopies, sourceEffects, colossusNightSeed, nightNumber, filterLine, roleAssignments, effectivelyDead, _permanentlyDeadPlayerIds, prophecyGhostPlayerIds, localizedScripts, lang, sectionLabels, actorCopiedRole, actorPlayerId, actorCopyNoticeNight, actorPowerState.santaCoalCharges, actorPowerState.shepherdCharges, actorPowerState.shamanCharges, actorPowerState.foxDisabled, baseRoleAssignments, conditionKeys, shouldShowFortuneTellerLine, shouldShowMimeCopiedLine, deathTriggeredSourcePlayerIds, drunkardMechanicPlayerIds, drunkardReplacementRole, poisonedPlayerIds, mimeMechanicalRole, mimePlayerId, dogWolfPlayerIds, dogWolfStates, abilityRoleAssignments, independentPowerStates, isPlayerActingPoisoned, spiderCaughtBySource, _playerEffects]);
 
   const getItemParticipants = useCallback((item: ScriptRenderItem): string[] => {
     const sourcePlayerId = item.sourcePlayerId ?? (item.actorLine || item.actorNotice ? actorPlayerId : item.mimeLine ? mimePlayerId : null);
@@ -1395,6 +1403,9 @@ export const NightScript = ({
                     type="button"
                     data-phone-control
                     data-phone-mode={phoneMode}
+                    disabled={phoneMode === PHONE_MODE.VIGILANTE_ASSASSINATION && !completedLineKeys.has(item.key)
+                      && scriptLines.flatMap(section => section.items).slice(0, scriptLines.flatMap(section => section.items).findIndex(candidate => candidate.key === item.key))
+                        .some(earlier => (earlier.line.requires?.length || earlier.line.phoneMode) && !completedLineKeys.has(earlier.key))}
                     draggable={false}
                     onDragStart={(event) => { event.preventDefault(); event.stopPropagation(); }}
                     aria-label={phoneLabel}

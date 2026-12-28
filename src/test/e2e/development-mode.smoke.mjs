@@ -95,15 +95,53 @@ try {
   assert.equal((await roster()).length, 18);
   await cdp.click(gm, "+8 Test Players");
   await cdp.wait(gm, "document.body.innerText.includes('26 players in the room')");
+  const gm2 = await cdp.page(`${base}/gm/${roomId}`, gm);
+  await cdp.wait(gm2, "document.body.innerText.includes('26 players in the room')");
+  const generated = (await roster()).filter(player => player.id.startsWith("7e57c0de-"));
+  const [seatedTest, unseatedTest] = generated;
+  await query({ table: "players", operation: "update", filters: [["id", unseatedTest.id]], values: { seat_position: null, name: "Renamed generated player" } });
+  await cdp.wait(gm, "document.body.innerText.includes('Renamed generated player')");
+  assert.equal(await cdp.evaluate(gm, "!!document.querySelector('button[aria-label=\"Remove tEsTe1\"]')"), false);
+  const preserved = (await roster()).filter(player => ![seatedTest.id, unseatedTest.id].includes(player.id));
+  await mkdir(captures, { recursive: true });
+  await cdp.call("Page.bringToFront", {}, gm);
+  await cdp.call("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }, gm);
+  await delay(300);
+  await cdp.evaluate(gm, `[...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')===${JSON.stringify("Remove " + seatedTest.name)}).scrollIntoView({block:'center'})`);
+  await writeFile(resolve(captures, "removal-controls.png"), Buffer.from((await cdp.call("Page.captureScreenshot", { format: "png" }, gm)).data, "base64"));
+  for (const [removed, name, count] of [[seatedTest, seatedTest.name, 25], [unseatedTest, "Renamed generated player", 24]]) {
+    await cdp.wait(gm, `(() => {const b=[...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')===${JSON.stringify("Remove " + name)});if(!b || b.disabled || b.closest('[aria-busy=true]'))return false;b.click();return true})()`);
+    await cdp.wait(gm, `document.body.innerText.includes('${count} players in the room')`);
+    await cdp.wait(gm2, `document.body.innerText.includes('${count} players in the room')`);
+    assert.equal((await roster()).some(player => player.id === removed.id), false);
+  }
+  assert.deepEqual(await roster(), preserved);
+  await cdp.click(gm, "+8 Test Players");
+  await cdp.wait(gm, "document.body.innerText.includes('32 players in the room')");
+  const extended = await roster();
+  for (const player of preserved) assert.deepEqual(extended.find(row => row.id === player.id), player);
+  assert.equal(extended.some(player => player.seat_position === seatedTest.seat_position), true);
+  await cdp.call("Page.reload", {}, gm2);
+  await cdp.wait(gm2, "document.body.innerText.includes('32 players in the room')");
+  // Keep the established 26-player responsive fixture after proving +8 recovery.
+  for (const [index, player] of extended.filter(player => !preserved.some(old => old.id === player.id))
+    .sort((a, b) => b.seat_position - a.seat_position).slice(0, 6).entries()) {
+    await cdp.wait(gm, `(() => {const b=[...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')===${JSON.stringify("Remove " + player.name)});if(!b || b.disabled || b.closest('[aria-busy=true]'))return false;b.click();return true})()`);
+    await cdp.wait(gm, `document.body.innerText.includes('${31 - index} players in the room')`);
+  }
   await cdp.call("Page.reload", {}, gm);
   await cdp.wait(gm, "!!document.querySelector('[data-development-tools]')");
+  await cdp.call("Page.bringToFront", {}, gm);
   await mkdir(captures, { recursive: true });
   for (const [width, height] of [[320,740], [390,844], [768,1024], [844,390], [1440,1000]]) {
     await cdp.call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }, gm);
     for (const language of ["en", "pt", "fr"]) {
       await query({ table: "rooms", operation: "update", filters: [["id", roomId]], values: { language } });
       await cdp.wait(gm, `document.querySelector('[data-development-tools]').getAttribute('aria-label') === ${JSON.stringify({en:"Development mode",pt:"Modo de desenvolvimento",fr:"Mode développement"}[language])}`);
-      await cdp.wait(gm, "document.documentElement.scrollWidth <= innerWidth");
+      await cdp.wait(gm, "document.documentElement.scrollWidth <= innerWidth").catch(async error => {
+        console.error("Overflow", await cdp.evaluate(gm, "JSON.stringify({width:innerWidth,scroll:document.documentElement.scrollWidth,nodes:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,12).map(e=>({tag:e.tagName,class:e.className,text:e.textContent.slice(0,60),right:e.getBoundingClientRect().right}))})"));
+        throw error;
+      });
       assert.equal(await cdp.evaluate(gm, "[...document.querySelectorAll('[data-development-tools] button')].every(b=>{const r=b.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth})"), true);
       if (width === 390 || width === 1440) {
         await cdp.evaluate(gm, "document.querySelector('[data-development-tools]').scrollIntoView({block:'center'})");
@@ -140,7 +178,9 @@ try {
       }
     } else await cdp.wait(gm, `(${readLanCheckpoint(roomId)}).then(r=>r?.checkpoint?.state?.beginnerMode === ${mode === "beginner"} && r.checkpoint.state.advancedEnabled === ${mode === "advanced"})`);
   }
-  await query({ table: "players", operation: "update", filters: [["id", initial[1].id]], values: { seat_position: 25 } });
+  const occupiedSeats = (await roster()).filter(player => player.seat_position !== null).map(player => player.seat_position);
+  const nextSeat = Array.from({ length: 32 }, (_, index) => index).find(index => !occupiedSeats.includes(index));
+  await query({ table: "players", operation: "update", filters: [["id", initial[1].id]], values: { seat_position: nextSeat } });
   await cdp.wait(gm, "document.body.innerText.includes('All players seated')");
   await cdp.click(gm, "Confirm & Assign Roles");
   await cdp.click(gm, "Send Roles to Players");
@@ -153,7 +193,7 @@ try {
   assert.equal((await roster()).length, 26);
   assert.deepEqual(errors, []);
   assert.deepEqual(externalRequests, []);
-  console.log(`PASS ${hosted ? "hosted local" : "prepared LAN"}: keyboard/touch activation, hidden/off, +8 repeated, sparse seating, failed write, refresh/recovery, configuration and EN/PT/FR 320–1440px.`);
+  console.log(`PASS ${hosted ? "hosted local" : "prepared LAN"}: seated/unseated generated-player removal, renamed identity, real-player exclusion, two GM views, released seats, add-after-remove, refresh; keyboard/touch tools and EN/PT/FR 320–1440px.`);
 } finally {
   await closeBrowser(cdp, browser);
   await lan?.close();
