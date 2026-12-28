@@ -13,6 +13,8 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Vigilante and playtesting corrections
 
+* [x] Use Lucide Smartphone for the night-script modal-opening controls, preserving their labels and behavior. Verified with strict typecheck and the focused NightScript component suite.
+
 * [x] Implement and verify individual generated-test-player removal, the Doomsayer manual Kill source and complete Vigilante / Justiceira / Justicière integration.
   * Implemented: durable generated identities and atomic roster/checkpoint removal; ordinary attributed Doomsayer attacks without charge consumption; repeatable conditional final-night Vigilante action, one poisoned substituted target, shared correction/recovery and supplied EN/PT/FR content/artwork. Owner confirmed Vigilante begins on Night 2, preserving setup Night 1, and confirmed removal SQL was applied successfully to both hosted databases.
   * Verified: 1,315 unit/integration tests; strict typecheck, browser/Node lint and 304-image inventory; hosted, prepared LAN and rulebook builds; hosted-local checkpoint/timer/player-action SQL and timer/phase browser contracts; independent hosted/LAN removal and Vigilante browser workflows (two GM views, concurrent resolution, hunt/save/correction eligibility, phone reconnect, refresh and dawn); EN/PT/FR standalone rulebook/artwork. No physical-device testing was performed in this campaign; the new human checks below remain open.
