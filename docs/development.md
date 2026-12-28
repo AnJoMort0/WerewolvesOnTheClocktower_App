@@ -480,6 +480,14 @@ that idle independent GMs retain the same durable revision.
 Timer/action conflicts also discard a rejected draft when the checkpoint revision
 itself has not advanced. Role selection uses the same durable command boundary.
 
+Definitive gameplay-validation and storage-validation rejections discard their
+unexecutable drafts. Recovery of the same durable revision releases the corresponding
+phone authorization too; it does not require another GM to commit first. Transient
+failures and uncertain writes retain their identical resolved command and randomness.
+Safe diagnostics distinguish invalid checkpoints, rejected plans and storage validation
+without exposing game state or backend messages. This is separate from PR #59's
+native-dialog preflight race. See [the hotfix regression evidence](verification/room-update-hotfix.md).
+
 Phone authorizations and partial interactions are checkpoint state, saved before
 acknowledgement. A recovered GM restores them without relying on its local phone
 cache. Phone snapshots carry the durable checkpoint revision so device clock

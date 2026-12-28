@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createGMGameState, decodeGMCheckpoint, encodeGMCheckpoint, type GMGameState } from "@/lib/gmGameState";
 import { applyAttack, revertAttackEvent, saveAttacks, sealAttackCommand } from "@/lib/attackState";
 import { finalizeDeaths, returnFromDeath, reconcileDeaths } from "@/lib/deathLifecycle";
-import { hasCurrentNightDeath, resolveVigilanteTarget, vigilanteEligible, vigilanteTurnReady } from "@/lib/vigilante";
+import { hasCurrentNightDeath, resolveVigilanteTarget, vigilanteEligible } from "@/lib/vigilante";
 import { startGameplayCycle } from "@/lib/gameplayActions";
 import { contextualIntents } from "@/lib/contextualActions";
 import { applyPhoneCommand, getPhoneParticipants, getPhoneView, reconcilePhoneSession, type PhoneSession, type PhoneWorld } from "@/lib/phoneActions";
@@ -119,16 +119,6 @@ describe("Vigilante script, phone and catalogue", () => {
     expect(vigilanteEligible(state)).toBe(false);
     state.nightNumber = 2; expect(vigilanteEligible(state)).toBe(true);
   });
-  it("waits for the current preceding lines, including copies, while preserving Mime's earlier position", () => {
-    const state = game();
-    const lines = [{ key: "2:normal:earlier", requires: ["e01"], participantIds: ["other"] },
-      { key: session.lineKey, requires: ["v32"], participantIds: ["source"] },
-      { key: "2:normal:later", requires: ["v02"], participantIds: ["extra"] }];
-    expect(vigilanteTurnReady(state, lines, "source")).toBe(false);
-    state.completedScriptLineKeys.add(lines[0].key);
-    expect(vigilanteTurnReady(state, lines, "source")).toBe(true);
-    state.nightNumber = 3; expect(vigilanteTurnReady(state, lines, "source")).toBe(false);
-  });
   it("withholds premature phone delivery, permits decline under poison, and never exposes the actual victim", () => {
     const w = world(); w.vigilanteReadyPlayerIds = [];
     expect(getPhoneParticipants(session.mode, "source", w)).toEqual([]);
@@ -147,6 +137,6 @@ describe("Vigilante script, phone and catalogue", () => {
     expect(contextualIntents(state, w, "chosen")).toContainEqual(expect.objectContaining({ role: "t11", category: "kill", action: "role-t11" }));
     expect(state.travellerUses).toEqual({});
     state.gameCyclePhase = "night";
-    expect(contextualIntents(state, w, "chosen")).toContainEqual(expect.objectContaining({ role: "v32", category: "kill", action: "role-v32" }));
+    expect(contextualIntents(state, w, "chosen")).toContainEqual(expect.objectContaining({ role: "v32", category: "kill", operation: "manual-kill" }));
   });
 });

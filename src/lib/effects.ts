@@ -6,6 +6,7 @@ const STATUS_EFFECTS = [
   "soldier",
   "vote_against",
   "vote_double",
+  "vote_jester",
   "acquitted",
   "host",
   "immunity_full",

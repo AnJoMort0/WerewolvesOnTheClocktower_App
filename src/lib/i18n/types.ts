@@ -563,10 +563,6 @@ export interface UIStrings {
   contextTribunal: string;
   revertAction: string;
   executionRedHoodContext: string;
-  jesterVoters: string;
-  jesterAccuser: string;
-  jesterNoAccuser: string;
-  jesterEligible: string;
   finalizedCorrectionPending: string;
   actionExecute: string;
   actionIllusion: string;

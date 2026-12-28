@@ -49,7 +49,12 @@ export function reconcileActionSessions(state: GMGameState): GMGameState {
 
 function withdrawPhoneSession(state: GMGameState, session: PhoneSession): GMGameState {
   const corrected = revertClothesCleaning(state, session.id);
+  const execution = corrected.jesterExecutions.find(e => e.resolution?.sessionId === session.id);
+  const marks = execution && execution.night === corrected.nightNumber && corrected.permanentlyDead.has(execution.playerId)
+    && corrected.gameplay.deaths.records.some(d => d.id === execution.deathId && !d.revoked && !d.returned)
+    ? execution.resolution?.markedPlayerIds ?? [] : [];
   return { ...clearScriptActors(corrected, [session.lineKey, ...session.lineKeys ?? []], session.participantIds), phoneSessions: Object.fromEntries(Object.entries(state.phoneSessions).filter(([, s]) => s.id !== session.id)),
+    playerEffects: { ...corrected.playerEffects, ...Object.fromEntries(marks.map(id => [id, new Set([...(corrected.playerEffects[id] ?? []), "vote_jester" as const])])) },
     jesterExecutions: corrected.jesterExecutions.map(e => e.resolution?.sessionId === session.id ? { ...e, resolution: null } : e),
     gameLogEvents: state.gameLogEvents.filter(l => !session.logIds?.includes(l.id)),
     // Keep command deduplication tombstones: a new attempt needs a new session ID.

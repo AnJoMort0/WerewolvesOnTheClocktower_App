@@ -192,9 +192,10 @@ try {
   let spyState = await state(); const originalSpy = spyState.informationResults.find(r => r.receiverId === ids.Spy), copiedSpy = spyState.informationResults.find(r => r.receiverId === ids.Dog);
   assert.equal(spyState.gameLogEvents.filter(e => e.effect === 'spied_on').length, 2);
   assert.equal(spyState.gameLogEvents.filter(e => e.action === 'role_action' && [originalSpy.id, copiedSpy.id].includes(e.actionId)).length, 0, 'Spy result produced redundant generic use logs');
-  await cdp.evaluate(gm, "document.querySelector('[role=dialog] button[aria-label=Close]').click()"); await wait(gm, "!document.querySelector('[role=dialog]') && !document.querySelector('[aria-busy=true]')");
+  const closeInformationPanels = () => wait(gm, "(()=>{if(document.querySelector('[aria-busy=true]'))return false;const b=document.querySelector('[data-game-modal] button[aria-label=Close]');if(b){b.click();return false}return !document.querySelector('[data-game-modal]')})()");
+  await closeInformationPanels();
   await cdp.evaluate(gm, `(${spyControl}).click()`); await wait(phones.Spy, "!!document.querySelector('[role=dialog]')");
-  await cdp.evaluate(gm, "document.querySelector('[role=dialog] button[aria-label=Close]').click()"); await wait(gm, "!document.querySelector('[role=dialog]') && !document.querySelector('[aria-busy=true]')");
+  await closeInformationPanels();
   await reload(gm, "document.body.innerText.includes('End Night 2') && !document.querySelector('[aria-busy=true]')");
   assert.equal((await state()).gameLogEvents.filter(e => e.effect === 'spied_on').length, 2);
   await action('Spy', `revert:${originalSpy.id}`);

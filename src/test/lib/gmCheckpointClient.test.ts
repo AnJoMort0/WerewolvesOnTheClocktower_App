@@ -69,8 +69,14 @@ it("rejects incompatible or malformed gameplay before sending a write to opaque 
     { version: 5, state: {} },
     { ...encodeGMCheckpoint(game) as object, state: { ...JSON.parse(JSON.stringify(encodeGMCheckpoint(game))).state,
       roleAssignments: { actor: "future_role" } } },
-  ]) expect(await commitGMCheckpoint("room", { ...command, checkpoint })).toEqual({ kind: "failed" });
+  ]) expect(await commitGMCheckpoint("room", { ...command, checkpoint })).toEqual({ kind: "rejected" });
   expect(rpc).not.toHaveBeenCalled();
+});
+
+it.each(["22023", "P0001", "LAN_ERROR"])("releases a definitively rejected %s storage command without retrying its invalid payload", async code => {
+  rpc.mockResolvedValueOnce({ error: { code, message: "GM_CHECKPOINT_INVALID_COMMAND" } });
+  expect(await commitGMCheckpoint("room", command)).toEqual({ kind: "rejected" });
+  expect(rpc).toHaveBeenCalledOnce();
 });
 
 it("restores effects, charges and script progress and rejects obsolete or malformed checkpoints", () => {

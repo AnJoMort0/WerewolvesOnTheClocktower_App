@@ -247,6 +247,28 @@ function useGame() {
   return { ...game, checkpoint };
 }
 
+it("discards an invalid checkpoint intent and permits a different valid command after same-revision recovery", async () => {
+  const { result } = renderHook(useGame);
+  await waitFor(() => expect(result.current.checkpoint.loaded).toBe(true));
+  const before = encodeGMCheckpoint(result.current.getState());
+  const authorityVersion = result.current.checkpoint.authorityVersion;
+  client.commitGMCheckpoint.mockResolvedValueOnce({ kind: "rejected" });
+  client.readGMAuthority.mockResolvedValue({ revision: 4, checkpoint: before });
+  const notice = vi.fn();
+  await act(async () => { expect(await result.current.checkpoint.execute(() => result.current.planChanges(() => {
+    result.current.setters.paranoidCharges(1); result.current.afterCommit(notice);
+  }), {}, "invalid-authorization")).toBeNull(); });
+  await waitFor(() => expect(result.current.checkpoint.ready.current).toBe(true));
+  expect(result.current.checkpoint.authorityVersion).toBeGreaterThan(authorityVersion);
+  expect(result.current.state.paranoidCharges).toBe(0);
+  expect(notice).not.toHaveBeenCalled();
+  client.commitGMCheckpoint.mockResolvedValueOnce({ kind: "committed", result: { revision: 5 } });
+  await act(async () => { expect(await result.current.checkpoint.execute(() => result.current.planChanges(() => {
+    result.current.setters.paranoidCharges(2);
+  }), {}, "ordinary-mutation")).not.toBeNull(); });
+  expect(result.current.state.paranoidCharges).toBe(2);
+});
+
 it("retains a confirmed failed intent and retries its identical plan/command before publishing anything", async () => {
   client.commitGMCheckpoint.mockResolvedValueOnce({ kind: "failed" }).mockResolvedValueOnce({ kind: "committed", result: { revision: 5 } });
   const { result } = renderHook(useGame);

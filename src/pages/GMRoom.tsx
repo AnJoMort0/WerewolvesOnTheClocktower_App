@@ -106,9 +106,8 @@ import { WASHERWOMAN_CLOTHES, type ClothingEffect } from "@/lib/washerwoman";
 import { resolveGangsterTarget } from "@/lib/gangster";
 import { hasIntrinsicProtection } from "@/lib/immunity";
 import { planDoomsayerActivation } from "@/lib/doomsayer";
-import { JesterExecutionModal } from "@/components/game/JesterExecutionModal";
-import { jesterTargetPools, jesterTargets, pendingJesterExecution, planJesterAssassination, registerJesterParticipants } from "@/lib/jester";
-import { resolveVigilanteTarget, vigilanteCompleted, vigilanteEligible, vigilanteTurnReady } from "@/lib/vigilante";
+import { canMarkJesterVotes, setJesterVote, jesterTargetPools, jesterTargets, pendingJesterExecution, planJesterAssassination } from "@/lib/jester";
+import { resolveVigilanteTarget, vigilanteCompleted, vigilanteEligible } from "@/lib/vigilante";
 import { applyAttack, syncAttackProtection, saveAttacks, sealAttackCommand, revertAttackEvent, paranoidVictimIds, seerTargets, makeAttackObservations } from "@/lib/attackState";
 import { replayAttacks, type AttackKind, type AttackSource } from "@/lib/attackResolution";
 import { brotherRescueTargets, currentDeath, identifyDeaths, finalizeDeaths, returnFromDeath, exilePlayer, reconcileDeaths, reconcileLovers,
@@ -581,7 +580,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const { loaded: gmSnapshotLoaded, problem: checkpointProblem, busy: checkpointBusy,
     execute: executeCheckpoint, executing: checkpointExecuting, ready: checkpointReady,
     recover: recoverCheckpoint, observeRevision: observeCheckpointRevision, getRevision: getCheckpointRevision,
-    currentRevision: checkpointRevision } = useGMCheckpoint(roomId, room?.status, gmGameState, getState, replaceState, projectPlayers, publishPlayers, announceChronicle,
+    authorityVersion: checkpointAuthorityVersion } = useGMCheckpoint(roomId, room?.status, gmGameState, getState, replaceState, projectPlayers, publishPlayers, announceChronicle,
       result => checkpointRecovery.current(result), () => toast.info(getTranslation(coerceLanguage(room?.language)).ui.gmRoom.checkpointUpdated));
 
   const gameRuntime = useGameRuntime(roomId, room?.status, gmSnapshotLoaded);
@@ -2399,19 +2398,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
   };
 
-  // Physical nomination/vote context is supplied by the GM, never inferred from role presence.
   const [executionTargetId, setExecutionTargetId] = useState<string | null>(null);
-  const [editingJesterExecutionId, setEditingJesterExecutionId] = useState<string | null>(null);
-  const [dismissedJesterExecutions, setDismissedJesterExecutions] = useState<Set<string>>(new Set());
-  const jesterRegistrations = gmGameState.jesterExecutions.filter(e => !e.cancelled && !e.resolution && e.night >= nightNumber
-    && permanentlyDead.has(e.playerId));
-  const jesterRegistration = jesterRegistrations.find(e => e.deathId === editingJesterExecutionId)
-    ?? jesterRegistrations.find(e => !e.registered && !dismissedJesterExecutions.has(e.deathId));
-  const jesterTargetIds = new Set(jesterRegistrations.flatMap(e => jesterTargets(gmGameState, e)).filter(id => players.some(p => p.id === id && p.seat_position !== null)));
-  const closeJesterRegistration = () => {
-    if (jesterRegistration) setDismissedJesterExecutions(previous => new Set(previous).add(jesterRegistration.deathId));
-    setEditingJesterExecutionId(null);
-  };
   const [redHoodNomination, setRedHoodNomination] = useState(false);
   const executeWithContext = useCallback((playerId: string, nominatedAndVotedByRedHood = false) => {
     if (players.some(p => p.id === playerId && p.is_traveller)) return;
@@ -3389,8 +3376,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     }
     if (actionRole === "v32") {
       const state = getState();
-      if (!sourcePlayerId || !vigilanteEligible(state) || vigilanteCompleted(state, sourcePlayerId)
-        || !vigilanteTurnReady(state, scriptLinesRef.current, sourcePlayerId)) return;
+      if (!sourcePlayerId || !vigilanteEligible(state) || vigilanteCompleted(state, sourcePlayerId)) return;
       const killId = resolveVigilanteTarget(players.map(player => ({ ...player,
         dead: state.permanentlyDead.has(player.id) || state.playerStatuses[player.id] === "dead",
       })), sourcePlayerId, targetPlayerId, isPlayerActingPoisoned(sourcePlayerId));
@@ -4044,9 +4030,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const phoneWorld = useMemo<PhoneWorld>(() => ({
     jesterTargetsBySource: jesterTargetPools(gmGameState, players),
     jesterExecutionIdsBySource: Object.fromEntries(gmGameState.jesterExecutions.filter(e => pendingJesterExecution(gmGameState, e.playerId)?.deathId === e.deathId).map(e => [e.playerId, e.deathId])),
-    vigilanteReadyPlayerIds: vigilanteEligible(gmGameState) && scriptActivity.night === nightNumber
-      ? Object.entries(abilityRoleAssignments).flatMap(([id, role]) => role === "v32"
-        && vigilanteTurnReady(gmGameState, scriptLinesRef.current, id) ? [id] : []) : [],
+    vigilanteReadyPlayerIds: vigilanteEligible(gmGameState)
+      ? Object.entries(abilityRoleAssignments).flatMap(([id, role]) => role === "v32" ? [id] : []) : [],
     packHuntTargets,
     packBlocked: astronomerBlocksWerewolvesTonight,
     nightNumber,
@@ -4088,7 +4073,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         powerless: powerlessPlayerIds.has(player.id),
       };
     }),
-  }), [gmGameState, scriptActivity, seerVictims, actedTonightPlayerIds, effectiveObjectives, alignmentOverrides, usedTravellerPowerIds, packHuntTargets, astronomerBlocksWerewolvesTonight, colossusReadyPlayerIds, abilityRoleAssignments, dogWolfStates, foxDisabled, illusionPlayerIds, independentPowerStates, isPlayerActingPoisoned, mimePlayerId, monkeyDisabled, nightNumber, objectiveRoleAssignments, permanentlyDead, playerEffects, playerStatuses, players, poisonedPlayerIds, powerlessPlayerIds, prophecyGhostPlayerIds, roleAssignments, sourcedEffectTargets]);
+  }), [gmGameState, seerVictims, actedTonightPlayerIds, effectiveObjectives, alignmentOverrides, usedTravellerPowerIds, packHuntTargets, astronomerBlocksWerewolvesTonight, colossusReadyPlayerIds, abilityRoleAssignments, dogWolfStates, foxDisabled, illusionPlayerIds, independentPowerStates, isPlayerActingPoisoned, mimePlayerId, monkeyDisabled, nightNumber, objectiveRoleAssignments, permanentlyDead, playerEffects, playerStatuses, players, poisonedPlayerIds, powerlessPlayerIds, prophecyGhostPlayerIds, roleAssignments, sourcedEffectTargets]);
   reconcileInformationRef.current = (before, after) => reconcileCurrentInformation(before, after, phoneWorld,
     session => phoneInformationLogDetail(session, coerceLanguage(room?.language), id => players.find(p => p.id === id)?.name));
   const contextualActions = useCallback((targetId: string): ContextAction[] => {
@@ -4107,7 +4092,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         if (intent.operation === "drag" && intent.action) handleDragAction(intent.action, targetId, intent.sourceId,
           { preserveSpiderFreeWebChange: intent.role === "v23" && getState().gameCyclePhase === "night" });
         else void runGameCommand(() => {
-          if (intent.operation === "manual-kill") applyPlayerStatusChange(targetId, "dead-this-night", intent.override ? "override" : "manual");
+          if (intent.operation === "manual-kill") applyPlayerStatusChange(targetId, "dead-this-night", intent.role ?? (intent.override ? "override" : "manual"), intent.sourceId);
           else if (intent.operation === "manual-permanent") applyPlayerStatusChange(targetId, "dead", "manual", null, { kind: "permanent", bypassProtection: !!intent.override });
           else if (intent.operation === "manual-resurrect") applyPlayerStatusChange(targetId, "alive");
           else if (intent.sourceId && intent.role) {
@@ -4122,6 +4107,14 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         }, {}, `context:${intent.id}:${targetId}`);
       } };
     });
+    if (canMarkJesterVotes(getState()) && !permanentlyDead.has(targetId)) {
+      const marked = !!getState().playerEffects[targetId]?.has("vote_jester");
+      entries.push({ id: "vote_jester", category: t("contextEffects", lang),
+        control: { id: "vote_jester", category: "effect", effect: "vote_jester" },
+        label: getEffectLabel("vote_jester", lang), pressed: marked,
+        onSelect: () => { void runGameCommand(() => replaceState(setJesterVote(getState(), targetId,
+          !getState().playerEffects[targetId]?.has("vote_jester"))), {}, `jester-mark:${targetId}:${!marked}`); } });
+    }
     if (washerwomanInGame) {
       for (const effect of WASHERWOMAN_CLOTHES) entries.push({ id: `clothing:${effect}`, group: "clothing",
         control: { id: `clothing:${effect}`, category: "effect", effect }, category: t("contextClothing", lang),
@@ -4311,8 +4304,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     if (!vigilanteEligible(state) || !session.sourcePlayerId || powerRoles(state)[session.sourcePlayerId] !== "v32"
       || !getPhoneParticipants(session.mode, session.sourcePlayerId, phoneWorld).includes(session.sourcePlayerId)
       || vigilanteCompleted(state, session.sourcePlayerId)
-      || !scriptLinesRef.current.some(line => line.key === session.lineKey && line.key.startsWith(`${state.nightNumber}:`))
-      || !vigilanteTurnReady(state, scriptLinesRef.current, session.sourcePlayerId)) {
+      || !scriptLinesRef.current.some(line => line.key === session.lineKey && line.key.startsWith(`${state.nightNumber}:`))) {
       throw new Error("The Vigilante action is unavailable.");
     }
   };
@@ -4320,7 +4312,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     roomId, contextKey: `${room?.status}:${gameCyclePhase}:${nightNumber}`,
     enabled: gmSnapshotLoaded && room?.status === "playing" && gameCyclePhase === "night",
     canAcceptCommand: () => !(checkpointExecuting.current || !checkpointReady.current),
-    checkpointRevision: getCheckpointRevision, authorityRevision: checkpointRevision,
+    checkpointRevision: getCheckpointRevision, authorityRevision: checkpointAuthorityVersion,
     savedSessions: gmGameState.phoneSessions, informationResults: gmGameState.informationResults,
     world: phoneWorld, onAction: applyPhoneAction, onComplete: completePhoneLine,
     commitSession: async (session, intent) => !!await runGameCommand(() => {
@@ -5080,18 +5072,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           onDeny={() => void denyTraveller(travellerRequests[0].id)}
         />
       )}
-      {!hideScreenMode && jesterRegistrations.map(e => <Button key={e.deathId} type="button" variant="outline" className="mb-3"
-        data-jester-registration={e.playerId} onClick={() => setEditingJesterExecutionId(e.deathId)}>
-        {getRoleLabel("m09", lang)} · {players.find(p => p.id === e.playerId)?.name} · {getTranslation(lang).ui.jesterVoters}
-      </Button>)}
-      {!hideScreenMode && jesterRegistration && <JesterExecutionModal
-        key={`${jesterRegistration.deathId}:${JSON.stringify(jesterRegistration.voters)}:${jesterRegistration.accuserId}`}
-        execution={jesterRegistration} players={players} language={lang} onClose={closeJesterRegistration}
-        onSave={async (voters, accuserId) => !!await runGameCommand(() => {
-          const current = getState().jesterExecutions.find(e => e.deathId === jesterRegistration.deathId);
-          if (JSON.stringify(current) !== JSON.stringify(jesterRegistration)) throw new Error("The execution participants changed. Reopen the selection.");
-          replaceState(registerJesterParticipants(getState(), jesterRegistration.deathId, voters, accuserId));
-        }, {}, `jester-participants:${jesterRegistration.deathId}:${JSON.stringify([voters, accuserId])}`)} />}
       {executionTargetId && !hideScreenMode && <GameModal open onClose={() => setExecutionTargetId(null)}
         title={t("actionExecute", lang)} closeLabel={getTranslation(lang).ui.actions.close}>
         <label className="flex items-center gap-3 py-3">
@@ -5299,7 +5279,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                   showFoxCheckbox={nightNumber > 1}
                   nightNumber={nightNumber}
                   playerEffects={displayedPlayerEffects}
-                  jesterTargetIds={jesterTargetIds}
                   indicatorEffects={indicatorEffects}
                   contextualActions={contextualActions}
                   alignmentOptions={alignmentOptions}
@@ -5851,7 +5830,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                             </div>
                           )}
                           <span className="font-body text-sm min-w-[6rem] flex-1 break-words text-foreground">{player.name}</span>
-                          <PlayerEffectIcons baseRole={baseRoleId} currentRole={roleId} effects={indicatorEffects[player.id] ?? effects} jesterEligible={jesterTargetIds.has(player.id)} poisoned={isThisPoisoned} illusion={isThisIllusion}
+                          <PlayerEffectIcons baseRole={baseRoleId} currentRole={roleId} effects={indicatorEffects[player.id] ?? effects} poisoned={isThisPoisoned} illusion={isThisIllusion}
                             language={lang} label={effect => gmEffectLabel(gmGameState, player.id, effect, lang)} />
                           {isDuplicate && <AlertTriangle className="h-4 w-4 text-yellow-500 flex-shrink-0" />}
                           <PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" data-status-trigger

@@ -18,16 +18,6 @@ export function vigilanteCompleted(state: GMGameState, sourceId?: string): boole
       && event.source.mechanicalRole === "v32" && (!sourceId || event.source.playerId === sourceId));
 }
 
-/** The current dynamic script supplies order; Mime retains its own earlier turn. */
-export function vigilanteTurnReady(state: GMGameState, lines: readonly {
-  key: string; requires: readonly string[]; phoneMode?: string | null; sourcePlayerId?: string | null; participantIds: string[];
-}[], sourceId: string): boolean {
-  const current = lines.filter(line => line.key.startsWith(`${state.nightNumber}:`));
-  const turn = current.findIndex(line => line.requires.includes("v32")
-    && (line.sourcePlayerId === sourceId || line.participantIds.includes(sourceId)));
-  return turn >= 0 && current.slice(0, turn).every(line => (!line.requires.length && !line.phoneMode) || state.completedScriptLineKeys.has(line.key));
-}
-
 export function vigilanteEligible(state: GMGameState): boolean {
   return state.gameCyclePhase === "night" && state.nightNumber > 1 && !hasCurrentNightDeath(state);
 }

@@ -8,7 +8,10 @@ import { applyAttack, saveAttacks, sealAttackCommand, revertAttackEvent } from "
 import { replayAttacks } from "@/lib/attackResolution";
 import { finalizeDeaths, collectDeadPower, inheritActorAfterDeath, reconcileDeaths, returnFromDeath, sealDeathCommand } from "@/lib/deathLifecycle";
 import { sealSelection, revertSelection } from "@/lib/selectionActions";
-import type { PhoneWorld } from "@/lib/phoneActions";
+import { getRoleActionPhoneConfig, isRoleActionPhoneMode, type PhoneWorld } from "@/lib/phoneActions";
+import { PHONE_MODE } from "@/lib/phoneActionModes";
+import { resolveKillerCard } from "@/lib/killerCard";
+import { ROLES } from "@/lib/roles";
 import type { RoleId } from "@/lib/roles";
 
 function game(roles: Record<string, RoleId>) {
@@ -17,6 +20,25 @@ function game(roles: Record<string, RoleId>) {
   g.playerEffects = Object.fromEntries(Object.keys(roles).map(id => [id, new Set()]));
   return g;
 }
+
+it("registers every scheduled assassination character in the manual kill menu and death artwork catalogue", () => {
+  const modes = Object.values(PHONE_MODE).filter(mode => mode.endsWith("-assassination")).filter(isRoleActionPhoneMode);
+  for (const mode of modes) {
+    const role = getRoleActionPhoneConfig(mode).roleId;
+    const g = game({ source: role, victim: "e01" });
+    g.nightNumber = 3; g.gameplay.cycle.nightNumber = 3;
+    g.lastNightDeadPlayerIds = ["source"];
+    const w = world(g);
+    w.players[0].soldier = role === "v09";
+    w.players[0].dead = role === "v09";
+    expect(contextualIntents(g, w, "victim"), mode).toContainEqual(expect.objectContaining({ role, sourceId: "source", category: "kill" }));
+    expect(resolveKillerCard(role, g.roleAssignments, null, "en").image, mode).toBe(ROLES[role].image);
+  }
+  const g = game({ source: "v32", victim: "v02" }); g.gameCyclePhase = "day";
+  expect(contextualIntents(g, world(g), "victim")).toContainEqual(expect.objectContaining({ role: "v32", operation: "manual-kill" }));
+  g.roleAssignments.source = "v02";
+  expect(contextualIntents(g, world(g), "victim").filter(a => a.sourceId === "source" && a.category === "kill")).toEqual([]);
+});
 function world(g: GMGameState): PhoneWorld {
   return { packBlocked: false, players: Object.entries(powerRoles(g)).map(([id, role], seat_position) => ({
     id, name: id, seat_position, abilityRole: role, displayRole: g.roleAssignments[id],

@@ -32,6 +32,7 @@ import voteAccusedIcon from "@/assets/display/icons/vote_accused.webp";
 import voteAccusedLastTribunalIcon from "@/assets/display/icons/vote_accused_last_tribunal.webp";
 import voteAgainstIcon from "@/assets/display/icons/vote_against.webp";
 import voteDoubleIcon from "@/assets/display/icons/vote_double.webp";
+import voteJesterIcon from "@/assets/display/icons/vote_jester.webp";
 import voteInnocentIcon from "@/assets/display/icons/vote_innocent.webp";
 import voteRevokedIcon from "@/assets/display/icons/vote_revoked.webp";
 import webbedIcon from "@/assets/display/icons/webbed.webp";
@@ -40,7 +41,7 @@ import werewolfIcon from "@/assets/display/icons/werewolf.webp";
 import type { StatusEffect } from "@/lib/effects";
 import { EVIL_ROLES, WEREWOLF_ROLES, type RoleId } from "./roles";
 
-export type PlayerStatusIndicator = StatusEffect | "poison" | "illusion" | "pending_death" | "permanent_death" | "vote_jester";
+export type PlayerStatusIndicator = StatusEffect | "poison" | "illusion" | "pending_death" | "permanent_death";
 
 /** GM reading order only. Attack resolution and protection precedence live in gameplay selectors. */
 const STATUS_PRESENTATION_PRIORITY: Record<PlayerStatusIndicator, number> = {
@@ -71,11 +72,10 @@ export function orderStatusIndicators<T extends PlayerStatusIndicator>(indicator
 }
 
 export function visiblePlayerIndicators(baseRole: RoleId | undefined, effects: ReadonlySet<StatusEffect>,
-  poisoned = false, illusion = false, jesterEligible = false): PlayerStatusIndicator[] {
+  poisoned = false, illusion = false): PlayerStatusIndicator[] {
   const indicators: PlayerStatusIndicator[] = visibleEffectIcons(baseRole, effects);
   if (poisoned) indicators.push("poison");
   if (illusion) indicators.push("illusion");
-  if (jesterEligible) indicators.push("vote_jester");
   return orderStatusIndicators(indicators);
 }
 
@@ -97,6 +97,7 @@ export const STATUS_EFFECT_ICONS: Record<StatusEffect, string> = {
   soldier: soldierIcon,
   vote_against: voteAgainstIcon,
   vote_double: voteDoubleIcon,
+  vote_jester: voteJesterIcon,
   acquitted: voteInnocentIcon,
   host: asleepIcon,
   immunity_full: immunityFullIcon,
