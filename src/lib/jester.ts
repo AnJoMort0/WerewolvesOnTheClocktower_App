@@ -28,7 +28,6 @@ export function isJesterExecutions(value: unknown): value is JesterExecution[] {
 
 /** Called in death finalization/correction commands, while execution provenance exists. */
 export function reconcileJesterExecutions(state: GMGameState): GMGameState {
-  let newExecution = false;
   const outcomes = replayAttacks(state.gameplay.attacks).outcomes;
   let executions = state.jesterExecutions.map(execution => {
     const death = state.gameplay.deaths.records.find(d => d.id === execution.deathId);
@@ -44,18 +43,17 @@ export function reconcileJesterExecutions(state: GMGameState): GMGameState {
       || executions.some(e => e.deathId === death.id)) continue;
     if (!state.gameplay.attacks.events.some(a => a.kind === "attack" && a.attackKind === "execution"
       && death.attackIds.includes(a.id) && outcomes[a.id] === "successful")) continue;
-    newExecution = true;
     executions = [...executions, { deathId: death.id, playerId: death.playerId, night: death.nightNumber + 1,
       cancelled: false, resolution: null }];
   }
   const phoneSessions = Object.fromEntries(Object.entries(state.phoneSessions).filter(([, session]) =>
     session.mode !== PHONE_MODE.JESTER_ASSASSINATION || session.completed || executions.some(e =>
       e.playerId === session.sourcePlayerId && e.deathId === session.jesterExecutionId && !e.cancelled && !e.resolution && e.night === state.nightNumber)));
-  const next = { ...state, jesterExecutions: executions, phoneSessions };
-  return newExecution || !canMarkJesterVotes(next) ? clearJesterVotes(next) : next;
+  return { ...state, jesterExecutions: executions, phoneSessions };
 }
 
-function clearJesterVotes(state: GMGameState): GMGameState {
+/** Commit with dawn: daytime tracking belongs to the coming night. */
+export function clearJesterVotes(state: GMGameState): GMGameState {
   return { ...state, playerEffects: Object.fromEntries(Object.entries(state.playerEffects).map(([id, effects]) => {
     if (!effects.has("vote_jester")) return [id, effects];
     const next = new Set(effects); next.delete("vote_jester"); return [id, next];
@@ -63,6 +61,7 @@ function clearJesterVotes(state: GMGameState): GMGameState {
 }
 
 export function canMarkJesterVotes(state: GMGameState): boolean {
+  if (state.gameCyclePhase !== "night") return Object.values(powerRoles(state)).includes("m09");
   return state.jesterExecutions.some(e => !e.cancelled && !e.resolution && e.night >= state.nightNumber
     && (e.night > state.nightNumber || state.gameCyclePhase === "night") && state.permanentlyDead.has(e.playerId)
     && powerRoles(state)[e.playerId] === "m09");

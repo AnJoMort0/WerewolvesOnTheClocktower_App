@@ -106,7 +106,7 @@ import { WASHERWOMAN_CLOTHES, type ClothingEffect } from "@/lib/washerwoman";
 import { resolveGangsterTarget } from "@/lib/gangster";
 import { hasIntrinsicProtection } from "@/lib/immunity";
 import { planDoomsayerActivation } from "@/lib/doomsayer";
-import { canMarkJesterVotes, setJesterVote, jesterTargetPools, jesterTargets, pendingJesterExecution, planJesterAssassination } from "@/lib/jester";
+import { canMarkJesterVotes, clearJesterVotes, setJesterVote, jesterTargetPools, jesterTargets, pendingJesterExecution, planJesterAssassination } from "@/lib/jester";
 import { resolveVigilanteTarget, vigilanteCompleted, vigilanteEligible } from "@/lib/vigilante";
 import { applyAttack, syncAttackProtection, saveAttacks, sealAttackCommand, revertAttackEvent, paranoidVictimIds, seerTargets, makeAttackObservations } from "@/lib/attackState";
 import { replayAttacks, type AttackKind, type AttackSource } from "@/lib/attackResolution";
@@ -2722,7 +2722,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     afterCommit(() => setScriptAutoComplete({ role: null, sourcePlayerIds: [], version: 0 }));
     setGameCyclePhase("day");
     setDayPhase("day");
-    replaceState(projectSourceEffects(getState()));
+    replaceState(clearJesterVotes(projectSourceEffects(getState())));
   };
 
   const startTribunal = () => {
