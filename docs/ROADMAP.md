@@ -13,7 +13,7 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Vigilante and playtesting corrections
 
-* [x] Use the owner's current Lucide Phone icon for the shared night-script modal-opening controls, preserving labels and behavior; this supersedes the earlier Smartphone choice. Verified with strict typecheck and the focused NightScript component suite.
+* [x] Use Lucide Smartphone for all phone icons and as the default for modal-opening controls, preserving labels and behavior. The owner confirmed Smartphone supersedes Phone; the default is recorded in AGENTS.md. Verified with strict typecheck and the focused NightScript component suite.
 
 * [x] Correct Vigilante checkbox authorization, rejected-command recovery and the Jester popover workflow independently of Butler.
   * Implemented: eligible Vigilante opening without prerequisite script checkboxes; definitive rejection discards invalid command/phone drafts through same-revision recovery; independent Vigilante manual attribution; ordinary Jester vote-status toggles (including the qualifying Accuser), fresh-execution cleanup and no registration modal. No database schema change.
