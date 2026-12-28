@@ -107,6 +107,22 @@ try {
     await cdp.evaluate(skinsPage, `document.querySelector('[role=option][data-skin-value="${value}"]').click()`);
     await cdp.wait(skinsPage, "!document.querySelector('[role=listbox]')");
   };
+  mkdirSync(resolve(root, ".build/verification/jester"), { recursive: true });
+  for (const [language, label, name] of [["en", "English", "Jester"], ["pt", "Português", "Bobo"], ["fr", "Français", "Bouffon"]]) {
+    await cdp.click(skinsPage, label);
+    await cdp.wait(skinsPage, `!!document.querySelector('article[lang=${language}]') && document.getElementById('m09').textContent.includes(${JSON.stringify(name)})`);
+    assert.equal(await cdp.evaluate(skinsPage, "document.getElementById('normal-v09.1').nextElementSibling.id"), "normal-m09");
+    await openRoleSkins("m09");
+    assert.deepEqual(await cdp.evaluate(skinsPage, "[...document.querySelectorAll('[role=option][data-skin-value]')].map(o=>o.dataset.skinValue)"), ["device", "default", "thiercelieux"]);
+    await chooseRoleSkin("thiercelieux");
+    await cdp.wait(skinsPage, "(()=>{const image=document.querySelector('[data-rulebook-role-image=m09]');return image?.complete&&image.naturalWidth>0&&image.src.includes('m09_thiercelieux')})()");
+    await openRoleSkins("m09"); await chooseRoleSkin("default");
+    await cdp.wait(skinsPage, "(()=>{const image=document.querySelector('[data-rulebook-role-image=m09]');return image?.complete&&image.naturalWidth>0&&!image.src.includes('m09_thiercelieux')})()");
+    await cdp.evaluate(skinsPage, "document.getElementById('m09').scrollIntoView({block:'start'})");
+    writeFileSync(resolve(root, `.build/verification/jester/rulebook-${language}.png`), Buffer.from((await cdp.call("Page.captureScreenshot", { format: "png" }, skinsPage)).data, "base64"));
+  }
+  await cdp.click(skinsPage, "English");
+  await cdp.wait(skinsPage, "!!document.querySelector('article[lang=en]')");
   const adventImage = await imageSrc("v25");
   await openRoleSkins("v25");
   await chooseRoleSkin("seasonal:advent");

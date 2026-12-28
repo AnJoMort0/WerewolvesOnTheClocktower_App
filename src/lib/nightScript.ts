@@ -58,6 +58,7 @@ const NIGHT_SCRIPT_STEPS = {
     { id: "normal-v08.1", requires: ["v08"], conditionKey: "redHoodExecuted", phoneMode: PHONE_MODE.HUNTER_ASSASSINATION },
     { id: "normal-v08.2", requires: ["v08"], conditionKey: "hunterDied", phoneMode: PHONE_MODE.HUNTER_ASSASSINATION },
     { id: "normal-v09.1", conditionKey: "soldierDied", phoneMode: PHONE_MODE.SOLDIER_ASSASSINATION },
+    { id: "normal-m09", requires: ["m09"], conditionKey: "jesterExecuted", phoneMode: PHONE_MODE.JESTER_ASSASSINATION },
     { id: "normal-a04", requires: ["a04"], phoneMode: PHONE_MODE.ACTOR_CHANGE_IDOL },
     { id: "normal-m05", requires: ["m05"], conditionKey: "enemyDied", phoneMode: PHONE_MODE.EVIL_CUPID_REPLACE },
     { id: "normal-v16", requires: ["v16"], phoneMode: PHONE_MODE.SLEEPWALKER_VISIT },

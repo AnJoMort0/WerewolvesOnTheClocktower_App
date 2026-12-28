@@ -41,6 +41,8 @@ export function contextualIntents(state: GMGameState, world: PhoneWorld, targetI
   for (const source of world.players) {
     const role = source.abilityRole;
     if (!role) continue;
+    // Manual attribution remains available for a Jester acting as a Ghost.
+    if (role === "m09" && !target.dead) add("kill", "drag", source.id, role, "role-m09");
     // Alignment is an objective choice, independent of whether this power wakes on night one.
     // Mime/Collector keep their own objective; Dog follows its owner.
     const choosesFaction = (role === "f01" || role === "f02") && [role, "a04"].includes(state.roleAssignments[source.id]);

@@ -1,5 +1,6 @@
 import { reconcileSourceEffects, removeSourceEffect, currentApplications, isSupportedEffect, projectSourceEffects } from "@/lib/sourceEffects";
 import { resetPowerUses, powerRoles, changeCharacter } from "@/lib/powerUsage";
+import { reconcileJesterExecutions } from "./jester";
 import { getScriptOrderIndex } from "@/lib/nightScript";
 import { reconcileSisterConversions } from "./sisterConversion";
 import type { GMGameState } from "@/lib/gmGameState";
@@ -184,7 +185,7 @@ export function finalizeDeaths(state: GMGameState, playerIds: string[], abilitie
       powerAllocationIds: { ...next.powerAllocationIds, [id]: createRandomId() } },
       [currentDeath(next, dog.actorIdolPlayerId)!.id], "inheritance");
   }
-  return projectSourceEffects(next);
+  return reconcileJesterExecutions(projectSourceEffects(next));
 }
 
 /** Exile is an administrative departure, never a Knight/Hunter death trigger. */
@@ -216,7 +217,7 @@ export function returnFromDeath(state: GMGameState, playerId: string): GMGameSta
   next = resetPowerUses(removeSourceEffect(next, playerId, "burned"), playerId);
   const flags = new Set(next.playerEffects[playerId]); flags.delete("burned");
   next = { ...next, playerEffects: { ...next.playerEffects, [playerId]: flags } };
-  return { ...next, gameplay: reconcileOriginalPowerInstances(state, next) };
+  return reconcileJesterExecutions({ ...next, gameplay: reconcileOriginalPowerInstances(state, next) });
 }
 
 const json = (value: unknown): Json => JSON.parse(JSON.stringify(value ?? null, (_key, v: unknown) => v instanceof Set ? [...v] : v)) as Json;
@@ -353,7 +354,7 @@ export function reconcileDeaths(state: GMGameState): GMGameState {
     next = projectAttackState(next);
     if (!changed && !revocationsChanged) break;
   }
-  return projectTetanus(reconcileSourceEffects(next));
+  return reconcileJesterExecutions(projectTetanus(reconcileSourceEffects(next)));
 }
 
 /** Derived compatibility flags, never an independently writable Tetanus store. */

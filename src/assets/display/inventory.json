@@ -417,6 +417,10 @@
       "source": "0b2a567ba5156b32b324eb19598bf40a9383792070c1e46b524f2871a41c856e",
       "display": "d05b12b9f556643fb931353a2a476a39545258ebd635018903f166d62170e7f3"
     },
+    "roles/m09.png": {
+      "source": "f08c63b64b2e766008f6a232be3c3b5852b7216615b293be3082d2177b7c283d",
+      "display": "e865268a3459eabad19a261a4bad5059a57add98c079ce9c35ba895488f49abe"
+    },
     "roles/s01.png": {
       "source": "9e954d8e25405b71b8e25bc9bdb44cabbf06b8dfd330f516e43b45682b99c119",
       "display": "28df5dd02f41323fc87ee6d2b2abf0ca2b800a90310c2ffed2957d5cb67717b5"
@@ -868,6 +872,10 @@
     "roles/skin_packs/thiercelieux/m07_thiercelieux.png": {
       "source": "a79716349367f16a2ee654d7dd943f8e07dae92a94d7128c2284ef11ac5e8732",
       "display": "da755b08e07c7c34b3160df20f81eb06a11c7b595133d4fb1750a855e1b69d04"
+    },
+    "roles/skin_packs/thiercelieux/m09_thiercelieux.png": {
+      "source": "5a0c6017d313df6c11488a1197462a03f0cd1fd5aefc58c6974d7657a61cdc44",
+      "display": "6ac8b107cbd2c54ca783412d0502ba82c3e98de6b13ecb5236a9c14c14d722d9"
     },
     "roles/skin_packs/thiercelieux/s01_thiercelieux.png": {
       "source": "c9a8870c57cb072e1774778b1f758bc5651085e969c57d6da0742db16dad7b31",

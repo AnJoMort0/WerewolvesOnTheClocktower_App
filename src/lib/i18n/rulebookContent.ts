@@ -1327,6 +1327,27 @@ export const RULEBOOK_CHARACTERS = {
         },
     },
 
+    // m09 | Jester
+    "m09": {
+        name: { en: "Jester", pt: "Bobo", fr: "Bouffon" },
+        mainDescription: {
+            en: ["On the night following his execution, the Jester's ghost wakes up and kills one of the players who voted for his execution or the Accuser."],
+            pt: ["Na noite seguinte à sua execução, o fantasma do Bobo acorda e mata um dos jogadores que votaram pela sua execução ou o Acusador."],
+            fr: ["La nuit suivant son exécution, le fantôme du Bouffon se réveille et tue l'un des joueurs ayant voté pour son exécution ou l'Accusateur."]
+        },
+        details: [{
+            title: { en: "If poisoned:", pt: "Se envenenado:", fr: "Si empoisonné :" },
+            description: { en: "Kills another random player.", pt: "Mata outro jogador aleatório.", fr: "Tue un autre joueur au hasard." }
+        }],
+        objective: EVIL_BEING_OBJECTIVE,
+        lore: [{ text: {
+            en: "He always gets the last laugh, even when the joke is on him.",
+            pt: "É sempre o último a rir, mesmo quando a piada é à sua custa.",
+            fr: "Il rit toujours le dernier, même lorsque la plaisanterie est à ses dépens."
+        } }],
+        origin: { en: ["Jester", "Town of Salem"], pt: ["Jester", "Town of Salem"], fr: ["Jester", "Town of Salem"] },
+    },
+
     // v32 | Vigilante
     "v32": {
         name: { en: "Vigilante", pt: "Justiceira", fr: "Justicière" },
@@ -4749,6 +4770,20 @@ export const RULEBOOK_NIGHT_SCRIPT = {
                 en: "(The SOLDIER died) The {Soldier}'s Ghost wakes up and chooses whom to assassinate.",
                 pt: "(O SOLDADO morreu) O Fantasma do {Soldado} acorda e escolhe quem quer assassinar.",
                 fr: "(Le SOLDAT est mort) Le Fantôme du {Soldat} se réveille et choisit qui il veut assassiner."
+            }
+        },
+        {
+            id: "normal-m09",
+            refs: ["m09"],
+            text: {
+                en: "(If the {Jester} was executed) The {Jester}'s ghost wakes up and chooses one of his executioners to kill.",
+                pt: "(Se o {Bobo} foi executado) O fantasma do {Bobo} acorda e escolhe um dos seus carrascos para matar.",
+                fr: "(Si le {Bouffon} a été exécuté) Le fantôme du {Bouffon} se réveille et choisit l'un de ses bourreaux à tuer."
+            },
+            digitalText: {
+                en: "The {Jester}'s ghost wakes up and chooses one of his executioners to kill.",
+                pt: "O fantasma do {Bobo} acorda e escolhe um dos seus carrascos para matar.",
+                fr: "Le fantôme du {Bouffon} se réveille et choisit l'un de ses bourreaux à tuer."
             }
         },
         {

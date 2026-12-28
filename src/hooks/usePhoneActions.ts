@@ -291,6 +291,10 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
       ...(mode === PHONE_MODE.WEREWOLF_ALLIES ? { allyPlayerIds: current.current.world.players.filter(isRevealedAlly).map(p => p.id) } : {}),
       votes: {}, sequences: {}, minTargetCount: getPhoneMinimumTargetCount(mode),
       targetCount: getPhoneTargetCount(mode, sourcePlayerId, current.current.world),
+      ...(mode === PHONE_MODE.JESTER_ASSASSINATION ? {
+        jesterExecutionId: current.current.world.jesterExecutionIdsBySource?.[sourcePlayerId ?? ""],
+        eligibleTargetPlayerIds: current.current.world.jesterTargetsBySource?.[sourcePlayerId ?? ""] ?? [],
+      } : {}),
       ...(mode === PHONE_MODE.WHITE_WEREWOLF_ASSASSINATION ? { whiteWolfSolo: isWhiteWolfSolo(sourcePlayerId, current.current.world) } : {}),
     };
   }, []);
