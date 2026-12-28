@@ -67,9 +67,9 @@ After successful Secret Lover discovery, keep the same nightly call and completi
 
 ## Inputs, persistence, privacy and GM control
 
-Jester (m09 / Bobo / Bouffon) is an ordinary Evil Being in room-wide Beginner Mode. Only a successful finalized execution grants an activation, identified by its death record, for the following night. The GM manually registers voters and the execution's Accuser; their deduplicated union supplies living targets. Physical nominations are not otherwise recorded, so the GM explicitly identifies the Accuser without inferred vote history. Registration/corrections share the revision-protected checkpoint command; the GM circle/roster derive private Vote (Jester) indicators from it. No target means no call, including when poisoned. The mandatory Ghost call follows Hunter/Soldier retaliation and precedes ordinary poison appliers, independently of rulebook placement at the end of Evil Beings.
+Jester (m09 / Bobo / Bouffon) is an ordinary Evil Being in room-wide Beginner Mode. Only a successful finalized execution grants an activation, identified by its death record, for the following night. The GM toggles `vote_jester` on individual players through the ordinary player popover. As confirmed by the owner, mark the qualifying physical Accuser the same way, including when they did not vote. These statuses are the sole current target authority; no voter-registration modal, automatic prompt or separate nomination history exists. Marks share the revision-protected checkpoint and ordinary private circle/roster indicators. No living marked target means no call, including when poisoned. The mandatory Ghost call follows Hunter/Soldier retaliation and precedes ordinary poison appliers, independently of rulebook placement at the end of Evil Beings.
 
-The Jester remains permanently dead. Its specific phone authorization accepts the eligible Ghost without granting ordinary dead-player wakeups. The selected participant and single actual victim are separate: current action-time poison substitutes another living eligible player through the Vigilante random-target convention; no alternative means no victim. The choice and one ordinary assassination commit together, including ordinary protection/redirection, observations, source attribution, logs and death finalization. Witch poison can remain active through execution until its next scheduled turn; death does not invent a snapshot or extend poison. Resolution consumes that execution's activation without conventional charges. Return before resolution, an invalidated execution, or a missed qualifying night cancels it; later death cannot restore it. Return after resolution retains the attack. A subsequent execution owns a fresh registration. Existing current-cycle phone/attack corrections retain their ordinary scope and deduplication. Manual attributed Jester kills remain available while the source is a Ghost and do not spend a separate limited-use power.
+The Jester remains permanently dead. Its specific phone authorization accepts the eligible Ghost without granting ordinary dead-player wakeups. The selected participant and single actual victim are separate: current action-time poison substitutes another living eligible player through the Vigilante random-target convention; no alternative means no victim. The choice and one ordinary assassination commit together, including ordinary protection/redirection, observations, source attribution, logs and death finalization. Witch poison can remain active through execution until its next scheduled turn; death does not invent a snapshot or extend poison. Resolution consumes that execution's activation without conventional charges and clears marks. The resolution receipt retains consumed marks only for current-cycle correction, which restores those marks with the corrected action. Return before resolution, an invalidated execution, or a missed qualifying night cancels it and clears marks; later death cannot restore it. Return after resolution retains the attack. A subsequent execution clears previous marks and needs fresh GM marking. Manual attributed Jester kills remain available while the source is a Ghost and do not spend a separate limited-use power.
 
 The character expansion reuses these authorities. Santa (x01) records pending Coal or Full Immunity in `sourceEffects`, activates it at Dawn after death finalization, and expires it at the following scheduled Santa boundary independently of any visible action line or surviving source. The Dawn transition also crosses skipped boundaries before resolving dawn passives. Only actual Coal spends a source-owned use; result correction updates that outcome's cost. Coal blocks powers without fire, attacks or objective changes. Pending status icons are GM projections, retain their small background box and use localized future wording with the actual acting character's name; active gifts lose that wording. Angel's queued return uses the same pending treatment.
 
@@ -125,8 +125,10 @@ finalized night deaths. A pending Red X counts; a prevented/immune attack or a
 successfully saved victim does not. Legitimate resurrection retains a real
 night death; correcting the erroneous death withdraws it. Previous-cycle,
 Day and Tribunal deaths do not block a new night. Evaluation never finalizes a
-pending victim early. Earlier script actions must be completed before the call
-can authorize a phone interaction. A completed Vigilante receipt remains
+pending victim early. Script checkboxes are GM tracking, not authorization prerequisites:
+an eligible Night 2 modal can open with earlier entries unchecked. The final script
+position still tells the GM when to call her; opening and completion both recheck
+current night/death eligibility. A completed Vigilante receipt remains
 available after her own assassination, and dawn requires eligible unresolved
 calls to be completed or declined.
 
@@ -138,7 +140,9 @@ alternative, there is no attack. There is no immunity/protection reroll.
 Selection and actual victim are retained separately in the authoritative
 checkpoint/attack receipt. Only the private GM view shows the resolved victim;
 the phone retains the original choice. Shared attack, death, clothing,
-correction, log and Chronicle operations own all resulting consequences.
+correction, log and Chronicle operations own all resulting consequences. The manual
+Kill – Vigilante source uses ordinary attributed assassination/correction and does
+not depend on the scheduled call's availability, matching manual source conventions.
 
 Run `node src/test/e2e/vigilante.smoke.mjs` after LAN preparation; add `--hosted`
 with `LOCAL_SUPABASE_WORKDIR` pointing to disposable local Supabase for the

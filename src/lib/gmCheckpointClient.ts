@@ -66,13 +66,24 @@ export async function readGMAuthority(roomId: string) {
 export async function commitGMCheckpoint(roomId: string, command: CheckpointCommand) {
   // Storage is deliberately opaque. Validate our resolved gameplay payload here
   // so a malformed local plan cannot overwrite the last usable checkpoint.
-  if (!decodeGMCheckpoint(command.checkpoint)) return { kind: "failed" } as const;
+  if (!decodeGMCheckpoint(command.checkpoint)) {
+    console.warn("GM command rejected.", { reason: "invalid-checkpoint" });
+    return { kind: "rejected" } as const;
+  }
   // Retry the identical resolved plan once. Only compute a new plan after recovering the room.
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const response = await Promise.resolve(supabase.rpc(command.resetCode ? "reset_game_room" : command.removeTestPlayerId ? "remove_test_player" : "commit_gm_checkpoint", {
       p_room_id: roomId, p_command: command,
     })).catch(() => null);
     const result = response && !response.error ? envelope(response.data) : null;
+    // These SQLSTATEs report an atomic rollback, never an uncertain write.
+    // Do not retain an unexecutable intent or print the backend's payload/errors.
+    if (attempt === 0 && response?.error && (["22023", "23514", "23503", "42501"].includes(response.error.code)
+      || ["P0001", "LAN_ERROR"].includes(response.error.code)
+        && /^GM_CHECKPOINT_(INVALID_[A-Z_]+|PLAYER_NOT_FOUND|ROOM_NOT_FOUND)$/.test(response.error.message))) {
+      console.warn("GM command rejected.", { reason: "storage-validation" });
+      return { kind: "rejected" } as const;
+    }
     if (result?.status === "stale") return { kind: "stale" } as const;
     if (result && (result.status === "saved" || result.status === "duplicate") && result.commandId === command.id) {
       return { kind: "committed", result } as const;

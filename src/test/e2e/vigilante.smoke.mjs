@@ -65,8 +65,7 @@ try {
   const button = mode => `document.querySelector('button[data-phone-mode="${mode}"]')`;
   const open = async mode => {
     await cdp.call("Page.bringToFront", {}, gm);
-    await cdp.wait(gm, `(() => {const b=${button(mode)};if(!b || b.disabled || document.querySelector('[aria-busy=true]'))return false;b.click();return true})()`);
-    await cdp.wait(gm, "!!document.querySelector('[role=dialog]')");
+    await cdp.wait(gm, `(() => {if(document.querySelector('[data-game-modal] [data-testid=phone-action-map]'))return true;const b=${button(mode)};if(b&&!b.disabled&&!document.querySelector('[aria-busy=true]'))b.click();return false})()`);
   };
   const choose = async (screen, name) => {
     await cdp.call("Page.bringToFront", {}, screen);
@@ -101,8 +100,14 @@ try {
   };
   assert.equal(await cdp.evaluate(gm, `!!${button("vigilante-assassination")}`), false, "Night 1 remains setup-only");
   await nextNight(1);
-  assert.equal(await cdp.evaluate(gm, `${button("vigilante-assassination")}.disabled`), true);
+  assert.equal(await cdp.evaluate(gm, `${button("vigilante-assassination")}.disabled`), false, "Checkbox completion is not gameplay eligibility");
   assert.equal(await cdp.evaluate(phone, "!!document.querySelector('[data-testid=phone-action-map]')"), false);
+  await open("vigilante-assassination"); await close(gm);
+  await row("Target"); await cdp.contextAction(gm, `manual-kill:role-v32:${id("Vigilante")}`);
+  const vigilanteManual = await saved(state => state.killSources[id("Target")] === "v32");
+  const vigilanteManualAttack = vigilanteManual.checkpoint.state.gameplay.attacks.events.find(e => e.kind === "attack" && e.source.mechanicalRole === "v32");
+  await row("Target"); await cdp.contextAction(gm, `revert:${vigilanteManualAttack.id}`);
+  await saved(state => state.playerStatuses[id("Target")] === "alive");
   // Doomsayer's manual source exists and uses the ordinary reversible attack.
   await row("Target");
   await cdp.revealContextAction(gm, `drag:role-t11:${id("Doomsayer")}`); await capture("doomsayer-menu");
@@ -123,8 +128,12 @@ try {
   await cdp.click(gm, "End Night 2"); await delay(150);
   assert.equal((await read()).checkpoint.state.gameCyclePhase, "night", "Dawn cannot bypass an eligible unresolved Vigilante");
   await capture("final-script");
-  await row("Target"); await cdp.revealContextAction(gm, `drag:role-v32:${id("Vigilante")}`); await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" }, gm);
+  await row("Target"); await cdp.revealContextAction(gm, `manual-kill:role-v32:${id("Vigilante")}`); await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" }, gm);
   await open("vigilante-assassination");
+  await cdp.call("Page.reload", {}, gm);
+  await cdp.wait(gm, "!!document.querySelector('[data-testid=phone-action-map]')");
+  await cdp.call("Page.reload", {}, phone);
+  await cdp.wait(phone, "!!document.querySelector('[data-testid=phone-action-map]')");
   await choose(phone, "Target"); await cdp.click(phone, "Confirm");
   const healthy = await saved(state => state.killSources[id("Target")] === "v32");
   const healthyAttack = healthy.checkpoint.state.gameplay.attacks.events.find(event => event.kind === "attack" && event.source.mechanicalRole === "v32" && !event.reverted);
@@ -158,6 +167,13 @@ try {
   const dawn = await saved(state => state.gameCyclePhase === "day");
   assert.equal(dawn.checkpoint.state.permanentlyDead.includes(attacks[0].targetId), true);
   assert.equal(dawn.checkpoint.state.chronicle.some(entry => entry.kind === "dawn" && entry.name === actualName), true);
+  await cdp.click(gm, "Start Tribunal"); await cdp.click(gm, "Next Night");
+  await saved(state => state.nightNumber === 4 && state.gameCyclePhase === "night");
+  await row("Target"); await cdp.contextAction(gm, "manual-kill::manual");
+  await saved(state => state.killSources[id("Target")] === "manual");
+  assert.equal(await cdp.evaluate(gm, `!!${button("vigilante-assassination")}`), false);
+  await nextNight(4);
+  await saved(state => state.nightNumber === 5 && state.gameCyclePhase === "night");
   assert.deepEqual(errors, []); assert.deepEqual(externalRequests, []);
   console.log(`PASS ${hosted ? "hosted local" : "prepared LAN"}: Doomsayer menu/attribution/revert without charge; final Vigilante scheduling, phone healthy/decline/poison, one durable different victim, two GM views, refresh and dawn.`);
 } finally {

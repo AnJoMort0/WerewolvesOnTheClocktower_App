@@ -10,27 +10,25 @@ export type JesterExecution = {
   deathId: string;
   playerId: string;
   night: number;
-  voters: string[];
-  accuserId: string | null;
-  registered: boolean;
   cancelled: boolean;
-  resolution: { selectedId: string; actualId: string | null; sessionId: string } | null;
+  resolution: { selectedId: string; actualId: string | null; sessionId: string; markedPlayerIds: string[] } | null;
 };
 
 export function isJesterExecutions(value: unknown): value is JesterExecution[] {
   const id = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 200;
   const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
   return Array.isArray(value) && value.length <= 1000 && value.every(v => record(v) && id(v.deathId) && id(v.playerId)
-    && Number.isSafeInteger(v.night) && Number(v.night) > 0 && Array.isArray(v.voters) && v.voters.every(id)
-    && new Set(v.voters).size === v.voters.length && (v.accuserId === null || id(v.accuserId))
-    && typeof v.registered === "boolean" && typeof v.cancelled === "boolean"
+    && Number.isSafeInteger(v.night) && Number(v.night) > 0 && typeof v.cancelled === "boolean"
     && (v.resolution === null || record(v.resolution) && id(v.resolution.selectedId)
-      && (v.resolution.actualId === null || id(v.resolution.actualId)) && id(v.resolution.sessionId)))
+      && (v.resolution.actualId === null || id(v.resolution.actualId)) && id(v.resolution.sessionId)
+      && Array.isArray(v.resolution.markedPlayerIds) && v.resolution.markedPlayerIds.every(id)
+      && new Set(v.resolution.markedPlayerIds).size === v.resolution.markedPlayerIds.length))
     && new Set(value.map(v => v.deathId)).size === value.length;
 }
 
 /** Called in death finalization/correction commands, while execution provenance exists. */
 export function reconcileJesterExecutions(state: GMGameState): GMGameState {
+  let newExecution = false;
   const outcomes = replayAttacks(state.gameplay.attacks).outcomes;
   let executions = state.jesterExecutions.map(execution => {
     const death = state.gameplay.deaths.records.find(d => d.id === execution.deathId);
@@ -46,26 +44,41 @@ export function reconcileJesterExecutions(state: GMGameState): GMGameState {
       || executions.some(e => e.deathId === death.id)) continue;
     if (!state.gameplay.attacks.events.some(a => a.kind === "attack" && a.attackKind === "execution"
       && death.attackIds.includes(a.id) && outcomes[a.id] === "successful")) continue;
-    // Physical nominations are not otherwise recorded: never infer an Accuser from a role.
+    newExecution = true;
     executions = [...executions, { deathId: death.id, playerId: death.playerId, night: death.nightNumber + 1,
-      voters: [], accuserId: null, registered: false, cancelled: false, resolution: null }];
+      cancelled: false, resolution: null }];
   }
   const phoneSessions = Object.fromEntries(Object.entries(state.phoneSessions).filter(([, session]) =>
     session.mode !== PHONE_MODE.JESTER_ASSASSINATION || session.completed || executions.some(e =>
       e.playerId === session.sourcePlayerId && e.deathId === session.jesterExecutionId && !e.cancelled && !e.resolution && e.night === state.nightNumber)));
-  return { ...state, jesterExecutions: executions, phoneSessions };
+  const next = { ...state, jesterExecutions: executions, phoneSessions };
+  return newExecution || !canMarkJesterVotes(next) ? clearJesterVotes(next) : next;
 }
 
-export function registerJesterParticipants(state: GMGameState, deathId: string, voters: string[], accuserId: string | null): GMGameState {
-  const execution = state.jesterExecutions.find(e => e.deathId === deathId);
-  if (!execution || execution.cancelled || execution.resolution || execution.night < state.nightNumber) throw new Error("The execution is unavailable.");
-  if ([...voters, ...(accuserId ? [accuserId] : [])].some(id => !state.roleAssignments[id] || id === execution.playerId)) throw new Error("Invalid execution participants.");
-  return { ...state, jesterExecutions: state.jesterExecutions.map(e => e.deathId === deathId
-    ? { ...e, voters: [...new Set(voters)], accuserId, registered: true } : e) };
+function clearJesterVotes(state: GMGameState): GMGameState {
+  return { ...state, playerEffects: Object.fromEntries(Object.entries(state.playerEffects).map(([id, effects]) => {
+    if (!effects.has("vote_jester")) return [id, effects];
+    const next = new Set(effects); next.delete("vote_jester"); return [id, next];
+  })) };
+}
+
+export function canMarkJesterVotes(state: GMGameState): boolean {
+  return state.jesterExecutions.some(e => !e.cancelled && !e.resolution && e.night >= state.nightNumber
+    && (e.night > state.nightNumber || state.gameCyclePhase === "night") && state.permanentlyDead.has(e.playerId)
+    && powerRoles(state)[e.playerId] === "m09");
+}
+
+/** The same GM status marks voters and the physical Accuser, including a non-voter. */
+export function setJesterVote(state: GMGameState, playerId: string, marked: boolean): GMGameState {
+  if (!state.roleAssignments[playerId] || !canMarkJesterVotes(state)
+    || state.jesterExecutions.some(e => e.playerId === playerId && !e.cancelled && !e.resolution)) throw new Error("The Jester mark is unavailable.");
+  const effects = new Set(state.playerEffects[playerId]);
+  if (marked) effects.add("vote_jester"); else effects.delete("vote_jester");
+  return { ...state, playerEffects: { ...state.playerEffects, [playerId]: effects } };
 }
 
 export function pendingJesterExecution(state: GMGameState, sourceId: string): JesterExecution | undefined {
-  return state.jesterExecutions.find(e => e.playerId === sourceId && e.registered && !e.cancelled && !e.resolution
+  return state.jesterExecutions.find(e => e.playerId === sourceId && !e.cancelled && !e.resolution
     && e.night === state.nightNumber && state.gameCyclePhase === "night" && state.permanentlyDead.has(sourceId)
     && powerRoles(state)[sourceId] === "m09"
     && !["coal", "burned", "cursed", "host"].some(effect => state.playerEffects[sourceId]?.has(effect as StatusEffect))
@@ -78,8 +91,8 @@ export function jesterTargets(state: GMGameState, execution: JesterExecution): s
     || !state.permanentlyDead.has(execution.playerId)
     || powerRoles(state)[execution.playerId] !== "m09"
     || !state.gameplay.deaths.records.some(d => d.id === execution.deathId && !d.revoked && !d.returned && d.finalized)) return [];
-  return [...new Set([...execution.voters, ...(execution.accuserId ? [execution.accuserId] : [])])]
-    .filter(id => !!state.roleAssignments[id] && !state.permanentlyDead.has(id) && state.playerStatuses[id] !== "dead");
+  return Object.keys(state.roleAssignments).filter(id => id !== execution.playerId && state.playerEffects[id]?.has("vote_jester")
+    && !state.permanentlyDead.has(id) && state.playerStatuses[id] !== "dead");
 }
 
 export function jesterTargetPools(state: GMGameState, players: readonly { id: string; seat_position: number | null }[]): Record<string, string[]> {
@@ -100,5 +113,6 @@ export function planJesterAssassination(state: GMGameState, sourceId: string, se
   if (!roster.some(p => p.id === selectedId && p.seat_position !== null && !p.dead)) return null;
   const targetId = resolveVigilanteTarget(roster, sourceId, selectedId, Object.values(state.poisonTargetsBySource).includes(sourceId), random);
   return { state: { ...state, jesterExecutions: state.jesterExecutions.map(e => e.deathId === execution.deathId
-    ? { ...e, resolution: { selectedId, actualId: targetId, sessionId } } : e) }, targetId, deathId: execution.deathId };
+    ? { ...e, resolution: { selectedId, actualId: targetId, sessionId,
+      markedPlayerIds: Object.keys(state.playerEffects).filter(id => state.playerEffects[id]?.has("vote_jester")) } } : e) }, targetId, deathId: execution.deathId };
 }

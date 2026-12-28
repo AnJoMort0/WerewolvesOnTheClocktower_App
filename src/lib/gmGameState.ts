@@ -102,7 +102,7 @@ export function createGMGameState() {
 
 export type GMGameState = ReturnType<typeof createGMGameState>;
 
-const GM_CHECKPOINT_VERSION = 19;
+const GM_CHECKPOINT_VERSION = 20;
 const SET_FIELDS = [
   "beginnerPlayerIds",
   "permanentlyDead", "nightTargetedPlayerIds", "clothesPersistentCharredPlayerIds", "completedScriptLineKeys",
@@ -221,8 +221,7 @@ export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
   const applications = wire.sourceEffects.applications;
   if (wire.jesterExecutions.some(e => !assignments[e.playerId]
     || !gameplay.deaths.records.some(d => d.id === e.deathId && d.playerId === e.playerId && d.ability === "m09" && e.night === d.nightNumber + 1)
-    || e.voters.includes(e.playerId) || e.accuserId === e.playerId
-    || [...e.voters, ...(e.accuserId ? [e.accuserId] : []), ...(e.resolution ? [e.resolution.selectedId, ...(e.resolution.actualId ? [e.resolution.actualId] : [])] : [])].some(id => !assignments[id]))) return null;
+    || (e.resolution ? [...e.resolution.markedPlayerIds, e.resolution.selectedId, ...(e.resolution.actualId ? [e.resolution.actualId] : [])] : []).some(id => !assignments[id]))) return null;
   const appIds = new Set(applications.map(a => a.id));
   if (wire.objectiveActions.some(a => !assignments[a.targetId] || !assignments[a.selectedTargetId]
     || a.source?.playerId && !assignments[a.source.playerId]

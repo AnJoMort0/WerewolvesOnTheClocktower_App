@@ -107,7 +107,6 @@ interface PlayerCircleProps {
   vampireRetentions?: Record<string, boolean>;
   onVampireVictimToggle?: (playerId: string) => void;
   indicatorEffects?: Record<string, Set<StatusEffect>>;
-  jesterTargetIds?: ReadonlySet<string>;
   playerEffects?: Record<string, Set<StatusEffect>>;
   getStatusEffectLabel?: (playerId: string, effect: StatusEffect) => string;
   alignmentOptions?: readonly { objective: AlignmentObjective; playerId?: string; playerName?: string }[];
@@ -197,7 +196,6 @@ export const PlayerCircle = ({
   onVampireVictimToggle,
   playerEffects: _playerEffects = {},
   indicatorEffects,
-  jesterTargetIds,
   getStatusEffectLabel,
   alignmentOptions,
   alignmentSupportTargets,
@@ -529,7 +527,7 @@ export const PlayerCircle = ({
               className={`flex cursor-pointer flex-col items-center rounded-lg ${measureRoleSeats ? "w-20" : ""} ${getStatusClasses(seated.id)} ${hasDrag ? "cursor-grab active:cursor-grabbing" : ""} ${selectedPlayerId === seated.id ? "outline outline-4 outline-primary/70 outline-offset-4" : ""}`}
             >
               {!hideSensitiveInfo && <PlayerEffectIcons baseRole={baseRole ?? role} currentRole={isGM ? role : null} effects={indicatorEffects?.[seated.id] ?? effects} poisoned={isThisPoisoned}
-                illusion={isThisIllusion} language={lang} compact jesterEligible={isGM && jesterTargetIds?.has(seated.id)} label={effect => getStatusEffectLabel?.(seated.id, effect) ?? getEffectLabel(effect, lang)} />}
+                illusion={isThisIllusion} language={lang} compact label={effect => getStatusEffectLabel?.(seated.id, effect) ?? getEffectLabel(effect, lang)} />}
               {wrapStatusControl(<SeatControl data-drag-handle type={SeatControl === "button" ? "button" : undefined}
                 aria-label={SeatControl === "button" ? seated.name : undefined}
                 onClick={onPlayerClick ? () => onPlayerClick(seated.id) : canUnseat ? () => handleUnseat(seated.id) : undefined}

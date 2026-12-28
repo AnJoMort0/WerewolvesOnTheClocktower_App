@@ -11,7 +11,7 @@ import { localHostedEnvironment, stopLocalHostedApp } from "./helpers/localSupab
 const hosted = process.argv.includes("--hosted");
 const temporary = await mkdtemp(resolve(tmpdir(), "wotct-jester-"));
 const captures = resolve(".build/verification/jester", hosted ? "hosted" : "lan");
-const errors = [], externalRequests = [];
+const errors = [], externalRequests = [], commandTrace = [], warnings = [];
 let lan, environment, vite, browser, cdp, base, gm, roomId;
 try {
   if (hosted) {
@@ -22,7 +22,22 @@ try {
     await new Promise(done => lan.server.listen(0, "127.0.0.1", done));
     base = `http://127.0.0.1:${lan.server.address().port}`;
   }
-  ({ browser, cdp } = await openBrowser(requireBrowser(), temporary, { base, errors, externalRequests, allowedOrigins: hosted ? [environment.api] : [] }));
+  ({ browser, cdp } = await openBrowser(requireBrowser(), temporary, { base, errors, externalRequests, allowedOrigins: hosted ? [environment.api] : [],
+    interceptRequest: message => {
+      const request = message.params.request;
+      if (request.method === "POST" && /\/rpc\/commit_gm_checkpoint$|\/api\/lan\/rpc$/.test(request.url)) {
+        const body = JSON.parse(request.postData ?? "{}");
+        const command = hosted ? body.p_command : body.args?.p_command;
+        if (command) commandTrace.push({ revision: command.expectedRevision,
+          marks: Object.values(command.checkpoint?.state?.playerEffects ?? {}).filter(e => e.includes("vote_jester")).length });
+      }
+      return false;
+    },
+  }));
+  cdp.socket.addEventListener("message", ({ data }) => {
+    const { method, params } = JSON.parse(data);
+    if (method === "Runtime.consoleAPICalled" && params.type === "warning") warnings.push(params.args.map(a => a.value ?? a.description));
+  });
   gm = await cdp.page(base);
   await cdp.evaluate(gm, "localStorage.setItem('preferred_language','en');localStorage.setItem('preferred_skin_pack','default')");
   await cdp.call("Page.reload", {}, gm);
@@ -93,13 +108,22 @@ try {
     await cdp.click(gm, "Start Tribunal");
     await saved(state => state.dayPhase === "tribunal");
   };
-  const register = async () => {
-    await choose(gm, "Voter");
-    await cdp.evaluate(gm, `(() => {const select=document.querySelector('[role=dialog] select');select.value=${JSON.stringify(id("Accuser"))};select.dispatchEvent(new Event('change',{bubbles:true}))})()`);
-    await capture("voter-registration");
-    await cdp.click(gm, "Confirm");
-    await saved(state => state.jesterExecutions.at(-1)?.registered);
-    await close(gm);
+  const toggleMark = async name => {
+    await row(name);
+    // A closing popover remains mounted for its exit animation. Activate only
+    // the current open popover, never an old target's exiting copy of this ID.
+    await cdp.wait(gm, "(()=>{const b=document.querySelector('[data-state=open] [data-context-action=vote_jester]');if(!b||b.disabled||document.querySelector('[aria-busy=true]'))return false;b.click();return true})()");
+  };
+  const mark = async name => {
+    // A stale GM preflight may require the ordinary deliberate retry; never
+    // toggle again after the authoritative mark is already present.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if ((await read()).checkpoint.state.playerEffects[id(name)]?.includes("vote_jester")) break;
+      await toggleMark(name);
+      await delay(300);
+    }
+    await saved(state => state.playerEffects[id(name)]?.includes("vote_jester"));
+    await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" }, gm);
   };
   const executeJester = async () => {
     for (let retry = 0; retry < 10; retry++) {
@@ -108,14 +132,19 @@ try {
       await delay(150);
     }
     await saved(state => state.permanentlyDead.includes(id("Jester")));
-    await cdp.wait(gm, "!!document.querySelector('[role=dialog] select')");
+    assert.equal(await cdp.evaluate(gm, "!!document.querySelector('[data-game-modal]')"), false, "Execution never opens a voter modal");
   };
   assert.equal(await cdp.evaluate(gm, `!!${button("jester-assassination")}`), false);
   await settleNight(1);
   await executeJester();
-  await register();
-  const registered = await saved(state => state.jesterExecutions[0]?.accuserId === id("Accuser"));
-  assert.deepEqual(registered.checkpoint.state.jesterExecutions[0].voters, [id("Voter")]);
+  await mark("Voter");
+  await toggleMark("Voter");
+  await saved(state => !state.playerEffects[id("Voter")]?.includes("vote_jester"));
+  await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" }, gm);
+  await mark("Voter");
+  // The physical Accuser is eligible even without voting; the owner uses the same mark.
+  await mark("Accuser");
+  const registered = await saved(state => state.playerEffects[id("Accuser")]?.includes("vote_jester"));
   if (!hosted) {
     const port = Number(new URL(base).port);
     await lan.close();
@@ -175,11 +204,9 @@ try {
   await saved(state => Object.values(state.poisonTargetsBySource).includes(id("Jester")));
   await settleNight(2);
   await executeJester();
-  // The old voter died: this execution registers a different living voter.
-  await choose(gm, "Other");
-  await cdp.click(gm, "Confirm");
-  await saved(state => state.jesterExecutions.length === 2 && state.jesterExecutions[1].registered);
-  await close(gm);
+  // The old marks must not qualify anyone for a later execution.
+  assert.equal(Object.values((await read()).checkpoint.state.playerEffects).some(e => e.includes("vote_jester")), false);
+  await mark("Other");
   await cdp.click(gm, "Next Night");
   await saved(state => state.nightNumber === 3);
   await open("jester-assassination");
@@ -212,6 +239,8 @@ try {
   }
   throw error;
 } finally {
+  await mkdir(captures, { recursive: true });
+  await writeFile(resolve(captures, "commands.json"), JSON.stringify({ commandTrace, warnings }, null, 2));
   await closeBrowser(cdp, browser); await lan?.close();
   if (hosted && roomId) await environment.rest(`rooms?id=eq.${roomId}`, { method: "DELETE" });
   await stopLocalHostedApp(vite);

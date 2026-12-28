@@ -46,9 +46,11 @@ export function useGMCheckpoint(
   const recoveryAgain = useRef(false);
   const unresolved = useRef<CheckpointCommand | null>(null);
   const stale = useRef(false);
+  const rejected = useRef(false);
   const current = useRef({ onRecovered, onConflict });
   current.current = { onRecovered, onConflict };
   const [currentRevision, setCurrentRevision] = useState(0);
+  const [authorityVersion, setAuthorityVersion] = useState(0);
   const getRevision = useCallback(() => revision.current, []);
 
   const recover = useCallback((): Promise<boolean> => {
@@ -84,18 +86,22 @@ export function useGMCheckpoint(
           for (const effect of accepted) effect();
           if (conflict) current.current.onConflict?.();
         }
-        if (stale.current) {
+        if (stale.current || rejected.current) {
           pending.current = null;
           if (restored && result.revision === revision.current) {
             replaceState(restored);
             published.current = restored.chronicle;
             saved.current = checkpointSignature(restored);
           }
+          if (stale.current) current.current.onConflict?.();
           stale.current = false;
-          current.current.onConflict?.();
+          rejected.current = false;
         }
         unresolved.current = null;
         current.current.onRecovered?.(result);
+        // A rejected authorization may recover the same durable revision. Its
+        // phone draft must still be released; transient/uncertain intents stay.
+        if (!pending.current) setAuthorityVersion(value => value + 1);
         blocked.current = false; setProblem(null);
         ready.current = requestedRevision.current <= revision.current;
         return ready.current;
@@ -153,6 +159,7 @@ export function useGMCheckpoint(
       if (restored) { replaceState(restored); published.current = restored.chronicle; }
       revision.current = result.revision;
       setCurrentRevision(result.revision);
+      setAuthorityVersion(value => value + 1);
       initialized.current = true;
       ready.current = requestedRevision.current <= revision.current;
       saved.current = checkpointSignature(restored ?? getState());
@@ -185,6 +192,7 @@ export function useGMCheckpoint(
       revision.current = result.result.revision;
       ready.current = requestedRevision.current <= revision.current;
       setCurrentRevision(revision.current);
+      setAuthorityVersion(value => value + 1);
       unresolved.current = null;
       saved.current = signature;
       publishPlayers(players);
@@ -200,6 +208,11 @@ export function useGMCheckpoint(
     }
     if (result.kind !== "uncertain") unresolved.current = null;
     if (result.kind === "stale") stale.current = true;
+    if (result.kind === "rejected") {
+      pending.current = null;
+      blocked.current = true;
+      rejected.current = true;
+    }
     return null;
   }, [roomId, projectPlayers, publishPlayers, onChronicleSaved]);
 
@@ -234,7 +247,12 @@ export function useGMCheckpoint(
         return null;
       }
       const base = getState();
-      const transaction = pending.current?.transaction ?? plan();
+      let transaction: Transaction;
+      try { transaction = pending.current?.transaction ?? plan(); }
+      catch {
+        console.warn("GM command rejected.", { reason: "plan-validation" });
+        throw new Error("Invalid GM command plan.");
+      }
       if (intentId && !pending.current) {
         const commandChanges = { ...changes, players: transaction.players };
         pending.current = { intentId, base, transaction, command: {
@@ -285,5 +303,5 @@ export function useGMCheckpoint(
     return () => { active = false; window.clearTimeout(timer); };
   }, [loaded, roomStatus, state, busy, getState, persist, recover]);
 
-  return { loaded, problem, execute, busy, executing, ready, recover, observeRevision, currentRevision, getRevision };
+  return { loaded, problem, execute, busy, executing, ready, recover, observeRevision, currentRevision, authorityVersion, getRevision };
 }
