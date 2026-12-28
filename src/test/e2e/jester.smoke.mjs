@@ -101,10 +101,12 @@ try {
     await cdp.call("Page.bringToFront", {}, gm);
     await cdp.wait(gm, `(() => {const b=document.querySelector('button[data-status-trigger][aria-label^="GM actions"][aria-label$=" ${name}"]');if(!b||document.querySelector('[aria-busy=true]'))return false;if(b.dataset.state==='open')return true;b.scrollIntoView({block:'center'});b.click();return false})()`);
   };
-  const settleNight = async number => {
+  const settleNight = async (number, beforeTribunal = async () => {}) => {
     await cdp.call("Page.bringToFront", {}, gm);
     await cdp.wait(gm, `(() => {if(document.body.innerText.includes('Start Tribunal'))return true;const b=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='End Night ${number}');if(b&&!b.disabled&&!document.querySelector('[aria-busy=true]'))b.click();return false})()`);
     await saved(state => state.gameCyclePhase === "day");
+    assert.equal(Object.values((await read()).checkpoint.state.playerEffects).some(e => e.includes("vote_jester")), false, "Dawn clears every previous day's Jester mark");
+    await beforeTribunal();
     await cdp.click(gm, "Start Tribunal");
     await saved(state => state.dayPhase === "tribunal");
   };
@@ -135,8 +137,11 @@ try {
     assert.equal(await cdp.evaluate(gm, "!!document.querySelector('[data-game-modal]')"), false, "Execution never opens a voter modal");
   };
   assert.equal(await cdp.evaluate(gm, `!!${button("jester-assassination")}`), false);
-  await settleNight(1);
-  await executeJester();
+  await settleNight(1, async () => {
+    await mark("Voter"); await mark("Accuser");
+    await cdp.call("Page.reload", {}, gm);
+    await cdp.wait(gm, "document.querySelectorAll('[data-status-icon=vote_jester]').length===4");
+  });
   await mark("Voter");
   await toggleMark("Voter");
   await saved(state => !state.playerEffects[id("Voter")]?.includes("vote_jester"));
@@ -144,6 +149,7 @@ try {
   await mark("Voter");
   // The physical Accuser is eligible even without voting; the owner uses the same mark.
   await mark("Accuser");
+  await executeJester();
   const registered = await saved(state => state.playerEffects[id("Accuser")]?.includes("vote_jester"));
   if (!hosted) {
     const port = Number(new URL(base).port);
@@ -181,9 +187,12 @@ try {
   await cdp.wait(phone, "!!document.querySelector('[data-hold-reveal]') && !document.querySelector('[data-character-card]')");
   assert.equal(healthy.checkpoint.state.jesterExecutions[0].resolution.actualId, id("Voter"));
   assert.equal(healthy.checkpoint.state.gameplay.attacks.events.filter(e => e.kind === "attack" && e.source.mechanicalRole === "m09" && !e.reverted).length, 1);
+  assert.equal(healthy.checkpoint.state.playerEffects[id("Accuser")]?.includes("vote_jester"), true, "Resolution preserves tracking marks");
+  await cdp.evaluate(gm, "window.beforeJesterRefresh=true");
   await cdp.call("Page.reload", {}, gm);
+  await cdp.wait(gm, "!window.beforeJesterRefresh && document.body.innerText.includes('End Night 2') && !document.querySelector('[aria-busy=true]')");
   await close(gm);
-  await cdp.wait(gm, "!document.querySelector('[data-status-icon=vote_jester]')");
+  assert.equal(await cdp.evaluate(gm, "!!document.querySelector('[data-status-icon=vote_jester]')"), true, "Marks remain until the next day");
   await row("Other"); await cdp.revealContextAction(gm, `drag:role-m09:${id("Jester")}`);
   await capture("manual-ghost-kill-source");
   await cdp.contextAction(gm, `drag:role-m09:${id("Jester")}`);

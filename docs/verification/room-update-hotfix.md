@@ -1,5 +1,7 @@
 # Room update, Vigilante and Jester hotfix
 
+Follow-up owner decision: Vote (Jester) is available during the day before execution, like the Pyromaniac's Acquitted status. Execution, cancellation and Ghost resolution preserve the GM's tracking marks; the next dawn clears them atomically. This supersedes the original execution-only availability and cleanup described in this historical hotfix report. Current behavior is specified in `docs/gameplay-lifecycle.md` and covered by the updated Jester browser/unit tests.
+
 ## Diagnosed paths
 
 The owner reproduced the opening problem by skipping directly to Night 2 and

@@ -3,7 +3,7 @@ import { createGMGameState, decodeGMCheckpoint, encodeGMCheckpoint, type GMGameS
 import { applyAttack, revertAttackEvent, sealAttackCommand } from "@/lib/attackState";
 import { finalizeDeaths, reconcileDeaths, returnFromDeath } from "@/lib/deathLifecycle";
 import { startGameplayCycle } from "@/lib/gameplayActions";
-import { jesterTargetPools, jesterTargets, planJesterAssassination, setJesterVote } from "@/lib/jester";
+import { canMarkJesterVotes, clearJesterVotes, jesterTargetPools, jesterTargets, planJesterAssassination, setJesterVote } from "@/lib/jester";
 import { applyPhoneCommand, getPhoneParticipants, getPhoneView, reconcilePhoneSession, type PhoneSession, type PhoneWorld } from "@/lib/phoneActions";
 import { PHONE_MODE } from "@/lib/phoneActionModes";
 import { applySourceEffect, effectSource, expireSourceEffects } from "@/lib/sourceEffects";
@@ -32,8 +32,7 @@ function kill(state: GMGameState, execution = true) {
   return { state: finalizeDeaths(result.state, ["jester"]), attack: result.attack };
 }
 function execution() {
-  const state = kill(game()).state;
-  return setJesterVote(setJesterVote(state, "voter", true), "accuser", true);
+  return kill(setJesterVote(setJesterVote(game(), "voter", true), "accuser", true)).state;
 }
 function night(state = execution()) {
   return { ...state, nightNumber: 2, gameCyclePhase: "night" as const, gameplay: startGameplayCycle(state.gameplay, 2) };
@@ -55,6 +54,21 @@ function attack(state: GMGameState, selected = "voter", random = () => 0) {
 }
 
 describe("Jester execution authority and lifecycle", () => {
+  it("offers daytime tracking before execution, preserves marks through reconciliation/recovery and expires them at dawn", () => {
+    const initial = game(); initial.gameCyclePhase = "day";
+    expect(canMarkJesterVotes(initial)).toBe(true);
+    let marked = reconcileDeaths(setJesterVote(initial, "voter", true));
+    expect(marked.playerEffects.voter.has("vote_jester")).toBe(true);
+    expect(marked.jesterExecutions).toEqual([]);
+    marked = decodeGMCheckpoint(encodeGMCheckpoint(marked))!;
+    const executed = kill(marked).state;
+    expect(jesterTargetPools(night(executed), roster)).toEqual({ jester: ["voter"] });
+    const dawn = clearJesterVotes({ ...night(executed), gameCyclePhase: "day" });
+    expect(dawn.playerEffects.voter.has("vote_jester")).toBe(false);
+    expect(jesterTargetPools(night(kill(dawn).state), roster)).toEqual({});
+    initial.roleAssignments.jester = "v01";
+    expect(canMarkJesterVotes(initial)).toBe(false);
+  });
   it("activates only after execution, with a fresh manual participant record", () => {
     expect(kill(game(), false).state.jesterExecutions).toEqual([]);
     const state = kill(game()).state;
@@ -95,7 +109,7 @@ describe("Jester execution authority and lifecycle", () => {
     state = kill(state).state;
     expect(state.jesterExecutions).toHaveLength(2);
     expect(state.jesterExecutions[1]).toMatchObject({ resolution: null });
-    expect(Object.values(state.playerEffects).some(e => e.has("vote_jester"))).toBe(false);
+    expect(Object.values(clearJesterVotes(state).playerEffects).some(e => e.has("vote_jester"))).toBe(false);
   });
   it("invalidates a reverted execution without granting the ability for another death source", () => {
     const hit = kill(game());
@@ -132,20 +146,22 @@ describe("Jester execution authority and lifecycle", () => {
     expect(plan.targetId).toBeNull();
     expect(jesterTargetPools(plan.state, roster)).toEqual({});
   });
-  it("cleans consumed marks and restores them with only the corrected Ghost action", () => {
+  it("keeps tracking marks until dawn and never restores a manually removed mark on action correction", () => {
     let state = attack(night());
     state.phoneSessions.jester = { ...session, completed: true, cycleId: state.gameplay.cycle.id,
       jesterExecutionId: state.jesterExecutions[0].deathId, eligibleTargetPlayerIds: ["voter", "accuser"],
       actionIds: state.gameplay.attacks.events.filter(e => e.kind === "attack").map(e => e.id) };
     state = reconcileDeaths(state);
-    expect(state.playerEffects.voter.has("vote_jester")).toBe(false);
+    expect(state.playerEffects.voter.has("vote_jester")).toBe(true);
+    state.playerEffects.voter.delete("vote_jester");
     const corrected = revertPhoneAction(state, session.id);
-    expect(jesterTargetPools(corrected, roster)).toEqual({ jester: ["voter", "accuser"] });
+    expect(jesterTargetPools(corrected, roster)).toEqual({ jester: ["accuser"] });
     expect(corrected.playerStatuses.voter).toBe("alive");
     expect(decodeGMCheckpoint(encodeGMCheckpoint(corrected))).not.toBeNull();
     // A later legitimate life/execution must keep its own fresh marks when an
     // earlier action in the same cycle is corrected.
     state = returnFromDeath(state, "jester");
+    state = clearJesterVotes(state);
     state.gameCyclePhase = "tribunal";
     state = setJesterVote(kill(state).state, "other", true);
     const later = revertPhoneAction(state, session.id);
@@ -154,7 +170,7 @@ describe("Jester execution authority and lifecycle", () => {
     expect(later.playerEffects.accuser.has("vote_jester")).toBe(false);
   });
   it("retains a new execution's unresolved phone session independently of an earlier resolved or cancelled life", () => {
-    let state = returnFromDeath(attack(night()), "jester");
+    let state = clearJesterVotes(returnFromDeath(attack(night()), "jester"));
     state.gameCyclePhase = "tribunal";
     state = kill(state).state;
     const second = state.jesterExecutions[1];
