@@ -1331,20 +1331,15 @@ export const RULEBOOK_CHARACTERS = {
     "v32": {
         name: { en: "Vigilante", pt: "Justiceira", fr: "Justicière" },
         mainDescription: {
-            en: ["If no one died during the night, the Vigilante wakes up last and may assassinate a player."],
-            pt: ["Se ninguém morreu durante a noite, a Justiceira acorda em último lugar e pode assassinar um jogador."],
-            fr: ["Si personne n'est mort durant la nuit, la Justicière se réveille en dernier et peut assassiner un joueur."]
+            en: ["If no one died during the night, the Vigilante wakes up and may assassinate a player."],
+            pt: ["Se ninguém morreu durante a noite, a Justiceira acorda e pode assassinar um jogador."],
+            fr: ["Si personne n'est mort durant la nuit, la Justicière se réveille et peut assassiner un joueur."]
         },
         details: [{
             title: { en: "If poisoned:", pt: "Se envenenada:", fr: "Si empoisonnée :" },
             description: { en: "Kills another random player.", pt: "Mata outro jogador aleatório.", fr: "Tue un autre joueur au hasard." }
         }],
         objective: VILLAGER_OBJECTIVE,
-        lore: [{ text: {
-            en: "When evil remains silent, she takes justice into her own hands.",
-            pt: "Quando o mal permanece em silêncio, faz justiça pelas próprias mãos.",
-            fr: "Lorsque le mal reste silencieux, elle se fait justice elle-même."
-        } }],
         origin: { en: ["Zombuul", BOCT], pt: ["Zombuul", BOCT], fr: ["Zombuul", BOCT] },
     },
 
@@ -5351,9 +5346,9 @@ export const RULEBOOK_NIGHT_SCRIPT = {
             id: "normal-v32",
             refs: ["v32"],
             text: {
-                en: "If no one died tonight, the {Vigilante} wakes up and may assassinate a player.",
-                pt: "Se ninguém morreu esta noite, a {Justiceira} acorda e pode assassinar um jogador.",
-                fr: "Si personne n'est mort cette nuit, la {Justicière} se réveille et peut assassiner un joueur."
+                en: "The {Vigilante} wakes up and chooses if she want to assassinate a player.",
+                pt: "A {Justiceira} acorda e escolhe se quer assassinar um jogador.",
+                fr: "La {Justicière} se réveille et décide si elle assassiner un joueur."
             }
         },
         {
