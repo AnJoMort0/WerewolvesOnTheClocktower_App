@@ -57,11 +57,14 @@ try {
   await cdp.call("Page.reload", {}, gm);
   await cdp.wait(gm, "(() => {if(document.body.innerText.includes('End Night 1'))return true;const b=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Send Roles to Players');if(b&&!b.disabled&&!document.querySelector('[aria-busy=true]'))b.click();return false})()");
   const phone = await cdp.page(`${base}/play/${id("Jester")}`);
+  await cdp.click(phone, "Hide Role");
+  await cdp.wait(phone, "!!document.querySelector('[data-hold-reveal]')");
   const gm2 = await cdp.page(`${base}/gm/${roomId}`, gm);
   await mkdir(captures, { recursive: true });
-  const capture = async name => {
-    await cdp.call("Page.bringToFront", {}, gm);
-    const { data } = await cdp.call("Page.captureScreenshot", { format: "png" }, gm);
+  const capture = async (name, screen = gm) => {
+    await cdp.call("Page.bringToFront", {}, screen);
+    await cdp.wait(screen, "[...document.querySelectorAll('[role=dialog][data-state=open]')].every(dialog=>getComputedStyle(dialog).opacity==='1')");
+    const { data } = await cdp.call("Page.captureScreenshot", { format: "png" }, screen);
     await writeFile(resolve(captures, `${name}.png`), Buffer.from(data, "base64"));
   };
   const button = mode => `document.querySelector('button[data-phone-mode="${mode}"]')`;
@@ -133,6 +136,8 @@ try {
   await saved(state => state.nightNumber === 2 && state.gameCyclePhase === "night");
   await open("jester-assassination");
   await cdp.wait(phone, "!!document.querySelector('[data-testid=phone-action-map]')");
+  assert.equal(await cdp.evaluate(phone, "!!document.querySelector('[role=dialog]') && !document.querySelector('[data-character-card]')"), true);
+  await capture("hidden-ghost-phone", phone);
   assert.equal(await cdp.evaluate(phone, "[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Ignore')"), false);
   const selectableNames = await cdp.evaluate(phone, "[...document.querySelectorAll('[data-testid=phone-action-map] button:not(:disabled)')].map(b=>b.getAttribute('aria-label')).sort()");
   assert.deepEqual(selectableNames, ["Accuser", "Voter"]);
@@ -144,6 +149,7 @@ try {
   await choose(phone, "Voter"); await choose(gm2, "Voter");
   await Promise.all([phone, gm2].map(screen => cdp.evaluate(screen, "[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Confirm'&&!b.disabled)?.click()")));
   const healthy = await saved(state => state.jesterExecutions[0]?.resolution);
+  await cdp.wait(phone, "!!document.querySelector('[data-hold-reveal]') && !document.querySelector('[data-character-card]')");
   assert.equal(healthy.checkpoint.state.jesterExecutions[0].resolution.actualId, id("Voter"));
   assert.equal(healthy.checkpoint.state.gameplay.attacks.events.filter(e => e.kind === "attack" && e.source.mechanicalRole === "m09" && !e.reverted).length, 1);
   await cdp.call("Page.reload", {}, gm);
