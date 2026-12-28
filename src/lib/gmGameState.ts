@@ -17,6 +17,7 @@ import { createRelationships, isRelationships } from "./relationships";
 import { isInformationResults, type InformationResult, type InformationConditions } from "./information";
 import { isSavedPhoneSessions, type PhoneSession } from "./phoneActions";
 import { isClothingCleanings, type ClothingCleaning } from "./observations";
+import { isJesterExecutions, type JesterExecution } from "./jester";
 
 export function createGMGameState() {
   return {
@@ -28,6 +29,7 @@ export function createGMGameState() {
     informationResults: [] as InformationResult[],
     phoneSessions: {} as Record<string, PhoneSession>,
     clothingCleanings: [] as ClothingCleaning[],
+    jesterExecutions: [] as JesterExecution[],
     powerAllocationIds: ({}) as Record<string, string>,
     returnActions: ([]) as ReturnAction[],
     roleAssignments: ({}) as Record<string, RoleId>,
@@ -100,7 +102,7 @@ export function createGMGameState() {
 
 export type GMGameState = ReturnType<typeof createGMGameState>;
 
-const GM_CHECKPOINT_VERSION = 18;
+const GM_CHECKPOINT_VERSION = 19;
 const SET_FIELDS = [
   "beginnerPlayerIds",
   "permanentlyDead", "nightTargetedPlayerIds", "clothesPersistentCharredPlayerIds", "completedScriptLineKeys",
@@ -140,6 +142,8 @@ const isStringList = (value: unknown): value is string[] =>
 export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
   if (!isRecord(checkpoint) || checkpoint.version !== GM_CHECKPOINT_VERSION || !isRecord(checkpoint.state)) return null;
   const wire = checkpoint.state;
+  if (!isJesterExecutions(wire.jesterExecutions)) return null;
+  const jesterExecutions = wire.jesterExecutions;
   if (wire.displayRoles !== null && (!isRecord(wire.displayRoles) || Object.values(wire.displayRoles).some(role => !isRoleId(role)))) return null;
   if (!isPowerState(wire)) return null;
   if (!isInformationResults(wire.informationResults) || !isSavedPhoneSessions(wire.phoneSessions) || !isClothingCleanings(wire.clothingCleanings)) return null;
@@ -204,6 +208,8 @@ export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
     || r.targetIds.some(id => !assignments[id]) || r.requiredDeathIds.some(id => !gameplay.deaths.records.some(d => d.id === id)))
     || Object.values(wire.phoneSessions).some(s => !validConditions(s.conditions) || s.sourcePlayerId !== null && !assignments[s.sourcePlayerId]
       || s.participantIds.some(id => !assignments[id]) || s.resolvedTargetPlayerIds?.some(id => !assignments[id])
+      || s.eligibleTargetPlayerIds?.some(id => !assignments[id])
+      || s.jesterExecutionId !== undefined && !jesterExecutions.some(e => e.deathId === s.jesterExecutionId && e.playerId === s.sourcePlayerId)
       || s.requiredDeathIds?.some(id => !gameplay.deaths.records.some(d => d.id === id)))) return null;
   if (wire.relationships.actions.some(a => [...a.before, ...a.added, ...a.removed].some(id => !assignments[id])
     || a.source?.playerId && !assignments[a.source.playerId]
@@ -213,6 +219,10 @@ export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
       || s.requiredDeathIds.some(id => !gameplay.deaths.records.some(d => d.id === id)))
     || gameplay.attacks.events.some(e => e.kind === "attack" && e.relationshipActionIds?.some(id => !relationships.actions.some(a => a.id === id)))) return null;
   const applications = wire.sourceEffects.applications;
+  if (wire.jesterExecutions.some(e => !assignments[e.playerId]
+    || !gameplay.deaths.records.some(d => d.id === e.deathId && d.playerId === e.playerId && d.ability === "m09" && e.night === d.nightNumber + 1)
+    || e.voters.includes(e.playerId) || e.accuserId === e.playerId
+    || [...e.voters, ...(e.accuserId ? [e.accuserId] : []), ...(e.resolution ? [e.resolution.selectedId, ...(e.resolution.actualId ? [e.resolution.actualId] : [])] : [])].some(id => !assignments[id]))) return null;
   const appIds = new Set(applications.map(a => a.id));
   if (wire.objectiveActions.some(a => !assignments[a.targetId] || !assignments[a.selectedTargetId]
     || a.source?.playerId && !assignments[a.source.playerId]

@@ -20,6 +20,7 @@ const ROLE_ACTION_PHONE_MODES = {
   [PHONE_MODE.HUNTER_ASSASSINATION]: { roleId: "v08", dragAction: ROLE_DRAG_ACTIONS.v08 },
   [PHONE_MODE.SOLDIER_ASSASSINATION]: { roleId: "v09", dragAction: "role-soldier-kill" },
   [PHONE_MODE.WHITE_WEREWOLF_ASSASSINATION]: { roleId: "s02", dragAction: ROLE_DRAG_ACTIONS.s02 },
+  [PHONE_MODE.JESTER_ASSASSINATION]: { roleId: "m09", dragAction: ROLE_DRAG_ACTIONS.m09 },
   [PHONE_MODE.VIGILANTE_ASSASSINATION]: { roleId: "v32", dragAction: ROLE_DRAG_ACTIONS.v32, canIgnore: true },
   [PHONE_MODE.CAPTAIN_APPOINT_SOLDIER]: { roleId: "v09", dragAction: ROLE_DRAG_ACTIONS.v09 },
   [PHONE_MODE.VILLAGE_ELDER_ASSIGN_VOTES]: { roleId: "v11", dragAction: ROLE_DRAG_ACTIONS.v11 },
@@ -120,7 +121,7 @@ export type PhonePlayer = {
   acquitted?: boolean;
   acquittedSourceIds?: string[];
 };
-export type PhoneWorld = { players: PhonePlayer[]; packBlocked: boolean; packHuntTargets?: string[]; nightNumber?: number; vigilanteReadyPlayerIds?: string[] };
+export type PhoneWorld = { players: PhonePlayer[]; packBlocked: boolean; packHuntTargets?: string[]; nightNumber?: number; vigilanteReadyPlayerIds?: string[]; jesterTargetsBySource?: Record<string, string[]>; jesterExecutionIdsBySource?: Record<string, string> };
 export type PhoneSession = {
   actingRole?: RoleId;
   conditions?: InformationConditions;
@@ -136,6 +137,8 @@ export type PhoneSession = {
   id: string;
   lineKey: string;
   excludedHuntTargets?: string[];
+  eligibleTargetPlayerIds?: string[];
+  jesterExecutionId?: string;
   allyPlayerIds?: string[];
   mode: PhoneMode;
   sourcePlayerId: string | null;
@@ -239,11 +242,13 @@ export function isSavedPhoneSessions(value: unknown): value is Record<string, Ph
   const ids = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 200 && v.every(id);
   const integer = (v: unknown) => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
   return object(value) && Object.keys(value).length <= 200 && Object.values(value).every(s => {
+    if (object(s) && s.mode === PHONE_MODE.JESTER_ASSASSINATION && (!id(s.jesterExecutionId) || !ids(s.eligibleTargetPlayerIds))) return false;
     if (!object(s) || !id(s.id) || !id(s.lineKey) || !Object.values(PHONE_MODE).some(m => m === s.mode)
       || !(s.sourcePlayerId === null || id(s.sourcePlayerId)) || !ids(s.participantIds)
+      || s.jesterExecutionId !== undefined && !id(s.jesterExecutionId)
       || !object(s.votes) || !Object.values(s.votes).every(id) || !object(s.sequences) || !Object.values(s.sequences).every(integer)
       || ["visible", "completed", "ignored", "whiteWolfSolo", "alignmentChanged"].some(k => s[k] !== undefined && typeof s[k] !== "boolean")
-      || ["allyPlayerIds", "pendingTargetPlayerIds", "resolvedTargetPlayerIds", "excludedHuntTargets", "requiredDeathIds", "actionIds", "logIds", "lineKeys"].some(k => s[k] !== undefined && !ids(s[k]))
+      || ["eligibleTargetPlayerIds", "allyPlayerIds", "pendingTargetPlayerIds", "resolvedTargetPlayerIds", "excludedHuntTargets", "requiredDeathIds", "actionIds", "logIds", "lineKeys"].some(k => s[k] !== undefined && !ids(s[k]))
       || s.actingRole !== undefined && !isRoleId(s.actingRole)
       || s.cycleId !== undefined && !id(s.cycleId)
       || s.powerId !== undefined && !id(s.powerId)
@@ -408,6 +413,7 @@ export function resolveWasherwomanReveal(sourcePlayerId: string, targetPlayerId:
 }
 
 export function getPhoneParticipants(mode: PhoneMode, sourcePlayerId: string | null, world: PhoneWorld): string[] {
+  if (mode === PHONE_MODE.JESTER_ASSASSINATION && (!sourcePlayerId || !world.jesterTargetsBySource?.[sourcePlayerId]?.length)) return [];
   if (mode === PHONE_MODE.VIGILANTE_ASSASSINATION && (!sourcePlayerId || !world.vigilanteReadyPlayerIds?.includes(sourcePlayerId))) return [];
   if (mode === PHONE_MODE.SANTA_DELIVER && world.nightNumber === 1) return [];
   if (mode === PHONE_MODE.GAMBLER_GUESS && world.nightNumber === 1) return [];
@@ -418,7 +424,7 @@ export function getPhoneParticipants(mode: PhoneMode, sourcePlayerId: string | n
     if (!player.mime && (mode === PHONE_MODE.SANTA_DELIVER && (player.santaCoalCharges ?? 0) >= CHARGE_POWERS.x01.max || mode === PHONE_MODE.SHEPHERD_COMPARE && (player.shepherdCharges ?? 0) >= CHARGE_POWERS.v30.max)) return [];
     if (isRoleActionPhoneMode(mode)) {
       const config = getRoleActionPhoneConfig(mode);
-      const deathAction = mode === PHONE_MODE.HUNTER_ASSASSINATION || mode === PHONE_MODE.SOLDIER_ASSASSINATION;
+      const deathAction = mode === PHONE_MODE.HUNTER_ASSASSINATION || mode === PHONE_MODE.SOLDIER_ASSASSINATION || mode === PHONE_MODE.JESTER_ASSASSINATION;
       if (!deathAction && !player.canWake) return [];
       if (mode === PHONE_MODE.MOTHER_OF_WEREWOLVES_CURSE && player.actingPoisoned) return [];
       if (mode === PHONE_MODE.GRAVE_ROBBER_SWAP && player.actingPoisoned) return [];
@@ -451,6 +457,7 @@ export function getPhoneParticipants(mode: PhoneMode, sourcePlayerId: string | n
 export function isPhoneTarget(session: PhoneSession, player: PhonePlayer): boolean {
   if (player.dead && !isAbilityGhost(player.dead, player.travellerState)) return false;
   if (session.completed || session.excludedHuntTargets?.includes(player.id)) return false;
+  if (session.mode === PHONE_MODE.JESTER_ASSASSINATION) return !player.dead && !!session.eligibleTargetPlayerIds?.includes(player.id);
   if (isRoleActionPhoneMode(session.mode)) {
     if (session.approvalResult) return false;
     if ([PHONE_MODE.WOLF_DOG_CHOOSE_OWNER, PHONE_MODE.ACTOR_CHOOSE_IDOL, PHONE_MODE.ACTOR_CHANGE_IDOL].some(mode => mode === session.mode)
@@ -496,8 +503,13 @@ export function isPhoneTarget(session: PhoneSession, player: PhonePlayer): boole
   return true;
 }
 
-export function reconcilePhoneSession(session: PhoneSession | null, world: PhoneWorld): PhoneSession | null {
-  if (!session) return null;
+export function reconcilePhoneSession(saved: PhoneSession | null, world: PhoneWorld): PhoneSession | null {
+  if (!saved) return null;
+  if (saved.mode === PHONE_MODE.JESTER_ASSASSINATION && !saved.completed
+    && saved.jesterExecutionId !== world.jesterExecutionIdsBySource?.[saved.sourcePlayerId ?? ""]) return null;
+  const eligible = world.jesterTargetsBySource?.[saved.sourcePlayerId ?? ""] ?? [];
+  const session = saved.mode === PHONE_MODE.JESTER_ASSASSINATION && !saved.completed && eligible.join() !== saved.eligibleTargetPlayerIds?.join()
+    ? { ...saved, eligibleTargetPlayerIds: eligible } : saved;
   if (session.mode === PHONE_MODE.GAMBLER_GUESS && world.nightNumber === 1) return null;
   if (session.santaReveal || session.shepherdReveal) return session;
   // Keep a resolved card available even after its source loses powers or dies.

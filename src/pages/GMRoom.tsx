@@ -106,6 +106,8 @@ import { WASHERWOMAN_CLOTHES, type ClothingEffect } from "@/lib/washerwoman";
 import { resolveGangsterTarget } from "@/lib/gangster";
 import { hasIntrinsicProtection } from "@/lib/immunity";
 import { planDoomsayerActivation } from "@/lib/doomsayer";
+import { JesterExecutionModal } from "@/components/game/JesterExecutionModal";
+import { jesterTargetPools, jesterTargets, pendingJesterExecution, planJesterAssassination, registerJesterParticipants } from "@/lib/jester";
 import { resolveVigilanteTarget, vigilanteCompleted, vigilanteEligible, vigilanteTurnReady } from "@/lib/vigilante";
 import { applyAttack, syncAttackProtection, saveAttacks, sealAttackCommand, revertAttackEvent, paranoidVictimIds, seerTargets, makeAttackObservations } from "@/lib/attackState";
 import { replayAttacks, type AttackKind, type AttackSource } from "@/lib/attackResolution";
@@ -2399,6 +2401,17 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
   // Physical nomination/vote context is supplied by the GM, never inferred from role presence.
   const [executionTargetId, setExecutionTargetId] = useState<string | null>(null);
+  const [editingJesterExecutionId, setEditingJesterExecutionId] = useState<string | null>(null);
+  const [dismissedJesterExecutions, setDismissedJesterExecutions] = useState<Set<string>>(new Set());
+  const jesterRegistrations = gmGameState.jesterExecutions.filter(e => !e.cancelled && !e.resolution && e.night >= nightNumber
+    && permanentlyDead.has(e.playerId));
+  const jesterRegistration = jesterRegistrations.find(e => e.deathId === editingJesterExecutionId)
+    ?? jesterRegistrations.find(e => !e.registered && !dismissedJesterExecutions.has(e.deathId));
+  const jesterTargetIds = new Set(jesterRegistrations.flatMap(e => jesterTargets(gmGameState, e)).filter(id => players.some(p => p.id === id && p.seat_position !== null)));
+  const closeJesterRegistration = () => {
+    if (jesterRegistration) setDismissedJesterExecutions(previous => new Set(previous).add(jesterRegistration.deathId));
+    setEditingJesterExecutionId(null);
+  };
   const [redHoodNomination, setRedHoodNomination] = useState(false);
   const executeWithContext = useCallback((playerId: string, nominatedAndVotedByRedHood = false) => {
     if (players.some(p => p.id === playerId && p.is_traveller)) return;
@@ -2569,6 +2582,9 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
   const settleEndOfNight = () => {
     const state = getState();
+    if (Object.values(jesterTargetPools(state, players)).some(ids => ids.length)) {
+      throw new Error("Complete the Jester action before dawn.");
+    }
     if (vigilanteEligible(state) && scriptLinesRef.current.some(line => line.requires.includes("v32") && line.participantIds.length > 0
       && line.key.startsWith(`${state.nightNumber}:`) && !state.completedScriptLineKeys.has(line.key))) {
       throw new Error("Complete or decline the Vigilante action before dawn.");
@@ -3318,6 +3334,23 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     };
     const sourceIsMime = !!sourcePlayerId && sourcePlayerId === mimePlayerId && !!mimeMechanicalRole;
     const sourceIsMimeCopying = (role: RoleId) => sourceIsMime && mimeMechanicalRole === role;
+    if (actionRole === "m09" && sourcePlayerId) {
+      if (!meta.fromPhone && !meta.fromScriptLine) {
+        handlePlayerStatusChange(targetPlayerId, "dead-this-night", "m09", sourcePlayerId, { kind: "individual", mechanicalRole: "m09" });
+        return;
+      }
+      const plan = planJesterAssassination(getState(), sourcePlayerId, targetPlayerId, meta.requestId ?? createRandomId(), players);
+      if (!plan) return;
+      replaceState(plan.state);
+      const killId = plan.targetId;
+      if (killId) {
+        recordSpiderCatch(killId, sourcePlayerId);
+        handlePlayerStatusChange(killId, "dead-this-night", "m09", sourcePlayerId,
+          { kind: "individual", mechanicalRole: "m09", selectedTargetId: targetPlayerId, deathIds: [plan.deathId] });
+      }
+      if (!meta.fromPhone) markScriptRoleAction("m09", sourcePlayerId);
+      return;
+    }
     if (sourcePlayerId && getState().playerEffects[sourcePlayerId]?.has("coal")) return;
     if (gameCyclePhase === "night" && sourcePlayerId && playerEffects[sourcePlayerId]?.has("cursed")) return;
     if (action === "kill") {
@@ -4009,6 +4042,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
   const seerVictims = useMemo(() => seerTargets(gmGameState), [gmGameState]);
   const phoneWorld = useMemo<PhoneWorld>(() => ({
+    jesterTargetsBySource: jesterTargetPools(gmGameState, players),
+    jesterExecutionIdsBySource: Object.fromEntries(gmGameState.jesterExecutions.filter(e => pendingJesterExecution(gmGameState, e.playerId)?.deathId === e.deathId).map(e => [e.playerId, e.deathId])),
     vigilanteReadyPlayerIds: vigilanteEligible(gmGameState) && scriptActivity.night === nightNumber
       ? Object.entries(abilityRoleAssignments).flatMap(([id, role]) => role === "v32"
         && vigilanteTurnReady(gmGameState, scriptLinesRef.current, id) ? [id] : []) : [],
@@ -4238,7 +4273,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     if (isRoleActionPhoneMode(action)) {
       const { dragAction } = getRoleActionPhoneConfig(action);
       (targetPlayerIds ?? [targetPlayerId]).forEach((targetId) => {
-        handleDragAction(dragAction, targetId, sourcePlayerId, { fromScriptLine: true, fromPhone: true });
+        handleDragAction(dragAction, targetId, sourcePlayerId, { fromScriptLine: true, fromPhone: true,
+          ...(action === PHONE_MODE.JESTER_ASSASSINATION ? { requestId: receiptId } : {}) });
       });
       return;
     }
@@ -4257,7 +4293,17 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     }
     handleScriptLineCompleted(session.lineKey, true, session.progressOrder ?? null, getCompletedPhoneActionParticipants(session), !session.ignored);
   }, [handleScriptLineCompleted, logCubHunt, setPackHuntTargets]);
-  const validateVigilanteSession = (session: PhoneSession | null) => {
+  const validateScheduledSession = (session: PhoneSession | null) => {
+    if (session?.mode === PHONE_MODE.JESTER_ASSASSINATION) {
+      const state = getState();
+      const saved = state.phoneSessions[`${session.mode}:${session.sourcePlayerId}`];
+      if (saved?.id === session.id && saved.completed) return;
+      const execution = session.sourcePlayerId ? pendingJesterExecution(state, session.sourcePlayerId) : null;
+      if (!execution || execution.deathId !== session.jesterExecutionId || !session.lineKey.startsWith(`${state.nightNumber}:`)
+        || !jesterTargets(state, execution).some(id => players.some(p => p.id === id && p.seat_position !== null))) throw new Error("The Jester action is unavailable.");
+      if (session.completed && (!session.pendingTargetPlayerId || !jesterTargets(state, execution).includes(session.pendingTargetPlayerId))) throw new Error("The execution participants changed.");
+      return;
+    }
     if (session?.mode !== PHONE_MODE.VIGILANTE_ASSASSINATION) return;
     const state = getState();
     const saved = state.phoneSessions[`${session.mode}:${session.sourcePlayerId}`];
@@ -4278,7 +4324,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     savedSessions: gmGameState.phoneSessions, informationResults: gmGameState.informationResults,
     world: phoneWorld, onAction: applyPhoneAction, onComplete: completePhoneLine,
     commitSession: async (session, intent) => !!await runGameCommand(() => {
-      validateVigilanteSession(session);
+      validateScheduledSession(session);
       if (intent === "progress") {
         if (session) gmSet.phoneSessions(previous => ({ ...previous, [`${session.mode}:${session.sourcePlayerId ?? "pack"}`]: session }));
         return;
@@ -4289,7 +4335,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         ...(session ? { [`${session.mode}:${session.sourcePlayerId ?? "pack"}`]: { ...session, visible: true } } : {}) }));
     }, {}, intent === "progress" ? `phone-progress:${JSON.stringify(session)}` : `phone-visibility:${session?.id ?? "close"}`),
     commitSessions: async sessions => !!await runGameCommand(() => {
-      sessions.forEach(validateVigilanteSession);
+      sessions.forEach(validateScheduledSession);
       for (const session of sessions) if (session.visible !== false && session.progressOrder !== null && session.progressOrder !== undefined) clearEffectsFromDeadSources(session.progressOrder);
       gmSet.phoneSessions(previous => ({ ...Object.fromEntries(Object.entries(previous).map(([key, saved]) => [key, { ...saved, visible: false }])),
         ...Object.fromEntries(sessions.map(session => [`${session.mode}:${session.sourcePlayerId ?? "pack"}`, session])) }));
@@ -4300,13 +4346,14 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       if (getState().gameplay.completedPhoneActionIds.includes(id)) return getState().phoneSessions[key] ?? session;
       const saved = await runGameCommand(() => {
         if (getState().gameplay.completedPhoneActionIds.includes(id)) return;
-        validateVigilanteSession(session);
+        validateScheduledSession(session);
         if (!Object.values(getState().phoneSessions).some(saved => saved.id === session.id)) {
           gmSet.phoneSessions(previous => Object.fromEntries(Object.entries(previous).map(([key, saved]) => [key, { ...saved, visible: false }])));
         }
         const completed = { ...session, requiredDeathIds: session.sourcePlayerId ? powerDeathSupport(getState(), session.sourcePlayerId) : [] };
         const priorAttackIds = new Set(getState().gameplay.attacks.events.map(event => event.id));
         if (action) applyPhoneAction(action, session.id);
+        if (session.mode === PHONE_MODE.JESTER_ASSASSINATION) completed.resolvedTargetPlayerIds = getState().jesterExecutions.flatMap(e => e.resolution?.sessionId === session.id && e.resolution.actualId ? [e.resolution.actualId] : []);
         if (session.mode === PHONE_MODE.VIGILANTE_ASSASSINATION) completed.resolvedTargetPlayerIds = getState().gameplay.attacks.events
           .flatMap(event => event.kind === "attack" && !priorAttackIds.has(event.id) && event.source.mechanicalRole === "v32" ? [event.targetId] : []);
         completePhoneLine(completed);
@@ -4748,6 +4795,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   }, [lastNightDeadPlayerIds, players]);
 
   const deathTriggeredSourcePlayerIds = useMemo(() => ({
+    jesterExecuted: [...new Set([...Object.keys(jesterTargetPools(gmGameState, players)), ...Object.values(gmGameState.phoneSessions).flatMap(s => s.mode === PHONE_MODE.JESTER_ASSASSINATION && s.completed && s.sourcePlayerId ? [s.sourcePlayerId] : [])])],
     colossusAttacked: colossusAttackedPlayerIds,
     hunterDied: lastNightDeadPlayerIds.filter((playerId) => (
       roleAssignments[playerId] === "v08"
@@ -4756,11 +4804,12 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     )),
     soldierDied: lastNightDeadPlayerIds.filter((playerId) => playerEffects[playerId]?.has("soldier")),
     spiderWebbedDied: spiderWebbedDiedSourcePlayerIds,
-  }), [colossusAttackedPlayerIds, abilityRoleAssignments, actorPlayerId, effectiveActorCopiedRole, lastNightDeadPlayerIds, playerEffects, roleAssignments, spiderWebbedDiedSourcePlayerIds]);
+  }), [gmGameState, players, colossusAttackedPlayerIds, abilityRoleAssignments, actorPlayerId, effectiveActorCopiedRole, lastNightDeadPlayerIds, playerEffects, roleAssignments, spiderWebbedDiedSourcePlayerIds]);
 
   // Condition keys for conditional script lines
   const conditionKeys = useMemo(() => {
     const keys: Record<string, boolean> = {};
+    keys.jesterExecuted = deathTriggeredSourcePlayerIds.jesterExecuted.length > 0;
     keys.vigilanteCanAct = vigilanteEligible(gmGameState);
     keys.vigilanteEligible = vigilanteEligible(gmGameState) || vigilanteCompleted(gmGameState);
 
@@ -5031,6 +5080,18 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           onDeny={() => void denyTraveller(travellerRequests[0].id)}
         />
       )}
+      {!hideScreenMode && jesterRegistrations.map(e => <Button key={e.deathId} type="button" variant="outline" className="mb-3"
+        data-jester-registration={e.playerId} onClick={() => setEditingJesterExecutionId(e.deathId)}>
+        {getRoleLabel("m09", lang)} · {players.find(p => p.id === e.playerId)?.name} · {getTranslation(lang).ui.jesterVoters}
+      </Button>)}
+      {!hideScreenMode && jesterRegistration && <JesterExecutionModal
+        key={`${jesterRegistration.deathId}:${JSON.stringify(jesterRegistration.voters)}:${jesterRegistration.accuserId}`}
+        execution={jesterRegistration} players={players} language={lang} onClose={closeJesterRegistration}
+        onSave={async (voters, accuserId) => !!await runGameCommand(() => {
+          const current = getState().jesterExecutions.find(e => e.deathId === jesterRegistration.deathId);
+          if (JSON.stringify(current) !== JSON.stringify(jesterRegistration)) throw new Error("The execution participants changed. Reopen the selection.");
+          replaceState(registerJesterParticipants(getState(), jesterRegistration.deathId, voters, accuserId));
+        }, {}, `jester-participants:${jesterRegistration.deathId}:${JSON.stringify([voters, accuserId])}`)} />}
       {executionTargetId && !hideScreenMode && <GameModal open onClose={() => setExecutionTargetId(null)}
         title={t("actionExecute", lang)} closeLabel={getTranslation(lang).ui.actions.close}>
         <label className="flex items-center gap-3 py-3">
@@ -5238,6 +5299,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                   showFoxCheckbox={nightNumber > 1}
                   nightNumber={nightNumber}
                   playerEffects={displayedPlayerEffects}
+                  jesterTargetIds={jesterTargetIds}
                   indicatorEffects={indicatorEffects}
                   contextualActions={contextualActions}
                   alignmentOptions={alignmentOptions}
@@ -5789,7 +5851,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                             </div>
                           )}
                           <span className="font-body text-sm min-w-[6rem] flex-1 break-words text-foreground">{player.name}</span>
-                          <PlayerEffectIcons baseRole={baseRoleId} currentRole={roleId} effects={indicatorEffects[player.id] ?? effects} poisoned={isThisPoisoned} illusion={isThisIllusion}
+                          <PlayerEffectIcons baseRole={baseRoleId} currentRole={roleId} effects={indicatorEffects[player.id] ?? effects} jesterEligible={jesterTargetIds.has(player.id)} poisoned={isThisPoisoned} illusion={isThisIllusion}
                             language={lang} label={effect => gmEffectLabel(gmGameState, player.id, effect, lang)} />
                           {isDuplicate && <AlertTriangle className="h-4 w-4 text-yellow-500 flex-shrink-0" />}
                           <PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" data-status-trigger

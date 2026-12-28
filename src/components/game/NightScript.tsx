@@ -4,7 +4,7 @@ import type { CollectorCopy } from "@/lib/collector";
 import type { SourceEffects } from "@/lib/sourceEffects";
 import { useEffect, useMemo, useCallback, useRef, type ReactNode } from "react";
 import { motion } from "framer-motion";
-import { Smartphone, Moon, Sun } from "lucide-react";
+import { Phone, Smartphone, Moon, Sun } from "lucide-react";
 import { getScriptPhoneMode } from "@/lib/phoneActions";
 import { PHONE_MODE, type PhoneMode } from "@/lib/phoneActionModes";
 import { PHONE_ACTION_PRESENTATION } from "@/lib/phoneActionPresentation";
@@ -173,7 +173,7 @@ function isLineRelevant(
   prophecyGhostPlayerIds: Set<string> = new Set(),
 ): boolean {
   if (!line.requires) return true;
-  if (line.conditionKey === "hunterDied" || line.conditionKey === "soldierDied" || line.conditionKey === "redHoodExecuted" || line.conditionKey === "colossusAttacked") {
+  if (line.conditionKey === "jesterExecuted" || line.conditionKey === "hunterDied" || line.conditionKey === "soldierDied" || line.conditionKey === "redHoodExecuted" || line.conditionKey === "colossusAttacked") {
     return true;
   }
   return line.requires.some((r) => {
@@ -958,7 +958,7 @@ export const NightScript = ({
           }));
       }
       const deathSourcePlayerIds = line.conditionKey ? deathTriggeredSourcePlayerIds[line.conditionKey] ?? [] : [];
-      const isDeathOwnedLine = line.conditionKey === "hunterDied" || line.conditionKey === "soldierDied";
+      const isDeathOwnedLine = line.conditionKey === "jesterExecuted" || line.conditionKey === "hunterDied" || line.conditionKey === "soldierDied";
       if (line.conditionKey === "colossusAttacked" || line.conditionKey === "spiderWebbedDied") {
         if (!predicate(line)) return [];
         return deathSourcePlayerIds.map((sourcePlayerId) => ({
@@ -1413,7 +1413,7 @@ export const NightScript = ({
                     title={phoneLabel}
                     onClick={(event) => { event.stopPropagation(); onPhoneToggle(phoneMode, item.key, sourcePlayerId, item.progressOrder); }}
                     className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm transition-colors hover:bg-primary/20 ${phoneActive ? "bg-primary/20 ring-1 ring-inset ring-primary/30" : ""} ${phoneIconClass}`}
-                  ><Smartphone aria-hidden="true" className="h-4 w-4" /></button>
+                  >{phoneMode === PHONE_MODE.JESTER_ASSASSINATION ? <Phone aria-hidden="true" className="h-4 w-4" /> : <Smartphone aria-hidden="true" className="h-4 w-4" />}</button>
                 ) : null}
                 line={item.line}
                 poisonedRoles={poisonedRoles}

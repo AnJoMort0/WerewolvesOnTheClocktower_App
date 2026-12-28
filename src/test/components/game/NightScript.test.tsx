@@ -5,7 +5,7 @@ import { NightScript } from "@/components/game/NightScript";
 import { getRoleLabel, getTranslation, LanguageContext } from "@/lib/i18n";
 import { EMPTY_POWER_STATE } from "@/lib/powerState";
 import { createDogWolfState } from "@/lib/dogWolf";
-import { getScriptOrderIndex } from "@/lib/nightScript";
+import { getScriptOrderIndex, localizeNightScripts } from "@/lib/nightScript";
 
 const baseProps = {
   activeRoles: new Set(["e02" as const]),
@@ -1436,12 +1436,13 @@ describe("NightScript Dog-Wolf copy", () => {
 
   it.each(["en", "pt", "fr"] as const)("groups the two source-owned lines without merging controls or poison in %s", language => {
     const toggle = vi.fn(), lines = vi.fn();
+    const witchIndex = localizeNightScripts(language).normalNight.findIndex(line => line.phoneMode === PHONE_MODE.EVIL_WITCH_POISON);
     const { container } = render(<LanguageContext.Provider value={language}><NightScript {...baseProps}
       activeRoles={new Set(["e02", "a02"])} roleAssignments={{ owner: "e02", dog: "a02" }}
       baseRoleAssignments={{ owner: "e02", dog: "a02" }} abilityRoleAssignments={{ owner: "e02", dog: "e02" }}
       dogWolfPlayerIds={["dog"]} dogWolfStates={{ dog: createDogWolfState("owner") }}
       poisonedPlayerIds={new Set(["dog"])} players={["owner", "dog"].map((id, seat_position) => ({ id, name: id, seat_position }))}
-      activePhoneLineKeys={new Set(["2:normal:11", "2:normal:11:dog:dog"])}
+      activePhoneLineKeys={new Set([`2:normal:${witchIndex}`, `2:normal:${witchIndex}:dog:dog`])}
       onPhoneToggle={toggle} onScriptLinesChange={lines} /></LanguageContext.Provider>);
     const group = container.querySelector("[data-script-group]")!;
     expect(group.querySelectorAll("[data-script-line]")).toHaveLength(2);

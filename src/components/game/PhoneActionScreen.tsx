@@ -22,7 +22,7 @@ const MAP_HORIZONTAL_RADIUS = 0.38;
 const PLAYER_EDGE_SPACE = 38;
 const PLAYER_ARC_SPACE = 34;
 
-export function PhoneActionScreen({ session, playerId, language, pending, connected, onSend, onSelectionChange, onRoleClick, readOnly = false, selectedPlayerId, showHeader = true, showSelectionStatus = true, unframed = false, gmControlled = false, appearance, draftSelection }: {
+export function PhoneActionScreen({ session, playerId, language, pending, connected, onSend, onSelectionChange, onRoleClick, readOnly = false, selectedPlayerId, showHeader = true, showSelectionStatus = true, showControls = true, selectionInstruction, unframed = false, gmControlled = false, appearance, draftSelection }: {
   session: PhoneView;
   playerId: string;
   language: Language;
@@ -35,6 +35,8 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
   selectedPlayerId?: string | null;
   showHeader?: boolean;
   showSelectionStatus?: boolean;
+  showControls?: boolean;
+  selectionInstruction?: string;
   unframed?: boolean;
   gmControlled?: boolean;
   appearance?: { title: string; icon: LucideIcon; border: string; accent: string };
@@ -121,8 +123,8 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
         <h2 className="min-w-0 font-display text-xl font-semibold text-foreground">{title}</h2>
       </header>}
       {selectingNow && <ActionSelectionPrompt
-        instruction={roleMinimumSelectionCount !== roleSelectionCount ? text.chooseOneOrTwoPlayers
-          : roleSelectionCount > 1 ? text.chooseTwoPlayers : text.chooseOnePlayer}
+        instruction={selectionInstruction ?? (roleMinimumSelectionCount !== roleSelectionCount ? text.chooseOneOrTwoPlayers
+          : roleSelectionCount > 1 ? text.chooseTwoPlayers : text.chooseOnePlayer)}
         selection={selectedNames} selectionLabel={text.selectedTarget} emptyLabel={text.noTargetSelected}
       />}
       {(gmControlled && session.santaReveal) || session.shepherdReveal ? <div role="status" className={`flex flex-col items-center gap-3 rounded-lg border p-6 text-center ${session.santaReveal?.effect === "immunity_full" ? "border-blue-400/50 bg-blue-500/10 text-blue-300" : "border-primary/40 bg-primary/10"}`}>
@@ -231,7 +233,7 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
           instruction={session.mode === PHONE_MODE.COLOSSUS_RETALIATION ? text.waiting : format(text.selection, { actor: actor?.name ?? "", target: resultTarget.name })}
           selection={resultTarget.name} selectionLabel={text.selectedTarget} emptyLabel={text.noTargetSelected} />
       </div>}
-      {!readOnly && !session.completed && !session.priestReveal && !session.approvalResult
+      {showControls && !readOnly && !session.completed && !session.priestReveal && !session.approvalResult
         && (session.mode === PHONE_MODE.EVIL_WITCH_POISON || session.mode === PHONE_MODE.SHAMAN_SAVE
           || session.mode === PHONE_MODE.COLOSSUS_RETALIATION || confirmsSelection || isRoleAction
           || gmControlled && session.mode === PHONE_MODE.WEREWOLF_HUNT) && (

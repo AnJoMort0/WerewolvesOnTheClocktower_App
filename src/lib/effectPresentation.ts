@@ -40,7 +40,7 @@ import werewolfIcon from "@/assets/display/icons/werewolf.webp";
 import type { StatusEffect } from "@/lib/effects";
 import { EVIL_ROLES, WEREWOLF_ROLES, type RoleId } from "./roles";
 
-export type PlayerStatusIndicator = StatusEffect | "poison" | "illusion" | "pending_death" | "permanent_death";
+export type PlayerStatusIndicator = StatusEffect | "poison" | "illusion" | "pending_death" | "permanent_death" | "vote_jester";
 
 /** GM reading order only. Attack resolution and protection precedence live in gameplay selectors. */
 const STATUS_PRESENTATION_PRIORITY: Record<PlayerStatusIndicator, number> = {
@@ -59,7 +59,7 @@ const STATUS_PRESENTATION_PRIORITY: Record<PlayerStatusIndicator, number> = {
   soldier: 61, prophecy: 62, webbed: 63, webbed_dog: 64, caught: 65, caught_dog: 66,
   // Current Tribunal, next Tribunal, then observations and queued changes.
   devil_advocate_execution: 70, accused: 71, accused_dog: 72, acquitted: 73,
-  vote_revoked: 74, vote_against: 75, vote_double: 76,
+  vote_revoked: 74, vote_against: 75, vote_double: 76, vote_jester: 76.5,
   devil_advocate_used: 77, devil_advocate_used_dog: 78, accused_next: 79, accused_next_dog: 80,
   alert: 90, acted_tonight: 91, spied_on: 92,
   clothes_bloodied: 93, clothes_charred: 94, clothes_damaged: 95, clothes_stained: 96,
@@ -71,10 +71,11 @@ export function orderStatusIndicators<T extends PlayerStatusIndicator>(indicator
 }
 
 export function visiblePlayerIndicators(baseRole: RoleId | undefined, effects: ReadonlySet<StatusEffect>,
-  poisoned = false, illusion = false): PlayerStatusIndicator[] {
+  poisoned = false, illusion = false, jesterEligible = false): PlayerStatusIndicator[] {
   const indicators: PlayerStatusIndicator[] = visibleEffectIcons(baseRole, effects);
   if (poisoned) indicators.push("poison");
   if (illusion) indicators.push("illusion");
+  if (jesterEligible) indicators.push("vote_jester");
   return orderStatusIndicators(indicators);
 }
 

@@ -50,6 +50,7 @@ export function reconcileActionSessions(state: GMGameState): GMGameState {
 function withdrawPhoneSession(state: GMGameState, session: PhoneSession): GMGameState {
   const corrected = revertClothesCleaning(state, session.id);
   return { ...clearScriptActors(corrected, [session.lineKey, ...session.lineKeys ?? []], session.participantIds), phoneSessions: Object.fromEntries(Object.entries(state.phoneSessions).filter(([, s]) => s.id !== session.id)),
+    jesterExecutions: corrected.jesterExecutions.map(e => e.resolution?.sessionId === session.id ? { ...e, resolution: null } : e),
     gameLogEvents: state.gameLogEvents.filter(l => !session.logIds?.includes(l.id)),
     // Keep command deduplication tombstones: a new attempt needs a new session ID.
   };

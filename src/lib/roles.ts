@@ -28,6 +28,7 @@ import m04Img from "@/assets/display/roles/m04.webp";
 import m05Img from "@/assets/display/roles/m05.webp";
 import m06Img from "@/assets/display/roles/m06.webp";
 import m07Img from "@/assets/display/roles/m07.webp";
+import m09Img from "@/assets/display/roles/m09.webp";
 import m08Img from "@/assets/display/roles/m08.webp";
 import s01Img from "@/assets/display/roles/s01.webp";
 import s02Img from "@/assets/display/roles/s02.webp";
@@ -115,6 +116,7 @@ const ROLE_DEFINITIONS = {
   m06: { image: m06Img, category: "m" },
   m07: { image: m07Img, category: "m" },
   m08: { image: m08Img, category: "m" },
+  m09: { image: m09Img, category: "m" },
   s01: { image: s01Img, category: "s" },
   s02: { image: s02Img, category: "s" },
   t01: { image: t01Img, category: "t" },
@@ -200,14 +202,14 @@ export function getRoleMaximumCount(id: RoleId): number {
 }
 
 /** The owner's Beginner Mode selection; the rulebook keeps its own display order. */
-export const BEGINNER_ROLE_SET: ReadonlySet<RoleId> = new Set(["t11",
+export const BEGINNER_ROLE_SET: ReadonlySet<RoleId> = new Set(["m09", "t11",
   "e01", "e02", "e03", "e04",
   "f01", "f02", "l01", "l02", "l04", "l05", "l06", "m01", "m02", "m04", "s01", "s02",
   "v01", "v02", "v03", "v06", "v07", "v08", "v10",
   "v11", "v13", "v14", "v17", "v18",
 ]);
 
-export const EVIL_ROLES: RoleId[] = ["a06", "e01", "e02", "m01", "m02", "m03", "m04", "m05", "m07", "m08", "s02"];
+export const EVIL_ROLES: RoleId[] = ["m09", "a06", "e01", "e02", "m01", "m02", "m03", "m04", "m05", "m07", "m08", "s02"];
 
 /** Setup balance is separate from detectable Evil and from acquired objectives. */
 export const RANDOM_FLEXIBLE_ROLES: readonly RoleId[] = ["a02", "a04", "a05", "f01", "f02", "l02", "l03"];
@@ -252,13 +254,13 @@ const VILLAGER_UNIQUE: RoleId[] = [
   "v01", "v02", "v03", "v04", "v05", "v06", "v07", "v08", "v08b", "v09", "v10", "v11", "v12", "v13", "v14", "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29", "v30", "v31", "v32"
 ];
 const ADVANCED_ROLES: RoleId[] = ["a01", "a02", "a03", "a04", "a05", "a06", "a07", "as01b"];
-const OTHER_UNIQUE: RoleId[] = ["f01", "f02", "m04", "m05", "s01"];
+const OTHER_UNIQUE: RoleId[] = ["m09", "f01", "f02", "m04", "m05", "s01"];
 const LAME_SINGLES: RoleId[] = ["l02", "l05", "l06"];
 
 /** Alternate deaths: tetanus, Hunter/Soldier/Colossus revenge, Paranoid assassination,
  * Lovers' suicide, White Wolf's solo kill, the Servant's sacrifice, and the
  * Pyromaniac's fire when it hits a Werewolf. */
-export const EXTRA_DEATH_ROLES: RoleId[] = ["v32", "t11", "l06", "s01", "s02", "v07", "v08", "v09", "v10", "v15", "v27"];
+export const EXTRA_DEATH_ROLES: RoleId[] = ["m09", "v32", "t11", "l06", "s01", "s02", "v07", "v08", "v09", "v10", "v15", "v27"];
 
 /** Keep this shared with the Lamplighter reveal: these powers have finite uses. */
 export const LIMITED_USE_ROLES: RoleId[] = ["t11", ...Object.keys(CHARGE_POWERS) as RoleId[], "a04", "m03", "m07", "v23"];
@@ -270,7 +272,7 @@ export function isCopyableRole(role: unknown): role is RoleId {
 
 /** Roles with no unconditional recurring night line. First-night introductions
  * do not expose them throughout the game; conditional wakeups remain hidden. */
-export const NO_UNCONDITIONAL_SCRIPT_ROLES: RoleId[] = ["v32", "t11", "a01",
+export const NO_UNCONDITIONAL_SCRIPT_ROLES: RoleId[] = ["m09", "v32", "t11", "a01",
   "a02", "a05", "e03", "l01", "l02", "l03", "l04", "l05", "l06", "m04", "m05", "s01", "v01", "v07", "v08",
   "v08b", "v10", "v12", "v13", "v14", "v15", "v18", "v19", "v20", "v23", "v27", "v31",
 ];

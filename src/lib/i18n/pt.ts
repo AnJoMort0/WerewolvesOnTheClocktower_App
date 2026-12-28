@@ -314,6 +314,10 @@ export const pt: Translation = {
     removePrefix: "Remover ",
     removePoison: "Remover Veneno",
     removeIllusion: "Remover Ilusão",
+    jesterVoters: "Jogadores que votaram pela execução",
+    jesterAccuser: "Acusador desta execução",
+    jesterNoAccuser: "Nenhum Acusador identificado",
+    jesterEligible: "Participante na execução · Bobo",
     effectLabels: {
       soldier: "Soldado",
       vote_against: "2 Votos Contra",
