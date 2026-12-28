@@ -20,6 +20,7 @@ const ROLE_ACTION_PHONE_MODES = {
   [PHONE_MODE.HUNTER_ASSASSINATION]: { roleId: "v08", dragAction: ROLE_DRAG_ACTIONS.v08 },
   [PHONE_MODE.SOLDIER_ASSASSINATION]: { roleId: "v09", dragAction: "role-soldier-kill" },
   [PHONE_MODE.WHITE_WEREWOLF_ASSASSINATION]: { roleId: "s02", dragAction: ROLE_DRAG_ACTIONS.s02 },
+  [PHONE_MODE.VIGILANTE_ASSASSINATION]: { roleId: "v32", dragAction: ROLE_DRAG_ACTIONS.v32, canIgnore: true },
   [PHONE_MODE.CAPTAIN_APPOINT_SOLDIER]: { roleId: "v09", dragAction: ROLE_DRAG_ACTIONS.v09 },
   [PHONE_MODE.VILLAGE_ELDER_ASSIGN_VOTES]: { roleId: "v11", dragAction: ROLE_DRAG_ACTIONS.v11 },
   [PHONE_MODE.SAVIOUR_PROTECT]: { roleId: "v17", dragAction: ROLE_DRAG_ACTIONS.v17 },
@@ -119,7 +120,7 @@ export type PhonePlayer = {
   acquitted?: boolean;
   acquittedSourceIds?: string[];
 };
-export type PhoneWorld = { players: PhonePlayer[]; packBlocked: boolean; packHuntTargets?: string[]; nightNumber?: number };
+export type PhoneWorld = { players: PhonePlayer[]; packBlocked: boolean; packHuntTargets?: string[]; nightNumber?: number; vigilanteReadyPlayerIds?: string[] };
 export type PhoneSession = {
   actingRole?: RoleId;
   conditions?: InformationConditions;
@@ -164,6 +165,8 @@ export type PhoneSession = {
   alignmentChanged?: boolean;
   completed?: boolean;
   ignored?: boolean;
+  /** Private GM receipt; never included in the phone projection. */
+  resolvedTargetPlayerIds?: string[];
 };
 export type PhoneCommand = {
   id: string;
@@ -240,7 +243,7 @@ export function isSavedPhoneSessions(value: unknown): value is Record<string, Ph
       || !(s.sourcePlayerId === null || id(s.sourcePlayerId)) || !ids(s.participantIds)
       || !object(s.votes) || !Object.values(s.votes).every(id) || !object(s.sequences) || !Object.values(s.sequences).every(integer)
       || ["visible", "completed", "ignored", "whiteWolfSolo", "alignmentChanged"].some(k => s[k] !== undefined && typeof s[k] !== "boolean")
-      || ["allyPlayerIds", "pendingTargetPlayerIds", "excludedHuntTargets", "requiredDeathIds", "actionIds", "logIds", "lineKeys"].some(k => s[k] !== undefined && !ids(s[k]))
+      || ["allyPlayerIds", "pendingTargetPlayerIds", "resolvedTargetPlayerIds", "excludedHuntTargets", "requiredDeathIds", "actionIds", "logIds", "lineKeys"].some(k => s[k] !== undefined && !ids(s[k]))
       || s.actingRole !== undefined && !isRoleId(s.actingRole)
       || s.cycleId !== undefined && !id(s.cycleId)
       || s.powerId !== undefined && !id(s.powerId)
@@ -405,6 +408,7 @@ export function resolveWasherwomanReveal(sourcePlayerId: string, targetPlayerId:
 }
 
 export function getPhoneParticipants(mode: PhoneMode, sourcePlayerId: string | null, world: PhoneWorld): string[] {
+  if (mode === PHONE_MODE.VIGILANTE_ASSASSINATION && (!sourcePlayerId || !world.vigilanteReadyPlayerIds?.includes(sourcePlayerId))) return [];
   if (mode === PHONE_MODE.SANTA_DELIVER && world.nightNumber === 1) return [];
   if (mode === PHONE_MODE.GAMBLER_GUESS && world.nightNumber === 1) return [];
   if (sourcePlayerId) {

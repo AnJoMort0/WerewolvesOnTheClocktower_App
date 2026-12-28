@@ -217,4 +217,53 @@ BEGIN
 END;
 $$;
 
+-- Generated lobby removals use the same checkpoint identity and rollback boundary.
+DO $$
+DECLARE
+  r uuid; other_room uuid; real_player uuid; command jsonb; reply jsonb; failed boolean := false;
+  seated uuid := '7e57c0de-1234-4123-8123-123456789abc';
+  unseated uuid := '7e57c0de-1234-4123-8123-123456789abd';
+BEGIN
+  INSERT INTO public.rooms(code) VALUES ('RMTEST') RETURNING id INTO r;
+  INSERT INTO public.rooms(code) VALUES ('RMOUT') RETURNING id INTO other_room;
+  INSERT INTO public.players(room_id,name,seat_position) VALUES (r,'Teste1',9) RETURNING id INTO real_player;
+  INSERT INTO public.players(id,room_id,name,seat_position) VALUES
+    (seated,r,'Renamed generated player',4),(unseated,r,'Generated player',NULL);
+  command := jsonb_build_object('id','remove-one','expectedRevision',0,
+    'checkpoint','{"version":99,"state":{"retained":true}}'::jsonb,'removeTestPlayerId',seated);
+  BEGIN
+    PERFORM public.remove_test_player(other_room,command);
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'TEST_PLAYER_NOT_FOUND' THEN RAISE; END IF;
+    failed := true;
+  END;
+  IF NOT failed OR public.read_gm_checkpoint(other_room)->>'revision' <> '0' THEN
+    RAISE EXCEPTION 'A foreign-room removal changed the checkpoint.';
+  END IF;
+  failed := false;
+  BEGIN
+    PERFORM public.remove_test_player(r,jsonb_set(command,'{removeTestPlayerId}',to_jsonb(real_player)));
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'INVALID_TEST_PLAYER_REMOVAL' THEN RAISE; END IF;
+    failed := true;
+  END;
+  IF NOT failed THEN RAISE EXCEPTION 'A name resembling a test player authorized removal.'; END IF;
+  reply := public.remove_test_player(r,command);
+  IF reply->>'status' <> 'saved' OR EXISTS (SELECT FROM public.players WHERE id=seated)
+    OR (SELECT seat_position FROM public.players WHERE id=real_player) <> 9 THEN
+    RAISE EXCEPTION 'Removal did not preserve the other player and seat.';
+  END IF;
+  IF public.remove_test_player(r,command)->>'status' <> 'duplicate' THEN RAISE EXCEPTION 'Retry was not deduplicated.'; END IF;
+  command := command || jsonb_build_object('id','remove-two','removeTestPlayerId',unseated);
+  IF public.remove_test_player(r,command)->>'status' <> 'stale' THEN RAISE EXCEPTION 'Stale removal was accepted.'; END IF;
+  command := command || '{"expectedRevision":1}'::jsonb;
+  reply := public.remove_test_player(r,command);
+  IF reply->>'status' <> 'saved' OR EXISTS (SELECT FROM public.players WHERE id=unseated)
+    OR (SELECT count(*) FROM public.players WHERE room_id=r) <> 1
+    OR (SELECT checkpoint_revision FROM public.rooms WHERE id=r) <> 2 THEN
+    RAISE EXCEPTION 'Unseated removal did not persist the revision and roster together.';
+  END IF;
+END;
+$$;
+
 ROLLBACK;

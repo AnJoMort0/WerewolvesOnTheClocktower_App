@@ -168,6 +168,17 @@ In a GM room, press the Villager emblem beside the Narrator heading seven times 
 
 Development mode belongs to the current browser tab and survives refresh and GM recovery in that tab. It is not part of the GM checkpoint or room configuration. New utilities should reuse `DevelopmentTools` and the GM's `useDevelopmentMode` state. No development UI is added to player or Shared Display routes.
 
+Generated test players have durable UUIDs in the `7e57c0de` namespace; names do
+not identify them. In the unassigned lobby, development mode shows a labelled
+Lucide Minus button beside each seated or unseated generated player. It removes
+only that row and its individual beginner flag, leaves other seats/configuration
+unchanged, and releases the seat for subsequent additions. `remove_test_player`
+commits the deletion and GM checkpoint/revision together, using the existing
+checkpoint retry/recovery contract. Hosted and LAN validate room membership,
+unassigned player rows, lobby status and the generated identity; LAN accepts
+explicit generated IDs only from a GM. Ordinary joined/manual players have no
+new removal control. See the [manual database prerequisite](database.md#test-player-removal-rollout).
+
 During gameplay, development mode adds **See Player's Device** to the circle and roster player popovers. This opens the existing `/play/:playerId` interface in a separate tab, including for a test player without a device. It uses the ordinary presence heartbeat, targeted phone sessions, action submissions and GM approval/correction. Actions are real. Opening a preview does not join again, rotate a player token or change seating; closing it does not disconnect another view. The real player's saved URL and same-name rejoin remain valid. Turning development mode off hides the option; an already opened tab remains an ordinary player view until closed.
 
 After `npm run lan:prepare`, `node src/test/e2e/development-mode.smoke.mjs` verifies the rendered tools and roster behavior. Add `--hosted` with `LOCAL_SUPABASE_WORKDIR` pointing to a disposable local stack to check the hosted transport; this refuses remote APIs through the existing local-only helper.

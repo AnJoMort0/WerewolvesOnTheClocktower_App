@@ -106,6 +106,7 @@ import { WASHERWOMAN_CLOTHES, type ClothingEffect } from "@/lib/washerwoman";
 import { resolveGangsterTarget } from "@/lib/gangster";
 import { hasIntrinsicProtection } from "@/lib/immunity";
 import { planDoomsayerActivation } from "@/lib/doomsayer";
+import { resolveVigilanteTarget, vigilanteCompleted, vigilanteEligible, vigilanteTurnReady } from "@/lib/vigilante";
 import { applyAttack, syncAttackProtection, saveAttacks, sealAttackCommand, revertAttackEvent, paranoidVictimIds, seerTargets, makeAttackObservations } from "@/lib/attackState";
 import { replayAttacks, type AttackKind, type AttackSource } from "@/lib/attackResolution";
 import { brotherRescueTargets, currentDeath, identifyDeaths, finalizeDeaths, returnFromDeath, exilePlayer, reconcileDeaths, reconcileLovers,
@@ -113,7 +114,7 @@ import { brotherRescueTargets, currentDeath, identifyDeaths, finalizeDeaths, ret
 import { useGMPhoneActions } from "@/hooks/usePhoneActions";
 import { useGameRuntime } from "@/hooks/useGameRuntime";
 import { formatGameRuntime } from "@/lib/gameRuntime";
-import { getCompletedPhoneActionParticipants, getRoleActionPhoneConfig, isRoleActionPhoneMode, phoneCompletionKey, shouldExhaustMonkeyPower, type PhoneAction, type PhoneSession, type PhoneWorld } from "@/lib/phoneActions";
+import { getCompletedPhoneActionParticipants, getPhoneParticipants, getRoleActionPhoneConfig, isRoleActionPhoneMode, phoneCompletionKey, shouldExhaustMonkeyPower, type PhoneAction, type PhoneSession, type PhoneWorld } from "@/lib/phoneActions";
 import { playerActionUses, planPlayerActionSync } from "@/lib/gmPlayerActionSync";
 import { reconcileCurrentInformation } from "@/lib/informationWorld";
 import { setLimitedInformationUses, sealPhoneActions, reconcileActionSessions, revertPhoneAction } from "@/lib/phoneActionCorrection";
@@ -155,7 +156,7 @@ import { getDuplicateUniqueRoles } from "@/lib/roleValidation";
 import villagerIcon from "@/assets/display/icons/villager.webp";
 import { useDevelopmentMode } from "@/hooks/useDevelopmentMode";
 import { DevelopmentTools } from "@/components/game/DevelopmentTools";
-import { nextTestPlayers } from "@/lib/testPlayers";
+import { isTestPlayer, nextTestPlayers } from "@/lib/testPlayers";
 import { ROLE_DRAG_ACTIONS as SHARED_ROLE_DRAG_ACTIONS } from "@/lib/roleActions";
 import { isAbilityGhost, beginnerTraveller, pickTravellerAlignment, pickTravellerRole, type TravellerAlignment, type TravellerState } from "@/lib/travellers";
 import { acceptTimerRevision, formatTimerCountdown, parseTimerState, type TimerState } from "@/lib/timerState";
@@ -597,14 +598,15 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const monkeyDragRef = useRef<(sourcePlayerId: string, targetPlayerId: string) => void>(() => {});
   const scriptLinesRef = useRef<import("@/components/game/NightScript").ScriptActionLine[]>([]);
   // Rendered script metadata is a presentation input, never another saved eligibility catalogue.
-  const [scriptActivity, setScriptActivity] = useState<{ night: number; playerIds: ReadonlySet<string> }>({ night: 0, playerIds: new Set() });
+  const [scriptActivity, setScriptActivity] = useState<{ night: number; playerIds: ReadonlySet<string>; keys: string }>({ night: 0, playerIds: new Set(), keys: "" });
 
   const completeScriptLineRef = useRef<(key: string, completed: boolean, progressOrder: number | null, ids: string[], acted?: boolean) => void>(() => {});
   const handleScriptLinesChange = useCallback((lines: import("@/components/game/NightScript").ScriptActionLine[]) => {
     scriptLinesRef.current = lines;
     const playerIds = new Set(lines.filter(line => line.countsAsAction).flatMap(line => line.participantIds));
-    setScriptActivity(previous => previous.night === nightNumber && previous.playerIds.size === playerIds.size
-      && [...playerIds].every(id => previous.playerIds.has(id)) ? previous : { night: nightNumber, playerIds });
+    const keysSignature = JSON.stringify(lines.map(line => [line.key, line.sourcePlayerId, line.participantIds, line.requires, line.phoneMode]));
+    setScriptActivity(previous => previous.night === nightNumber && previous.keys === keysSignature && previous.playerIds.size === playerIds.size
+      && [...playerIds].every(id => previous.playerIds.has(id)) ? previous : { night: nightNumber, playerIds, keys: keysSignature });
     const keys = new Set(lines.filter((line) => line.countsAsAction).map((line) => line.key));
     setScriptActionLineKeys((previous) => [...keys].every((key) => previous.has(key)) ? previous : new Set([...previous, ...keys]));
   }, [nightNumber, setScriptActionLineKeys]);
@@ -2065,15 +2067,13 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
   const removePlayer = async (playerId: string) => {
     const player = players.find(p => p.id === playerId);
-    if (player?.seat_position !== null) {
-      await supabase.from("players").update({ seat_position: null }).eq("id", playerId);
-    }
-    const { error } = await supabase.from("players").delete().eq("id", playerId);
-    if (error) {
-      toast.error(getToast("errRemovePlayer", (room?.language as Language) || "pt"));
-    } else {
-      // Update local state immediately
-      setPlayers((prev) => prev.filter(p => p.id !== playerId));
+    if (!player || !isTestPlayer(player) || !development.enabled || rolesAssigned || room?.status !== "lobby") return;
+    const saved = await runGameCommand(() => {
+      if (getState().rolesAssigned) throw new Error("The roster is already assigned.");
+      gmSet.beginnerPlayerIds(previous => new Set([...previous].filter(id => id !== playerId)));
+      afterCommit(() => setPlayers(previous => previous.filter(p => p.id !== playerId)));
+    }, { removeTestPlayerId: playerId }, `remove-test-player:${playerId}`);
+    if (saved) {
       toast.success(getToast("okPlayerRemoved", (room?.language as Language) || "pt"));
     }
   };
@@ -2099,6 +2099,14 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   };
 
   const existingPlayerNames = useMemo(() => players.map((p) => p.name), [players]);
+  const testPlayerRemoval = (player: Player) => development.enabled && !rolesAssigned && room?.status === "lobby" && isTestPlayer(player) ? (
+    <button type="button" aria-label={t("removePrefix", coerceLanguage(room.language)) + player.name}
+      title={t("removePrefix", coerceLanguage(room.language)) + player.name}
+      disabled={checkpointBusy || !!checkpointProblem} onClick={() => void removePlayer(player.id)}
+      className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive">
+      <Minus aria-hidden="true" className="h-4 w-4" />
+    </button>
+  ) : null;
 
   const seatedPlayersCount = useMemo(() => players.filter(p => p.seat_position !== null).length, [players]);
 
@@ -2560,6 +2568,11 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   };
 
   const settleEndOfNight = () => {
+    const state = getState();
+    if (vigilanteEligible(state) && scriptLinesRef.current.some(line => line.requires.includes("v32") && line.participantIds.length > 0
+      && line.key.startsWith(`${state.nightNumber}:`) && !state.completedScriptLineKeys.has(line.key))) {
+      throw new Error("Complete or decline the Vigilante action before dawn.");
+    }
     // Advancing to Dawn crosses skipped script boundaries, even with no Santa line.
     replaceState(expireSourceEffects(getState(), "turn", nightNumber, ["x01"]));
     attackTriggersRef.current();
@@ -3337,6 +3350,25 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         ? "a03"
         : roleAssignments[sourcePlayerId] ?? actionRole
       : actionRole;
+    if (actionRole === "t11") {
+      if (sourcePlayerId) handlePlayerStatusChange(targetPlayerId, "dead-this-night", "t11", sourcePlayerId);
+      return;
+    }
+    if (actionRole === "v32") {
+      const state = getState();
+      if (!sourcePlayerId || !vigilanteEligible(state) || vigilanteCompleted(state, sourcePlayerId)
+        || !vigilanteTurnReady(state, scriptLinesRef.current, sourcePlayerId)) return;
+      const killId = resolveVigilanteTarget(players.map(player => ({ ...player,
+        dead: state.permanentlyDead.has(player.id) || state.playerStatuses[player.id] === "dead",
+      })), sourcePlayerId, targetPlayerId, isPlayerActingPoisoned(sourcePlayerId));
+      if (killId) {
+        recordSpiderCatch(killId, sourcePlayerId);
+        handlePlayerStatusChange(killId, "dead-this-night", publicSourceRole ?? "v32", sourcePlayerId,
+          { kind: "individual", mechanicalRole: "v32", selectedTargetId: targetPlayerId });
+      }
+      if (!meta.fromPhone) markScriptRoleAction("v32", sourcePlayerId);
+      return;
+    }
     const originalParanoidId = actionRole === "v10" && !independentPowerState
       ? sourcePlayerId ?? getRolePlayerId("v10") : null;
     if (originalParanoidId && roleAssignments[originalParanoidId] === "v10") {
@@ -3977,6 +4009,9 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
   const seerVictims = useMemo(() => seerTargets(gmGameState), [gmGameState]);
   const phoneWorld = useMemo<PhoneWorld>(() => ({
+    vigilanteReadyPlayerIds: vigilanteEligible(gmGameState) && scriptActivity.night === nightNumber
+      ? Object.entries(abilityRoleAssignments).flatMap(([id, role]) => role === "v32"
+        && vigilanteTurnReady(gmGameState, scriptLinesRef.current, id) ? [id] : []) : [],
     packHuntTargets,
     packBlocked: astronomerBlocksWerewolvesTonight,
     nightNumber,
@@ -4018,7 +4053,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         powerless: powerlessPlayerIds.has(player.id),
       };
     }),
-  }), [gmGameState, seerVictims, actedTonightPlayerIds, effectiveObjectives, alignmentOverrides, usedTravellerPowerIds, packHuntTargets, astronomerBlocksWerewolvesTonight, colossusReadyPlayerIds, abilityRoleAssignments, dogWolfStates, foxDisabled, illusionPlayerIds, independentPowerStates, isPlayerActingPoisoned, mimePlayerId, monkeyDisabled, nightNumber, objectiveRoleAssignments, permanentlyDead, playerEffects, playerStatuses, players, poisonedPlayerIds, powerlessPlayerIds, prophecyGhostPlayerIds, roleAssignments, sourcedEffectTargets]);
+  }), [gmGameState, scriptActivity, seerVictims, actedTonightPlayerIds, effectiveObjectives, alignmentOverrides, usedTravellerPowerIds, packHuntTargets, astronomerBlocksWerewolvesTonight, colossusReadyPlayerIds, abilityRoleAssignments, dogWolfStates, foxDisabled, illusionPlayerIds, independentPowerStates, isPlayerActingPoisoned, mimePlayerId, monkeyDisabled, nightNumber, objectiveRoleAssignments, permanentlyDead, playerEffects, playerStatuses, players, poisonedPlayerIds, powerlessPlayerIds, prophecyGhostPlayerIds, roleAssignments, sourcedEffectTargets]);
   reconcileInformationRef.current = (before, after) => reconcileCurrentInformation(before, after, phoneWorld,
     session => phoneInformationLogDetail(session, coerceLanguage(room?.language), id => players.find(p => p.id === id)?.name));
   const contextualActions = useCallback((targetId: string): ContextAction[] => {
@@ -4222,6 +4257,19 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     }
     handleScriptLineCompleted(session.lineKey, true, session.progressOrder ?? null, getCompletedPhoneActionParticipants(session), !session.ignored);
   }, [handleScriptLineCompleted, logCubHunt, setPackHuntTargets]);
+  const validateVigilanteSession = (session: PhoneSession | null) => {
+    if (session?.mode !== PHONE_MODE.VIGILANTE_ASSASSINATION) return;
+    const state = getState();
+    const saved = state.phoneSessions[`${session.mode}:${session.sourcePlayerId}`];
+    if (saved?.id === session.id && saved.completed) return;
+    if (!vigilanteEligible(state) || !session.sourcePlayerId || powerRoles(state)[session.sourcePlayerId] !== "v32"
+      || !getPhoneParticipants(session.mode, session.sourcePlayerId, phoneWorld).includes(session.sourcePlayerId)
+      || vigilanteCompleted(state, session.sourcePlayerId)
+      || !scriptLinesRef.current.some(line => line.key === session.lineKey && line.key.startsWith(`${state.nightNumber}:`))
+      || !vigilanteTurnReady(state, scriptLinesRef.current, session.sourcePlayerId)) {
+      throw new Error("The Vigilante action is unavailable.");
+    }
+  };
   const phone = useGMPhoneActions({
     roomId, contextKey: `${room?.status}:${gameCyclePhase}:${nightNumber}`,
     enabled: gmSnapshotLoaded && room?.status === "playing" && gameCyclePhase === "night",
@@ -4230,6 +4278,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     savedSessions: gmGameState.phoneSessions, informationResults: gmGameState.informationResults,
     world: phoneWorld, onAction: applyPhoneAction, onComplete: completePhoneLine,
     commitSession: async (session, intent) => !!await runGameCommand(() => {
+      validateVigilanteSession(session);
       if (intent === "progress") {
         if (session) gmSet.phoneSessions(previous => ({ ...previous, [`${session.mode}:${session.sourcePlayerId ?? "pack"}`]: session }));
         return;
@@ -4240,6 +4289,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         ...(session ? { [`${session.mode}:${session.sourcePlayerId ?? "pack"}`]: { ...session, visible: true } } : {}) }));
     }, {}, intent === "progress" ? `phone-progress:${JSON.stringify(session)}` : `phone-visibility:${session?.id ?? "close"}`),
     commitSessions: async sessions => !!await runGameCommand(() => {
+      sessions.forEach(validateVigilanteSession);
       for (const session of sessions) if (session.visible !== false && session.progressOrder !== null && session.progressOrder !== undefined) clearEffectsFromDeadSources(session.progressOrder);
       gmSet.phoneSessions(previous => ({ ...Object.fromEntries(Object.entries(previous).map(([key, saved]) => [key, { ...saved, visible: false }])),
         ...Object.fromEntries(sessions.map(session => [`${session.mode}:${session.sourcePlayerId ?? "pack"}`, session])) }));
@@ -4250,11 +4300,15 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       if (getState().gameplay.completedPhoneActionIds.includes(id)) return getState().phoneSessions[key] ?? session;
       const saved = await runGameCommand(() => {
         if (getState().gameplay.completedPhoneActionIds.includes(id)) return;
+        validateVigilanteSession(session);
         if (!Object.values(getState().phoneSessions).some(saved => saved.id === session.id)) {
           gmSet.phoneSessions(previous => Object.fromEntries(Object.entries(previous).map(([key, saved]) => [key, { ...saved, visible: false }])));
         }
         const completed = { ...session, requiredDeathIds: session.sourcePlayerId ? powerDeathSupport(getState(), session.sourcePlayerId) : [] };
+        const priorAttackIds = new Set(getState().gameplay.attacks.events.map(event => event.id));
         if (action) applyPhoneAction(action, session.id);
+        if (session.mode === PHONE_MODE.VIGILANTE_ASSASSINATION) completed.resolvedTargetPlayerIds = getState().gameplay.attacks.events
+          .flatMap(event => event.kind === "attack" && !priorAttackIds.has(event.id) && event.source.mechanicalRole === "v32" ? [event.targetId] : []);
         completePhoneLine(completed);
         gmSet.phoneSessions(previous => ({ ...previous, [key]: completed }));
         gmSet.gameplay(previous => ({ ...previous, completedPhoneActionIds: [...previous.completedPhoneActionIds, id] }));
@@ -4707,6 +4761,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   // Condition keys for conditional script lines
   const conditionKeys = useMemo(() => {
     const keys: Record<string, boolean> = {};
+    keys.vigilanteCanAct = vigilanteEligible(gmGameState);
+    keys.vigilanteEligible = vigilanteEligible(gmGameState) || vigilanteCompleted(gmGameState);
 
     const rustedKnightDied = Object.entries(playerStatuses).some(
       ([pid, s]) => s === "dead-this-night" && abilityRoleAssignments[pid] === "v07"
@@ -5872,17 +5928,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                       </span>
                     </button>
                     {beginnerControl(player)}
-                    {!rolesAssigned && (
-                      <button
-                        type="button"
-                        aria-label={tt("removePrefix") + player.name}
-                        title={tt("removePrefix") + player.name}
-                        onClick={() => removePlayer(player.id)}
-                        className="grid h-11 w-11 shrink-0 place-items-center rounded text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                      >
-                        <Minus className="h-4 w-4" />
-                      </button>
-                    )}
+                    {testPlayerRemoval(player)}
                   </motion.div>
                 ))}
               </AnimatePresence>
@@ -5891,6 +5937,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                   <div key={player.id} className="flex min-h-14 items-center gap-2 rounded-lg border border-border bg-card px-3 py-1">
                     <span className="min-w-0 flex-1 break-words">{player.seat_position! + 1} · {player.name}</span>
                     {beginnerControl(player)}
+                    {testPlayerRemoval(player)}
                   </div>
                 ))}
 

@@ -61,6 +61,7 @@ export const PHONE_ACTION_PRESENTATION: Record<PhoneMode, PhoneActionPresentatio
   [PHONE_MODE.HUNTER_ASSASSINATION]: { icon: Crosshair, iconClass: "text-red-400" },
   [PHONE_MODE.SOLDIER_ASSASSINATION]: { icon: Crosshair, iconClass: "text-red-400" },
   [PHONE_MODE.WHITE_WEREWOLF_ASSASSINATION]: { icon: Crosshair, iconClass: "text-red-400" },
+  [PHONE_MODE.VIGILANTE_ASSASSINATION]: { icon: Crosshair, iconClass: "text-red-400" },
   [PHONE_MODE.CAPTAIN_APPOINT_SOLDIER]: { icon: ShieldPlus, iconClass: "text-blue-300" },
   [PHONE_MODE.VILLAGE_ELDER_ASSIGN_VOTES]: { icon: Vote, iconClass: "text-amber-300" },
   [PHONE_MODE.SAVIOUR_PROTECT]: { icon: ShieldCheck, iconClass: "text-emerald-300" },

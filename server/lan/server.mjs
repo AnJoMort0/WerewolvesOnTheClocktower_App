@@ -271,7 +271,12 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
       checkCardinality(entries.length);
       // Validate the entire batch before changing data.
       for (const values of entries) {
-        validateValues(table, values);
+        if (table === "players" && "id" in values) {
+          hostOnly(session);
+          if (typeof values.id !== "string" || !/^7e57c0de-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(values.id)
+            || state.players.some(player => player.id === values.id) || entries.filter(entry => entry.id === values.id).length > 1) throw failure("Invalid test player identity.");
+          validateValues(table, Object.fromEntries(Object.entries(values).filter(([key]) => key !== "id")));
+        } else validateValues(table, values);
         if (table === "rooms") {
           hostOnly(session);
           if (!values.code) throw failure("Room code required.");
@@ -423,7 +428,7 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
     return { id: randomUUID(), code: values.code, language: "pt", status: "lobby", gm_token: randomBytes(24).toString("hex"), created_at: now, last_activity_at: now, completed_at: null, checkpoint_revision: 0, phase_state: null, timer_state: null, game_over_state: null, player_action_state: null, timer_defaults: { ...DEFAULT_TIMER_SECONDS }, ...values };
   }
 
-  function commitGMCheckpoint(room, command, reset = false) {
+  function commitGMCheckpoint(room, command, reset = false, removeTestPlayer = false) {
     if (!isObject(command)) throw failure("GM_CHECKPOINT_INVALID_COMMAND");
     const { id, expectedRevision, checkpoint, phase, decision, actionSync, players = [], roomStatus, gameOver } = command;
     if (typeof id !== "string" || !id.trim() || id.trim().length > 100
@@ -447,6 +452,17 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
     }
     const stale = { status: "stale", revision };
     if (revision !== expectedRevision) return stale;
+
+    let removed;
+    if (removeTestPlayer) {
+      if (room.status !== "lobby" || typeof command.removeTestPlayerId !== "string"
+        || !/^7e57c0de-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(command.removeTestPlayerId)
+        || players.length || Object.keys(command).some(key => !["id", "expectedRevision", "checkpoint", "players", "removeTestPlayerId"].includes(key))) {
+        throw failure("INVALID_TEST_PLAYER_REMOVAL");
+      }
+      removed = state.players.find(player => player.room_id === room.id && player.id === command.removeTestPlayerId && player.character === null);
+      if (!removed) throw failure("TEST_PLAYER_NOT_FOUND");
+    }
 
     let nextRoom = room;
     let timer;
@@ -527,7 +543,8 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
     save({
       ...state,
       rooms: hasRoomChanges ? state.rooms.map(row => row.id === room.id ? nextRoom : row).concat(successor ?? []) : state.rooms,
-      players: changes.size ? state.players.map(row => changes.get(row.id)?.next ?? row) : state.players,
+      players: removed ? state.players.filter(row => row.id !== removed.id)
+        : changes.size ? state.players.map(row => changes.get(row.id)?.next ?? row) : state.players,
       gmCheckpoints: { ...state.gmCheckpoints, [room.id]: { revision: revision + 1, commandId: id, checkpoint },
         ...(successor && { [successor.id]: { revision: 1, commandId: id, checkpoint } }) },
       broadcasts: successor ? Object.fromEntries(Object.entries(state.broadcasts).filter(([, message]) => message.roomId !== room.id))
@@ -537,6 +554,7 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
     for (const { next, previous } of changes.values()) {
       if (!equal(next, previous)) change("players", "UPDATE", next, previous);
     }
+    if (removed) change("players", "DELETE", removed, removed);
     if (hasRoomChanges) change("rooms", "UPDATE", nextRoom, room);
     return { status: "saved", revision: revision + 1, commandId: id,
       ...(timer && { phaseState: nextRoom.phase_state, timerState: nextRoom.timer_state, timerDefaults: nextRoom.timer_defaults }),
@@ -660,9 +678,9 @@ export function createLanServer({ distDir, dataDir, joinBaseUrl, pin = String(Ma
               break;
             }
             hostOnly(session);
-            if (["read_gm_checkpoint", "commit_gm_checkpoint", "reset_game_room"].includes(body.name)) {
+            if (["read_gm_checkpoint", "commit_gm_checkpoint", "reset_game_room", "remove_test_player"].includes(body.name)) {
               const room = roomFor(body.args?.p_room_id);
-              result.data = body.name === "read_gm_checkpoint" ? readGMCheckpoint(room) : commitGMCheckpoint(room, body.args.p_command, body.name === "reset_game_room");
+              result.data = body.name === "read_gm_checkpoint" ? readGMCheckpoint(room) : commitGMCheckpoint(room, body.args.p_command, body.name === "reset_game_room", body.name === "remove_test_player");
               break;
             }
             if (body.name !== "delete_expired_game_rooms") throw failure("Unknown procedure.");

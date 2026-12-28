@@ -347,6 +347,7 @@ export interface UIStrings {
     chooseOneOrTwoPlayers: string;
     chooseCharacter: string;
     selectedTarget: string;
+    resolvedTarget: string;
     noTargetSelected: string;
     noCharacterSelected: string;
     waiting: string;

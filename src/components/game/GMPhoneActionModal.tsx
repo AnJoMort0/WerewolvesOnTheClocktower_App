@@ -57,6 +57,9 @@ export function GMPhoneActionModal({ session, view, language, onClose, onSend, o
       selection={name(proposal)} selectionLabel={text.selectedTarget} emptyLabel={text.noTargetSelected} />}
     <PhoneActionScreen session={view} playerId="gm" language={language} draftSelection={draftSelection}
       pending={false} connected gmControlled showHeader={false} showSelectionStatus={false} unframed onSend={onSend} onRoleClick={onRoleClick} />
+    {session.resolvedTargetPlayerIds?.length ? <p className="mt-3 text-sm" data-resolved-victims>
+      {text.resolvedTarget} · {session.resolvedTargetPlayerIds.map(id => name(id)).join(", ")}
+    </p> : null}
     {session.mode === PHONE_MODE.WEREWOLF_HUNT && <ul className="mt-3 space-y-1 text-sm">
       {session.participantIds.map((id) => <li key={id} className="flex justify-between gap-4">
         <span>{name(id)}</span>

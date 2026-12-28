@@ -91,6 +91,7 @@ export const pt: Translation = {
       chooseOneOrTwoPlayers: "Escolhe 1 ou 2 jogadores.",
       chooseCharacter: "Escolhe uma personagem.",
       selectedTarget: "A tua escolha",
+      resolvedTarget: "Alvo efetivo",
       noTargetSelected: "Ainda não escolheste um jogador",
       noCharacterSelected: "Ainda não escolheste uma personagem",
       waiting: "A aguardar o Mestre de Jogo.",

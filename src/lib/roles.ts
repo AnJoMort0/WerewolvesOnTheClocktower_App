@@ -74,6 +74,7 @@ import v28Img from "@/assets/display/roles/v28.webp";
 import v29Img from "@/assets/display/roles/v29.webp";
 import v30Img from "@/assets/display/roles/v30.webp";
 import v31Img from "@/assets/display/roles/v31.webp";
+import v32Img from "@/assets/display/roles/v32.webp";
 import x01Img from "@/assets/display/roles/x01.webp";
 
 export type RoleCategory = "e" | "v" | "m" | "s" | "f" | "a" | "l" | "t" | "x";
@@ -159,6 +160,7 @@ const ROLE_DEFINITIONS = {
   v29: { image: v29Img, category: "v" },
   v30: { image: v30Img, category: "v" },
   v31: { image: v31Img, category: "v" },
+  v32: { image: v32Img, category: "v" },
   x01: { image: x01Img, category: "x", seasonal: "christmas", alignment: "villager" },
 } as const satisfies Record<string, RoleDefinition>;
 
@@ -237,7 +239,7 @@ export function isDetectableWerewolfRole(roleId: RoleId): boolean {
 
 export const WEB_IMMUNE_ROLES: RoleId[] = ["v10", "v18", "v22"];
 
-export const MIME_COPY_ROLES: RoleId[] = ["a01", "a02",
+export const MIME_COPY_ROLES: RoleId[] = ["v32", "a01", "a02",
   "a05",  "a06",  "a07",  "e01",  "e02",  "e03",  "e04", "f01", "f02",  "l06",  "m01", "m02",  "m07",  "s01", "v01",  "v02",  "v03",  "v04",  "v05",  "v08",  "v09",  "v10",  "v11",  "v12",  "v15",  "v17", "v18",  "v20",  "v21",  "v24",  "v26",  "v27",  "v28",  "v29", "v30", "x01"
 ];
 
@@ -247,7 +249,7 @@ export const INFO_ROLES: RoleId[] = ["v02", "v03", "v04", "v05", "v06", "v22", "
 export const ESSENTIAL_ROLES: readonly RoleId[] = ["e02", "e03", "e04"];
 const SPECIAL_WEREWOLVES: RoleId[] = ["m01", "m02", "m03", "m06", "m07", "m08", "s02"];
 const VILLAGER_UNIQUE: RoleId[] = [
-  "v01", "v02", "v03", "v04", "v05", "v06", "v07", "v08", "v08b", "v09", "v10", "v11", "v12", "v13", "v14", "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29", "v30", "v31"
+  "v01", "v02", "v03", "v04", "v05", "v06", "v07", "v08", "v08b", "v09", "v10", "v11", "v12", "v13", "v14", "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29", "v30", "v31", "v32"
 ];
 const ADVANCED_ROLES: RoleId[] = ["a01", "a02", "a03", "a04", "a05", "a06", "a07", "as01b"];
 const OTHER_UNIQUE: RoleId[] = ["f01", "f02", "m04", "m05", "s01"];
@@ -256,7 +258,7 @@ const LAME_SINGLES: RoleId[] = ["l02", "l05", "l06"];
 /** Alternate deaths: tetanus, Hunter/Soldier/Colossus revenge, Paranoid assassination,
  * Lovers' suicide, White Wolf's solo kill, the Servant's sacrifice, and the
  * Pyromaniac's fire when it hits a Werewolf. */
-export const EXTRA_DEATH_ROLES: RoleId[] = ["t11", "l06", "s01", "s02", "v07", "v08", "v09", "v10", "v15", "v27"];
+export const EXTRA_DEATH_ROLES: RoleId[] = ["v32", "t11", "l06", "s01", "s02", "v07", "v08", "v09", "v10", "v15", "v27"];
 
 /** Keep this shared with the Lamplighter reveal: these powers have finite uses. */
 export const LIMITED_USE_ROLES: RoleId[] = ["t11", ...Object.keys(CHARGE_POWERS) as RoleId[], "a04", "m03", "m07", "v23"];
@@ -268,7 +270,7 @@ export function isCopyableRole(role: unknown): role is RoleId {
 
 /** Roles with no unconditional recurring night line. First-night introductions
  * do not expose them throughout the game; conditional wakeups remain hidden. */
-export const NO_UNCONDITIONAL_SCRIPT_ROLES: RoleId[] = ["t11", "a01",
+export const NO_UNCONDITIONAL_SCRIPT_ROLES: RoleId[] = ["v32", "t11", "a01",
   "a02", "a05", "e03", "l01", "l02", "l03", "l04", "l05", "l06", "m04", "m05", "s01", "v01", "v07", "v08",
   "v08b", "v10", "v12", "v13", "v14", "v15", "v18", "v19", "v20", "v23", "v27", "v31",
 ];

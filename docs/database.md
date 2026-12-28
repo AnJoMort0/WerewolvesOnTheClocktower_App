@@ -50,6 +50,30 @@ For a future real database change, provide the smallest reviewed SQL Editor tran
 
 ## Storage and application contracts
 
+### Test-player removal rollout
+
+The owner confirmed successful application of
+[`20261228095413_remove_test_player.sql`](../supabase/migrations/20261228095413_remove_test_player.sql)
+through both existing hosted databases' SQL Editors before dependent frontend delivery. This locally verified
+transaction adds only the invoker `remove_test_player(uuid,jsonb)` function and
+its explicit execute grants. It reuses `commit_gm_checkpoint` and the room lock;
+the deletion, checkpoint and revision either commit together or roll back.
+It changes no table, gameplay catalogue, existing table ACL or migration record.
+Vigilante and the Doomsayer menu correction themselves require no production SQL.
+
+Read-only verification after applying the transaction in each database:
+
+```sql
+SELECT to_regprocedure('public.remove_test_player(uuid,jsonb)') AS installed,
+  has_function_privilege('anon','public.remove_test_player(uuid,jsonb)','EXECUTE') AS anon_execute,
+  has_function_privilege('authenticated','public.remove_test_player(uuid,jsonb)','EXECUTE') AS authenticated_execute;
+```
+
+Expect the function signature and both execute checks true. Do not replay the
+baseline, reconcile migration history or test removal against production games.
+`npm run test:gm-checkpoint-local` includes independent hosted removal contracts;
+the prepared LAN and hosted development-mode browser runs exercise the controls.
+
 The application owns gameplay validation. Storage accepts only a safe, bounded `{ version, state }` envelope: a positive integral JavaScript-safe version, an object state, at most 750,000 bytes, depth at most 64, finite representable numbers, and no prototype-pollution keys. Storage does not enumerate roles, effects, uses, actions or frontend save versions. The frontend strictly accepts its current checkpoint version; current-version recovery is separate from historical-save compatibility.
 
 The current application version is defined and strictly decoded in `src/lib/gmGameState.ts`; the storage predicate is independent of that version. Character-only checkpoint changes require **no production SQL change**. Historical function fingerprints and manual migration records are partial evidence, not a complete current production schema inventory.

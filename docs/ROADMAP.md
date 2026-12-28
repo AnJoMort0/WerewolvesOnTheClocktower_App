@@ -9,6 +9,13 @@ Codex maintains implementation progress during development: tick an implementati
 * [x] Complete Doomsayer / Fatalista / Fataliste playable Traveller integration.
   * Implemented: canonical card and four alignment variants, EN/PT/FR rulebook, Beginner Traveller registration, two player-owned uses, player confirmation without target selection, GM approval, ordinary assassination/correction/recovery and Paranoid-style Tribunal announcements. Owner superseded the initial night-script request: no digital or analog night line. Verified with 1,298 unit/integration tests, typecheck, standard lint, asset inventory, all three builds, rulebook browser checks, hosted-local storage contracts and hosted/LAN browser activation including poisoned victims and concurrent GM approvals.
 * [ ] Physical playtest on hosted and fully offline LAN: healthy/poisoned activations, two independent charges, protection, exile, phone sleep/reconnect, refresh and simultaneous GM devices.
+  * Owner feedback: physically tested the Doomsayer and reports that its existing ability otherwise works as intended. The precise hosted/LAN and device matrix above was not individually confirmed. The newly identified missing manual Kill source is corrected in this campaign and still needs physical verification.
+
+## Vigilante and playtesting corrections
+
+* [x] Implement and verify individual generated-test-player removal, the Doomsayer manual Kill source and complete Vigilante / Justiceira / Justicière integration.
+  * Implemented: durable generated identities and atomic roster/checkpoint removal; ordinary attributed Doomsayer attacks without charge consumption; repeatable conditional final-night Vigilante action, one poisoned substituted target, shared correction/recovery and supplied EN/PT/FR content/artwork. Owner confirmed Vigilante begins on Night 2, preserving setup Night 1, and confirmed removal SQL was applied successfully to both hosted databases.
+  * Verified: 1,315 unit/integration tests; strict typecheck, browser/Node lint and 304-image inventory; hosted, prepared LAN and rulebook builds; hosted-local checkpoint/timer/player-action SQL and timer/phase browser contracts; independent hosted/LAN removal and Vigilante browser workflows (two GM views, concurrent resolution, hunt/save/correction eligibility, phone reconnect, refresh and dawn); EN/PT/FR standalone rulebook/artwork. No physical-device testing was performed in this campaign; the new human checks below remain open.
 
 ## Victory and Game Conclusion Presentation
 
@@ -42,11 +49,15 @@ Codex maintains implementation progress during development: tick an implementati
 
 ## Human Tests to Do
 
-The owner accepted the preceding implementation campaign. Only the latest three campaigns below still need real-world validation; automated browser checks do not establish physical acceptance. Use actual GM/player devices on hosted and fully offline LAN, including Safari/iOS, disconnect/sleep, refresh and simultaneous GMs.
+The owner accepted the preceding implementation campaign. The outstanding items below still need real-world validation; automated browser checks do not establish physical acceptance. Use actual GM/player devices on hosted and fully offline LAN, including Safari/iOS, disconnect/sleep, refresh and simultaneous GMs.
 
 * [ ] GM visuals and skins: floating Secret Mode indication; compact blue power-use checkboxes, poison/completion styling and script layout; clothing controls only with a Washerwoman present (including dead); skinpack menu and per-character rulebook artwork selection.
 * [ ] Room Display: stable circle/timer/scroll during GM actions; Show Log and synchronized Show all roles; final identities for dead players and exiled Travellers; Day victim announcements at Tribunal; refresh/reconnect and old-room closure after Reset.
 * [ ] Character information/lifecycle: Washerwoman delivered numbers match logs (zero and poison); Spider wrong-card pool/count and exhaustion fallback; Santa cannot see the target's list; Secret Lover keeps call-only nights after success; Mother's source-specific curse ends only at permanent death.
 * [ ] Dog/owner: both hidden phones receive independent actions together; both GM panels work side by side/stacked, minimize/restore independently and retain selections through refresh; either response order, disconnection, remote completion/correction and phase changes cause no lost/duplicate/stale actions.
+* [ ] Individual test-player removal: seated/unseated and renamed generated players, released seats/counts, preserved real players/configuration, two GM devices, refresh and adding another batch on hosted and fully offline LAN.
+* [ ] Doomsayer manual Kill source: localized menu/artwork, attributed assassination, ordinary protection/correction/recovery; verify the new popover correction separately from the owner's positive feedback on the existing ability.
+* [ ] Vigilante: healthy choice/decline and one different poisoned victim; private GM selected/actual targets, hidden-phone secrecy, independent modals, sleep/reconnect, refresh and simultaneous GM resolution on hosted and fully offline LAN.
+* [ ] Vigilante end-of-night scheduling: no Night 1 call; final ordinary character call from Night 2, earlier pending deaths versus prevention/save/correction, current-night-only eligibility, preserved completed action after her own kill, and no eligible unresolved call bypassed at dawn.
 
 Completed campaign history is consolidated in [the archive](archive/implementation-campaigns.md).

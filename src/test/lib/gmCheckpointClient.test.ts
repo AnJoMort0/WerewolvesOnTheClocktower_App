@@ -55,6 +55,14 @@ it("rejects stale revisions without retrying with a newly resolved effect", asyn
   expect(rpc).toHaveBeenCalledOnce();
 });
 
+it("retries an atomic generated-player removal with the identical command and deletion identity", async () => {
+  const removal = { id: "remove-one", expectedRevision: 4, checkpoint: encodeGMCheckpoint(createGMGameState()),
+    removeTestPlayerId: "7e57c0de-1234-4123-8123-123456789abc" };
+  rpc.mockRejectedValueOnce(new Error("response lost")).mockResolvedValueOnce({ data: { status: "duplicate", revision: 5, commandId: removal.id } });
+  expect((await commitGMCheckpoint("room", removal)).kind).toBe("committed");
+  expect(rpc.mock.calls).toEqual([1, 2].map(() => ["remove_test_player", { p_room_id: "room", p_command: removal }]));
+});
+
 it("rejects incompatible or malformed gameplay before sending a write to opaque storage", async () => {
   for (const checkpoint of [
     { version: 6, state: {} },

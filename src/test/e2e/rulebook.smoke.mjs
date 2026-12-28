@@ -76,6 +76,21 @@ try {
   assert.equal(await cdp.evaluate(beginnerPage, "document.getElementById('t01') === null && document.getElementById('v28') === null && !!document.getElementById('character-type-lover')"), true);
   // Both build roots must resolve the checked-in skin packs, including the notice's seasonal condition.
   const skinsPage = await cdp.page(`${base}${prefix}?lang=en`);
+  const vigilantePage = await cdp.page(`${base}${prefix}?lang=en#v32`);
+  mkdirSync(resolve(root, ".build/verification/vigilante"), { recursive: true });
+  for (const [language, label, name, poison] of [
+    ["en", "English", "Vigilante", "Kills another random player."],
+    ["pt", "Português", "Justiceira", "Mata outro jogador aleatório."],
+    ["fr", "Français", "Justicière", "Tue un autre joueur au hasard."],
+  ]) {
+    await cdp.call("Page.bringToFront", {}, vigilantePage);
+    await cdp.click(vigilantePage, label);
+    await cdp.wait(vigilantePage, `!!document.querySelector('article[lang=${language}]') && document.body.innerText.includes(${JSON.stringify(name)}) && document.body.innerText.includes(${JSON.stringify(poison)})`);
+    await cdp.wait(vigilantePage, "(()=>{const image=document.querySelector('[data-rulebook-role-image=v32]');return image?.complete && image.naturalWidth>0})()");
+    assert.equal(await cdp.evaluate(vigilantePage, "!!document.querySelector('[data-rulebook-skin-select=v32]')"), false, "Only the supplied canonical artwork is available");
+    await cdp.evaluate(vigilantePage, "document.getElementById('v32').scrollIntoView({block:'start'})");
+    writeFileSync(resolve(root, `.build/verification/vigilante/rulebook-${language}.png`), Buffer.from((await cdp.call("Page.captureScreenshot", { format: "png" }, vigilantePage)).data, "base64"));
+  }
   await cdp.call("Page.addScriptToEvaluateOnNewDocument", { source: "const CalendarDate = Date; globalThis.Date = class extends CalendarDate { constructor(...args) { super(...(args.length ? args : [2026,11,8,12])); } };" }, skinsPage);
   await cdp.evaluate(skinsPage, "localStorage.setItem('preferred_skin_pack','default');sessionStorage.clear()");
   await cdp.call("Page.reload", {}, skinsPage);

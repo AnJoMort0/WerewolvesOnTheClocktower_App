@@ -91,6 +91,7 @@ export const fr: Translation = {
       chooseOneOrTwoPlayers: "Choisis 1 ou 2 joueurs.",
       chooseCharacter: "Choisis un personnage.",
       selectedTarget: "Ton choix",
+      resolvedTarget: "Cible effective",
       noTargetSelected: "Aucun joueur sélectionné pour le moment",
       noCharacterSelected: "Aucun personnage sélectionné pour le moment",
       waiting: "En attente du Maître du Jeu.",
