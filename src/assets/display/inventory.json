@@ -65,6 +65,10 @@
       "source": "93bff62a52d95e293f0e891d32b37f401a18eacdd79d6fef28ac738b432fb90c",
       "display": "ebb0c7c252e063dd12d8e411fa81ec50fbdb19a977945369a4303a2feb1c2a13"
     },
+    "icons/assassinate.png": {
+      "source": "1297ff32e10e99b9fe9ef03951668ccb507d1c74b38da7aad66dbeae210fc803",
+      "display": "803dbe274aa9a0107c2d5b4d1e32847bdf6ffbff8a306f7b14ed765068fb38e3"
+    },
     "icons/burned.png": {
       "source": "b62021cb0a402bafaef0fada1214c16c07e3432ea5d06ffac7bebab488a24b2e",
       "display": "2c340ef4bbc4da5cff834aa56d96ba333a2603812519b8e363277888268c831f"
@@ -100,6 +104,10 @@
     "icons/coal.png": {
       "source": "a37b9eacea4ccc907a39039ef8678d2daf00dfc80bf8a00ca955806587d519e1",
       "display": "cd9551f1304adf3c926e2ea11b868e27e09bfe1c9e8f07b9c08acff452a472ea"
+    },
+    "icons/correctly_informed.png": {
+      "source": "86612c2d50bb11722435d054733c3f0efbece5f5bc47d1fab08a01da77e63243",
+      "display": "cd8b73382c4a8ee3216f8841b3dcdb2fa12598f3b0e5154126e096f1bd1f734e"
     },
     "icons/cursed.png": {
       "source": "e372beffa17d03de215dccea8a1822e2478f8c446df3765be753faaa87e41fb1",
@@ -221,6 +229,10 @@
       "source": "3d501525b8062c30818a31aac58d0db7e3930ff7cb80114d814536df0b63f33e",
       "display": "dc46c6f930c520603b9b58925cdacc9c7645efc60c1fbe7686089b221402386b"
     },
+    "icons/mime_modal.png": {
+      "source": "8c7269cceca61b878686b22772c30f1bcd1c1cd69f586410a20fa7983f207fc9",
+      "display": "87ad539c230ded3fb9cc1ba86a751e0e9ff6f2e9038aa980ca820452e2735bbe"
+    },
     "icons/owner.png": {
       "source": "3e3b44b729d1d7eb9ea39fc40eac1a2efc56cc5180ec6e6ab332c80bbdb341ed",
       "display": "c03803bf57dc44fbff759abfe094cc9654e36fb30c7ea7a3c7cb6afec1ce81a6"
@@ -232,6 +244,10 @@
     "icons/poisoned.png": {
       "source": "8a4ce9822c15acc1dd5944f994f7069a379dd500a0a7b0be9a39b7e5e76911f0",
       "display": "b326c2162e160cab6d8b750888bce5529efdb47d7d7b8e099dcdb26736ca6de5"
+    },
+    "icons/powers_disrupted.png": {
+      "source": "673c3d6481c2dcac1399008e8da5cc143b138e39a36a183f38b91127a634d5e0",
+      "display": "5cd76fe4f50c39ba99e4481e6558cf37dde017c82eb340268d15008a655084cd"
     },
     "icons/publicly_announced.png": {
       "source": "9912dd684f18571350b4a71f3e15e6487a0851989a1181243db89d42729baf61",
@@ -418,8 +434,8 @@
       "display": "d05b12b9f556643fb931353a2a476a39545258ebd635018903f166d62170e7f3"
     },
     "roles/m09.png": {
-      "source": "f08c63b64b2e766008f6a232be3c3b5852b7216615b293be3082d2177b7c283d",
-      "display": "e865268a3459eabad19a261a4bad5059a57add98c079ce9c35ba895488f49abe"
+      "source": "ff9f348599ef6d258af704048a4d0b3a9f6291062395a069f135597afa301ad1",
+      "display": "543aa16659137d1ff275abbed8c34bedbdefbb2fc5377d75b30af267d5cafbe0"
     },
     "roles/m10.png": {
       "source": "607e469cbb5b817baab38cfcae006ed27519406618c0321ab1990d1b9da68407",
@@ -577,6 +593,10 @@
       "source": "896a2daad1ff81f333a0aefbf6df1bbfd3e01d0e64dcd09f5c9402d3037e5b53",
       "display": "a623d362c46ea3f4b658c2dd9306471f375383db8198e714aa8e9d02103adc69"
     },
+    "roles/skin_packs/seasonals/carnival/v32_carnival.png": {
+      "source": "a75bd97c4364835e7910252ca92fb4d45b00e90d38dab33f58a788f9f7c3db7c",
+      "display": "472c0e0b5c873a7ab453d5a43a741823d235b0dcc3e8ea77163ec36b30a186c9"
+    },
     "roles/skin_packs/seasonals/carnival/v33_carnival.png": {
       "source": "52e386fb6d72d09095ea587a1376466c74c997a3c4d569927f93009ae58995e6",
       "display": "28398e3ece8751ff051fea1b022ebb77c6be173d9aeec10a377da6d3ef479d4c"
@@ -648,6 +668,10 @@
     "roles/skin_packs/seasonals/pentecost/v25_pentecost.png": {
       "source": "c8a2e8a8d68fcb5f321b530bc7a6e4e90e507009df1b6c7234ffd63bf542ddb3",
       "display": "aaec994c4b7e5863841ba0041abb2dea75c1b6c50d4ed67e2c6d71f0aaaf9803"
+    },
+    "roles/skin_packs/seasonals/v27_cyclops.png": {
+      "source": "feec6894e242bacdbc3be2b226674d1ae73cd82eaaf2250b402642dbfb7ef667",
+      "display": "66cd0a2c8ab76e27545f9b947c64abdec5c2468d52a1c86af0c9c6d91c5a289f"
     },
     "roles/skin_packs/seasonals/valentines/s01_valentines.png": {
       "source": "0a224f3fa76facf06309c4e7f67d1c21db05227a071693efae03bcab7bb362cf",
@@ -885,6 +909,10 @@
       "source": "5a0c6017d313df6c11488a1197462a03f0cd1fd5aefc58c6974d7657a61cdc44",
       "display": "6ac8b107cbd2c54ca783412d0502ba82c3e98de6b13ecb5236a9c14c14d722d9"
     },
+    "roles/skin_packs/thiercelieux/m10_thiercelieux.png": {
+      "source": "69ef10dce33a64eb3582b13831e892421a8958b5db332d7f4462ee642e3da72f",
+      "display": "6717f41acfdb2cc4c450fbd6834a6ab4cdc5b44c540c45683a14688caf71e47d"
+    },
     "roles/skin_packs/thiercelieux/s01_thiercelieux.png": {
       "source": "c9a8870c57cb072e1774778b1f758bc5651085e969c57d6da0742db16dad7b31",
       "display": "29282525c2a5fc340bc8e0393a42cc0399a5f8c7f556bbba8c13a8ed00bc27d7"
@@ -1052,6 +1080,10 @@
     "roles/skin_packs/thiercelieux/v31_thiercelieux.png": {
       "source": "b153934b3c7d4fb364526869c9da5463719e94758826810c2d97aa761d0cb0ed",
       "display": "35cc1cb5968ddd3880c2e1143e4f0ab75b33ab39e0c86c923675aee4a1b91277"
+    },
+    "roles/skin_packs/thiercelieux/v32_thiercelieux.png": {
+      "source": "1344bcb644b57f0770d98a7ad914b7c6ef60e8e0ae1d4c022441bf5f6bb06d1e",
+      "display": "f46788d25e9844ae2e4ad544dd2e896e7d4db5d7f8a74ee568a3891e3a473658"
     },
     "roles/skin_packs/thiercelieux/v33_thiercelieux.png": {
       "source": "206617a8ede91c281c53bfad9dff69615b6338c2d91de9f1e8ede58fc7939565",
@@ -1234,8 +1266,8 @@
       "display": "b0e04c9c5f51c869232dc0539965e235ccb2a0732b50a01161eb0deb5fb8ee8e"
     },
     "roles/v33.png": {
-      "source": "5e1e6d92979cd541b3201878101ce89b73a45a9de585849e1086dcc7110170d4",
-      "display": "ade8ce87c424c3e2cb8b5b7c0bb3098fda5fb72b0190d57381352ddcfd940da9"
+      "source": "77b5602c19d76639a041a53e3d01f918c517136ae02838e6e50e184f6fc38a50",
+      "display": "c285fd82682d9a0e70ff7a1b62bac0943bac59c0e70f091932a49aa6666ff488"
     },
     "roles/x01.png": {
       "source": "20e1669ac88e0ee3d24c2e45ba36b665d419a5cf2d46139dc88c997644feefa0",
