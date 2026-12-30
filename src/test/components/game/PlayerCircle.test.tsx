@@ -4,6 +4,8 @@ import { PlayerCircle } from "@/components/game/PlayerCircle";
 import { EMPTY_POWER_STATE } from "@/lib/powerState";
 import { getEffectLabel, getRoleLabel, getTranslation, LanguageContext } from "@/lib/i18n";
 import { ROLES } from "@/lib/roles";
+import appearsGoodIcon from "@/assets/display/icons/appears_good.webp";
+import illusionIcon from "@/assets/display/icons/illusion.webp";
 import { resolveRoleImage, SKIN_PACK_ORDER } from "@/lib/skinPacks";
 
 describe("PlayerCircle drag and power controls", () => {
@@ -12,7 +14,10 @@ describe("PlayerCircle drag and power controls", () => {
       players: [{ id: "tamer", name: "Tamer", seat_position: 0, character: "m06", is_alive: true }],
       roleAssignments: { tamer: "m06" as const } };
     const { container, rerender } = render(<PlayerCircle {...props} />);
-    expect(container.querySelector('[data-character-property="appears-good"]')).toBeInTheDocument();
+    const badge = container.querySelector('[data-character-property="appears-good"]');
+    expect(badge).toBeInTheDocument();
+    expect(badge).toHaveAttribute("src", appearsGoodIcon);
+    expect(badge).not.toHaveAttribute("src", illusionIcon);
     rerender(<PlayerCircle {...props} hideSensitiveInfo />);
     expect(container.querySelector('[data-character-property]')).toBeNull();
     rerender(<PlayerCircle {...props} roleAssignments={{ tamer: "e01" }} />);

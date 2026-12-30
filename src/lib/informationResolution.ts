@@ -11,7 +11,7 @@ import { EMPTY_POWER_STATE } from "./powerState";
 import { revertAcquiredPowerActions } from "./selectionActions";
 import { reconcileDeaths } from "./deathLifecycle";
 import { clearScriptActors } from "./scriptActionTracking";
-import { disguisedCardForPlayer } from "./disguiser";
+import { disguisedCardForPlayer, spiderGroupHuntDisguisedCard } from "./disguiser";
 
 type MimeCandidate = { displayRole: RoleId; mechanicalRole: RoleId; cornerRole: RoleId | null };
 export type InformationContext = {
@@ -84,12 +84,17 @@ export function resolveEyeInformation(state: GMGameState, receiver: string, role
     }
     case "v23": {
       targetIds = state.spiderCaughtBySource[receiver] ?? [];
-      const normal = targetIds.map(id => ({ roleId: context.illusions.has(id) ? "a06" as const : (disguisedFor(id) ?? state.roleAssignments[id]) }));
+      const spiderDisguised = (id: string) => disguisedFor(id)
+        ?? spiderGroupHuntDisguisedCard(state, receiver, id, context.abilities, context.conditions?.disguise);
+      const normal = targetIds.map(id => ({ roleId: context.illusions.has(id) ? "a06" as const : (spiderDisguised(id) ?? state.roleAssignments[id]) }));
       cards = normal;
       if (!context.poisoned) break;
-      const correct = new Set([
+      const correct = new Set<RoleId>([
         ...normal.map(card => card.roleId),
         ...targetIds.filter(id => !context.illusions.has(id)).map(id => state.roleAssignments[id]),
+        ...targetIds.flatMap(id => !context.illusions.has(id)
+          && spiderGroupHuntDisguisedCard(state, receiver, id, context.abilities, context.conditions?.disguise)
+          ? ["m10" as const] : []),
       ]);
       const eligible = [...new Set(Object.entries(state.roleAssignments).filter(([id, card]) =>
         !WEB_IMMUNE_ROLES.includes(context.abilities[id] ?? card) && !correct.has(card)).map(([, card]) => card))];
@@ -182,7 +187,12 @@ function eyeInputs(state: GMGameState, result: Pick<InformationResult, "role" | 
       .map(a => [a.id, a.targetId, a.source.playerId && context.illusions.has(a.source.playerId) ? "a06" : [a.source.label, a.source.mechanicalRole, context.poisoned]]));
     case "v23": {
       const targets = state.spiderCaughtBySource[receiverId] ?? [];
-      return JSON.stringify([targets.map(id => identity(id)), context.poisoned
+      return JSON.stringify([targets.map(id => {
+        const shown = disguisedCardForPlayer(state, id, state.roleAssignments[id], context.abilities, context.conditions?.disguise)
+          ?? spiderGroupHuntDisguisedCard(state, receiverId, id, context.abilities, context.conditions?.disguise)
+          ?? state.roleAssignments[id];
+        return context.illusions.has(id) ? [id, "a06"] : [id, shown, context.poisoned];
+      }), context.poisoned
         ? Object.entries(state.roleAssignments).map(([playerId, card]) => [playerId, card, context.abilities[playerId]]) : null]);
     }
     case "v21": return JSON.stringify(targetIds.map(id => [identity(id), context.illusions.has(id) ? null : [context.abilities[id], spentPowerUses(state, id, context.abilities[id])]]));

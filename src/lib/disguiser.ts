@@ -1,7 +1,7 @@
 import type { GMGameState } from "./gmGameState";
 import { powerRoles } from "./powerUsage";
 import { createRandomId } from "./randomId";
-import { isRoleId, type RoleId } from "./roles";
+import { isDetectableWerewolfRole, isRoleId, type RoleId } from "./roles";
 
 /** Snapshot of the latest group-hunt target (or GM manual override) that Disguiser Werewolf shows as. */
 export type DisguiseEntry = {
@@ -122,7 +122,63 @@ export function setDisguiseTarget(state: GMGameState, targetPlayerId: string, en
   return { ...state, disguiser: { stack, handledAttackIds } };
 }
 
-/** Carry only the active disguise across the night boundary; current-cycle attack IDs reset with the cycle. */
+export function appearsAsWerewolfToBoy(options: {
+  abilityRole?: RoleId;
+  objectiveRole?: RoleId;
+  werewolfTurned?: boolean;
+  disguisedRole?: RoleId | null;
+}): boolean {
+  const { abilityRole, objectiveRole, werewolfTurned = false, disguisedRole = null } = options;
+  if (disguisedRole) return isDetectableWerewolfRole(disguisedRole);
+  return werewolfTurned
+    || (!!abilityRole && isDetectableWerewolfRole(abilityRole))
+    || (abilityRole !== "t08" && !!objectiveRole && isDetectableWerewolfRole(objectiveRole));
+}
+
+/**
+ * When a player webbed by `spiderId` is targeted by the Werewolves' group hunt
+ * and a living player holding/copying `m10` has an active unblocked disguise,
+ * Spider Tamer sees the disguise instead of the caught group-hunt Werewolf card.
+ */
+export function spiderGroupHuntDisguisedCard(
+  state: GMGameState,
+  spiderId: string,
+  caughtId: string,
+  abilities: Readonly<Record<string, RoleId>> = powerRoles(state),
+  overrideDisguise?: { roleId: RoleId } | null,
+): RoleId | null {
+  const isGroupHuntWolf = state.roleAssignments[caughtId] === "e01"
+    || abilities[caughtId] === "e01"
+    || abilities[caughtId] === "m06"
+    || abilities[caughtId] === "m08"
+    || abilities[caughtId] === "m10"
+    || !!state.playerEffects[caughtId]?.has("werewolf_turned");
+  if (!isGroupHuntWolf) return null;
+
+  const sourcedWebs = state.sourceEffects.applications
+    .filter(a => a.source.playerId === spiderId && (a.effect === "webbed" || a.effect === "webbed_dog") && !a.ended && !a.reverted)
+    .map(a => a.targetId);
+  const webbedTargetIds = sourcedWebs.length > 0
+    ? sourcedWebs
+    : Object.entries(state.playerEffects)
+      .filter(([, effects]) => effects.has("webbed") || effects.has("webbed_dog"))
+      .map(([id]) => id);
+  if (webbedTargetIds.length === 0) return null;
+
+  const groupHuntHitWebbed = state.gameplay.attacks.events.some(e =>
+    e.kind === "attack" && e.attackKind === "group-hunt" && !e.reverted && webbedTargetIds.includes(e.targetId),
+  );
+  if (!groupHuntHitWebbed) return null;
+
+  for (const playerId of Object.keys(state.roleAssignments)) {
+    if (state.permanentlyDead.has(playerId)) continue;
+    const disguised = disguisedCardForPlayer(state, playerId, state.roleAssignments[playerId], abilities, overrideDisguise);
+    if (disguised) return disguised;
+  }
+  return null;
+}
+
+/** Compact across the night boundary; current-cycle attack IDs reset with the cycle. */
 export function compactDisguiserForNextNight(disguiser: DisguiserState): DisguiserState {
   const top = disguiser.stack.length ? disguiser.stack[disguiser.stack.length - 1] : null;
   return {

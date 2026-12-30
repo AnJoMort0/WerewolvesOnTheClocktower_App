@@ -3365,18 +3365,32 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         if (meta.scriptConditionKey === "cubSecondHunt" && packHuntTargets.includes(targetPlayerId)) return;
         setPackHuntTargets(previous => previous.includes(targetPlayerId) ? previous : [...previous, targetPlayerId]);
       }
+      const isPackHunt = !sourceIsMime && !(sourcePlayerId && dogWolfStates[sourcePlayerId]);
+      const groupHuntCatchSourceId = isPackHunt ? (() => {
+        if (sourcePlayerId) return sourcePlayerId;
+        const livingPack = Object.entries(abilityRoleAssignments).filter(([id, role]) =>
+          id !== targetPlayerId
+          && !getState().permanentlyDead.has(id)
+          && (WEREWOLF_ROLES.includes(role) || !!getState().playerEffects[id]?.has("werewolf_turned")));
+        return livingPack.find(([, role]) => role === "e01")?.[0]
+          ?? livingPack.find(([, role]) => role === "m10")?.[0]
+          ?? livingPack[0]?.[0]
+          ?? null;
+      })() : sourcePlayerId;
       const blocked = sourceIsMime
         ? isPlayerActingPoisoned(sourcePlayerId)
         : sourcePlayerId && dogWolfStates[sourcePlayerId]
         ? isPlayerActingPoisoned(sourcePlayerId)
         : werewolfPackPoisoned;
       if (blocked) {
+        if (isPackHunt) recordSpiderCatch(targetPlayerId, groupHuntCatchSourceId);
         handlePlayerStatusChange(targetPlayerId, "dead-this-night", "e01", sourcePlayerId, { kind: "group-hunt", blocked: true });
         if (meta.scriptConditionKey === "cubSecondHunt") logCubHunt(targetPlayerId);
         recordGMNightAttempt("e01", sourcePlayerId);
         toast.warning(getToast("warnWolvesPoisoned", (room?.language as Language) || "pt"));
         return;
       }
+      if (isPackHunt) recordSpiderCatch(targetPlayerId, groupHuntCatchSourceId);
     }
     const independentPowerState = sourcePlayerId
       ? independentPowerStates[sourcePlayerId] ?? getStoredDogWolfFallbackState(sourcePlayerId)?.powerState
@@ -3563,7 +3577,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     const nextDogEnemyCount = livingDogEnemyIds.includes(targetPlayerId)
       ? livingDogEnemyIds.length - 1
       : livingDogEnemyIds.length + 1;
-    applyCaughtIfWebbed();
+    if (action !== "kill") applyCaughtIfWebbed();
     if (action === "poison") {
       handlePlayerStatusChange(targetPlayerId, "poisoned", undefined, sourcePlayerId);
     } else if (action === "kill") {
@@ -4046,6 +4060,14 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   }, [applyDragAction, planning, runGameCommand, roleAssignments, getRolePlayerId]);
 
   const seerVictims = useMemo(() => seerTargets(gmGameState), [gmGameState]);
+  const disguisedRolesByPlayer = useMemo(() => {
+    const map: Record<string, RoleId> = {};
+    for (const playerId of Object.keys(roleAssignments)) {
+      const disguised = disguisedCardForPlayer(gmGameState, playerId, roleAssignments[playerId], abilityRoleAssignments);
+      if (disguised) map[playerId] = disguised;
+    }
+    return map;
+  }, [gmGameState, roleAssignments, abilityRoleAssignments]);
   const phoneWorld = useMemo<PhoneWorld>(() => ({
     jesterTargetsBySource: jesterTargetPools(gmGameState, players),
     jesterExecutionIdsBySource: Object.fromEntries(gmGameState.jesterExecutions.filter(e => pendingJesterExecution(gmGameState, e.playerId)?.deathId === e.deathId).map(e => [e.playerId, e.deathId])),
@@ -5539,6 +5561,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                     butlerMasterPlayerId={butlerAssistance.masterPlayerId}
                     butlerMasterLineKey={butlerAssistance.masterLineKey}
                     butlerPoisoned={butlerAssistance.butlerPoisoned}
+                    disguisedRolesByPlayer={disguisedRolesByPlayer}
                   />
                 ) : (
                   <>

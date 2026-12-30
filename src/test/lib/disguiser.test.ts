@@ -2,11 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import {
   activeDisguise,
   activeDisguiseTargetId,
+  appearsAsWerewolfToBoy,
   compactDisguiserForNextNight,
   disguisedCardForPlayer,
   hasDisguiserInGame,
   reconcileDisguiser,
   setDisguiseTarget,
+  spiderGroupHuntDisguisedCard,
 } from "@/lib/disguiser";
 import { createGMGameState, decodeGMCheckpoint, encodeGMCheckpoint, type GMGameState } from "@/lib/gmGameState";
 import { startGameplayCycle } from "@/lib/gameplayActions";
@@ -423,5 +425,81 @@ describe("Disguiser Werewolf reveal scope, precedence, and blockers", () => {
     const bad = encodeGMCheckpoint(s) as { version: number; state: Record<string, unknown> };
     bad.state.disguiser = { stack: [{ id: "bad", targetPlayerId: "missing", roleId: "v02", attackId: null }], handledAttackIds: [] };
     expect(decodeGMCheckpoint(bad)).toBeNull();
+  });
+
+  it("evaluates Boy (v22) werewolf checks for m06, m10 disguises, and Santa Claus (x01) on m06", () => {
+    expect(appearsAsWerewolfToBoy({ abilityRole: "m06", objectiveRole: "m06" })).toBe(false);
+    expect(appearsAsWerewolfToBoy({ abilityRole: "m10", objectiveRole: "m10", disguisedRole: "v02" })).toBe(false);
+    expect(appearsAsWerewolfToBoy({ abilityRole: "m10", objectiveRole: "m10", disguisedRole: "m06" })).toBe(false);
+    expect(appearsAsWerewolfToBoy({ abilityRole: "m10", objectiveRole: "m10", disguisedRole: "e02" })).toBe(false);
+    expect(appearsAsWerewolfToBoy({ abilityRole: "m10", objectiveRole: "m10", disguisedRole: "e01" })).toBe(true);
+    expect(appearsAsWerewolfToBoy({ abilityRole: "m10", objectiveRole: "m10" })).toBe(true);
+    expect(appearsAsWerewolfToBoy({ abilityRole: "v01", objectiveRole: "v01", werewolfTurned: true })).toBe(true);
+    expect(appearsAsWerewolfToBoy({ abilityRole: "t08", objectiveRole: "s02" })).toBe(false);
+
+    // Santa Claus on (Were)wolf Tamer (m06)
+    const s = baseGame({ santa: "x01", tamer: "m06" });
+    expect(resolveSantaReveal("santa", "tamer", buildPhoneWorld(s))?.effect).toBe("immunity_full");
+    expect(resolveSantaReveal("santa", "tamer", buildPhoneWorld({ ...s, poisonTargetsBySource: { w: "santa" } }))?.effect).toBe("coal");
+    expect(resolveSantaReveal("santa", "tamer", buildPhoneWorld({ ...s, illusionTargetsBySource: { i: "tamer" } }))?.effect).toBe("coal");
+
+    const loverWorld = buildPhoneWorld(s);
+    loverWorld.players = loverWorld.players.map(p => p.id === "tamer"
+      ? { ...p, effectiveObjective: { ref: { kind: "lovers" }, supporter: false } }
+      : p);
+    expect(resolveSantaReveal("santa", "tamer", loverWorld)?.effect).toBe("coal");
+  });
+
+  it("shows the Disguise to Spider Tamer (v23) when the webbed player is hit by a group hunt while m10 is disguised", () => {
+    let s = baseGame({ spider: "v23", webbed: "v02", wolf: "e01", disg: "m10", seer: "m02", extra: "v03" });
+    s = projectSourceEffects(applySourceEffect(s, {
+      source: { kind: "player", label: "v23", mechanicalRole: "v23", playerId: "spider", powerId: "player:spider:v23" },
+      targetId: "webbed",
+      effect: "webbed",
+    }));
+    s = packAttack(s, "webbed", false).state;
+    s.spiderCaughtBySource = { spider: ["wolf"] };
+
+    const ctx = (extra: Partial<InformationContext> = {}): InformationContext => ({
+      players: buildPlayers(s),
+      abilities: { ...s.roleAssignments },
+      illusions: new Set(),
+      poisoned: false,
+      ...extra,
+    });
+
+    // Caught e01 resolves to Disguiser's active disguise (webbed player's v02).
+    expect(spiderGroupHuntDisguisedCard(s, "spider", "wolf")).toBe("v02");
+    const healthy = resolveEyeInformation(s, "spider", "v23", ctx());
+    expect(findInformation(healthy, "spider", "v23")?.cards).toEqual([{ roleId: "v02" }]);
+
+    // Individual special wolf action (m02) is NOT masked by group-hunt disguise logic.
+    expect(spiderGroupHuntDisguisedCard(s, "spider", "seer")).toBeNull();
+
+    // Illusion on caught wolf overrides disguise -> a06.
+    const illRes = resolveEyeInformation(s, "spider", "v23", ctx({ illusions: new Set(["wolf"]) }));
+    expect(findInformation(illRes, "spider", "v23")?.cards).toEqual([{ roleId: "a06" }]);
+
+    // Poisoned Spider excludes disguised card (v02), caught wolf (e01), and m10.
+    const poisoned = resolveEyeInformation(s, "spider", "v23", ctx({ poisoned: true }));
+    const shownPoisoned = findInformation(poisoned, "spider", "v23")?.cards[0].roleId;
+    expect(shownPoisoned).not.toBe("v02");
+    expect(shownPoisoned).not.toBe("e01");
+    expect(shownPoisoned).not.toBe("m10");
+
+    // Coal/Burn on m10 suppresses disguise -> Spider sees real e01.
+    const coalState = { ...s, playerEffects: { ...s.playerEffects, disg: new Set(["coal" as const]) } };
+    const coalRes = resolveEyeInformation(coalState, "spider", "v23", ctx());
+    expect(findInformation(coalRes, "spider", "v23")?.cards).toEqual([{ roleId: "e01" }]);
+
+    // Manual GM Disguise override reconciles current-night Spider reveal.
+    const afterManual = setDisguiseTarget(healthy, "extra", true);
+    const reconciled = reconcileCurrentInformation(healthy, afterManual, buildPhoneWorld(afterManual));
+    expect(findInformation(reconciled, "spider", "v23")?.cards).toEqual([{ roleId: "v03" }]);
+
+    // Clearing Disguise restores real e01.
+    const cleared = setDisguiseTarget(reconciled, "extra", false);
+    const reconciledClear = reconcileCurrentInformation(reconciled, cleared, buildPhoneWorld(cleared));
+    expect(findInformation(reconciledClear, "spider", "v23")?.cards).toEqual([{ roleId: "e01" }]);
   });
 });

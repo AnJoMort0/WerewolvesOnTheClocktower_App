@@ -26,6 +26,7 @@ import { toast } from "sonner";
 import type { PlayerStatus } from "@/lib/effects";
 import { EMPTY_POWER_STATE, type PowerState } from "@/lib/powerState";
 import { appendButlerMasterPhrase, isPlayerActingPoisonedWithButler } from "@/lib/butler";
+import { appearsAsWerewolfToBoy } from "@/lib/disguiser";
 import type { DogWolfStates } from "@/lib/dogWolf";
 import { ROLE_DRAG_ACTIONS } from "@/lib/roleActions";
 
@@ -133,6 +134,7 @@ interface NightScriptProps {
   butlerMasterPlayerId?: string | null;
   butlerMasterLineKey?: string | null;
   butlerPoisoned?: boolean;
+  disguisedRolesByPlayer?: Record<string, RoleId>;
 }
 
 type ScriptRenderItem = {
@@ -744,6 +746,7 @@ export const NightScript = ({
   butlerMasterPlayerId = null,
   butlerMasterLineKey = null,
   butlerPoisoned = false,
+  disguisedRolesByPlayer = {},
 }: NightScriptProps) => {
   const lang = useLanguage();
   const dyn = useMemo(() => getDynamic(lang), [lang]);
@@ -820,9 +823,12 @@ export const NightScript = ({
     const answers = accusedPlayers.map((player) => {
       if (illusionPlayerIds.has(player.id)) return `${player.name}: ${labels.boyIllusion}`;
       const effects = _playerEffects[player.id] ?? new Set<string>();
-      const objectiveRole = objectiveRoleAssignments[player.id] ?? abilityRoleAssignments[player.id];
-      const isWerewolf = effects.has("werewolf_turned") || WEREWOLF_ROLES.includes(abilityRoleAssignments[player.id])
-        || (abilityRoleAssignments[player.id] !== "t08" && WEREWOLF_ROLES.includes(objectiveRole));
+      const isWerewolf = appearsAsWerewolfToBoy({
+        abilityRole: abilityRoleAssignments[player.id],
+        objectiveRole: objectiveRoleAssignments[player.id] ?? abilityRoleAssignments[player.id],
+        werewolfTurned: effects.has("werewolf_turned"),
+        disguisedRole: disguisedRolesByPlayer[player.id] ?? null,
+      });
       return `${player.name}: ${(sourcePoisoned ? !isWerewolf : isWerewolf) ? ui.actions.yes : ui.actions.no}`;
     });
     return `${line.text.replace(/\.$/, "")} (${answers.join(", ")})`;

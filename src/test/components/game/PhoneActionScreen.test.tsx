@@ -18,17 +18,22 @@ const baseView: PhoneView = {
   ],
 };
 
-it.each(["en", "pt", "fr"] as const)("gives Santa identical confirmation for either list in %s while preserving GM results", language => {
+it.each(["en", "pt", "fr"] as const)("gives Santa identical neutral confirmation for either list in %s on both player and GM modals", language => {
   const view: PhoneView = { ...baseView, mode: PHONE_MODE.SANTA_DELIVER, completed: true,
     santaReveal: { targetPlayerId: "target", effect: "coal" } };
   const { rerender } = render(<PhoneActionScreen session={view} playerId="wolf" language={language} pending={false} connected onSend={vi.fn()} />);
   const result = screen.getByRole("status").outerHTML;
   expect(screen.queryByText(getTranslation(language).ui.phoneActions.naughtyKid)).not.toBeInTheDocument();
+  expect(screen.queryByText(getTranslation(language).ui.phoneActions.niceKid)).not.toBeInTheDocument();
+  expect(screen.getByRole("status").querySelector("img")).toBeNull();
   rerender(<PhoneActionScreen session={{ ...view, santaReveal: { targetPlayerId: "target", effect: "immunity_full" } }} playerId="wolf" language={language} pending={false} connected onSend={vi.fn()} />);
   expect(screen.getByRole("status").outerHTML).toBe(result);
+  rerender(<PhoneActionScreen session={{ ...view, santaReveal: { targetPlayerId: "target", effect: "coal" } }} playerId="gm" gmControlled language={language} pending={false} connected onSend={vi.fn()} />);
+  expect(screen.getByRole("status").outerHTML).toBe(result);
   rerender(<PhoneActionScreen session={{ ...view, santaReveal: { targetPlayerId: "target", effect: "immunity_full" } }} playerId="gm" gmControlled language={language} pending={false} connected onSend={vi.fn()} />);
-  expect(screen.getByRole("status")).toHaveTextContent(getTranslation(language).ui.phoneActions.niceKid);
-  expect(screen.getByRole("status")).toHaveClass("text-blue-300");
+  expect(screen.getByRole("status").outerHTML).toBe(result);
+  expect(screen.queryByText(getTranslation(language).ui.phoneActions.niceKid)).not.toBeInTheDocument();
+  expect(screen.queryByText(getTranslation(language).ui.phoneActions.naughtyKid)).not.toBeInTheDocument();
 });
 
 it("distinguishes a selectable Ghost, a selected target and an unavailable living player", () => {

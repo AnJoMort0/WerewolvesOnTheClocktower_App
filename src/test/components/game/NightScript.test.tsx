@@ -972,6 +972,40 @@ describe("NightScript conditional behavior", () => {
     expect(container.textContent).toContain("Wolf: NO, Villager: YES, Hidden: ILLUSION");
   });
 
+  it("shows (Were)wolf Tamer (m06) and non-wolf-disguised Disguiser (m10) as innocent to the Boy", () => {
+    const props = {
+      ...baseProps,
+      activeRoles: new Set(["v22" as const, "m06" as const, "m10" as const, "v01" as const]),
+      roleAssignments: { boy: "v22" as const, tamer: "m06" as const, disg: "m10" as const, vill: "v01" as const },
+      abilityRoleAssignments: { boy: "v22" as const, tamer: "m06" as const, disg: "m10" as const, vill: "v01" as const },
+      objectiveRoleAssignments: { boy: "v22" as const, tamer: "m06" as const, disg: "m10" as const, vill: "v01" as const },
+      players: [
+        { id: "boy", name: "Boy", seat_position: 0 },
+        { id: "tamer", name: "Tamer", seat_position: 1 },
+        { id: "disg", name: "Disg", seat_position: 2 },
+        { id: "vill", name: "Vill", seat_position: 3 },
+      ],
+      playerEffects: { tamer: new Set(["accused_next"]), disg: new Set(["accused_next"]) },
+    };
+    const { container, rerender } = render(
+      <LanguageContext.Provider value="en"><NightScript {...props} disguisedRolesByPlayer={{ disg: "v01" }} /></LanguageContext.Provider>,
+    );
+    expect(container.textContent).toContain("Tamer: NO, Disg: NO");
+
+    // Poisoned Boy reverses both wrong/disguised innocent reads to YES.
+    rerender(<LanguageContext.Provider value="en"><NightScript {...props} disguisedRolesByPlayer={{ disg: "v01" }}
+      poisonedPlayerId="boy" poisonedPlayerIds={new Set(["boy"])} /></LanguageContext.Provider>);
+    expect(container.textContent).toContain("Tamer: YES, Disg: YES");
+
+    // Werewolf disguise or undisguised m10 shows YES to healthy Boy; Illusion overrides m06.
+    rerender(<LanguageContext.Provider value="en"><NightScript {...props} disguisedRolesByPlayer={{ disg: "e01" }}
+      illusionPlayerId="tamer" illusionPlayerIds={new Set(["tamer"])} /></LanguageContext.Provider>);
+    expect(container.textContent).toContain("Tamer: ILLUSION, Disg: YES");
+
+    rerender(<LanguageContext.Provider value="en"><NightScript {...props} /></LanguageContext.Provider>);
+    expect(container.textContent).toContain("Tamer: NO, Disg: YES");
+  });
+
   it("makes only Cupid's first-night line draggable", () => {
     const cupidProps = {
       ...baseProps,
