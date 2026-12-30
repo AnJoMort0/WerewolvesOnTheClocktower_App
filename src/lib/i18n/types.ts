@@ -252,6 +252,7 @@ interface RulebookUiStrings {
 interface NightScriptUiStrings {
   dogArticle: string;
   dogHousemaidDistance: string;
+  butlerMasterAssist: string;
   boyIllusion: string;
   mimeOnlyLines: Partial<Record<RoleId, ScriptLine>>;
 }

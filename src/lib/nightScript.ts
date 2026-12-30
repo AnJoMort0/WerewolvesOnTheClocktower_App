@@ -125,6 +125,8 @@ export function localizeNightScripts(language: Language): LocalizedNightScripts 
 
 export { parseScriptText } from "@/lib/scriptText";
 
+export const NORMAL_NIGHT_STEPS: readonly ScriptDefinition[] = NIGHT_SCRIPT_STEPS.normalNight;
+
 export function getScriptOrderIndex(roleId: RoleId): number {
   const steps: readonly ScriptDefinition[] = NIGHT_SCRIPT_STEPS.normalNight;
   const index = steps.findIndex((step) => step.requires?.includes(roleId));

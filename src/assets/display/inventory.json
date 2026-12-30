@@ -573,6 +573,10 @@
       "source": "896a2daad1ff81f333a0aefbf6df1bbfd3e01d0e64dcd09f5c9402d3037e5b53",
       "display": "a623d362c46ea3f4b658c2dd9306471f375383db8198e714aa8e9d02103adc69"
     },
+    "roles/skin_packs/seasonals/carnival/v33_carnival.png": {
+      "source": "52e386fb6d72d09095ea587a1376466c74c997a3c4d569927f93009ae58995e6",
+      "display": "28398e3ece8751ff051fea1b022ebb77c6be173d9aeec10a377da6d3ef479d4c"
+    },
     "roles/skin_packs/seasonals/christmas/l01_christmas.png": {
       "source": "f492ce392daebdd91403c789a35169e78c7e437be39f812402e0f9640ad527af",
       "display": "5f1a66fbcdcb7ce0a85273f25219243e11928f80320cab44a1920df615da3d27"
@@ -1045,6 +1049,10 @@
       "source": "b153934b3c7d4fb364526869c9da5463719e94758826810c2d97aa761d0cb0ed",
       "display": "35cc1cb5968ddd3880c2e1143e4f0ab75b33ab39e0c86c923675aee4a1b91277"
     },
+    "roles/skin_packs/thiercelieux/v33_thiercelieux.png": {
+      "source": "206617a8ede91c281c53bfad9dff69615b6338c2d91de9f1e8ede58fc7939565",
+      "display": "548b53e415d6e512fb26829e0348b78b92edb9d69d529a78bea03160c08e0b96"
+    },
     "roles/t01.png": {
       "source": "78474b136d392ef0b17572bf0dd4db02e817bfd8dfac2f059e85be1440a9aa50",
       "display": "cf92e37a41bcf2dc781144418d8eba159e3a43b0197970b64144992494d63640"
@@ -1220,6 +1228,10 @@
     "roles/v32.png": {
       "source": "2f88ab5f390cb1b854f3de68ae96c5444367724280ec4a7afa14e8779ad04048",
       "display": "b0e04c9c5f51c869232dc0539965e235ccb2a0732b50a01161eb0deb5fb8ee8e"
+    },
+    "roles/v33.png": {
+      "source": "5e1e6d92979cd541b3201878101ce89b73a45a9de585849e1086dcc7110170d4",
+      "display": "ade8ce87c424c3e2cb8b5b7c0bb3098fda5fb72b0190d57381352ddcfd940da9"
     },
     "roles/x01.png": {
       "source": "20e1669ac88e0ee3d24c2e45ba36b665d419a5cf2d46139dc88c997644feefa0",

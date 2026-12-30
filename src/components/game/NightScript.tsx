@@ -25,7 +25,7 @@ import cursedIcon from "@/assets/display/icons/cursed.webp";
 import { toast } from "sonner";
 import type { PlayerStatus } from "@/lib/effects";
 import { EMPTY_POWER_STATE, type PowerState } from "@/lib/powerState";
-import { isDrunkardActingPoisoned } from "@/lib/drunkard";
+import { appendButlerMasterPhrase, isPlayerActingPoisonedWithButler } from "@/lib/butler";
 import type { DogWolfStates } from "@/lib/dogWolf";
 import { ROLE_DRAG_ACTIONS } from "@/lib/roleActions";
 
@@ -130,6 +130,9 @@ interface NightScriptProps {
   drunkardMechanicPlayerIds?: Set<string>;
   collectorCopies?: Record<string, CollectorCopy>;
   sourceEffects?: SourceEffects;
+  butlerMasterPlayerId?: string | null;
+  butlerMasterLineKey?: string | null;
+  butlerPoisoned?: boolean;
 }
 
 type ScriptRenderItem = {
@@ -303,6 +306,7 @@ function ScriptLineDisplay({
   boneCollectorLine,
   actingPoisoned,
   actingCursed = false,
+  butlerAssisted = false,
   phoneControl,
   powerUseControl,
 }: {
@@ -367,6 +371,7 @@ function ScriptLineDisplay({
   boneCollectorLine?: boolean;
   actingPoisoned?: boolean;
   actingCursed?: boolean;
+  butlerAssisted?: boolean;
   phoneControl?: ReactNode;
   powerUseControl?: ReactNode;
 }) {
@@ -384,8 +389,9 @@ function ScriptLineDisplay({
     : mimeLine
     ? `(${originalText})`
     : originalText;
-  const isStrikethrough = rawDisplayText.startsWith("~~") && rawDisplayText.endsWith("~~");
-  const displayText = isStrikethrough ? rawDisplayText.slice(2, -2) : rawDisplayText;
+  const displayWithButler = butlerAssisted ? appendButlerMasterPhrase(rawDisplayText, lang) : rawDisplayText;
+  const isStrikethrough = displayWithButler.startsWith("~~") && displayWithButler.endsWith("~~");
+  const displayText = isStrikethrough ? displayWithButler.slice(2, -2) : displayWithButler;
   const { segments } = parseScriptText(displayText);
   const isPoisonedLine = dogWolfLine
     ? !!dogWolfActingPoisoned
@@ -475,6 +481,7 @@ function ScriptLineDisplay({
         animate={{ opacity: 1, x: 0 }}
         data-script-line
         data-script-poisoned={isPoisonedLine || undefined}
+        data-butler-master={butlerAssisted || undefined}
         className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 rounded-lg px-3 py-2 text-sm font-body leading-relaxed ${
           isPoisonedLine
             ? "gm-script-poisoned border border-lime-500/50 text-lime-100"
@@ -734,6 +741,9 @@ export const NightScript = ({
   drunkardMechanicPlayerIds: suppliedDrunkardMechanicPlayerIds,
   collectorCopies = {},
   sourceEffects,
+  butlerMasterPlayerId = null,
+  butlerMasterLineKey = null,
+  butlerPoisoned = false,
 }: NightScriptProps) => {
   const lang = useLanguage();
   const dyn = useMemo(() => getDynamic(lang), [lang]);
@@ -753,9 +763,14 @@ export const NightScript = ({
     : actorCopiedRole === "a01" && actorPlayerId
     ? roleAssignments[actorPlayerId] ?? null
     : null;
+  const butlerContext = useMemo(() => (
+    butlerMasterPlayerId
+      ? { active: true, masterPlayerId: butlerMasterPlayerId, butlerPoisoned }
+      : null
+  ), [butlerMasterPlayerId, butlerPoisoned]);
   const isPlayerActingPoisoned = useCallback((playerId: string) => (
-    isDrunkardActingPoisoned(playerId, drunkardMechanicPlayerIds, poisonedPlayerIds)
-  ), [drunkardMechanicPlayerIds, poisonedPlayerIds]);
+    isPlayerActingPoisonedWithButler(playerId, drunkardMechanicPlayerIds, poisonedPlayerIds, butlerContext)
+  ), [butlerContext, drunkardMechanicPlayerIds, poisonedPlayerIds]);
   const countsAsEvilBeing = useCallback((playerId: string) => {
     if (_playerEffects[playerId]?.has("villager_aligned")) return false;
     const role = objectiveRoleAssignments[playerId] ?? roleAssignments[playerId];
@@ -1091,11 +1106,7 @@ export const NightScript = ({
             sourcePlayerId,
             actorLine: sourcePlayerId === actorPlayerId && actorCopiedRole === "a01",
             drunkardLine: true,
-            drunkardActingPoisoned: isDrunkardActingPoisoned(
-              sourcePlayerId,
-              drunkardMechanicPlayerIds,
-              poisonedPlayerIds,
-            ),
+            drunkardActingPoisoned: isPlayerActingPoisoned(sourcePlayerId),
           });
         });
       }
@@ -1264,7 +1275,7 @@ export const NightScript = ({
         return item;
       }) };
     });
-  }, [completedLineKeys, collectorCopies, sourceEffects, colossusNightSeed, nightNumber, filterLine, roleAssignments, effectivelyDead, _permanentlyDeadPlayerIds, prophecyGhostPlayerIds, localizedScripts, lang, sectionLabels, actorCopiedRole, actorPlayerId, actorCopyNoticeNight, actorPowerState.santaCoalCharges, actorPowerState.shepherdCharges, actorPowerState.shamanCharges, actorPowerState.foxDisabled, baseRoleAssignments, conditionKeys, shouldShowFortuneTellerLine, shouldShowMimeCopiedLine, deathTriggeredSourcePlayerIds, drunkardMechanicPlayerIds, drunkardReplacementRole, poisonedPlayerIds, mimeMechanicalRole, mimePlayerId, dogWolfPlayerIds, dogWolfStates, abilityRoleAssignments, independentPowerStates, isPlayerActingPoisoned, spiderCaughtBySource, _playerEffects]);
+  }, [completedLineKeys, collectorCopies, sourceEffects, colossusNightSeed, nightNumber, filterLine, roleAssignments, effectivelyDead, _permanentlyDeadPlayerIds, prophecyGhostPlayerIds, localizedScripts, lang, sectionLabels, actorCopiedRole, actorPlayerId, actorCopyNoticeNight, actorPowerState.santaCoalCharges, actorPowerState.shepherdCharges, actorPowerState.shamanCharges, actorPowerState.foxDisabled, baseRoleAssignments, conditionKeys, shouldShowFortuneTellerLine, shouldShowMimeCopiedLine, deathTriggeredSourcePlayerIds, drunkardMechanicPlayerIds, drunkardReplacementRole, mimeMechanicalRole, mimePlayerId, dogWolfPlayerIds, dogWolfStates, abilityRoleAssignments, independentPowerStates, isPlayerActingPoisoned, spiderCaughtBySource, _playerEffects]);
 
   const getItemParticipants = useCallback((item: ScriptRenderItem): string[] => {
     const sourcePlayerId = item.sourcePlayerId ?? (item.actorLine || item.actorNotice ? actorPlayerId : item.mimeLine ? mimePlayerId : null);
@@ -1486,6 +1497,7 @@ export const NightScript = ({
                 boneCollectorLine={item.boneCollectorLine}
                 actingPoisoned={item.actingPoisoned}
                 actingCursed={sourceCursed}
+                butlerAssisted={!!butlerMasterPlayerId && item.key === butlerMasterLineKey && (!item.dogWolfLine || !!item.dogWolfStandalone)}
               />
               );
               });

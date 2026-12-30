@@ -130,9 +130,14 @@ import {
   drunkardMechanicPlayers,
   keepDrunkardReplacement,
   getDrunkardReplacementCandidates,
-  isDrunkardActingPoisoned,
   pickDrunkardReplacement,
 } from "@/lib/drunkard";
+import {
+  createButlerNightState,
+  isPlayerActingPoisonedWithButler,
+  reconcileButlerNight,
+  resolveButlerAssistance,
+} from "@/lib/butler";
 import {
   advanceDogWolfStateForNight,
   createDogWolfState,
@@ -727,9 +732,17 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   );
   const drunkardMechanicPlayerIds = useMemo(() => drunkardMechanicPlayers({ roleAssignments, actorCopiedRole: effectiveActorCopiedRole,
     mimeCopiedRole, mimeMechanicalRole, dogWolfStates }), [roleAssignments, effectiveActorCopiedRole, mimeCopiedRole, mimeMechanicalRole, dogWolfStates]);
+  const butlerAssistance = useMemo(
+    () => resolveButlerAssistance(gmGameState, players),
+    [gmGameState, players],
+  );
+  const activeButlerMasterPlayerIds = useMemo(
+    () => (butlerAssistance.active && butlerAssistance.masterPlayerId ? [butlerAssistance.masterPlayerId] : []),
+    [butlerAssistance],
+  );
   const isPlayerActingPoisoned = useCallback((playerId: string | null | undefined) => (
-    isDrunkardActingPoisoned(playerId, drunkardMechanicPlayerIds, poisonedPlayerIds)
-  ), [drunkardMechanicPlayerIds, poisonedPlayerIds]);
+    isPlayerActingPoisonedWithButler(playerId, drunkardMechanicPlayerIds, poisonedPlayerIds, butlerAssistance)
+  ), [butlerAssistance, drunkardMechanicPlayerIds, poisonedPlayerIds]);
   const actingPoisonedPlayerIds = useMemo(() => new Set(
     Object.keys(abilityRoleAssignments).filter((playerId) => isPlayerActingPoisoned(playerId)),
   ), [abilityRoleAssignments, isPlayerActingPoisoned]);
@@ -959,15 +972,15 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   ), [activeDogWolfPlayerIds, dogWolfStates]);
 
   const displayedPlayerEffects = useMemo(() => gmDisplayEffects(gmGameState, abilityRoleAssignments,
-    effectiveObjectives, poisonedPlayerIds, activeDogOwnerPlayerIds),
-  [gmGameState, abilityRoleAssignments, effectiveObjectives, poisonedPlayerIds, activeDogOwnerPlayerIds]);
+    effectiveObjectives, poisonedPlayerIds, activeDogOwnerPlayerIds, "ordinary", activeButlerMasterPlayerIds),
+  [gmGameState, abilityRoleAssignments, effectiveObjectives, poisonedPlayerIds, activeDogOwnerPlayerIds, activeButlerMasterPlayerIds]);
 
   // Keep diagnostics out of commands, saved outcomes, logs and public projections.
   const showObservations = development.enabled && inspectObservations && room?.status === "playing";
   const indicatorEffects = useMemo(() => showObservations
-    ? gmDisplayEffects(gmGameState, abilityRoleAssignments, effectiveObjectives, poisonedPlayerIds, activeDogOwnerPlayerIds, "diagnostic")
+    ? gmDisplayEffects(gmGameState, abilityRoleAssignments, effectiveObjectives, poisonedPlayerIds, activeDogOwnerPlayerIds, "diagnostic", activeButlerMasterPlayerIds)
     : displayedPlayerEffects,
-  [showObservations, gmGameState, abilityRoleAssignments, effectiveObjectives, poisonedPlayerIds, activeDogOwnerPlayerIds, displayedPlayerEffects]);
+  [showObservations, gmGameState, abilityRoleAssignments, effectiveObjectives, poisonedPlayerIds, activeDogOwnerPlayerIds, activeButlerMasterPlayerIds, displayedPlayerEffects]);
 
   const setDogWolfOwner = useCallback((dogPlayerId: string, ownerPlayerId: string | null) => {
     if (!dogWolfPlayerIds.includes(dogPlayerId)) return;
@@ -1110,7 +1123,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       const role = EFFECT_SOURCE_ROLES[effect];
       const sourceId = sourcePlayerId ?? Object.entries(abilityRoleAssignments).find(([, r]) => r === role)?.[0];
       if (!sourceId || !role) return;
-      if ((role === "f01" || role === "v19") && isPlayerPoisoned(sourceId)) return;
+      if ((role === "f01" || role === "v19") && isPlayerActingPoisoned(sourceId)) return;
       replaceState(applySourceEffect(getState(), { source: effectSource(getState(), sourceId, role), targetId: playerId, effect }));
       return;
     }
@@ -1170,7 +1183,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
       return newEffects;
     });
-  }, [abilityRoleAssignments, getState, setPlayerAlignment, activeDogWolfPlayerIds, actorIdolPlayerId, actorIdolUses, actorPlayerId, dogWolfStates, effectiveActorCopiedRole, isPlayerPoisoned, isPlayerActingPoisoned, permanentlyDead, room?.language, roomId, setActorCopiedRole, setActorCopyNoticeNight, setActorIdolUses, setActorPowerState, setDogWolfOwner, setPlayerEffects, planning, replaceState]);
+  }, [abilityRoleAssignments, getState, setPlayerAlignment, activeDogWolfPlayerIds, actorIdolPlayerId, actorIdolUses, actorPlayerId, dogWolfStates, effectiveActorCopiedRole, isPlayerActingPoisoned, permanentlyDead, room?.language, roomId, setActorCopiedRole, setActorCopyNoticeNight, setActorIdolUses, setActorPowerState, setDogWolfOwner, setPlayerEffects, planning, replaceState]);
 
   const stageProtectionUse = useCallback((playerId: string, role: "s01" | "m01", index: number) => {
     const before = getState();
@@ -1339,9 +1352,11 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           const state = getState();
           return player ? gmLogSnapshot(state, player, players) : null;
         };
+        replaceState(reconcileButlerNight(before, getState(), players));
         replaceState(reconcileInformationRef.current(before, reconcileActionSessions(getState())));
         replaceState(reconcileDeaths(reconcileRelationships(projectSourceEffects(getState()))));
         attackTriggersRef.current();
+        replaceState(reconcileButlerNight(before, getState(), players));
         const effects = sealRelationships(before, sealSourceEffects(before, reconcileObjectiveActions(reconcileReturnActions(getState())), snapshot), snapshot);
         const returns = sealObjectiveActions(before, sealReturnActions(before, effects, snapshot), snapshot,
           role => getRoleLabel(role, coerceLanguage(room?.language)));
@@ -2722,7 +2737,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     afterCommit(() => setScriptAutoComplete({ role: null, sourcePlayerIds: [], version: 0 }));
     setGameCyclePhase("day");
     setDayPhase("day");
-    replaceState(clearJesterVotes(projectSourceEffects(getState())));
+    replaceState(clearJesterVotes(projectSourceEffects({ ...getState(), butlerNight: createButlerNightState() })));
   };
 
   const startTribunal = () => {
@@ -3183,6 +3198,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     if (completed && acted && participantIds.length > 0) {
       setCompletedScriptLineActors((prev) => ({ ...prev, [key]: [...new Set([...(prev[key] ?? []), ...participantIds])] }));
     }
+    replaceState(reconcileButlerNight(getState(), getState(), players));
     if (completed && progressOrder !== null) {
       clearEffectsFromDeadSources(progressOrder);
       const nextOrder = scriptLinesRef.current.filter(line => line.progressOrder !== null && line.progressOrder > progressOrder)
@@ -3192,7 +3208,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         if (planning()) expire(); else attackCommandRef.current(expire, `santa-boundary:${nightNumber}`);
       }
     }
-  }, [getState, nightNumber, planning, replaceState, abilityRoleAssignments, clearEffectsFromDeadSources, completedScriptLineKeys, getPlayerLogSnapshot, recordGameEvent, room?.language, setCompletedScriptLineActors, setCompletedScriptLineKeys]);
+  }, [getState, nightNumber, planning, players, replaceState, abilityRoleAssignments, clearEffectsFromDeadSources, completedScriptLineKeys, getPlayerLogSnapshot, recordGameEvent, room?.language, setCompletedScriptLineActors, setCompletedScriptLineKeys]);
   completeScriptLineRef.current = handleScriptLineCompleted;
 
   const toggleProtection = useCallback((id: string | null, role: "s01" | "m01", idx: number) => {
@@ -5506,6 +5522,9 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                     drunkardMechanicPlayerIds={drunkardMechanicPlayerIds}
                     collectorCopies={collectorCopies}
                     sourceEffects={gmGameState.sourceEffects}
+                    butlerMasterPlayerId={butlerAssistance.masterPlayerId}
+                    butlerMasterLineKey={butlerAssistance.masterLineKey}
+                    butlerPoisoned={butlerAssistance.butlerPoisoned}
                   />
                 ) : (
                   <>

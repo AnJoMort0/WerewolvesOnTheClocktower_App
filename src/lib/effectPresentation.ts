@@ -19,6 +19,7 @@ import immunityWerewolfIcon from "@/assets/display/icons/immunity_werewolf.webp"
 import immunityExecutionIcon from "@/assets/display/icons/immunity_execution.webp";
 import loverIcon from "@/assets/display/icons/lover.webp";
 import ownerIcon from "@/assets/display/icons/owner.webp";
+import masterIcon from "@/assets/display/icons/master.webp";
 import soldierIcon from "@/assets/display/icons/soldier.webp";
 import spiedOnIcon from "@/assets/display/icons/spied_on.webp";
 import actedTonightIcon from "@/assets/display/icons/acted_tonight.webp";
@@ -54,7 +55,7 @@ const STATUS_PRESENTATION_PRIORITY: Record<PlayerStatusIndicator, number> = {
   immunity_full: 40, immunity_cupid: 41, immunity_execution: 42,
   immunity_werewolf: 43, immunity_onetime: 44,
   // Relationships and acquired powers; copied variants stay beside their originals.
-  lover: 50, owner: 51, adoptive_dad: 52, adoptive_dad_dog: 53,
+  lover: 50, owner: 51, master: 51.5, adoptive_dad: 52, adoptive_dad_dog: 53,
   idol: 54, idol_dog: 55, enemy: 56, enemy_dog: 57,
   dug_up: 58, dug_up_dog: 59, dug_up_mime: 60,
   soldier: 61, prophecy: 62, webbed: 63, webbed_dog: 64, caught: 65, caught_dog: 66,
@@ -140,6 +141,7 @@ export const STATUS_EFFECT_ICONS: Record<StatusEffect, string> = {
   dug_up_mime: mimeDugUpIcon,
   will_resurrect: ghostResurrectIcon,
   owner: ownerIcon,
+  master: masterIcon,
   webbed_dog: webbedIcon,
   caught_dog: caughtIcon,
   devil_advocate_used_dog: devilAdvocateUsedIcon,
