@@ -6,17 +6,24 @@ import { createRandomId } from "./randomId";
 import { powerDeathSupport } from "./deathLifecycle";
 import type { AttackObservation } from "./attackResolution";
 import { drunkardMechanicPlayers } from "./drunkard";
+import { activeButlerPlayerIds } from "./butler";
 
 export type InformationConditions = { receiverId: string; poisoned: boolean; inverted: boolean; poisonIds: string[];
-  illusionIds: Record<string, string[]> };
+  illusionIds: Record<string, string[]>; butlerIds?: string[] };
 
 /** Only poison and illusion facts of this resolved answer, not a saved room. */
 export function captureInformationConditions(state: GMGameState, receiverId: string, poisoned: boolean, illusions: ReadonlySet<string>): InformationConditions {
   const apps = currentApplications(state), illusionIds: Record<string, string[]> = {};
   for (const id of illusions) illusionIds[id] = apps.filter(a => a.effect === "illusion" && activeEffectTarget(state, a) === id).map(a => a.id);
+  const butlerIds = state.gameCyclePhase === "night" && state.butlerNight.night === state.nightNumber
+    && state.butlerNight.masterPlayerId === receiverId
+    ? activeButlerPlayerIds(state)
+    : [];
+  const governing = new Set(butlerIds.length ? butlerIds : [receiverId]);
   return { receiverId, poisoned, inverted: drunkardMechanicPlayers(state).has(receiverId),
-    poisonIds: Object.entries(state.poisonTargetsBySource).filter(([, id]) => id === receiverId).map(([id]) => id),
-    illusionIds };
+    poisonIds: Object.entries(state.poisonTargetsBySource).filter(([, id]) => governing.has(id)).map(([id]) => id),
+    illusionIds,
+    ...(butlerIds.length ? { butlerIds } : {}) };
 }
 
 /** Expiry keeps the resolved facts; corrections and new selections update their sources. */
@@ -28,21 +35,42 @@ export function reconcileInformationConditions(before: GMGameState, after: GMGam
     for (const target of Object.keys(illusionIds)) illusionIds[target] = illusionIds[target].filter(source => source !== id);
   };
   for (const app of after.sourceEffects.applications) {
-    if (app.effect !== "poison" && app.effect !== "illusion") continue;
+    if (app.effect !== "illusion") continue;
+    if (!isSupportedEffect(after, app)) { remove(app.id); continue; }
+    if (app.ended || before.sourceEffects.applications.some(old => old.id === app.id)) continue;
+    for (const old of before.sourceEffects.applications) if (old.effect === "illusion" && old.source.powerId === app.source.powerId) remove(old.id);
+    const target = activeEffectTarget(after, app);
+    illusionIds[target] = [...(illusionIds[target] ?? []), app.id];
+  }
+  const afterButlerIds = after.gameCyclePhase === "night" && after.butlerNight.night === after.nightNumber
+    && after.butlerNight.masterPlayerId === saved.receiverId
+    ? activeButlerPlayerIds(after)
+    : [];
+  const savedButlerKey = (saved.butlerIds ?? []).join(",");
+  const afterButlerKey = afterButlerIds.join(",");
+  const governing = new Set(afterButlerIds.length ? afterButlerIds : [saved.receiverId]);
+  if (savedButlerKey !== afterButlerKey) {
+    const nextPoisonIds = [...new Set(Object.entries(after.poisonTargetsBySource).filter(([, id]) => governing.has(id)).map(([id]) => id))];
+    const { butlerIds: _prevButlerIds, ...rest } = saved;
+    return { ...rest, poisonIds: nextPoisonIds, illusionIds,
+      ...(afterButlerIds.length ? { butlerIds: afterButlerIds } : {}),
+      poisoned: saved.inverted ? nextPoisonIds.length === 0 : nextPoisonIds.length > 0 };
+  }
+  for (const app of after.sourceEffects.applications) {
+    if (app.effect !== "poison") continue;
     if (!isSupportedEffect(after, app)) { remove(app.id); continue; }
     if (app.ended || before.sourceEffects.applications.some(old => old.id === app.id)) continue;
     // A fresh source selection replaces only that power's earlier selection.
-    for (const old of before.sourceEffects.applications) if (old.effect === app.effect && old.source.powerId === app.source.powerId) remove(old.id);
+    for (const old of before.sourceEffects.applications) if (old.effect === "poison" && old.source.powerId === app.source.powerId) remove(old.id);
     const target = activeEffectTarget(after, app);
-    if (app.effect === "poison" && target === saved.receiverId) poisonIds.push(app.id);
-    if (app.effect === "illusion") illusionIds[target] = [...(illusionIds[target] ?? []), app.id];
+    if (governing.has(target)) poisonIds.push(app.id);
   }
   for (const transfer of after.sourceEffects.transfers) {
     const old = before.sourceEffects.transfers.find(t => t.id === transfer.id);
     if (old?.reverted === transfer.reverted || !old && transfer.reverted) continue;
     const from = transfer.reverted ? transfer.to : transfer.from, to = transfer.reverted ? transfer.from : transfer.to;
-    if (from === saved.receiverId) poisonIds = poisonIds.filter(id => !transfer.applicationIds.includes(id));
-    if (to === saved.receiverId) poisonIds.push(...transfer.applicationIds.filter(id => after.sourceEffects.applications.some(a => a.id === id && !a.reverted)));
+    if (governing.has(from)) poisonIds = poisonIds.filter(id => !transfer.applicationIds.includes(id));
+    if (governing.has(to)) poisonIds.push(...transfer.applicationIds.filter(id => after.sourceEffects.applications.some(a => a.id === id && !a.reverted)));
   }
   poisonIds = [...new Set(poisonIds)];
   const changed = JSON.stringify(poisonIds) !== JSON.stringify(saved.poisonIds);
@@ -55,6 +83,7 @@ export function isInformationConditions(value: unknown): value is InformationCon
   const id = (x: unknown): x is string => typeof x === "string" && x.length > 0 && x.length <= 300;
   const ids = (x: unknown) => Array.isArray(x) && x.length <= 200 && x.every(id);
   return id(v.receiverId) && typeof v.poisoned === "boolean" && typeof v.inverted === "boolean" && ids(v.poisonIds)
+    && (v.butlerIds === undefined || ids(v.butlerIds))
     && !!v.illusionIds && typeof v.illusionIds === "object" && !Array.isArray(v.illusionIds) && Object.keys(v.illusionIds).length <= 200
     && Object.entries(v.illusionIds).every(([key, entries]) => id(key) && ids(entries));
 }

@@ -364,6 +364,7 @@ export const en: Translation = {
       dug_up_dog: "Dug Up by the Dog",
       dug_up_mime: "Dug Up by the Mime",
       owner: "Owner",
+      master: "Master",
       webbed_dog: "Dog's Web",
       caught_dog: "Caught by the Dog's Web",
       devil_advocate_used_dog: "Dog's Devil's Advocate Used",
@@ -641,6 +642,7 @@ export const en: Translation = {
       dogArticle: "The",
       boyIllusion: "ILLUSION",
       dogHousemaidDistance: "The {Dog} wakes up and learns the distances to all poisoned players",
+      butlerMasterAssist: "The {Butler} wakes up alongside his master to assist them.",
       mimeOnlyLines: {
         v10: {
           text: "The {Paranoid} wakes up and chooses a player to assassinate immediately.",

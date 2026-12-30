@@ -2114,6 +2114,47 @@ export const RULEBOOK_CHARACTERS = {
         },
     },
 
+    // v33 | Butler
+    "v33": {
+        name: { pt: `Mordomo`, fr: `Majordome`, en: `Butler` },
+        mainDescription: {
+            pt: [
+                `Todas as noites, o Mordomo acorda juntamente com o segundo Aldeão para ajudar o seu mestre a tomar uma decisão. Os Viajantes são ignorados. Se o seu mestre estiver envenenado, o seu poder não é afetado.`,
+            ],
+            fr: [
+                `Chaque nuit, le Majordome se réveille aux côtés du deuxième Villageois pour aider son maître à prendre sa décision. Les Voyageurs sont ignorés. Si son maître est empoisonné, son pouvoir n'est pas affecté.`,
+            ],
+            en: [
+                `Every night, the Butler wakes up alongside the second Villager to assist his master with their decision. Travellers are ignored. If his master is poisoned, their power is not compromised.`,
+            ]
+        },
+        details: [
+            {
+                title: {
+                    pt: `Se envenenado:`,
+                    fr: `Si empoisonné :`,
+                    en: `If poisoned:`
+                },
+                description: {
+                    pt: `O seu mestre age como se estivesse envenenado.`,
+                    fr: `Son maître agit comme s'il était empoisonné.`,
+                    en: `His master acts as if poisoned.`
+                }
+            }
+        ],
+        objective: VILLAGER_OBJECTIVE,
+        lore: [
+            {
+                text: {
+                    pt: `Ele e a Criada seguiram caminhos diferentes e começaram a trabalhar por conta própria quando a mortalidade começou a aumentar.`,
+                    fr: `La Domestique et lui ont pris des chemins différents et ont commencé a travailler à leur compte lorsque le taux de mortalité a commencé a augmenter.`,
+                    en: `He and the Housemaid parted ways and went freelance after the death rates started rising.`
+                },
+            },
+        ],
+        origin: WOTCT,
+    },
+
     // v20 | Housemaid
     "v20": {
         name: { pt: "Empregada", fr: "Domestique", en: "Housemaid" },
@@ -4667,6 +4708,15 @@ export const RULEBOOK_NIGHT_SCRIPT = {
     // NORMAL NIGHTS — recurring actions, in wake-up order
     normalNight: [
         {
+            id: "normal-v33",
+            refs: ["v33"],
+            text: {
+                en: "(Wake the {Butler} up with the second Villager)",
+                pt: "(Acordar o {Mordomo} juntamente com o segundo Aldeão)",
+                fr: "(Réveiller le {Majordome} avec le deuxième Villageois)",
+            }
+        },
+        {
             id: "normal-general",
             refs: ["general"],
             text: {
@@ -5381,7 +5431,7 @@ export const RULEBOOK_NIGHT_SCRIPT = {
             id: "normal-v32",
             refs: ["v32"],
             text: {
-                en: "The {Vigilante} wakes up and chooses if she want to assassinate a player.",
+                en: "The {Vigilante} wakes up and chooses if she wants to assassinate a player.",
                 pt: "A {Justiceira} acorda e escolhe se quer assassinar um jogador.",
                 fr: "La {Justicière} se réveille et décide si elle assassiner un joueur."
             }

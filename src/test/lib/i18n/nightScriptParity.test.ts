@@ -9,7 +9,8 @@ import { RULEBOOK_NIGHT_SCRIPT, type RulebookNightPhase, type RulebookNightScrip
 const PHASES = ["firstNight", "secondNight", "normalNight"] as const satisfies readonly RulebookNightPhase[];
 const ANALOG_DICE_ROLLS = new Set(["first-general.2", "normal-general"]);
 // Fraud is a reminder inside the existing ally introduction; Fraud never wakes.
-const ANALOG_REMINDERS = new Set(["second-v31","normal-v18", "normal-v07.1", "normal-v07.2"]);
+// Butler is a reminder annotated onto the second qualifying Villager call in the app.
+const ANALOG_REMINDERS = new Set(["second-v31", "normal-v33", "normal-v18", "normal-v07.1", "normal-v07.2"]);
 
 function sharedRulebookSteps(phase: RulebookNightPhase): readonly RulebookNightScriptLine[] {
   return RULEBOOK_NIGHT_SCRIPT[phase].filter((line) => (

@@ -18,6 +18,7 @@ import { isInformationResults, type InformationResult, type InformationCondition
 import { isSavedPhoneSessions, type PhoneSession } from "./phoneActions";
 import { isClothingCleanings, type ClothingCleaning } from "./observations";
 import { isJesterExecutions, type JesterExecution } from "./jester";
+import { createButlerNightState, isButlerNightState, type ButlerNightState } from "./butler";
 
 export function createGMGameState() {
   return {
@@ -30,6 +31,7 @@ export function createGMGameState() {
     phoneSessions: {} as Record<string, PhoneSession>,
     clothingCleanings: [] as ClothingCleaning[],
     jesterExecutions: [] as JesterExecution[],
+    butlerNight: createButlerNightState() as ButlerNightState,
     powerAllocationIds: ({}) as Record<string, string>,
     returnActions: ([]) as ReturnAction[],
     roleAssignments: ({}) as Record<string, RoleId>,
@@ -102,7 +104,7 @@ export function createGMGameState() {
 
 export type GMGameState = ReturnType<typeof createGMGameState>;
 
-const GM_CHECKPOINT_VERSION = 20;
+const GM_CHECKPOINT_VERSION = 21;
 const SET_FIELDS = [
   "beginnerPlayerIds",
   "permanentlyDead", "nightTargetedPlayerIds", "clothesPersistentCharredPlayerIds", "completedScriptLineKeys",
@@ -143,7 +145,9 @@ export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
   if (!isRecord(checkpoint) || checkpoint.version !== GM_CHECKPOINT_VERSION || !isRecord(checkpoint.state)) return null;
   const wire = checkpoint.state;
   if (!isJesterExecutions(wire.jesterExecutions)) return null;
+  if (!isButlerNightState(wire.butlerNight)) return null;
   const jesterExecutions = wire.jesterExecutions;
+  const butlerNight = wire.butlerNight;
   if (wire.displayRoles !== null && (!isRecord(wire.displayRoles) || Object.values(wire.displayRoles).some(role => !isRoleId(role)))) return null;
   if (!isPowerState(wire)) return null;
   if (!isInformationResults(wire.informationResults) || !isSavedPhoneSessions(wire.phoneSessions) || !isClothingCleanings(wire.clothingCleanings)) return null;
@@ -201,7 +205,10 @@ export function decodeGMCheckpoint(checkpoint: unknown): GMGameState | null {
     || a.revivedDeathIds.some(id => !gameplay.deaths.records.some(d => d.id === id))
     || a.consequenceIds.some(id => !gameplay.deaths.consequences.some(c => c.id === id))
     || a.endedEffectIds.some(id => !savedEffects.applications.some(e => e.id === id)))) return null;
+  if (butlerNight.masterPlayerId !== null && !assignments[butlerNight.masterPlayerId]) return null;
+  if (butlerNight.completedCalls.some(call => !assignments[call.ownerId])) return null;
   const validConditions = (conditions: InformationConditions | undefined) => !conditions || !!assignments[conditions.receiverId]
+    && (conditions.butlerIds === undefined || conditions.butlerIds.every(id => !!assignments[id]))
     && conditions.poisonIds.every(id => savedEffects.applications.some(a => a.id === id && a.effect === "poison"))
     && Object.entries(conditions.illusionIds).every(([playerId, ids]) => !!assignments[playerId] && ids.every(id => savedEffects.applications.some(a => a.id === id && a.effect === "illusion")));
   if (wire.informationResults.some(r => r.cycleId !== gameplay.cycle.id || !assignments[r.receiverId] || !validConditions(r.conditions)

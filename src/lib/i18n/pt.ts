@@ -364,6 +364,7 @@ export const pt: Translation = {
       dug_up_dog: "Desenterrado pelo Cão",
       dug_up_mime: "Desenterrado pelo Mimo",
       owner: "Dono",
+      master: "Mestre",
       webbed_dog: "Teia do Cão",
       caught_dog: "Apanhado na Teia do Cão",
       devil_advocate_used_dog: "Escolhido pelo Advogado do Diabo do Cão",
@@ -641,6 +642,7 @@ export const pt: Translation = {
       dogArticle: "O",
       boyIllusion: "ILUSÃO",
       dogHousemaidDistance: "O {Cão} acorda e são-lhe reveladas as distâncias a todos os jogadores envenenados",
+      butlerMasterAssist: "O {Mordomo} acorda juntamente com o seu mestre para o ajudar.",
       mimeOnlyLines: {
         v10: {
           text: "O {Paranoico} acorda e escolhe um jogador para assassinar imediatamente.",

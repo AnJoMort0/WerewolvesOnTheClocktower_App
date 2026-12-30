@@ -364,6 +364,7 @@ export const fr: Translation = {
       dug_up_dog: "Déterré par le Chien",
       dug_up_mime: "Déterré par le Mime",
       owner: "Maître",
+      master: "Maître",
       webbed_dog: "Toile du Chien",
       caught_dog: "Pris dans la Toile du Chien",
       devil_advocate_used_dog: "Choisi par l'Avocat du Diable du Chien",
@@ -641,6 +642,7 @@ export const fr: Translation = {
       dogArticle: "Le",
       boyIllusion: "ILLUSION",
       dogHousemaidDistance: "Le {Chien} se réveille et les distances jusqu'à tous les joueurs empoisonnés lui sont révélées",
+      butlerMasterAssist: "Le {Majordome} se réveille aux côtés de son maître pour l’aider.",
       mimeOnlyLines: {
         v10: {
           text: "Le {Paranoïaque} se réveille et choisit un joueur à assassiner immédiatement.",

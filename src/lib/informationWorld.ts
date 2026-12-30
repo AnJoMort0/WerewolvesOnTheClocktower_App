@@ -14,7 +14,8 @@ import { effectSource, revertSourceEffect, projectSourceEffects } from "./source
 import { retainedPowerPlayers } from "./gmPlayerActionSync";
 import { reconcileDeaths } from "./deathLifecycle";
 import { findInformation, captureInformationConditions, reconcileInformationConditions, type InformationConditions } from "./information";
-import { drunkardMechanicPlayers, isDrunkardActingPoisoned } from "./drunkard";
+import { drunkardMechanicPlayers } from "./drunkard";
+import { isPlayerActingPoisonedWithButler, resolveButlerAssistance } from "./butler";
 
 export function reconcileCurrentInformation(before: GMGameState, after: GMGameState, base: PhoneWorld,
   logDetail?: (session: PhoneSession) => string | undefined): GMGameState {
@@ -120,6 +121,10 @@ export function informationWorld(state: GMGameState, world: PhoneWorld): PhoneWo
   const poison = new Set(Object.values(state.poisonTargetsBySource));
   const illusions = new Set(Object.values(state.illusionTargetsBySource));
   const drunkards = drunkardMechanicPlayers(state);
+  const butler = resolveButlerAssistance(state, world.players.map(p => ({
+    id: p.id, seat_position: p.seat_position,
+    traveller_alignment: p.travellerAlignment, traveller_state: p.travellerState,
+  })));
   return { ...world, nightNumber: state.nightNumber, players: world.players.map(player => {
     const id = player.id, effects = state.playerEffects[id], power = readPowerState(state, id);
     const role = objectives[id] ? objectiveRole(objectives[id]) ?? undefined : player.objectiveRole;
@@ -127,7 +132,7 @@ export function informationWorld(state: GMGameState, world: PhoneWorld): PhoneWo
       werewolfTurned: !!effects?.has("werewolf_turned"), villagerAligned: !!effects?.has("villager_aligned"),
       lover: !!effects?.has("lover"),
       dead: state.permanentlyDead.has(id) || state.playerStatuses[id] === "dead", redX: state.playerStatuses[id] === "dead-this-night",
-      poisoned: poison.has(id), actingPoisoned: isDrunkardActingPoisoned(id, drunkards, poison), illusion: illusions.has(id),
+      poisoned: poison.has(id), actingPoisoned: isPlayerActingPoisonedWithButler(id, drunkards, poison, butler), illusion: illusions.has(id),
       evil: !effects?.has("villager_aligned") && (!!effects?.has("evil_being") || !!role && EVIL_ROLES.includes(role)),
       actedTonight: actors.has(id), clothing: WASHERWOMAN_CLOTHES.filter(effect => effects?.has(effect)),
       santaCoalCharges: power.santaCoalCharges, shepherdCharges: power.shepherdCharges,

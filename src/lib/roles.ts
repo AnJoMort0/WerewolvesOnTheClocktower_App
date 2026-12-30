@@ -76,6 +76,7 @@ import v29Img from "@/assets/display/roles/v29.webp";
 import v30Img from "@/assets/display/roles/v30.webp";
 import v31Img from "@/assets/display/roles/v31.webp";
 import v32Img from "@/assets/display/roles/v32.webp";
+import v33Img from "@/assets/display/roles/v33.webp";
 import x01Img from "@/assets/display/roles/x01.webp";
 
 export type RoleCategory = "e" | "v" | "m" | "s" | "f" | "a" | "l" | "t" | "x";
@@ -163,6 +164,7 @@ const ROLE_DEFINITIONS = {
   v30: { image: v30Img, category: "v" },
   v31: { image: v31Img, category: "v" },
   v32: { image: v32Img, category: "v" },
+  v33: { image: v33Img, category: "v" },
   x01: { image: x01Img, category: "x", seasonal: "christmas", alignment: "villager" },
 } as const satisfies Record<string, RoleDefinition>;
 
@@ -251,7 +253,7 @@ export const INFO_ROLES: RoleId[] = ["v02", "v03", "v04", "v05", "v06", "v22", "
 export const ESSENTIAL_ROLES: readonly RoleId[] = ["e02", "e03", "e04"];
 const SPECIAL_WEREWOLVES: RoleId[] = ["m01", "m02", "m03", "m06", "m07", "m08", "s02"];
 const VILLAGER_UNIQUE: RoleId[] = [
-  "v01", "v02", "v03", "v04", "v05", "v06", "v07", "v08", "v08b", "v09", "v10", "v11", "v12", "v13", "v14", "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29", "v30", "v31", "v32"
+  "v01", "v02", "v03", "v04", "v05", "v06", "v07", "v08", "v08b", "v09", "v10", "v11", "v12", "v13", "v14", "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29", "v30", "v31", "v32", "v33"
 ];
 const ADVANCED_ROLES: RoleId[] = ["a01", "a02", "a03", "a04", "a05", "a06", "a07", "as01b"];
 const OTHER_UNIQUE: RoleId[] = ["m09", "f01", "f02", "m04", "m05", "s01"];
@@ -274,7 +276,7 @@ export function isCopyableRole(role: unknown): role is RoleId {
  * do not expose them throughout the game; conditional wakeups remain hidden. */
 export const NO_UNCONDITIONAL_SCRIPT_ROLES: RoleId[] = ["m09", "v32", "t11", "a01",
   "a02", "a05", "e03", "l01", "l02", "l03", "l04", "l05", "l06", "m04", "m05", "s01", "v01", "v07", "v08",
-  "v08b", "v10", "v12", "v13", "v14", "v15", "v18", "v19", "v20", "v23", "v27", "v31",
+  "v08b", "v10", "v12", "v13", "v14", "v15", "v18", "v19", "v20", "v23", "v27", "v31", "v33",
 ];
 
 /** Eligibility depends on the lot already selected, so dependent roles are

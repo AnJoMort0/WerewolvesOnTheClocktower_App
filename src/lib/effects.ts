@@ -51,6 +51,7 @@ const STATUS_EFFECTS = [
   "caught_dog",
   "devil_advocate_used_dog",
   "owner",
+  "master",
 ] as const;
 
 export type StatusEffect = typeof STATUS_EFFECTS[number];
