@@ -15,7 +15,7 @@ export const pt: Translation = {
   scripts: localizeNightScripts("pt"),
 
   scriptDynamic: {
-    secretLoverCallOnly: "O {Amante Secreto} acorda (apenas chamada, sem ação).",
+    secretLoverCallOnly: "(apenas chamada, não age)",
     secretLoverBetrayed: "Um dos {Namorados} foi traído pelo outro com o {Amante Secreto}.",
     bearGrowl: "O {Urso} rosna.",
     bearSilent: "O {Urso} não rosna.",
@@ -26,7 +26,7 @@ export const pt: Translation = {
     bunnyNothing: "O {Domador dos Coelhos} não ouviu nada esta noite.",
     bunnyConfused: "Os {Coelhos} estavam confusos esta noite.",
     werewolvesAttackFails: "Os {Lobisomens} continuam a acordar e a caçar, mas o ataque não pode assassinar.",
-    whiteWolfSoloKill: "(A cada 3 noites) O {Lobisomem Branco} acorda e escolhe mais um jogador que quer matar.",
+    whiteWolfSoloKill: "(A cada 3 noites) O {Lobisomem Branco} acorda e escolhe mais um jogador vivo para assassinar.",
     priestAsleep: "(O {Padre} não acorda.)",
   },
 
@@ -642,11 +642,11 @@ export const pt: Translation = {
     nightScript: {
       dogArticle: "O",
       boyIllusion: "ILUSÃO",
-      dogHousemaidDistance: "O {Cão} acorda e são-lhe reveladas as distâncias a todos os jogadores envenenados",
+      dogHousemaidDistance: "O {Cão} acorda e são-lhe reveladas as distâncias a todos os jogadores vivos envenenados",
       butlerMasterAssist: "O {Mordomo} acorda juntamente com o seu mestre para o ajudar.",
       mimeOnlyLines: {
         v10: {
-          text: "O {Paranoico} acorda e escolhe um jogador para assassinar imediatamente.",
+          text: "O {Paranoico} acorda e escolhe um jogador vivo para assassinar imediatamente.",
           requires: ["v10"],
         },
         v18: {

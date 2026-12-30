@@ -79,9 +79,9 @@ try {
   const vigilantePage = await cdp.page(`${base}${prefix}?lang=en#v32`);
   mkdirSync(resolve(root, ".build/verification/vigilante"), { recursive: true });
   for (const [language, label, name, poison] of [
-    ["en", "English", "Vigilante", "Kills another random player."],
-    ["pt", "Português", "Justiceira", "Mata outro jogador aleatório."],
-    ["fr", "Français", "Justicière", "Tue un autre joueur au hasard."],
+    ["en", "English", "Vigilante", "Assassinates another random living player."],
+    ["pt", "Português", "Justiceira", "Assassina outro jogador vivo aleatório."],
+    ["fr", "Français", "Justicière", "Assassine un autre joueur vivant au hasard."],
   ]) {
     await cdp.call("Page.bringToFront", {}, vigilantePage);
     await cdp.click(vigilantePage, label);

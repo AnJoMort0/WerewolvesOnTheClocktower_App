@@ -15,7 +15,7 @@ export const en: Translation = {
   scripts: localizeNightScripts("en"),
 
   scriptDynamic: {
-    secretLoverCallOnly: "The {Secret Lover} wakes up (call only, no action).",
+    secretLoverCallOnly: "(call only, does not act)",
     secretLoverBetrayed: "One of the {Lovers} was betrayed by the other with the {Secret Lover}.",
     bearGrowl: "The {Bear} growls.",
     bearSilent: "The {Bear} does not growl.",
@@ -26,7 +26,7 @@ export const en: Translation = {
     bunnyNothing: "The {Bunny Tamer} heard nothing tonight.",
     bunnyConfused: "The {Bunnies} were confused tonight.",
     werewolvesAttackFails: "The {Werewolves} still wake up and hunt, but their attack cannot assassinate.",
-    whiteWolfSoloKill: "(Every 3 nights) The {White Werewolf} wakes up and chooses one additional player to kill.",
+    whiteWolfSoloKill: "(Every 3 nights) The {White Werewolf} wakes up and chooses one additional living player to assassinate.",
     priestAsleep: "(The {Priest} does not wake up.)",
   },
 
@@ -642,11 +642,11 @@ export const en: Translation = {
     nightScript: {
       dogArticle: "The",
       boyIllusion: "ILLUSION",
-      dogHousemaidDistance: "The {Dog} wakes up and learns the distances to all poisoned players",
+      dogHousemaidDistance: "The {Dog} wakes up and learns the distances to all living poisoned players",
       butlerMasterAssist: "The {Butler} wakes up alongside his master to assist them.",
       mimeOnlyLines: {
         v10: {
-          text: "The {Paranoid} wakes up and chooses a player to assassinate immediately.",
+          text: "The {Paranoid} wakes up and chooses a living player to assassinate immediately.",
           requires: ["v10"],
         },
         v18: {

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createGMGameState, decodeGMCheckpoint, encodeGMCheckpoint, type GMGameState } from "@/lib/gmGameState";
 import { findInformation, captureInformationConditions, resolveObservation, type ObservationPlayer, type EyeRole } from "@/lib/information";
-import { resolveEyeInformation, revertEyeInformation, type InformationContext } from "@/lib/informationResolution";
+import { getMimeCopyCandidates, resolveEyeInformation, revertEyeInformation, type InformationContext } from "@/lib/informationResolution";
 import { presentInformationCard } from "@/lib/informationPresentation";
 import { seerTargets, applyAttack, makeAttackObservations, revertAttackEvent, saveAttacks, projectAttackState } from "@/lib/attackState";
 import { applySourceEffect, effectSource, projectSourceEffects, revertSourceEffect, sealSourceEffects, sourceHasHistory, transferPoison } from "@/lib/sourceEffects";
@@ -222,14 +222,25 @@ describe("shared information resolution", () => {
     expect(findInformation(s, "source", role)).toEqual(saved); expect(random).not.toHaveBeenCalled();
   });
 
-  it.each(["f02", "v21"] as const)("preserves an empty answer when %s has no living eligible target", role => {
-    let s = game(); s.roleAssignments.source = role; s.roleAssignments.first = "e03";
-    s.permanentlyDead = new Set(Object.keys(s.roleAssignments).filter(id => id !== "source"));
-    s = resolveEyeInformation(s, "source", role, context(s));
-    const result = findInformation(s, "source", role)!;
-    expect(result).toMatchObject({ cards: [], targetIds: [], observations: [] });
-    expect(s.sourceEffects.applications).toEqual([]);
-    expect(findInformation(resolveEyeInformation(restored(s), "source", role, context(s)), "source", role)).toEqual(result);
+  it("preserves an empty answer when v21 has no living eligible target or f02 has no unseen eligible target", () => {
+    let lamp = game(); lamp.roleAssignments.source = "v21"; lamp.roleAssignments.first = "e03";
+    lamp.permanentlyDead = new Set(Object.keys(lamp.roleAssignments).filter(id => id !== "source"));
+    lamp = resolveEyeInformation(lamp, "source", "v21", context(lamp));
+    const lampResult = findInformation(lamp, "source", "v21")!;
+    expect(lampResult).toMatchObject({ cards: [], targetIds: [], observations: [] });
+    expect(lamp.sourceEffects.applications).toEqual([]);
+    expect(findInformation(resolveEyeInformation(restored(lamp), "source", "v21", context(lamp)), "source", "v21")).toEqual(lampResult);
+
+    let spy = game(); spy.roleAssignments.source = "f02";
+    for (const id of Object.keys(spy.roleAssignments).filter(id => id !== "source")) {
+      spy = applySourceEffect(spy, { source: effectSource(spy, "source", "f02"), targetId: id, effect: "spied_on" });
+    }
+    const priorApplications = spy.sourceEffects.applications.length;
+    spy = resolveEyeInformation(spy, "source", "f02", context(spy));
+    const spyResult = findInformation(spy, "source", "f02")!;
+    expect(spyResult).toMatchObject({ cards: [], targetIds: [], observations: [] });
+    expect(spy.sourceEffects.applications).toHaveLength(priorApplications);
+    expect(findInformation(resolveEyeInformation(restored(spy), "source", "f02", context(spy)), "source", "f02")).toEqual(spyResult);
   });
 
   it("does not acquire or spend Mime's power when there is no eligible living character", () => {
@@ -245,6 +256,134 @@ describe("shared information resolution", () => {
     s = resolveEyeInformation(restored(s), "source", "f02", context(s));
     expect(s.sourceEffects.applications.filter(a => a.effect === "spied_on")).toHaveLength(1);
     expect(findInformation(s, "source", "f02")).toMatchObject({ id: result.id, revision: 1, targetIds: result.targetIds });
+  });
+
+  it("lets Spy see permanently dead Ghosts without repeating them, excluding self/Travellers, and returns an absent role when poisoned", () => {
+    let s = createGMGameState();
+    s.roleAssignments = { spy: "f02", ghost: "v02", traveller: "t02" };
+    s.permanentlyDead = new Set(["ghost"]);
+    const players = [
+      { id: "spy", name: "spy", seat_position: 0 },
+      { id: "ghost", name: "ghost", seat_position: 1 },
+      { id: "traveller", name: "traveller", seat_position: 2, is_traveller: true },
+    ];
+    const ctx: InformationContext = { players, abilities: s.roleAssignments, illusions: new Set(), poisoned: false, random: () => 0 };
+    s = resolveEyeInformation(s, "spy", "f02", ctx);
+    const result = findInformation(s, "spy", "f02")!;
+    expect(result.targetIds).toEqual(["ghost"]);
+    expect(result.cards).toEqual([{ roleId: "v02" }]);
+    expect(sourceHasHistory(s, "spy", "ghost", ["spied_on"])).toBe(true);
+
+    // Next night: Ghost is already spied on, Traveller and self stay excluded.
+    s = { ...s, gameplay: { ...s.gameplay, cycle: { ...s.gameplay.cycle, id: "cycle-2" } }, informationResults: [] };
+    const next = resolveEyeInformation(s, "spy", "f02", ctx);
+    expect(findInformation(next, "spy", "f02")?.targetIds).toEqual([]);
+    expect(findInformation(next, "spy", "f02")?.cards).toEqual([]);
+
+    // Poisoned Spy targeting the Ghost receives an absent role.
+    let poisonedState = createGMGameState();
+    poisonedState.roleAssignments = { spy: "f02", ghost: "v02" };
+    poisonedState.permanentlyDead = new Set(["ghost"]);
+    poisonedState = resolveEyeInformation(poisonedState, "spy", "f02", {
+      players: [{ id: "spy", name: "spy", seat_position: 0 }, { id: "ghost", name: "ghost", seat_position: 1 }],
+      abilities: poisonedState.roleAssignments,
+      illusions: new Set(),
+      poisoned: true,
+      random: () => 0,
+    });
+    const poisonedCard = findInformation(poisonedState, "spy", "f02")!.cards[0].roleId;
+    expect(Object.values(poisonedState.roleAssignments)).not.toContain(poisonedCard);
+  });
+
+  it("includes permanently dead non-Traveller roles in Mime copy candidates while preserving all other guards", () => {
+    const baseInput = (overrides: Partial<Parameters<typeof getMimeCopyCandidates>[0]> = {}) => ({
+      mimeId: "mime",
+      roleAssignments: {
+        mime: "a03" as RoleId,
+        ghostSeer: "v02" as RoleId,
+        ghostDrunk: "a01" as RoleId,
+        ghostDog: "a02" as RoleId,
+        ghostDogOwner: "v03" as RoleId,
+        ownerlessDog: "a02" as RoleId,
+        traveller: "t02" as RoleId,
+        shaman: "e03" as RoleId,
+        nonMime: "m10" as RoleId,
+      },
+      effectiveRoleAssignments: {
+        mime: "a03" as RoleId,
+        ghostSeer: "v02" as RoleId,
+        ghostDrunk: "v04" as RoleId,
+        ghostDog: "a02" as RoleId,
+        ghostDogOwner: "v03" as RoleId,
+        ownerlessDog: "a02" as RoleId,
+        traveller: "t02" as RoleId,
+        shaman: "e03" as RoleId,
+        nonMime: "m10" as RoleId,
+      },
+      abilityRoleAssignments: {
+        mime: "a03" as RoleId,
+        ghostSeer: "v02" as RoleId,
+        ghostDrunk: "v04" as RoleId,
+        ghostDog: "a02" as RoleId,
+        ghostDogOwner: "v03" as RoleId,
+        ownerlessDog: "a02" as RoleId,
+        traveller: "t02" as RoleId,
+        shaman: "e03" as RoleId,
+        nonMime: "m10" as RoleId,
+      },
+      travellerPlayerIds: new Set(["traveller"]),
+      playerStatuses: {},
+      playerEffects: {},
+      permanentlyDead: new Set(["ghostSeer", "ghostDrunk", "ghostDog", "ghostDogOwner"]),
+      dogWolfPlayerIds: ["ghostDog", "ownerlessDog"],
+      dogWolfStates: {
+        ghostDog: { ...createDogWolfState(), ownerPlayerId: "ghostDogOwner" },
+        ownerlessDog: createDogWolfState(),
+      },
+      drunkardReplacementRole: "v04" as RoleId,
+      illusionPlayerIds: new Set<string>(),
+      poisonedPlayerIds: new Set<string>(),
+      lastNightDeadPlayerIds: [],
+      seerVictims: new Set<string>(),
+      abilityGhosts: [],
+      random: () => 0,
+      ...overrides,
+    });
+
+    const candidates = getMimeCopyCandidates(baseInput());
+    expect(candidates).toEqual(expect.arrayContaining([
+      { displayRole: "v02", mechanicalRole: "v02", cornerRole: null },
+      { displayRole: "a01", mechanicalRole: "v04", cornerRole: "v04" },
+      { displayRole: "a02", mechanicalRole: "v03", cornerRole: "v03" },
+      { displayRole: "v03", mechanicalRole: "v03", cornerRole: null },
+    ]));
+    const roles = candidates.map((c) => c.displayRole);
+    expect(roles).not.toContain("a03"); // self
+    expect(roles).not.toContain("t02"); // Traveller
+    expect(roles).not.toContain("m10"); // excluded from MIME_COPY_ROLES
+    expect(roles).not.toContain("e03"); // unmet tonight condition (no Red-X)
+
+    // An ownerless Dog alone (no owner, no independentRole) yields no a02 candidate.
+    const ownerlessOnly = getMimeCopyCandidates(baseInput({
+      roleAssignments: { mime: "a03", ownerlessDog: "a02" },
+      effectiveRoleAssignments: { mime: "a03", ownerlessDog: "a02" },
+      abilityRoleAssignments: { mime: "a03", ownerlessDog: "a02" },
+      permanentlyDead: new Set(),
+      dogWolfPlayerIds: ["ownerlessDog"],
+      dogWolfStates: { ownerlessDog: createDogWolfState() },
+    }));
+    expect(ownerlessOnly).toEqual([]);
+
+    // Dead Dog with an independentRole (e.g. Wild Child / Actor inheritance) is still copyable.
+    const independent = getMimeCopyCandidates(baseInput({
+      roleAssignments: { mime: "a03", ghostDog: "a02" },
+      effectiveRoleAssignments: { mime: "a03", ghostDog: "a02" },
+      abilityRoleAssignments: { mime: "a03", ghostDog: "a02" },
+      permanentlyDead: new Set(["ghostDog"]),
+      dogWolfPlayerIds: ["ghostDog"],
+      dogWolfStates: { ghostDog: { ...createDogWolfState(), independentRole: "v05" } },
+    }));
+    expect(independent).toEqual([{ displayRole: "a02", mechanicalRole: "v05", cornerRole: "v05" }]);
   });
 
   it("never rerolls Mime or resets spent copied state on resend", () => {

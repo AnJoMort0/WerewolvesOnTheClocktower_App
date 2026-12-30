@@ -24,7 +24,7 @@ import { gmLogSnapshot } from "@/lib/gmLogSnapshot";
 import { contextActionPresentation } from "@/lib/actionPresentation";
 import { spendProtectionUse, toggleProtectionUse } from "@/lib/protectionUsage";
 import { findInformation, type EyeRole } from "@/lib/information";
-import { sealInformationActions, revertEyeInformation, resolveEyeInformation } from "@/lib/informationResolution";
+import { getMimeCopyCandidates as resolveMimeCopyCandidates, sealInformationActions, revertEyeInformation, resolveEyeInformation } from "@/lib/informationResolution";
 import { activeEffectTarget, applySourceEffect, currentApplications, endSourceEffect, projectSourceEffects, removeSourceEffect, expireSourceEffects, transferPoison, revertSourceEffect, sourceHasHistory, enemyDiedSinceLastNight, effectSource, sealSourceEffects } from "@/lib/sourceEffects";
 import { toggleLover, replaceLover, protectCouple, reconcileRelationships, revertRelationship, sealRelationships } from "@/lib/relationships";
 import { pendingAngelTargetIds, queueAngelReturn, resolveAngelReturns, convertVampireTarget, conversionFor, conversionDisablesPower, setConversionRetention, revertReturnAction, reconcileReturnActions, sealReturnActions } from "@/lib/returnActions";
@@ -70,7 +70,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { generateRoster, ESSENTIAL_ROLES, EVIL_ROLES, ROLES, MIME_COPY_ROLES, TRAVELLER_ROLES, WEREWOLF_ROLES, WEB_IMMUNE_ROLES, getExpectedWerewolfCount, hasSpyInformationPool, isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
+import { generateRoster, ESSENTIAL_ROLES, EVIL_ROLES, ROLES, TRAVELLER_ROLES, WEREWOLF_ROLES, WEB_IMMUNE_ROLES, getExpectedWerewolfCount, hasSpyInformationPool, isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
 import { LanguageContext, coerceLanguage, getEffectLabel, getRoleLabel, getTranslation, t, getToast, getValidation, format, type Language, type WinKind } from "@/lib/i18n";
 import { getActiveSeasonalRoleIds, resolveRoleImage } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
@@ -130,7 +130,6 @@ import { EMPTY_POWER_STATE, type PowerState } from "@/lib/powerState";
 import {
   drunkardMechanicPlayers,
   keepDrunkardReplacement,
-  getDrunkardReplacementCandidates,
   pickDrunkardReplacement,
 } from "@/lib/drunkard";
 import {
@@ -4617,65 +4616,29 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     return [...new Set(ids)].filter(id => (!permanentlyDead.has(id) || prophecyGhostPlayerIds.has(id)) && !powerlessPlayerIds.has(id));
   }, [abilityRoleAssignments, activeDogWolfPlayerIds, dogWolfStates, getRolePlayerId, permanentlyDead, prophecyGhostPlayerIds, powerlessPlayerIds]);
 
-  type MimeCopyCandidate = {
-    displayRole: RoleId;
-    mechanicalRole: RoleId;
-    cornerRole: RoleId | null;
-  };
-
-  const getMimeCopyCandidates = useCallback((mimeId: string): MimeCopyCandidate[] => {
+  const getMimeCopyCandidates = useCallback((mimeId: string) => {
     const travellerPlayerIds = new Set(players.filter((player) => player.is_traveller).map((player) => player.id));
-    const hasRedX = Object.values(playerStatuses).some((status) => status === "dead-this-night");
-    const hasInnocentPlayer = Object.values(playerEffects).some((effects) => effects.has("acquitted"));
-    const hasAliveLover = Object.entries(playerEffects).some(([playerId, effects]) => (
-      effects.has("lover")
-      && !permanentlyDead.has(playerId)
-      && playerStatuses[playerId] !== "dead"
-      && playerStatuses[playerId] !== "dead-this-night"
-    ));
-    const dogOwnerRoles = activeDogWolfPlayerIds.flatMap((dogPlayerId) => {
-      const ownerPlayerId = dogWolfStates[dogPlayerId]?.ownerPlayerId;
-      if (!ownerPlayerId || permanentlyDead.has(ownerPlayerId)) return [];
-      const ownerRole = abilityRoleAssignments[dogPlayerId] ?? effectiveRoleAssignments[ownerPlayerId];
-      return ownerRole && ownerRole !== "a02" && MIME_COPY_ROLES.includes(ownerRole) ? [ownerRole] : [];
-    });
-    const drunkardExcludedRoles = Object.entries(roleAssignments)
-      .filter(([playerId, role]) => playerId !== mimeId && role !== "a01")
-      .map(([, role]) => role);
-    const drunkardReplacementCandidates = getDrunkardReplacementCandidates(drunkardExcludedRoles)
-      .filter((role): role is RoleId => MIME_COPY_ROLES.includes(role));
-    const drunkardFallbackRole = drunkardReplacementRole
-      ? MIME_COPY_ROLES.includes(drunkardReplacementRole) ? drunkardReplacementRole : null
-      : drunkardReplacementCandidates[Math.floor(Math.random() * drunkardReplacementCandidates.length)] ?? null;
-
-    return Object.entries(roleAssignments).flatMap<MimeCopyCandidate>(([playerId, role]) => {
-      if (permanentlyDead.has(playerId)) return [];
-      if (playerId === mimeId || travellerPlayerIds.has(playerId) || !isCopyableRole(role) || !isCopyableRole(abilityRoleAssignments[playerId])) return [];
-      if (illusionPlayerIds.has(playerId)) {
-        return [{ displayRole: "a06" as RoleId, mechanicalRole: "a06" as RoleId, cornerRole: null }];
-      }
-      if (!MIME_COPY_ROLES.includes(role)) return [];
-      if ((role === "e03" || role === "a05" || role === "l06" || role === "v01") && !hasRedX) return [];
-      if ((role === "v20" || role === "v12") && poisonedPlayerIds.size === 0) return [];
-      if (role === "e04" && lastNightDeadPlayerIds.length === 0) return [];
-      if (role === "m02" && !seerVictims.size) return [];
-      if (role === "v18" && !abilityGhosts.length) return [];
-      if (role === "v15" && !hasInnocentPlayer) return [];
-      if (role === "s01" && !hasAliveLover) return [];
-      if (role === "a01") {
-        if (!drunkardFallbackRole) return [];
-        return [{ displayRole: "a01" as RoleId, mechanicalRole: drunkardFallbackRole, cornerRole: drunkardFallbackRole }];
-      }
-      if (role === "a02") {
-        if (dogOwnerRoles.length === 0) return [];
-        const ownerRole = dogOwnerRoles[Math.floor(Math.random() * dogOwnerRoles.length)];
-        return [{ displayRole: "a02" as RoleId, mechanicalRole: ownerRole, cornerRole: ownerRole }];
-      }
-      return [{ displayRole: role, mechanicalRole: role, cornerRole: null }];
+    return resolveMimeCopyCandidates({
+      mimeId,
+      roleAssignments,
+      effectiveRoleAssignments,
+      abilityRoleAssignments,
+      travellerPlayerIds,
+      playerStatuses,
+      playerEffects,
+      permanentlyDead,
+      dogWolfPlayerIds,
+      dogWolfStates,
+      drunkardReplacementRole,
+      illusionPlayerIds,
+      poisonedPlayerIds,
+      lastNightDeadPlayerIds,
+      seerVictims,
+      abilityGhosts,
     });
   }, [
     abilityRoleAssignments,
-    activeDogWolfPlayerIds,
+    dogWolfPlayerIds,
     dogWolfStates,
     drunkardReplacementRole,
     effectiveRoleAssignments,
@@ -4935,7 +4898,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
     // f02 Espião — not all in-game players have been spied
     const inGamePlayerIds = players.filter((p) => p.seat_position !== null).map((p) => p.id);
-    keys["spyHasUnseen"] = gmGameState.informationResults.some(r => r.role === "f02") || Object.entries(abilityRoleAssignments).some(([source, role]) => role === "f02" && inGamePlayerIds.some(pid => pid !== source && !permanentlyDead.has(pid) && !players.find(p => p.id === pid)?.is_traveller && !sourceHasHistory(gmGameState, source, pid, ["spied_on"])));
+    keys["spyHasUnseen"] = gmGameState.informationResults.some(r => r.role === "f02") || Object.entries(abilityRoleAssignments).some(([source, role]) => role === "f02" && inGamePlayerIds.some(pid => pid !== source && !players.find(p => p.id === pid)?.is_traveller && !sourceHasHistory(gmGameState, source, pid, ["spied_on"])));
 
     return keys;
   }, [gmGameState, seerVictims, cubSecondHunt, abilityRoleAssignments, astronomerBlocksWerewolvesTonight, deathTriggeredSourcePlayerIds, effectiveRoleAssignments, getRolePlayerId, independentPowerStates, playerStatuses, lastNightDeadPlayerIds, permanentlyDead, killSources, playerEffects, nightNumber, poisonedPlayerIds, cupidCharges, bigBadWolfCharges, vampireWolfUsed, hasHuntVictims, players, mimeMechanicalRole, spiderWebbedDied]);

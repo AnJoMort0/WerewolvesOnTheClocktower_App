@@ -34,13 +34,16 @@ it.each(["en", "pt", "fr"] as const)("keeps Secret Lover's successful nightly ca
   const { container, rerender, unmount } = render(content(false));
   expect(container.querySelector(phoneModeSelector(PHONE_MODE.SECRET_LOVER_CHECK))).not.toBeNull();
   rerender(content(true, 3));
+  const normalLine = getTranslation(language).scripts.normalNight.find(l => l.requires?.length === 1 && l.requires[0] === "as01b")!.text.replace(/[{}]/g, "");
   const call = getTranslation(language).scriptDynamic.secretLoverCallOnly.replace(/[{}]/g, "");
+  expect(container.textContent).toContain(normalLine);
   expect(container.textContent).toContain(call);
   expect(container.querySelector(phoneModeSelector(PHONE_MODE.SECRET_LOVER_CHECK))).toBeNull();
   expect(onScriptLinesChange.mock.lastCall?.[0].find((line: { requires: string[] }) => line.requires.includes("as01b")).countsAsAction).toBe(false);
   expect(container.querySelector('[data-line-checkbox]')).not.toBeNull();
   unmount();
   const recovered = render(content(true, 4));
+  expect(recovered.container.textContent).toContain(normalLine);
   expect(recovered.container.textContent).toContain(call);
   expect(recovered.container.querySelector(phoneModeSelector(PHONE_MODE.SECRET_LOVER_CHECK))).toBeNull();
 });
@@ -1053,7 +1056,7 @@ describe("NightScript conditional behavior", () => {
         <NightScript {...whiteWolfProps} conditionKeys={{ whitewolfNight: true, whitewolfSolo: false }} />
       </LanguageContext.Provider>,
     );
-    expect(container.textContent).toContain("escolhe o Lobisomem que quer matar");
+    expect(container.textContent).toContain("escolhe um Lobisomem vivo para assassinar");
   });
 });
 
@@ -1329,7 +1332,7 @@ describe("NightScript Actor copy", () => {
       </LanguageContext.Provider>,
     );
     const ghostLine = Array.from(container.querySelectorAll('[draggable="true"]'))
-      .find((element) => element.textContent?.includes("SOLDADO"));
+      .find((element) => element.textContent?.includes("Soldado"));
     fireEvent.dragStart(ghostLine!, { dataTransfer });
     expect(dataTransfer.setData).toHaveBeenCalledWith("sourcePlayerId", "soldier");
   });

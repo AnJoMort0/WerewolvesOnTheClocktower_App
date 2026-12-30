@@ -850,7 +850,7 @@ export const NightScript = ({
   };
 
   const getDynamicText = (line: ScriptLine, sourcePlayerId?: string | null, dogWolfLine = false, _mimeLine = false): string | undefined => {
-    if (line.requires?.length === 1 && line.requires[0] === "as01b" && sourcePlayerId && _playerEffects[sourcePlayerId]?.has("lover")) return dyn.secretLoverCallOnly;
+    if (line.requires?.length === 1 && line.requires[0] === "as01b" && sourcePlayerId && _playerEffects[sourcePlayerId]?.has("lover")) return `${line.text} ${dyn.secretLoverCallOnly}`;
     const role = line.requires?.length === 1 ? line.requires[0] : null;
     const receiver = sourcePlayerId ?? (role ? Object.entries(abilityRoleAssignments).find(([id, r]) => r === role && !effectivelyDead.has(id))?.[0] : null);
     if (receiver) {
