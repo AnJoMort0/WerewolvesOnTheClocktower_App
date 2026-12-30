@@ -203,4 +203,40 @@ describe("in-app rulebook rendering", () => {
       character.lore = originalLore;
     }
   });
+
+  it("keeps night script digitalText complete, non-redundant, and aligned with app mechanics", () => {
+    const allLines = [
+      ...RULEBOOK_NIGHT_SCRIPT.firstNight,
+      ...RULEBOOK_NIGHT_SCRIPT.secondNight,
+      ...RULEBOOK_NIGHT_SCRIPT.normalNight,
+    ];
+    for (const line of allLines) {
+      if (!("digitalText" in line) || !line.digitalText) continue;
+      for (const language of ["en", "pt", "fr"] as const) {
+        expect(line.digitalText[language], `${line.id} missing digitalText.${language}`).toBeTruthy();
+        expect(line.digitalText[language], `${line.id} duplicates text.${language}`).not.toBe(line.text[language]);
+      }
+    }
+
+    const saviourLine = RULEBOOK_NIGHT_SCRIPT.normalNight.find((line) => line.id === "normal-v17")!;
+    expect("digitalText" in saviourLine && saviourLine.digitalText).toBeFalsy();
+    expect(saviourLine.text.en).not.toMatch(/\bday\b/i);
+    expect(saviourLine.text.pt).not.toMatch(/\bdia\b/i);
+    expect(saviourLine.text.fr).not.toMatch(/\bjour\b/i);
+
+    for (const id of ["normal-m09", "normal-s02", "normal-v27"] as const) {
+      const line = RULEBOOK_NIGHT_SCRIPT.normalNight.find((entry) => entry.id === id)!;
+      expect(line.text.en, id).toMatch(/assassinat/i);
+      expect(line.text.pt, id).toMatch(/assassin/i);
+      expect(line.text.fr, id).toMatch(/assassin/i);
+    }
+
+    for (const language of ["en", "pt", "fr"] as const) {
+      const ghostPattern = language === "en" ? /living or a Ghost/i : language === "pt" ? /vivo ou Fantasma/i : /vivant ou Fantôme/i;
+      expect(RULEBOOK_CHARACTERS.f02.mainDescription[language][0], `f02.${language}`).toMatch(ghostPattern);
+      expect(RULEBOOK_CHARACTERS.a03.mainDescription[language][0], `a03.${language}`).toMatch(ghostPattern);
+      expect(RULEBOOK_NIGHT_SCRIPT.normalNight.find((entry) => entry.id === "normal-f02")!.text[language], `normal-f02.${language}`).toMatch(ghostPattern);
+      expect(RULEBOOK_NIGHT_SCRIPT.normalNight.find((entry) => entry.id === "normal-a03")!.text[language], `normal-a03.${language}`).toMatch(ghostPattern);
+    }
+  });
 });

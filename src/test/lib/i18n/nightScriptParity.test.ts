@@ -36,15 +36,15 @@ describe("night script parity", () => {
   it("shares ordinary wording and name markup while retaining digital differences", () => {
     for (const { code } of SUPPORTED_LANGUAGES) {
       const defaults = localizeNightScripts(code);
-      const shepherd = defaults.firstNight.find(line => line.id === "first-v30")!;
-      expect(shepherd.text).toBe(getNarratorScriptText("first-v30", code));
-      expect(getScripts(code).firstNight.find(line => line.id === shepherd.id)?.text).toBe(shepherd.text);
-      expect(parseScriptText(shepherd.text).segments.some(segment => segment.isRole)).toBe(true);
+      const monkey = defaults.firstNight.find(line => line.id === "first-v26")!;
+      expect(monkey.text).toBe(getNarratorScriptText("first-v26", code));
+      expect(getScripts(code).firstNight.find(line => line.id === monkey.id)?.text).toBe(monkey.text);
+      expect(parseScriptText(monkey.text).segments.some(segment => segment.isRole)).toBe(true);
     }
-    expect(getScripts("en").firstNight.find(line => line.id === "first-a04")?.text)
-      .not.toBe(getNarratorScriptText("first-a04", "en"));
-    expect(getScripts("en").firstNight.find(line => line.id === "first-a04")?.text)
-      .toBe(getNarratorScriptText("first-a04", "en", "digital"));
+    expect(getScripts("en").firstNight.find(line => line.id === "first-v30")?.text)
+      .not.toBe(getNarratorScriptText("first-v30", "en"));
+    expect(getScripts("en").firstNight.find(line => line.id === "first-v30")?.text)
+      .toBe(getNarratorScriptText("first-v30", "en", "digital"));
   });
   it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))("renders the corresponding rulebook steps in %s", (language) => {
     for (const phase of PHASES) {

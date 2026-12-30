@@ -15,7 +15,7 @@ export const fr: Translation = {
   scripts: localizeNightScripts("fr"),
 
   scriptDynamic: {
-    secretLoverCallOnly: "L'{Arnacœur} se réveille (appel uniquement, sans action).",
+    secretLoverCallOnly: "(appel uniquement, n’agit pas)",
     secretLoverBetrayed: "L'un des {Amoureux} a été trahi par l'autre avec l'{Arnacœur}.",
     bearGrowl: "L'{Ours} grogne.",
     bearSilent: "L'{Ours} ne grogne pas.",
@@ -26,7 +26,7 @@ export const fr: Translation = {
     bunnyNothing: "Le {Maître des Lapins} n'a rien entendu cette nuit.",
     bunnyConfused: "Les {Lapins} étaient confus cette nuit.",
     werewolvesAttackFails: "Les {Loups-garous} se réveillent et chassent quand même, mais leur attaque ne peut pas assassiner.",
-    whiteWolfSoloKill: "(Toutes les 3 nuits) Le {Loup-garou Blanc} se réveille et choisit un joueur supplémentaire qu'il veut tuer.",
+    whiteWolfSoloKill: "(Toutes les 3 nuits) Le {Loup-garou Blanc} se réveille et choisit un joueur vivant supplémentaire à assassiner.",
     priestAsleep: "(Le {Prêtre} ne se réveille pas.)"
   },
 
@@ -346,6 +346,7 @@ export const fr: Translation = {
       tetanus: "Tétanos",
       webbed: "Faire une Toile",
       cursed: "Maudit",
+      disguise: "Déguisement",
       caught: "Pris dans la Toile",
       spied_on: "Espionné",
       acted_tonight: "A agi cette nuit",
@@ -641,11 +642,11 @@ export const fr: Translation = {
     nightScript: {
       dogArticle: "Le",
       boyIllusion: "ILLUSION",
-      dogHousemaidDistance: "Le {Chien} se réveille et les distances jusqu'à tous les joueurs empoisonnés lui sont révélées",
+      dogHousemaidDistance: "Le {Chien} se réveille et les distances jusqu'à tous les joueurs vivants empoisonnés lui sont révélées",
       butlerMasterAssist: "Le {Majordome} se réveille aux côtés de son maître pour l’aider.",
       mimeOnlyLines: {
         v10: {
-          text: "Le {Paranoïaque} se réveille et choisit un joueur à assassiner immédiatement.",
+          text: "Le {Paranoïaque} se réveille et choisit un joueur vivant à assassiner immédiatement.",
           requires: ["v10"],
         },
         v18: {

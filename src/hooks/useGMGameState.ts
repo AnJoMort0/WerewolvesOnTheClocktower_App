@@ -4,6 +4,7 @@ import { createGMGameState, type GMGameState } from "@/lib/gmGameState";
 import type { CheckpointPlayerPatch } from "@/lib/gmCheckpointClient";
 import { reconcileOriginalPowerInstances, startGameplayCycle } from "@/lib/gameplayActions";
 import { createButlerNightState } from "@/lib/butler";
+import { compactDisguiserForNextNight } from "@/lib/disguiser";
 
 type GameSetters = { [K in keyof GMGameState]: (action: SetStateAction<GMGameState[K]>) => void };
 type Draft = { state: GMGameState; players: Map<string, CheckpointPlayerPatch>; effects: Array<() => void> };
@@ -35,6 +36,7 @@ export function useGMGameState() {
         updated.informationResults = [];
         updated.phoneSessions = {};
         updated.butlerNight = createButlerNightState();
+        updated.disguiser = compactDisguiserForNextNight(updated.disguiser);
         updated.gameplay = startGameplayCycle(updated.gameplay, updated.nightNumber);
         updated.relationships = { ...updated.relationships, actions: updated.relationships.actions.filter(a => a.cycleId === updated.gameplay.cycle.id), corrections: [],
           concealedLovers: updated.relationships.concealedLovers.filter(c => !updated.objectiveActions.some(a => a.targetId === c.playerId && !a.reverted && !c.objectiveActionIds.includes(a.id)))

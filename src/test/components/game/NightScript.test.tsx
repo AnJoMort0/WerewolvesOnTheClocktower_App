@@ -34,13 +34,16 @@ it.each(["en", "pt", "fr"] as const)("keeps Secret Lover's successful nightly ca
   const { container, rerender, unmount } = render(content(false));
   expect(container.querySelector(phoneModeSelector(PHONE_MODE.SECRET_LOVER_CHECK))).not.toBeNull();
   rerender(content(true, 3));
+  const normalLine = getTranslation(language).scripts.normalNight.find(l => l.requires?.length === 1 && l.requires[0] === "as01b")!.text.replace(/[{}]/g, "");
   const call = getTranslation(language).scriptDynamic.secretLoverCallOnly.replace(/[{}]/g, "");
+  expect(container.textContent).toContain(normalLine);
   expect(container.textContent).toContain(call);
   expect(container.querySelector(phoneModeSelector(PHONE_MODE.SECRET_LOVER_CHECK))).toBeNull();
   expect(onScriptLinesChange.mock.lastCall?.[0].find((line: { requires: string[] }) => line.requires.includes("as01b")).countsAsAction).toBe(false);
   expect(container.querySelector('[data-line-checkbox]')).not.toBeNull();
   unmount();
   const recovered = render(content(true, 4));
+  expect(recovered.container.textContent).toContain(normalLine);
   expect(recovered.container.textContent).toContain(call);
   expect(recovered.container.querySelector(phoneModeSelector(PHONE_MODE.SECRET_LOVER_CHECK))).toBeNull();
 });
@@ -972,6 +975,40 @@ describe("NightScript conditional behavior", () => {
     expect(container.textContent).toContain("Wolf: NO, Villager: YES, Hidden: ILLUSION");
   });
 
+  it("shows (Were)wolf Tamer (m06) and non-wolf-disguised Disguiser (m10) as innocent to the Boy", () => {
+    const props = {
+      ...baseProps,
+      activeRoles: new Set(["v22" as const, "m06" as const, "m10" as const, "v01" as const]),
+      roleAssignments: { boy: "v22" as const, tamer: "m06" as const, disg: "m10" as const, vill: "v01" as const },
+      abilityRoleAssignments: { boy: "v22" as const, tamer: "m06" as const, disg: "m10" as const, vill: "v01" as const },
+      objectiveRoleAssignments: { boy: "v22" as const, tamer: "m06" as const, disg: "m10" as const, vill: "v01" as const },
+      players: [
+        { id: "boy", name: "Boy", seat_position: 0 },
+        { id: "tamer", name: "Tamer", seat_position: 1 },
+        { id: "disg", name: "Disg", seat_position: 2 },
+        { id: "vill", name: "Vill", seat_position: 3 },
+      ],
+      playerEffects: { tamer: new Set(["accused_next"]), disg: new Set(["accused_next"]) },
+    };
+    const { container, rerender } = render(
+      <LanguageContext.Provider value="en"><NightScript {...props} disguisedRolesByPlayer={{ disg: "v01" }} /></LanguageContext.Provider>,
+    );
+    expect(container.textContent).toContain("Tamer: NO, Disg: NO");
+
+    // Poisoned Boy reverses both wrong/disguised innocent reads to YES.
+    rerender(<LanguageContext.Provider value="en"><NightScript {...props} disguisedRolesByPlayer={{ disg: "v01" }}
+      poisonedPlayerId="boy" poisonedPlayerIds={new Set(["boy"])} /></LanguageContext.Provider>);
+    expect(container.textContent).toContain("Tamer: YES, Disg: YES");
+
+    // Werewolf disguise or undisguised m10 shows YES to healthy Boy; Illusion overrides m06.
+    rerender(<LanguageContext.Provider value="en"><NightScript {...props} disguisedRolesByPlayer={{ disg: "e01" }}
+      illusionPlayerId="tamer" illusionPlayerIds={new Set(["tamer"])} /></LanguageContext.Provider>);
+    expect(container.textContent).toContain("Tamer: ILLUSION, Disg: YES");
+
+    rerender(<LanguageContext.Provider value="en"><NightScript {...props} /></LanguageContext.Provider>);
+    expect(container.textContent).toContain("Tamer: NO, Disg: YES");
+  });
+
   it("makes only Cupid's first-night line draggable", () => {
     const cupidProps = {
       ...baseProps,
@@ -1019,7 +1056,7 @@ describe("NightScript conditional behavior", () => {
         <NightScript {...whiteWolfProps} conditionKeys={{ whitewolfNight: true, whitewolfSolo: false }} />
       </LanguageContext.Provider>,
     );
-    expect(container.textContent).toContain("escolhe o Lobisomem que quer matar");
+    expect(container.textContent).toContain("escolhe um Lobisomem vivo para assassinar");
   });
 });
 
@@ -1295,7 +1332,7 @@ describe("NightScript Actor copy", () => {
       </LanguageContext.Provider>,
     );
     const ghostLine = Array.from(container.querySelectorAll('[draggable="true"]'))
-      .find((element) => element.textContent?.includes("SOLDADO"));
+      .find((element) => element.textContent?.includes("Soldado"));
     fireEvent.dragStart(ghostLine!, { dataTransfer });
     expect(dataTransfer.setData).toHaveBeenCalledWith("sourcePlayerId", "soldier");
   });

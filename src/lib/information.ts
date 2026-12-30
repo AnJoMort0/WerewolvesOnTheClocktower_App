@@ -7,9 +7,11 @@ import { powerDeathSupport } from "./deathLifecycle";
 import type { AttackObservation } from "./attackResolution";
 import { drunkardMechanicPlayers } from "./drunkard";
 import { activeButlerPlayerIds } from "./butler";
+import { activeDisguise, hasDisguiserInGame } from "./disguiser";
 
+export type InformationDisguiseCondition = { id: string; targetPlayerId: string; roleId: RoleId };
 export type InformationConditions = { receiverId: string; poisoned: boolean; inverted: boolean; poisonIds: string[];
-  illusionIds: Record<string, string[]>; butlerIds?: string[] };
+  illusionIds: Record<string, string[]>; butlerIds?: string[]; disguise?: InformationDisguiseCondition | null };
 
 /** Only poison and illusion facts of this resolved answer, not a saved room. */
 export function captureInformationConditions(state: GMGameState, receiverId: string, poisoned: boolean, illusions: ReadonlySet<string>): InformationConditions {
@@ -20,10 +22,12 @@ export function captureInformationConditions(state: GMGameState, receiverId: str
     ? activeButlerPlayerIds(state)
     : [];
   const governing = new Set(butlerIds.length ? butlerIds : [receiverId]);
+  const disguise = activeDisguise(state);
   return { receiverId, poisoned, inverted: drunkardMechanicPlayers(state).has(receiverId),
     poisonIds: Object.entries(state.poisonTargetsBySource).filter(([, id]) => governing.has(id)).map(([id]) => id),
     illusionIds,
-    ...(butlerIds.length ? { butlerIds } : {}) };
+    ...(butlerIds.length ? { butlerIds } : {}),
+    ...(hasDisguiserInGame(state) ? { disguise: disguise ? { id: disguise.id, targetPlayerId: disguise.targetPlayerId, roleId: disguise.roleId } : null } : {}) };
 }
 
 /** Expiry keeps the resolved facts; corrections and new selections update their sources. */
@@ -46,13 +50,36 @@ export function reconcileInformationConditions(before: GMGameState, after: GMGam
     && after.butlerNight.masterPlayerId === saved.receiverId
     ? activeButlerPlayerIds(after)
     : [];
+  const beforeDisguise = activeDisguise(before);
+  const afterDisguise = activeDisguise(after);
+  let nextDisguise = saved.disguise;
+  if (saved.disguise !== undefined || hasDisguiserInGame(after)) {
+    const savedStillInStack = !!saved.disguise && after.disguiser.stack.some(e => e.id === saved.disguise!.id);
+    if (saved.disguise && saved.disguise.id === beforeDisguise?.id && afterDisguise?.id !== beforeDisguise?.id) {
+      const isNewGroupHuntPush = !!afterDisguise && afterDisguise.attackId !== null
+        && !before.disguiser.stack.some(e => e.id === afterDisguise.id) && savedStillInStack;
+      if (!isNewGroupHuntPush) {
+        nextDisguise = afterDisguise ? { id: afterDisguise.id, targetPlayerId: afterDisguise.targetPlayerId, roleId: afterDisguise.roleId } : null;
+      }
+    } else if (beforeDisguise?.id !== afterDisguise?.id) {
+      const isNewGroupHuntPush = !!afterDisguise && afterDisguise.attackId !== null
+        && !before.disguiser.stack.some(e => e.id === afterDisguise.id) && (!saved.disguise || savedStillInStack);
+      if (!isNewGroupHuntPush) {
+        nextDisguise = afterDisguise ? { id: afterDisguise.id, targetPlayerId: afterDisguise.targetPlayerId, roleId: afterDisguise.roleId } : null;
+      }
+    } else if (saved.disguise && !savedStillInStack && afterDisguise?.id !== saved.disguise.id) {
+      // Saved disguise was explicitly cleared or reverted.
+      nextDisguise = afterDisguise ? { id: afterDisguise.id, targetPlayerId: afterDisguise.targetPlayerId, roleId: afterDisguise.roleId } : null;
+    }
+  }
+  const disguiseField = nextDisguise !== undefined ? { disguise: nextDisguise } : {};
   const savedButlerKey = (saved.butlerIds ?? []).join(",");
   const afterButlerKey = afterButlerIds.join(",");
   const governing = new Set(afterButlerIds.length ? afterButlerIds : [saved.receiverId]);
   if (savedButlerKey !== afterButlerKey) {
     const nextPoisonIds = [...new Set(Object.entries(after.poisonTargetsBySource).filter(([, id]) => governing.has(id)).map(([id]) => id))];
     const { butlerIds: _prevButlerIds, ...rest } = saved;
-    return { ...rest, poisonIds: nextPoisonIds, illusionIds,
+    return { ...rest, ...disguiseField, poisonIds: nextPoisonIds, illusionIds,
       ...(afterButlerIds.length ? { butlerIds: afterButlerIds } : {}),
       poisoned: saved.inverted ? nextPoisonIds.length === 0 : nextPoisonIds.length > 0 };
   }
@@ -74,7 +101,7 @@ export function reconcileInformationConditions(before: GMGameState, after: GMGam
   }
   poisonIds = [...new Set(poisonIds)];
   const changed = JSON.stringify(poisonIds) !== JSON.stringify(saved.poisonIds);
-  return { ...saved, poisonIds, illusionIds, poisoned: changed ? saved.inverted ? poisonIds.length === 0 : poisonIds.length > 0 : saved.poisoned };
+  return { ...saved, ...disguiseField, poisonIds, illusionIds, poisoned: changed ? saved.inverted ? poisonIds.length === 0 : poisonIds.length > 0 : saved.poisoned };
 }
 
 export function isInformationConditions(value: unknown): value is InformationConditions {
@@ -84,6 +111,12 @@ export function isInformationConditions(value: unknown): value is InformationCon
   const ids = (x: unknown) => Array.isArray(x) && x.length <= 200 && x.every(id);
   return id(v.receiverId) && typeof v.poisoned === "boolean" && typeof v.inverted === "boolean" && ids(v.poisonIds)
     && (v.butlerIds === undefined || ids(v.butlerIds))
+    && (v.disguise === undefined || v.disguise === null || (
+      typeof v.disguise === "object" && !Array.isArray(v.disguise)
+      && id((v.disguise as Record<string, unknown>).id)
+      && id((v.disguise as Record<string, unknown>).targetPlayerId)
+      && isRoleId((v.disguise as Record<string, unknown>).roleId)
+    ))
     && !!v.illusionIds && typeof v.illusionIds === "object" && !Array.isArray(v.illusionIds) && Object.keys(v.illusionIds).length <= 200
     && Object.entries(v.illusionIds).every(([key, entries]) => id(key) && ids(entries));
 }
@@ -120,10 +153,12 @@ export function saveInformation(state: GMGameState, receiverId: string, role: Ey
   return { ...state, informationResults: [...state.informationResults.filter(r => r.cycleId === state.gameplay.cycle.id && r.id !== result.id), result] };
 }
 
-export function resolveIdentity(actual: RoleId, illusion: boolean, poisoned: boolean, candidates: readonly RoleId[], random = Math.random): RoleId {
+export function resolveIdentity(actual: RoleId, illusion: boolean, poisoned: boolean, candidates: readonly RoleId[], random = Math.random, disguised?: RoleId | null): RoleId {
   if (illusion) return "a06";
-  if (!poisoned) return actual;
-  const wrong = [...new Set(candidates)].filter(role => role !== actual);
+  if (!poisoned) return disguised ?? actual;
+  const unique = [...new Set(candidates)];
+  const preferred = unique.filter(role => role !== actual && role !== disguised);
+  const wrong = preferred.length ? preferred : unique.filter(role => role !== actual);
   if (!wrong.length) throw new Error("No permitted false information is available.");
   return wrong[Math.floor(random() * wrong.length)];
 }

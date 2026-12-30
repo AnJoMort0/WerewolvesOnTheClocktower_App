@@ -363,7 +363,6 @@ export function resolveButlerAssistance(
       || Object.entries(abilities).some(([source, role]) => (
         role === "f02" && inGamePlayerIds.some((pid) => (
           pid !== source
-          && !state.permanentlyDead.has(pid)
           && !isTravellerPlayer(pid, baseRoleAssignments[pid], rosterById)
           && !sourceHasHistory(state, source, pid, ["spied_on"])
         ))

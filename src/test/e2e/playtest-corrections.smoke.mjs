@@ -32,12 +32,15 @@ try {
   console.log("PASS: selection states");
   const santa = await cdp.page(`${base}/src/test/e2e/playtest-corrections.html?case=santa`);
   for (const [code, nice, naughty] of [["EN", "Nice Kid", "Naughty Kid"], ["PT", "Menino bem-comportado", "Menino malcomportado"], ["FR", "Enfant sage", "Enfant pas sage"]]) {
-    await cdp.click(santa, code); await cdp.wait(santa, `document.querySelector('[role=status]')?.textContent.includes(${JSON.stringify(naughty)})`);
-    await cdp.click(santa, "Change delivered outcome"); await cdp.wait(santa, `document.querySelector('[role=status]')?.textContent.includes(${JSON.stringify(nice)})`);
-    assert.ok(await cdp.evaluate(santa, "!!document.querySelector('[role=status] img')"));
+    await cdp.click(santa, code);
+    const coalHtml = await cdp.evaluate(santa, "document.querySelector('[role=status]')?.outerHTML ?? ''");
+    assert.ok(coalHtml && !coalHtml.includes(naughty) && !coalHtml.includes(nice) && !coalHtml.includes("<img"), `Santa modal leaked list for ${code}`);
+    await cdp.click(santa, "Change delivered outcome");
+    const niceHtml = await cdp.evaluate(santa, "document.querySelector('[role=status]')?.outerHTML ?? ''");
+    assert.equal(niceHtml, coalHtml, `Santa modal must be identical for either list in ${code}`);
     await cdp.click(santa, "Change delivered outcome");
   }
-  console.log("PASS: private Santa labels");
+  console.log("PASS: neutral Santa modal");
   const raven = await cdp.page(`${base}/src/test/e2e/playtest-corrections.html?case=raven`);
   await cdp.wait(raven, "document.body.innerText.includes('Raven Tamer')");
   const confused = "The Raven is confused.";

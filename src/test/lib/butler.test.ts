@@ -238,13 +238,13 @@ describe("Butler night eligibility, counting, shared lines, and persistence", ()
     expect(afterExhaust.qualifyingCalls.map((c) => c.ownerId)).toEqual(["shepherd", "fox", "bear"]);
     expect(afterExhaust.masterPlayerId).toBe("fox");
 
-    // Checkpoint v21 encode/decode preserves butlerNight and rejects invalid masterPlayerId
+    // Checkpoint v22 encode/decode preserves butlerNight and rejects invalid masterPlayerId
     const encoded = encodeGMCheckpoint(s2) as { version: number; state: Record<string, unknown> };
-    expect(encoded.version).toBe(21);
+    expect(encoded.version).toBe(22);
     const decoded = decodeGMCheckpoint(encoded);
     expect(decoded?.butlerNight).toEqual(s2.butlerNight);
     expect(decodeGMCheckpoint({
-      version: 21,
+      version: 22,
       state: { ...encoded.state, butlerNight: { ...s2.butlerNight, masterPlayerId: "ghost-id" } },
     })).toBeNull();
 
@@ -385,5 +385,20 @@ describe("Butler poison, Drunkard, illusion matrix, and private GM projection", 
     // Game log snapshots never leak Master projection
     const logSnap = gmLogSnapshot(state, { id: "swan", name: "Swan" });
     expect(logSnap.effects).not.toContain("master");
+  });
+
+  it("keeps villager-aligned Spy qualifying when the only unseen non-Traveller target is a Ghost", () => {
+    const roles: Record<string, RoleId> = { butler: "v33", spy: "f02", ghost: "v02", traveller: "t02" };
+    const players = makePlayers(roles);
+    let state = makeState(roles, 2);
+    state.playerEffects = { spy: new Set(["villager_aligned"]) };
+    state.permanentlyDead = new Set(["ghost"]);
+    // Mark butler as already spied on so only the Ghost remains unseen.
+    state = applySourceEffect(state, { source: effectSource(state, "spy", "f02"), targetId: "butler", effect: "spied_on" });
+
+    expect(resolveButlerAssistance(state, players).qualifyingCalls.map((c) => c.ownerId)).toContain("spy");
+
+    state = applySourceEffect(state, { source: effectSource(state, "spy", "f02"), targetId: "ghost", effect: "spied_on" });
+    expect(resolveButlerAssistance(state, players).qualifyingCalls.map((c) => c.ownerId)).not.toContain("spy");
   });
 });

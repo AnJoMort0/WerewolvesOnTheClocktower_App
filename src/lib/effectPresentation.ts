@@ -6,6 +6,7 @@ import asleepIcon from "@/assets/display/icons/asleep.webp";
 import burnedIcon from "@/assets/display/icons/burned.webp";
 import caughtIcon from "@/assets/display/icons/caught.webp";
 import cursedIcon from "@/assets/display/icons/cursed.webp";
+import disguiseIcon from "@/assets/display/icons/disguise.webp";
 import dugUpIcon from "@/assets/display/icons/dug_up.webp";
 import mimeDugUpIcon from "@/assets/display/icons/dug_up_mime.webp";
 import enemyIcon from "@/assets/display/icons/enemy.webp";
@@ -51,7 +52,7 @@ const STATUS_PRESENTATION_PRIORITY: Record<PlayerStatusIndicator, number> = {
   coal: 10, burned: 11, cursed: 12, host: 13,
   pending_death: 20, permanent_death: 21, tetanus: 22,
   // Conditions that change results, followed by available protection.
-  poison: 30, illusion: 31,
+  poison: 30, illusion: 31, disguise: 31.5,
   immunity_full: 40, immunity_cupid: 41, immunity_execution: 42,
   immunity_werewolf: 43, immunity_onetime: 44,
   // Relationships and acquired powers; copied variants stay beside their originals.
@@ -123,6 +124,7 @@ export const STATUS_EFFECT_ICONS: Record<StatusEffect, string> = {
   devil_advocate_execution: immunityExecutionIcon,
   devil_advocate_used: devilAdvocateUsedIcon,
   cursed: cursedIcon,
+  disguise: disguiseIcon,
   spied_on: spiedOnIcon,
   acted_tonight: actedTonightIcon,
   alert: alertIcon,

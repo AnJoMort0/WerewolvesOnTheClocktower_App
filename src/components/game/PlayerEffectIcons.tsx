@@ -4,6 +4,7 @@ import { getEffectLabel, getTranslation, type Language } from "@/lib/i18n";
 import { isPendingEffect, PENDING_EFFECT_CLASS, STATUS_EFFECT_ICONS, visiblePlayerIndicators } from "@/lib/effectPresentation";
 import poisonedIcon from "@/assets/display/icons/poisoned.webp";
 import illusionIcon from "@/assets/display/icons/illusion.webp";
+import appearsGoodIcon from "@/assets/display/icons/appears_good.webp";
 
 /** GM-only condition strip. Death stays anchored on the portrait; copy portraits stay with identity. */
 export function PlayerEffectIcons({ baseRole, currentRole = baseRole, effects, poisoned, illusion, language, label, compact = false }: {
@@ -14,7 +15,7 @@ export function PlayerEffectIcons({ baseRole, currentRole = baseRole, effects, p
   if (!indicators.length && currentRole !== "m06") return null;
   const copy = getTranslation(language).ui.gameLog.actionLabels;
   return <span data-player-status-icons className={`flex min-w-0 flex-wrap items-center gap-0.5 ${compact ? "mb-0.5 max-w-[80px] justify-center" : ""}`}>
-    {currentRole === "m06" && <img data-character-property="appears-good" src={illusionIcon}
+    {currentRole === "m06" && <img data-character-property="appears-good" src={appearsGoodIcon}
       alt={getTranslation(language).ui.appearsGood} title={getTranslation(language).ui.appearsGood} className={`${compact ? "h-3.5 w-3.5" : "h-4 w-4"} shrink-0`} />}
     {indicators.map(indicator => {
       if (indicator === "pending_death" || indicator === "permanent_death") return null;

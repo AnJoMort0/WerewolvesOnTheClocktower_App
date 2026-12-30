@@ -2,7 +2,9 @@ import { getChargePower } from "@/lib/powerState";
 import type { GMGameState } from "./gmGameState";
 import { findInformation, resolveIdentity, saveInformation, captureInformationConditions, type InformationConditions, type EyeRole, type InformationCard, type InformationResult } from "./information";
 import { getLittleGirlAnswerKind, LITTLE_GIRL_POISONED_ANSWERS } from "./gameRules";
-import { LIMITED_USE_ROLES, ROLES, WEB_IMMUNE_ROLES, isRoleId, type RoleId } from "./roles";
+import { LIMITED_USE_ROLES, MIME_COPY_ROLES, ROLES, WEB_IMMUNE_ROLES, isCopyableRole, isRoleId, type RoleId } from "./roles";
+import { getDrunkardReplacementCandidates } from "./drunkard";
+import type { DogWolfStates } from "./dogWolf";
 import { replayAttacks } from "./attackResolution";
 import { applySourceEffect, effectSource, sourceHasHistory, revertSourceEffect } from "./sourceEffects";
 import { readPowerState, writePowerState, spentPowerUses, powerRoles } from "./powerUsage";
@@ -11,8 +13,101 @@ import { EMPTY_POWER_STATE } from "./powerState";
 import { revertAcquiredPowerActions } from "./selectionActions";
 import { reconcileDeaths } from "./deathLifecycle";
 import { clearScriptActors } from "./scriptActionTracking";
+import { disguisedCardForPlayer, spiderGroupHuntDisguisedCard } from "./disguiser";
 
-type MimeCandidate = { displayRole: RoleId; mechanicalRole: RoleId; cornerRole: RoleId | null };
+export type MimeCandidate = { displayRole: RoleId; mechanicalRole: RoleId; cornerRole: RoleId | null };
+export type MimeCopyCandidatesInput = {
+  mimeId: string;
+  roleAssignments: Readonly<Record<string, RoleId>>;
+  effectiveRoleAssignments: Readonly<Record<string, RoleId>>;
+  abilityRoleAssignments: Readonly<Record<string, RoleId>>;
+  travellerPlayerIds: ReadonlySet<string>;
+  playerStatuses: Readonly<Record<string, string>>;
+  playerEffects: Readonly<Record<string, ReadonlySet<string>>>;
+  permanentlyDead: ReadonlySet<string>;
+  dogWolfPlayerIds: readonly string[];
+  dogWolfStates: DogWolfStates;
+  drunkardReplacementRole: RoleId | null;
+  illusionPlayerIds: ReadonlySet<string>;
+  poisonedPlayerIds: ReadonlySet<string>;
+  lastNightDeadPlayerIds: readonly string[];
+  seerVictims: ReadonlySet<string>;
+  abilityGhosts: readonly unknown[];
+  random?: () => number;
+};
+
+/** Candidate roles for the Mime (a03): any non-Traveller role in play (living or Ghost) eligible tonight. */
+export function getMimeCopyCandidates({
+  mimeId,
+  roleAssignments,
+  effectiveRoleAssignments,
+  abilityRoleAssignments,
+  travellerPlayerIds,
+  playerStatuses,
+  playerEffects,
+  permanentlyDead,
+  dogWolfPlayerIds,
+  dogWolfStates,
+  drunkardReplacementRole,
+  illusionPlayerIds,
+  poisonedPlayerIds,
+  lastNightDeadPlayerIds,
+  seerVictims,
+  abilityGhosts,
+  random = Math.random,
+}: MimeCopyCandidatesInput): MimeCandidate[] {
+  const hasRedX = Object.values(playerStatuses).some((status) => status === "dead-this-night");
+  const hasInnocentPlayer = Object.values(playerEffects).some((effects) => effects.has("acquitted"));
+  const hasAliveLover = Object.entries(playerEffects).some(([playerId, effects]) => (
+    effects.has("lover")
+    && !permanentlyDead.has(playerId)
+    && playerStatuses[playerId] !== "dead"
+    && playerStatuses[playerId] !== "dead-this-night"
+  ));
+  const dogOwnerRoles = dogWolfPlayerIds.flatMap((dogPlayerId) => {
+    const dogState = dogWolfStates[dogPlayerId];
+    const ownerPlayerId = dogState?.ownerPlayerId;
+    const abilityRole = abilityRoleAssignments[dogPlayerId];
+    const ownerRole = dogState?.independentRole
+      ?? (ownerPlayerId
+        ? (abilityRole && abilityRole !== "a02" ? abilityRole : effectiveRoleAssignments[ownerPlayerId])
+        : undefined);
+    return ownerRole && ownerRole !== "a02" && MIME_COPY_ROLES.includes(ownerRole) ? [ownerRole] : [];
+  });
+  const drunkardExcludedRoles = Object.entries(roleAssignments)
+    .filter(([playerId, role]) => playerId !== mimeId && role !== "a01")
+    .map(([, role]) => role);
+  const drunkardReplacementCandidates = getDrunkardReplacementCandidates(drunkardExcludedRoles)
+    .filter((role): role is RoleId => MIME_COPY_ROLES.includes(role));
+  const drunkardFallbackRole = drunkardReplacementRole
+    ? MIME_COPY_ROLES.includes(drunkardReplacementRole) ? drunkardReplacementRole : null
+    : drunkardReplacementCandidates[Math.floor(random() * drunkardReplacementCandidates.length)] ?? null;
+
+  return Object.entries(roleAssignments).flatMap<MimeCandidate>(([playerId, role]) => {
+    if (playerId === mimeId || travellerPlayerIds.has(playerId) || !isCopyableRole(role) || !isCopyableRole(abilityRoleAssignments[playerId])) return [];
+    if (illusionPlayerIds.has(playerId)) {
+      return [{ displayRole: "a06" as RoleId, mechanicalRole: "a06" as RoleId, cornerRole: null }];
+    }
+    if (!MIME_COPY_ROLES.includes(role)) return [];
+    if ((role === "e03" || role === "a05" || role === "l06" || role === "v01") && !hasRedX) return [];
+    if ((role === "v20" || role === "v12") && poisonedPlayerIds.size === 0) return [];
+    if (role === "e04" && lastNightDeadPlayerIds.length === 0) return [];
+    if (role === "m02" && !seerVictims.size) return [];
+    if (role === "v18" && !abilityGhosts.length) return [];
+    if (role === "v15" && !hasInnocentPlayer) return [];
+    if (role === "s01" && !hasAliveLover) return [];
+    if (role === "a01") {
+      if (!drunkardFallbackRole) return [];
+      return [{ displayRole: "a01" as RoleId, mechanicalRole: drunkardFallbackRole, cornerRole: drunkardFallbackRole }];
+    }
+    if (role === "a02") {
+      if (dogOwnerRoles.length === 0) return [];
+      const ownerRole = dogOwnerRoles[Math.floor(random() * dogOwnerRoles.length)];
+      return [{ displayRole: "a02" as RoleId, mechanicalRole: ownerRole, cornerRole: ownerRole }];
+    }
+    return [{ displayRole: role, mechanicalRole: role, cornerRole: null }];
+  });
+}
 export type InformationContext = {
   players: readonly { id: string; name: string; seat_position: number | null; is_traveller?: boolean }[];
   abilities: Readonly<Record<string, RoleId>>; illusions: ReadonlySet<string>; poisoned: boolean;
@@ -39,7 +134,9 @@ export function resolveEyeInformation(state: GMGameState, receiver: string, role
   let targetIds: string[] = [];
   let cards: InformationCard[] = [];
   const pool = Object.values(state.roleAssignments);
-  const identity = (id: string, actual = state.roleAssignments[id]) => resolveIdentity(actual, context.illusions.has(id), context.poisoned, pool, random);
+  const disguisedFor = (id: string, actual = state.roleAssignments[id]) =>
+    disguisedCardForPlayer(state, id, actual, context.abilities, context.conditions?.disguise);
+  const identity = (id: string, actual = state.roleAssignments[id]) => resolveIdentity(actual, context.illusions.has(id), context.poisoned, pool, random, disguisedFor(id, actual));
   const name = (id: string) => context.players.find(p => p.id === id)?.name;
   switch (role) {
     case "e04":
@@ -81,10 +178,18 @@ export function resolveEyeInformation(state: GMGameState, receiver: string, role
     }
     case "v23": {
       targetIds = state.spiderCaughtBySource[receiver] ?? [];
-      const normal = targetIds.map(id => ({ roleId: context.illusions.has(id) ? "a06" as const : state.roleAssignments[id] }));
+      const spiderDisguised = (id: string) => disguisedFor(id)
+        ?? spiderGroupHuntDisguisedCard(state, receiver, id, context.abilities, context.conditions?.disguise);
+      const normal = targetIds.map(id => ({ roleId: context.illusions.has(id) ? "a06" as const : (spiderDisguised(id) ?? state.roleAssignments[id]) }));
       cards = normal;
       if (!context.poisoned) break;
-      const correct = new Set(normal.map(card => card.roleId));
+      const correct = new Set<RoleId>([
+        ...normal.map(card => card.roleId),
+        ...targetIds.filter(id => !context.illusions.has(id)).map(id => state.roleAssignments[id]),
+        ...targetIds.flatMap(id => !context.illusions.has(id)
+          && spiderGroupHuntDisguisedCard(state, receiver, id, context.abilities, context.conditions?.disguise)
+          ? ["m10" as const] : []),
+      ]);
       const eligible = [...new Set(Object.entries(state.roleAssignments).filter(([id, card]) =>
         !WEB_IMMUNE_ROLES.includes(context.abilities[id] ?? card) && !correct.has(card)).map(([, card]) => card))];
       const inPlay = new Set(pool);
@@ -110,13 +215,13 @@ export function resolveEyeInformation(state: GMGameState, receiver: string, role
       break;
     }
     case "f02": {
-      const targets = context.players.filter(p => p.seat_position !== null && !state.permanentlyDead.has(p.id) && !p.is_traveller && p.id !== receiver && !sourceHasHistory(state, receiver, p.id, ["spied_on"]));
+      const targets = context.players.filter(p => p.seat_position !== null && !p.is_traveller && p.id !== receiver && !sourceHasHistory(state, receiver, p.id, ["spied_on"]));
       const id = old?.targetIds[0] ?? (targets.length ? pick(targets).id : undefined);
       if (!id) break;
       targetIds = [id];
       // Spy's poisoned answer is an absent role, not an in-play identity.
       const roleId = resolveIdentity(state.roleAssignments[id], context.illusions.has(id), context.poisoned,
-        (Object.keys(ROLES) as RoleId[]).filter(r => !pool.includes(r)), random);
+        (Object.keys(ROLES) as RoleId[]).filter(r => !pool.includes(r)), random, disguisedFor(id));
       cards = [{ roleId }];
       if (!context.poisoned) next = applySourceEffect(next, { source: effectSource(state, receiver, role), targetId: id, effect: "spied_on" });
       break;
@@ -163,7 +268,10 @@ export function resolveEyeInformation(state: GMGameState, receiver: string, role
 function eyeInputs(state: GMGameState, result: Pick<InformationResult, "role" | "receiverId" | "targetIds">, context: InformationContext): string {
   const { role, receiverId, targetIds } = result;
   if (role === "a03") return "acquired";
-  const identity = (id: string, actual = state.roleAssignments[id]) => context.illusions.has(id) ? [id, "a06"] : [id, actual, context.poisoned];
+  const identity = (id: string, actual = state.roleAssignments[id]) => {
+    const shown = disguisedCardForPlayer(state, id, actual, context.abilities, context.conditions?.disguise) ?? actual;
+    return context.illusions.has(id) ? [id, "a06"] : [id, shown, context.poisoned];
+  };
   switch (role) {
     case "e04": return JSON.stringify(state.lastNightDeadPlayerIds.map(id => {
       const death = [...state.gameplay.deaths.records].reverse().find(d => d.playerId === id && d.finalized && !d.revoked);
@@ -173,7 +281,12 @@ function eyeInputs(state: GMGameState, result: Pick<InformationResult, "role" | 
       .map(a => [a.id, a.targetId, a.source.playerId && context.illusions.has(a.source.playerId) ? "a06" : [a.source.label, a.source.mechanicalRole, context.poisoned]]));
     case "v23": {
       const targets = state.spiderCaughtBySource[receiverId] ?? [];
-      return JSON.stringify([targets.map(id => identity(id)), context.poisoned
+      return JSON.stringify([targets.map(id => {
+        const shown = disguisedCardForPlayer(state, id, state.roleAssignments[id], context.abilities, context.conditions?.disguise)
+          ?? spiderGroupHuntDisguisedCard(state, receiverId, id, context.abilities, context.conditions?.disguise)
+          ?? state.roleAssignments[id];
+        return context.illusions.has(id) ? [id, "a06"] : [id, shown, context.poisoned];
+      }), context.poisoned
         ? Object.entries(state.roleAssignments).map(([playerId, card]) => [playerId, card, context.abilities[playerId]]) : null]);
     }
     case "v21": return JSON.stringify(targetIds.map(id => [identity(id), context.illusions.has(id) ? null : [context.abilities[id], spentPowerUses(state, id, context.abilities[id])]]));

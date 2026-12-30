@@ -16,6 +16,7 @@ import { reconcileDeaths } from "./deathLifecycle";
 import { findInformation, captureInformationConditions, reconcileInformationConditions, type InformationConditions } from "./information";
 import { drunkardMechanicPlayers } from "./drunkard";
 import { isPlayerActingPoisonedWithButler, resolveButlerAssistance } from "./butler";
+import { activeDisguiseTargetId, disguisedCardForPlayer } from "./disguiser";
 
 export function reconcileCurrentInformation(before: GMGameState, after: GMGameState, base: PhoneWorld,
   logDetail?: (session: PhoneSession) => string | undefined): GMGameState {
@@ -53,7 +54,7 @@ export function reconcileCurrentInformation(before: GMGameState, after: GMGameSt
       !!priorWorld.players.find(p => p.id === session.sourcePlayerId)?.actingPoisoned, new Set(priorWorld.players.filter(p => p.illusion).map(p => p.id))) : undefined;
     if (!captured) throw new Error("The resolved phone information is missing its conditions.");
     const conditions = old ? reconcileInformationConditions(before, next, captured) : captured;
-    world = applyInformationConditions(world, conditions);
+    world = applyInformationConditions(next, world, conditions);
     const initialInputs = !old ? phoneInformationInputs(session, world) : null;
     const reconciled = reconcilePhoneInformation(initialInputs === null ? session : { ...session, informationInputs: initialInputs }, world);
     if (!reconciled) { next = revertPhoneAction(next, session.id); continue; }
@@ -97,10 +98,15 @@ export function reconcileCurrentInformation(before: GMGameState, after: GMGameSt
   return next;
 }
 
-function applyInformationConditions(world: PhoneWorld, conditions: InformationConditions): PhoneWorld {
+function applyInformationConditions(state: GMGameState, world: PhoneWorld, conditions: InformationConditions): PhoneWorld {
+  const abilities = powerRoles(state, retainedPowerPlayers(state));
   return { ...world, players: world.players.map(player => ({ ...player,
     ...(player.id === conditions.receiverId ? { actingPoisoned: conditions.poisoned } : {}),
     illusion: !!conditions.illusionIds[player.id]?.length,
+    ...(conditions.disguise !== undefined ? {
+      disguisedRole: disguisedCardForPlayer(state, player.id, state.roleAssignments[player.id], abilities, conditions.disguise) ?? undefined,
+      disguisedTargetPlayerId: conditions.disguise?.targetPlayerId,
+    } : {}),
   })) };
 }
 
@@ -125,10 +131,14 @@ export function informationWorld(state: GMGameState, world: PhoneWorld): PhoneWo
     id: p.id, seat_position: p.seat_position,
     traveller_alignment: p.travellerAlignment, traveller_state: p.travellerState,
   })));
+  const disguiseTargetId = activeDisguiseTargetId(state) ?? undefined;
   return { ...world, nightNumber: state.nightNumber, players: world.players.map(player => {
     const id = player.id, effects = state.playerEffects[id], power = readPowerState(state, id);
     const role = objectives[id] ? objectiveRole(objectives[id]) ?? undefined : player.objectiveRole;
-    return { ...player, displayRole: state.roleAssignments[id], abilityRole: abilities[id], objectiveRole: role, effectiveObjective: objectives[id],
+    return { ...player, displayRole: state.roleAssignments[id],
+      disguisedRole: disguisedCardForPlayer(state, id, state.roleAssignments[id], abilities) ?? undefined,
+      disguisedTargetPlayerId: disguiseTargetId,
+      abilityRole: abilities[id], objectiveRole: role, effectiveObjective: objectives[id],
       werewolfTurned: !!effects?.has("werewolf_turned"), villagerAligned: !!effects?.has("villager_aligned"),
       lover: !!effects?.has("lover"),
       dead: state.permanentlyDead.has(id) || state.playerStatuses[id] === "dead", redX: state.playerStatuses[id] === "dead-this-night",

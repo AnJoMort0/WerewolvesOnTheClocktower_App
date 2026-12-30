@@ -9,6 +9,7 @@ import { pendingAngelTargetIds } from "./returnActions";
 import { hasGhostDoubleVote } from "./tribunal";
 import { getEffectLabel, getRoleLabel, type Language } from "./i18n";
 import { isRoleId } from "./roles";
+import { activeDisguiseTargetId } from "./disguiser";
 
 /** Gift and queued-return labels retain the actual acting sources. */
 export function gmEffectLabel(state: GMGameState, targetId: string, effect: StatusEffect, language: Language): string {
@@ -37,11 +38,12 @@ export function gmDisplayEffects(state: GMGameState, abilities: Record<string, R
   const clothes = diagnostic || roles.includes("a07"), alert = diagnostic || roles.includes("v05");
   const activity = diagnostic || roles.includes("v29") || roles.includes("v27");
   const actors = observedActors(state), returning = new Set(pendingAngelTargetIds(state)), ownerIds = new Set(owners), masterIds = new Set(masters);
+  const disguiseTargetId = activeDisguiseTargetId(state);
   return Object.fromEntries(Object.keys(state.roleAssignments).map(id => {
     const effects = new Set(state.playerEffects[id]);
     for (const effect of effects) {
       if (effect.startsWith("clothes_") && !clothes || effect === "alert" && !alert || effect === "acted_tonight"
-        || effect === "will_resurrect" || effect === "evil_being" || effect === "villager_aligned" || effect === "master") effects.delete(effect);
+        || effect === "will_resurrect" || effect === "evil_being" || effect === "villager_aligned" || effect === "master" || effect === "disguise") effects.delete(effect);
     }
     for (const app of state.sourceEffects.applications) if (app.targetId === id && app.activatesAtDawn && !app.ended && isSupportedEffect(state, app)) {
       if (app.effect === "immunity_full") effects.add("will_immunity_full");
@@ -52,6 +54,7 @@ export function gmDisplayEffects(state: GMGameState, abilities: Record<string, R
     if (objectives[id]?.ref.kind === "village") effects.add("villager_aligned");
     if (ownerIds.has(id)) effects.add("owner");
     if (masterIds.has(id)) effects.add("master");
+    if (disguiseTargetId === id) effects.add("disguise");
     if (returning.has(id)) effects.add("will_resurrect");
     if (hasGhostDoubleVote(state, id, abilities[id])) effects.add("vote_double");
     if (!state.playerEffects[id]?.has("coal") && hasIntrinsicProtection("group-hunt", abilities[id], poisoned.has(id), abilities, state.permanentlyDead)) {

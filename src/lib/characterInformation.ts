@@ -7,6 +7,10 @@ export type BroadAlignment = "villager" | "evil" | "solo" | "neutral";
 export function broadAlignment(player: PhonePlayer): BroadAlignment {
   if (player.illusion) return "evil";
   const kind = player.effectiveObjective?.ref.kind;
+  if ((player.abilityRole === "m06" || player.displayRole === "m06")
+    && (!kind || kind === "werewolves") && !player.werewolfTurned) {
+    return "villager";
+  }
   if (kind) return kind === "village" ? "villager" : kind === "werewolves" ? "evil"
     : kind === "neutral" ? "neutral" : "solo";
   const role = player.objectiveRole ?? player.abilityRole;
