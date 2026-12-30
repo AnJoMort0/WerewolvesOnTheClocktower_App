@@ -1,4 +1,4 @@
-import { isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
+import { DRUNKARD_REPLACEMENT_CANDIDATE_IDS, isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
 import type { GMGameState } from "./gmGameState";
 
 /** Original and acquired Drunkard mechanics share the same poison inversion. */
@@ -11,17 +11,6 @@ export function drunkardMechanicPlayers(state: Pick<GMGameState, "roleAssignment
 }
 
 const DRUNKARD_CHARACTER_PREFIX = "a01:";
-
-// String IDs are intentional: future roles can be listed before their RoleId is implemented.
-const DRUNKARD_REPLACEMENT_CANDIDATE_IDS: readonly string[] = [
-  "e04",
-  "v02",
-  "v03",
-  "v04",
-  "v05",
-  "v26",
-  "v23",
-];
 
 export function getDrunkardReplacementCandidates(excludedRoles: Iterable<RoleId> = []): RoleId[] {
   const excluded = new Set(excludedRoles);

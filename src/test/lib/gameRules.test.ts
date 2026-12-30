@@ -17,15 +17,17 @@ describe("poisoned information rules", () => {
     expect(getLittleGirlAnswerKind("soldier")).toBe("soldier");
     expect(getLittleGirlAnswerKind("s01-suicide")).toBe("suicide");
     expect(getLittleGirlAnswerKind("t02-suicide")).toBe("suicide");
+    expect(getLittleGirlAnswerKind("l06")).toBe("suicide");
     expect(getLittleGirlAnswerKind("e01")).toBe("werewolves");
     expect(getLittleGirlAnswerKind("m06")).toBeNull();
     expect(getLittleGirlAnswerKind("s02")).toBe("whiteWerewolf");
     expect(getLittleGirlAnswerKind("v27")).toBe("colossus");
+    expect(getLittleGirlAnswerKind("v32")).toBe("vigilante");
   });
 
   it("keeps a distinct poisoned answer for every supported death category", () => {
-    expect(LITTLE_GIRL_POISONED_ANSWERS).toHaveLength(11);
-    expect(new Set(LITTLE_GIRL_POISONED_ANSWERS.map(({ kind }) => kind)).size).toBe(11);
+    expect(LITTLE_GIRL_POISONED_ANSWERS).toHaveLength(12);
+    expect(new Set(LITTLE_GIRL_POISONED_ANSWERS.map(({ kind }) => kind)).size).toBe(12);
   });
 
   it("always returns a different evil-being count", () => {

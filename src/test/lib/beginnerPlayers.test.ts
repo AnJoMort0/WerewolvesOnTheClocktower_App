@@ -4,9 +4,12 @@ import { TRAVELLER_ROLES, isRoleId } from "@/lib/roles";
 import { beginnerTraveller } from "@/lib/travellers";
 
 describe("individual beginner assignment", () => {
-  it("uses unique canonical registry identifiers", () => {
+  it("uses unique canonical registry identifiers and includes all complexity <= 4 additions", () => {
     expect(new Set(BEGINNER_PLAYER_ROLES).size).toBe(BEGINNER_PLAYER_ROLES.length);
     expect(BEGINNER_PLAYER_ROLES.every(isRoleId)).toBe(true);
+    for (const id of ["m09", "t10", "v06", "v32", "x01"] as const) {
+      expect(BEGINNER_PLAYER_ROLES).toContain(id);
+    }
   });
 
   it("reserves eligible cards by player identity, retaining repeated cards", () => {

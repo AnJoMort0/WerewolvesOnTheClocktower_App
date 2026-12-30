@@ -60,7 +60,8 @@ export type LittleGirlAnswerKind =
   | "mime"
   | "actor"
   | "werewolves"
-  | "whiteWerewolf";
+  | "whiteWerewolf"
+  | "vigilante";
 
 export const LITTLE_GIRL_POISONED_ANSWERS: Array<{ kind: LittleGirlAnswerKind; roleId: RoleId }> = [
   { kind: "soldier", roleId: "v09" },
@@ -74,11 +75,12 @@ export const LITTLE_GIRL_POISONED_ANSWERS: Array<{ kind: LittleGirlAnswerKind; r
   { kind: "actor", roleId: "a04" },
   { kind: "werewolves", roleId: "e01" },
   { kind: "whiteWerewolf", roleId: "s02" },
+  { kind: "vigilante", roleId: "v32" },
 ];
 
 export function getLittleGirlAnswerKind(source: string | undefined): LittleGirlAnswerKind | null {
   if (source === "soldier") return "soldier";
-  if (source === "s01-suicide" || source === "t02-suicide") return "suicide";
+  if (source === "s01-suicide" || source === "t02-suicide" || source === "l06") return "suicide";
   if (source === "v08") return "hunter";
   if (source === "v27") return "colossus";
   if (source === "v10") return "paranoid";
@@ -87,6 +89,7 @@ export function getLittleGirlAnswerKind(source: string | undefined): LittleGirlA
   if (source === "a03") return "mime";
   if (source === "a04") return "actor";
   if (source === "s02") return "whiteWerewolf";
+  if (source === "v32") return "vigilante";
   if (isRoleId(source) && isDetectableWerewolfRole(source)) return "werewolves";
   return null;
 }

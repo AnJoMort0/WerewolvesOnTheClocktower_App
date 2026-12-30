@@ -25,10 +25,11 @@ describe("Drunkard replacement", () => {
   });
 
   it("prefers an implemented replacement that is not already in the game", () => {
-    expect(getDrunkardReplacementCandidates()).toContain("e04");
-    expect(getDrunkardReplacementCandidates()).toContain("v26");
+    expect(getDrunkardReplacementCandidates()).toEqual([
+      "e04", "v02", "v03", "v04", "v16", "v20", "v23", "v26",
+    ]);
     expect(pickDrunkardReplacement([], () => 0)).toBe("e04");
-    expect(getDrunkardReplacementCandidates(["e04", "v01", "v02", "v03", "v04", "v05", "v26"]))
+    expect(getDrunkardReplacementCandidates(["e04", "v01", "v02", "v03", "v04", "v16", "v20", "v26"]))
       .toEqual(["v23"]);
     expect(pickDrunkardReplacement(["e04"], () => 0)).toBe("v02");
   });

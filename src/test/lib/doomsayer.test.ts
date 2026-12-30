@@ -30,7 +30,7 @@ describe("Doomsayer integration", () => {
   it("registers a Beginner Traveller with independent finite uses, never copyable", () => {
     expect(ROLES.t11.category).toBe("t"); expect(TRAVELLER_ROLES).toContain("t11");
     expect(BEGINNER_ROLE_SET.has("t11")).toBe(true); expect(beginnerEligible("t11")).toBe(true);
-    expect(isCopyableRole("t11")).toBe(false); expect(LIMITED_USE_ROLES).toContain("t11");
+    expect(isCopyableRole("t11")).toBe(false); expect(LIMITED_USE_ROLES).not.toContain("t11");
   });
   it("uses the supplied names without a nightly call", () => {
     for (const [language, name] of [["en", "Doomsayer"], ["pt", "Fatalista"], ["fr", "Fataliste"]] as const) {

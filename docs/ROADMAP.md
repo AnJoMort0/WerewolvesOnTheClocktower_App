@@ -33,6 +33,7 @@ AI maintains implementation progress during development: tick an implementation 
   * Revise the room-wide Beginner Mode roster to include all intended beginner characters and remove characters unsuitable for a small selection.
   * Heavily balance games with fewer than 12 players.
   * Review artificial odds values (advanced, lame in beginner mode, seasonals, dependables).
+  * Progress (Phase A on `feat/assignment-modes-rebalance`, pending Phases B–D and physical playtest): updated `BEGINNER_ROLE_SET`, `BEGINNER_PLAYER_ROLES`, `EIGHT_TO_ELEVEN_ROLE_SET`, `INFO_ROLES`, `LAMPLIGHTER_VISIBLE_ROLES`, `LAMPLIGHTER_ASSIGNMENT_ROLES`, `EXTRA_DEATH_ROLES`, `MIME_COPY_ROLES`, `SPIDER_PERCEIVABLE_ROLES`, `DRUNKARD_REPLACEMENT_CANDIDATE_IDS`, automatic `<12` exclusions (`a04`/`a05` mutual exclusion, `v02` push), 12+ 50/50% `+1` werewolf roll (`s02`/`v06` rules), `e02` exclusion from Evil Being count, `[1, max(1, floor(pack/3))]` allies+flexibles RNG, and `a03 >= 5` / `v01 >= 3` / `v21 >= 3` assignment thresholds.
 * [ ] Make a Miller's Hollow version of the app
   * Default to Miller's Hollow skin automatically while that mode is on
   * Only Miller's Hollow's characters.

@@ -22,7 +22,8 @@ describe("standalone rulebook lore explanations", () => {
     expect(HTMLElement.prototype.scrollIntoView).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Beginner Mode" }));
     expect(screen.getByRole("button", { name: "Complete Rulebook" })).toHaveAttribute("aria-pressed", "true");
-    expect(document.getElementById("t01")).not.toBeInTheDocument();
+    expect(document.getElementById("t01")).toBeInTheDocument();
+    expect(document.getElementById("t02")).not.toBeInTheDocument();
   });
 
   it("opens a public character anchor and lets readers change language without game navigation", async () => {
