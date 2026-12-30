@@ -107,6 +107,7 @@ import { resolveGangsterTarget } from "@/lib/gangster";
 import { hasIntrinsicProtection } from "@/lib/immunity";
 import { planDoomsayerActivation } from "@/lib/doomsayer";
 import { canMarkJesterVotes, clearJesterVotes, setJesterVote, jesterTargetPools, jesterTargets, pendingJesterExecution, planJesterAssassination } from "@/lib/jester";
+import { activeDisguiseTargetId, disguisedCardForPlayer, hasDisguiserInGame, reconcileDisguiser, setDisguiseTarget } from "@/lib/disguiser";
 import { resolveVigilanteTarget, vigilanteCompleted, vigilanteEligible } from "@/lib/vigilante";
 import { applyAttack, syncAttackProtection, saveAttacks, sealAttackCommand, revertAttackEvent, paranoidVictimIds, seerTargets, makeAttackObservations } from "@/lib/attackState";
 import { replayAttacks, type AttackKind, type AttackSource } from "@/lib/attackResolution";
@@ -1353,10 +1354,12 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           return player ? gmLogSnapshot(state, player, players) : null;
         };
         replaceState(reconcileButlerNight(before, getState(), players));
+        replaceState(reconcileDisguiser(getState()));
         replaceState(reconcileInformationRef.current(before, reconcileActionSessions(getState())));
         replaceState(reconcileDeaths(reconcileRelationships(projectSourceEffects(getState()))));
         attackTriggersRef.current();
         replaceState(reconcileButlerNight(before, getState(), players));
+        replaceState(reconcileDisguiser(getState()));
         const effects = sealRelationships(before, sealSourceEffects(before, reconcileObjectiveActions(reconcileReturnActions(getState())), snapshot), snapshot);
         const returns = sealObjectiveActions(before, sealReturnActions(before, effects, snapshot), snapshot,
           role => getRoleLabel(role, coerceLanguage(room?.language)));
@@ -4063,7 +4066,10 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         abilityRole: abilityRoleAssignments[player.id], objectiveRole, effectiveObjective: effectiveObjectives[player.id],
         // Information powers see the card a player was dealt. Copying changes
         // their ability, never the identity shown to another character.
-        displayRole: roleAssignments[player.id], actingPoisoned: isPlayerActingPoisoned(player.id),
+        displayRole: roleAssignments[player.id],
+        disguisedRole: disguisedCardForPlayer(gmGameState, player.id, roleAssignments[player.id], abilityRoleAssignments) ?? undefined,
+        disguisedTargetPlayerId: activeDisguiseTargetId(gmGameState) ?? undefined,
+        actingPoisoned: isPlayerActingPoisoned(player.id),
         illusion: illusionPlayerIds.has(player.id),
         santaCoalCharges: readPowerState(gmGameState, player.id).santaCoalCharges,
         shepherdCharges: readPowerState(gmGameState, player.id).shepherdCharges,
@@ -4130,6 +4136,14 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         label: getEffectLabel("vote_jester", lang), pressed: marked,
         onSelect: () => { void runGameCommand(() => replaceState(setJesterVote(getState(), targetId,
           !getState().playerEffects[targetId]?.has("vote_jester"))), {}, `jester-mark:${targetId}:${!marked}`); } });
+    }
+    if (hasDisguiserInGame(getState())) {
+      const marked = activeDisguiseTargetId(getState()) === targetId;
+      entries.push({ id: "disguise", category: t("contextEffects", lang),
+        control: { id: "disguise", category: "effect", effect: "disguise", role: "m10" },
+        label: getEffectLabel("disguise", lang), pressed: marked,
+        onSelect: () => { void runGameCommand(() => replaceState(setDisguiseTarget(getState(), targetId,
+          activeDisguiseTargetId(getState()) !== targetId)), {}, `disguise:${targetId}:${!marked}`); } });
     }
     if (washerwomanInGame) {
       for (const effect of WASHERWOMAN_CLOTHES) entries.push({ id: `clothing:${effect}`, group: "clothing",

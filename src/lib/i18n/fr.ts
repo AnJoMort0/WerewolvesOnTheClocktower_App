@@ -346,6 +346,7 @@ export const fr: Translation = {
       tetanus: "Tétanos",
       webbed: "Faire une Toile",
       cursed: "Maudit",
+      disguise: "Déguisement",
       caught: "Pris dans la Toile",
       spied_on: "Espionné",
       acted_tonight: "A agi cette nuit",

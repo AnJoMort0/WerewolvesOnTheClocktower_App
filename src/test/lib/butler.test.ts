@@ -238,13 +238,13 @@ describe("Butler night eligibility, counting, shared lines, and persistence", ()
     expect(afterExhaust.qualifyingCalls.map((c) => c.ownerId)).toEqual(["shepherd", "fox", "bear"]);
     expect(afterExhaust.masterPlayerId).toBe("fox");
 
-    // Checkpoint v21 encode/decode preserves butlerNight and rejects invalid masterPlayerId
+    // Checkpoint v22 encode/decode preserves butlerNight and rejects invalid masterPlayerId
     const encoded = encodeGMCheckpoint(s2) as { version: number; state: Record<string, unknown> };
-    expect(encoded.version).toBe(21);
+    expect(encoded.version).toBe(22);
     const decoded = decodeGMCheckpoint(encoded);
     expect(decoded?.butlerNight).toEqual(s2.butlerNight);
     expect(decodeGMCheckpoint({
-      version: 21,
+      version: 22,
       state: { ...encoded.state, butlerNight: { ...s2.butlerNight, masterPlayerId: "ghost-id" } },
     })).toBeNull();
 

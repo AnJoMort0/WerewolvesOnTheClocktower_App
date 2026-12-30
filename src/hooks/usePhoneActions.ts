@@ -452,7 +452,7 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
       return;
     }
     const target = current.current.world.players.find((player) => player.id === targetPlayerId);
-    const roleId = target?.illusion ? "a06" : target?.displayRole ?? target?.abilityRole;
+    const roleId = target?.illusion ? "a06" : target?.disguisedRole ?? target?.displayRole ?? target?.abilityRole;
     if (!roleId) {
       void saveProgress({ ...latest, pendingTargetPlayerId: undefined });
       return;

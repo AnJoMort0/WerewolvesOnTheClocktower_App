@@ -11,6 +11,7 @@ import { EMPTY_POWER_STATE } from "./powerState";
 import { revertAcquiredPowerActions } from "./selectionActions";
 import { reconcileDeaths } from "./deathLifecycle";
 import { clearScriptActors } from "./scriptActionTracking";
+import { disguisedCardForPlayer } from "./disguiser";
 
 type MimeCandidate = { displayRole: RoleId; mechanicalRole: RoleId; cornerRole: RoleId | null };
 export type InformationContext = {
@@ -39,7 +40,9 @@ export function resolveEyeInformation(state: GMGameState, receiver: string, role
   let targetIds: string[] = [];
   let cards: InformationCard[] = [];
   const pool = Object.values(state.roleAssignments);
-  const identity = (id: string, actual = state.roleAssignments[id]) => resolveIdentity(actual, context.illusions.has(id), context.poisoned, pool, random);
+  const disguisedFor = (id: string, actual = state.roleAssignments[id]) =>
+    disguisedCardForPlayer(state, id, actual, context.abilities, context.conditions?.disguise);
+  const identity = (id: string, actual = state.roleAssignments[id]) => resolveIdentity(actual, context.illusions.has(id), context.poisoned, pool, random, disguisedFor(id, actual));
   const name = (id: string) => context.players.find(p => p.id === id)?.name;
   switch (role) {
     case "e04":
@@ -81,10 +84,13 @@ export function resolveEyeInformation(state: GMGameState, receiver: string, role
     }
     case "v23": {
       targetIds = state.spiderCaughtBySource[receiver] ?? [];
-      const normal = targetIds.map(id => ({ roleId: context.illusions.has(id) ? "a06" as const : state.roleAssignments[id] }));
+      const normal = targetIds.map(id => ({ roleId: context.illusions.has(id) ? "a06" as const : (disguisedFor(id) ?? state.roleAssignments[id]) }));
       cards = normal;
       if (!context.poisoned) break;
-      const correct = new Set(normal.map(card => card.roleId));
+      const correct = new Set([
+        ...normal.map(card => card.roleId),
+        ...targetIds.filter(id => !context.illusions.has(id)).map(id => state.roleAssignments[id]),
+      ]);
       const eligible = [...new Set(Object.entries(state.roleAssignments).filter(([id, card]) =>
         !WEB_IMMUNE_ROLES.includes(context.abilities[id] ?? card) && !correct.has(card)).map(([, card]) => card))];
       const inPlay = new Set(pool);
@@ -116,7 +122,7 @@ export function resolveEyeInformation(state: GMGameState, receiver: string, role
       targetIds = [id];
       // Spy's poisoned answer is an absent role, not an in-play identity.
       const roleId = resolveIdentity(state.roleAssignments[id], context.illusions.has(id), context.poisoned,
-        (Object.keys(ROLES) as RoleId[]).filter(r => !pool.includes(r)), random);
+        (Object.keys(ROLES) as RoleId[]).filter(r => !pool.includes(r)), random, disguisedFor(id));
       cards = [{ roleId }];
       if (!context.poisoned) next = applySourceEffect(next, { source: effectSource(state, receiver, role), targetId: id, effect: "spied_on" });
       break;
@@ -163,7 +169,10 @@ export function resolveEyeInformation(state: GMGameState, receiver: string, role
 function eyeInputs(state: GMGameState, result: Pick<InformationResult, "role" | "receiverId" | "targetIds">, context: InformationContext): string {
   const { role, receiverId, targetIds } = result;
   if (role === "a03") return "acquired";
-  const identity = (id: string, actual = state.roleAssignments[id]) => context.illusions.has(id) ? [id, "a06"] : [id, actual, context.poisoned];
+  const identity = (id: string, actual = state.roleAssignments[id]) => {
+    const shown = disguisedCardForPlayer(state, id, actual, context.abilities, context.conditions?.disguise) ?? actual;
+    return context.illusions.has(id) ? [id, "a06"] : [id, shown, context.poisoned];
+  };
   switch (role) {
     case "e04": return JSON.stringify(state.lastNightDeadPlayerIds.map(id => {
       const death = [...state.gameplay.deaths.records].reverse().find(d => d.playerId === id && d.finalized && !d.revoked);

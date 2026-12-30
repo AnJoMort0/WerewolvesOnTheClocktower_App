@@ -27,6 +27,7 @@ const STATUS_EFFECTS = [
   "tetanus",
   "webbed",
   "cursed",
+  "disguise",
   "caught",
   "spied_on",
   "acted_tonight",

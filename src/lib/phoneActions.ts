@@ -102,6 +102,9 @@ export type PhonePlayer = {
   canWake: boolean;
   powerless: boolean;
   displayRole?: RoleId;
+  /** Internal only — never copied into PhoneView. Set when Disguiser Werewolf passive disguise is active. */
+  disguisedRole?: RoleId;
+  disguisedTargetPlayerId?: string;
   actingPoisoned?: boolean;
   illusion?: boolean;
   santaCoalCharges?: number;
@@ -345,12 +348,21 @@ export function resolveMonkeyReveal(sourcePlayerId: string, targetPlayerId: stri
     const target = world.players.find(p => p.id === targetPlayerId);
     if (!source || !target) return null;
     const targetRole = target.displayRole ?? target.abilityRole!;
-    let shownPlayer = target;
-    let roleId: RoleId = target.illusion ? "a06" : targetRole;
+    const effectiveShown = target.disguisedRole ?? targetRole;
+    let shownPlayer = !target.illusion && target.disguisedRole && target.disguisedTargetPlayerId
+      ? (world.players.find(p => p.id === target.disguisedTargetPlayerId) ?? target)
+      : target;
+    let roleId: RoleId = target.illusion ? "a06" : effectiveShown;
     if (source.actingPoisoned && !target.illusion) {
-      // Owner decision: any current character, alive or dead; exclude truth.
-      const candidates = world.players.filter(p => !!(p.displayRole ?? p.abilityRole)
-        && (p.displayRole ?? p.abilityRole) !== targetRole);
+      // Owner decision: any current character, alive or dead; exclude truth (and active disguise).
+      const preferred = world.players.filter(p => {
+        const candidate = p.displayRole ?? p.abilityRole;
+        return !!candidate && candidate !== targetRole && candidate !== effectiveShown;
+      });
+      const candidates = preferred.length ? preferred : world.players.filter(p => {
+        const candidate = p.displayRole ?? p.abilityRole;
+        return !!candidate && candidate !== targetRole;
+      });
       if (candidates.length === 0) return null;
       const alternative = candidates[Math.floor(Math.random() * candidates.length)];
       roleId = (alternative.displayRole ?? alternative.abilityRole)!;
@@ -597,9 +609,8 @@ export function applyPhoneCommand(session: PhoneSession | null, actorId: string,
       && ROLES[command.targetRoleId]) {
       const correct = session.pendingTargetPlayerIds.some((id) => {
         const player = world.players.find((candidate) => candidate.id === id);
-        // An Illusion replaces the hidden character's identity for information
-        // powers: its real role cannot satisfy the bet, but Illusionist can.
-        const roleId = player?.illusion ? "a06" : player?.displayRole ?? player?.abilityRole;
+        // An Illusion (or Disguiser Werewolf passive disguise) replaces the hidden character's identity for information powers.
+        const roleId = player?.illusion ? "a06" : player?.disguisedRole ?? player?.displayRole ?? player?.abilityRole;
         return roleId === command.targetRoleId;
       });
       const gamblerReveal: GamblerReveal = {
@@ -844,13 +855,13 @@ export function reconcilePhoneInformation(session: PhoneSession, world: PhoneWor
     if (result) updated = { ...session, gypsyReveal: result.reveal };
   } else if (session.priestReveal) {
     const target = world.players.find(p => p.id === session.priestReveal!.targetPlayerId);
-    const roleId = target?.illusion ? "a06" : target?.displayRole ?? target?.abilityRole;
+    const roleId = target?.illusion ? "a06" : target?.disguisedRole ?? target?.displayRole ?? target?.abilityRole;
     if (roleId) updated = { ...session, priestReveal: { ...session.priestReveal, roleId } };
   } else if (session.gamblerReveal) {
     const reveal = session.gamblerReveal;
     const correct = reveal.playerIds.some(id => {
       const target = world.players.find(p => p.id === id);
-      return (target?.illusion ? "a06" : target?.displayRole ?? target?.abilityRole) === reveal.roleId;
+      return (target?.illusion ? "a06" : target?.disguisedRole ?? target?.displayRole ?? target?.abilityRole) === reveal.roleId;
     });
     updated = { ...session, gamblerReveal: { ...reveal, correct } };
   }
@@ -869,8 +880,14 @@ export function phoneInformationInputs(session: PhoneSession, world: PhoneWorld)
     ?? session.investigatorReveal?.targetPlayerId ?? session.washerwomanReveal?.targetPlayerId
     ?? session.gypsyReveal?.targetPlayerId ?? session.priestReveal?.targetPlayerId;
   const target = world.players.find(p => p.id === targetId);
-  const identity = (p: PhonePlayer) => [p.id, p.illusion ? "a06" : p.displayRole ?? p.abilityRole];
-  if (session.monkeyReveal && target) return JSON.stringify([identity(target), target.illusion ? null : [source?.actingPoisoned, (target.displayRole ?? target.abilityRole) === "a02" ? countsAsEvilBeing(target) : null]]);
+  const identity = (p: PhonePlayer) => [p.id, p.illusion ? "a06" : p.disguisedRole ?? p.displayRole ?? p.abilityRole];
+  if (session.monkeyReveal && target) {
+    const shown = target.disguisedRole ?? target.displayRole ?? target.abilityRole;
+    const shownPlayer = !target.illusion && target.disguisedRole && target.disguisedTargetPlayerId
+      ? (world.players.find(p => p.id === target.disguisedTargetPlayerId) ?? target)
+      : target;
+    return JSON.stringify([identity(target), target.illusion ? null : [source?.actingPoisoned, shown === "a02" ? countsAsEvilBeing(shownPlayer) : null]]);
+  }
   if (session.priestReveal && target) return JSON.stringify(identity(target));
   if (session.gamblerReveal) return JSON.stringify(session.gamblerReveal.playerIds.map(id => world.players.find(p => p.id === id)).map(p => p ? identity(p) : null));
   if (session.washerwomanReveal && target) return JSON.stringify(target.illusion ? "illusion" : [target.clothing, source?.actingPoisoned]);

@@ -346,6 +346,7 @@ export const en: Translation = {
       tetanus: "Tetanus",
       webbed: "Webbed",
       cursed: "Cursed",
+      disguise: "Disguise",
       caught: "Caught",
       spied_on: "Spied On",
       acted_tonight: "Acted Tonight",

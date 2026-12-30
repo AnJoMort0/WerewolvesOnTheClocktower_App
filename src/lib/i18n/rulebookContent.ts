@@ -193,6 +193,12 @@ const UW: LocalizedText = {
     en: `Ultimate Werewolf`
 };
 
+const TOS: LocalizedText = {
+    pt: `Town of Salem`,
+    fr: `Town of Salem`,
+    en: `Town of Salem`
+};
+
 // ============================================================================
 // GENERAL RULES AND NAVIGATION TEXT — edit the language sections below
 // ============================================================================
@@ -1345,7 +1351,7 @@ export const RULEBOOK_CHARACTERS = {
             pt: "É sempre o último a rir, mesmo quando a piada é à sua custa.",
             fr: "Il rit toujours le dernier, même lorsque la plaisanterie est à ses dépens."
         } }],
-        origin: { en: ["Jester", "Town of Salem"], pt: ["Jester", "Town of Salem"], fr: ["Jester", "Town of Salem"] },
+        origin: { en: ["Jester", TOS], pt: ["Bufão", TOS], fr: ["Bouffon", TOS] },
     },
 
     // v32 | Vigilante
@@ -2748,6 +2754,23 @@ export const RULEBOOK_CHARACTERS = {
             pt: [`Cria de Lobo`, UW],
             fr: [`Louveteau-Garou`, UW],
             en: [`Werewolf Cub`, UW]
+        },
+    },
+
+    // m10 | Disguiser Werewolf
+    "m10": {
+        name: { pt: "Lobisomem Disfarçador", fr: "Loup-garou Masqué", en: "Disguiser Werewolf" },
+        mainDescription: {
+            pt: ["Se a carta do Lobisomem Disfarçador for revelada a outra personagem, é mostrada em vez disso como a carta do último alvo da caça dos Lobisomens."],
+            fr: ["Si la carte du Loup-garou Masqué est révélée à un autre personnage, elle apparaît à la place comme celle de la dernière cible de la chasse des Loups-garous."],
+            en: ["If the Disguiser Werewolf’s card is revealed to another character, it is shown instead as the latest target of the Werewolves’ hunt."]
+        },
+        details: [WEREWOLF_POISON_DETAIL],
+        objective: EVIL_BEING_OBJECTIVE,
+        origin: {
+            pt: [`Disfarçador`, TOS],
+            fr: [`Masqué`, TOS],
+            en: [`Disguiser`, TOS]
         },
     },
 
