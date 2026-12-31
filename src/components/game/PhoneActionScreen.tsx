@@ -37,7 +37,7 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
   selectionInstruction?: string;
   unframed?: boolean;
   gmControlled?: boolean;
-  appearance?: { title: string; icon: LucideIcon; border: string; accent: string };
+  appearance?: { title: string; icon: LucideIcon; border: string; accent: string; artwork?: string };
   draftSelection?: ReturnType<typeof usePhoneSelection>;
 }) {
   const translation = getTranslation(language);
@@ -78,6 +78,7 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
   const angleForSeat = ellipseSeatAngles(players.length, MAP_MAX_WIDTH * MAP_HORIZONTAL_RADIUS, verticalRadius);
   const presentation = PHONE_ACTION_PRESENTATION[session.mode];
   const Icon = appearance?.icon ?? presentation.icon;
+  const artwork = appearance?.artwork ?? presentation.artwork;
   const viewingCurseNotice = session.mode === PHONE_MODE.MOTHER_OF_WEREWOLVES_CURSE
     && playerId !== "gm" && playerId !== session.sourcePlayerId;
   const title = appearance?.title ?? (viewingCurseNotice ? text.curse : getPhoneActionTitle(session.mode, translation));
@@ -118,7 +119,7 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
   const content = <>
       {showHeader && <header className="flex items-center gap-3 border-b border-gold/20 pb-3">
         {gmControlled && <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gold/25 bg-background/60 ${theme.accent}`}>
-          <Icon className="h-5 w-5" />
+          {artwork ? <img src={artwork} alt="" aria-hidden="true" className="h-5 w-5 object-contain" /> : <Icon className="h-5 w-5" />}
         </span>}
         <h2 className="min-w-0 font-display text-xl font-semibold text-foreground">{title}</h2>
       </header>}
@@ -168,7 +169,9 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
           className="relative mx-auto w-full max-w-[19rem]"
           style={{ height: mapHeight }}
         >
-          <Icon className="absolute left-1/2 top-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2 opacity-50" />
+          {artwork
+            ? <img src={artwork} alt="" aria-hidden="true" className="absolute left-1/2 top-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2 object-contain opacity-60" />
+            : <Icon className="absolute left-1/2 top-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2 opacity-50" />}
           {players.map((player, index) => {
             const angle = angleForSeat(index);
             const voters = Object.entries(session.votes).filter(([, id]) => id === player.id)

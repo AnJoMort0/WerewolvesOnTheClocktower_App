@@ -59,7 +59,7 @@ describe("Excel-driven role collection contracts", () => {
     ]);
     expect(INFO_ROLES).toEqual(["v02", "v03", "v04", "v06", "v23", "v25", "v26", "v28", "v30", "v31"]);
     expect(LAMPLIGHTER_VISIBLE_ROLES).toEqual([
-      "a04", "e03", "m01", "m03", "m07", "s01", "t03", "t05", "t08", "t09", "t10",
+      "a04", "e03", "m01", "m03", "m07", "s01", "t03", "t05", "t08", "t09", "t11",
       "v04", "v10", "v13", "v14", "v18", "v23", "v26", "v30", "x01",
     ]);
     expect(LAMPLIGHTER_ASSIGNMENT_ROLES).toEqual(["m01", "m07", "s01", "v10", "v13", "v14", "v18", "v30"]);
@@ -298,8 +298,9 @@ describe("random assignment eligibility", () => {
     expect(MIME_COPY_ROLES).not.toContain("m07");
     expect(MIME_COPY_ROLES).not.toContain("s01");
     expect(LIMITED_USE_ROLES).not.toContain("t01");
+    expect(LIMITED_USE_ROLES).not.toContain("t10");
     expect(LIMITED_USE_ROLES).toContain("t03");
-    expect(LIMITED_USE_ROLES).toContain("t10");
+    expect(LIMITED_USE_ROLES).toContain("t11");
   });
 
   it("keeps every generated lot valid, including linked roles and families", () => {

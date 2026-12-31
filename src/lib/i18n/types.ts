@@ -490,12 +490,15 @@ export interface UIStrings {
   confirmChanges: string;
   advancedCharacters: string;
   addPreferredRole: string;
+  searchRoles: string;
+  noMatchingRoles: string;
   preferredRoleHint: string;
   normalMode: string;
   gameMode: string;
   gameModeDragHint: string;
   beginnerMode: string;
   completeRulebook: string;
+  eightToElevenMode: string;
   inspectObservations: string;
   devTestPlayers: string;
   developmentMode: string;

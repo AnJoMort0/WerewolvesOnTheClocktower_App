@@ -5,6 +5,9 @@ import type { PlayerActionMirror } from "@/hooks/usePlayerActionMirrors";
 import type { PhoneView } from "@/lib/phoneActions";
 import { PHONE_MODE } from "@/lib/phoneActionModes";
 import { Crosshair, RotateCcw, Waypoints } from "lucide-react";
+import assassinateIcon from "@/assets/display/icons/assassinate.webp";
+import ghostResurrectIcon from "@/assets/display/icons/ghost_resurrect.webp";
+import webbedIcon from "@/assets/display/icons/webbed.webp";
 import { useState } from "react";
 import { RoleSelector } from "./RoleSelector";
 import { Button } from "@/components/ui/button";
@@ -46,6 +49,7 @@ export function GMPlayerActionModal({ mode, players, language, onClose, onConfir
     </div> : <PhoneActionScreen key={mode.id} session={view} playerId="gm" language={language} pending={false} connected gmControlled showHeader={false}
       unframed
       appearance={{ title, icon: resurrect ? RotateCcw : web ? Waypoints : Crosshair,
+        artwork: resurrect ? ghostResurrectIcon : web ? webbedIcon : assassinateIcon,
         border: resurrect ? "border-emerald-500/50 ring-emerald-500/10" : web ? "border-cyan-500/50 ring-cyan-500/10" : "border-destructive/50 ring-destructive/10",
         accent: resurrect ? "text-emerald-300" : web ? "text-cyan-300" : "text-destructive" }}
       onSend={(type, target) => { if (type === "confirm" && target) onConfirm(target); }} />}

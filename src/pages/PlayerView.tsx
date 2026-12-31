@@ -19,7 +19,7 @@ import { HoldToRevealButton } from "@/components/game/HoldToRevealButton";
 import { PhaseAtmosphere } from "@/components/game/PhaseAtmosphere";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { EVIL_ROLES, isRoleId, ROLES, WEREWOLF_ROLES, type RoleId } from "@/lib/roles";
+import { EVIL_ROLES, isEightToElevenPlayerCount, isRoleId, ROLES, WEREWOLF_ROLES, type RoleId } from "@/lib/roles";
 import { RevealModal } from "@/components/game/RevealModal";
 import { GameOverModal } from "@/components/game/GameOverModal";
 import { GameLogModal } from "@/components/game/GameLogModal";
@@ -1589,6 +1589,7 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
         language={language}
         roleId={rulebookRoleId}
         beginnerMode={phaseInfo?.beginnerMode ?? false}
+        eightToElevenMode={!(phaseInfo?.beginnerMode ?? false) && isEightToElevenPlayerCount(roomPlayers.filter((p) => !p.is_traveller).length)}
       />
       {!hidden && <GameOverModal
         result={gameOverDismissed ? null : gameOver}

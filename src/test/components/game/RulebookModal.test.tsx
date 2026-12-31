@@ -125,4 +125,15 @@ describe("RulebookModal", () => {
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
+
+  it("adapts full modal list to eightToElevenMode while still showing an explicitly opened single card", () => {
+    HTMLElement.prototype.scrollTo = vi.fn();
+    render(<MemoryRouter><SkinPackProvider><RulebookModal open onOpenChange={vi.fn()} language="en" roleId="s01" eightToElevenMode /></SkinPackProvider></MemoryRouter>);
+    expect(document.querySelector("article#s01")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "View all characters" }));
+    expect(document.querySelector("article#a04")).toBeInTheDocument();
+    expect(document.querySelector("article#e02")).toBeInTheDocument();
+    expect(document.querySelector("article#s01")).not.toBeInTheDocument();
+    expect(document.querySelector("article#m11")).not.toBeInTheDocument();
+  });
 });

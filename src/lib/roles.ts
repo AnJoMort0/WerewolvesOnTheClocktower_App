@@ -342,9 +342,9 @@ export const MIME_COPY_ROLES: RoleId[] = [
   "x01",
 ];
 
-/** Limited-use cards that can be revealed to the Lamplighter (v21). Explicitly excludes t01 Lawyer. */
+/** Limited-use cards that can be revealed to the Lamplighter (v21). Explicitly excludes t01 Lawyer and t10 Medium. */
 export const LAMPLIGHTER_VISIBLE_ROLES: RoleId[] = [
-  "a04", "e03", "m01", "m03", "m07", "s01", "t03", "t05", "t08", "t09", "t10",
+  "a04", "e03", "m01", "m03", "m07", "s01", "t03", "t05", "t08", "t09", "t11",
   "v04", "v10", "v13", "v14", "v18", "v23", "v26", "v30", "x01",
 ];
 

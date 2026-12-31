@@ -196,8 +196,6 @@ export function getLamplighterCheckboxes(state: GMGameState, playerId: string, a
     case "t09":
     case "t11":
       return Array.from({ length: 2 }, (_, i) => (state.travellerUses[playerId] ?? 0) > i);
-    case "t10":
-      return [];
     default:
       return [];
   }

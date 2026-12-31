@@ -23,6 +23,8 @@ import { useSkinPack } from "@/lib/skinPackContext";
 import { resolveObservation } from "@/lib/information";
 import poisonedIcon from "@/assets/display/icons/poisoned.webp";
 import cursedIcon from "@/assets/display/icons/cursed.webp";
+import inspectIcon from "@/assets/display/icons/inspect.webp";
+import mimeModalIcon from "@/assets/display/icons/mime_modal.webp";
 import { toast } from "sonner";
 import type { PlayerStatus } from "@/lib/effects";
 import { EMPTY_POWER_STATE, type PowerState } from "@/lib/powerState";
@@ -622,31 +624,31 @@ function ScriptLineDisplay({
                 aria-label={t("revealFortuneTellerTitle", lang)}
                 title={t("revealFortuneTellerTitle", lang)}
               >
-                <Smartphone aria-hidden="true" className="h-4 w-4" />
+                <img src={inspectIcon} alt="" aria-hidden="true" className="h-4 w-4 object-contain" />
               </button>
             )}
             {isLittleGirlLine && onLittleGirlReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onLittleGirlReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealLittleGirlTitle", lang)} title={t("revealLittleGirlTitle", lang)}><Smartphone aria-hidden="true" className="h-4 w-4" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onLittleGirlReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealLittleGirlTitle", lang)} title={t("revealLittleGirlTitle", lang)}><img src={inspectIcon} alt="" aria-hidden="true" className="h-4 w-4 object-contain" /></button>
             )}
             {isLamplighterLine && onLamplighterReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onLamplighterReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealLamplighterTitle", lang)} title={t("revealLamplighterTitle", lang)}><Smartphone aria-hidden="true" className="h-4 w-4" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onLamplighterReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealLamplighterTitle", lang)} title={t("revealLamplighterTitle", lang)}><img src={inspectIcon} alt="" aria-hidden="true" className="h-4 w-4 object-contain" /></button>
             )}
             {isWerewolfSeerLine && onWerewolfSeerReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onWerewolfSeerReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealVampireWolfTitle", lang)} title={t("revealVampireWolfTitle", lang)}><Smartphone aria-hidden="true" className="h-4 w-4" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onWerewolfSeerReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealVampireWolfTitle", lang)} title={t("revealVampireWolfTitle", lang)}><img src={inspectIcon} alt="" aria-hidden="true" className="h-4 w-4 object-contain" /></button>
             )}
             {isMimeRevealLine && onMimeReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onMimeReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={getRoleLabel("a03", lang)} title={getRoleLabel("a03", lang)}><Smartphone aria-hidden="true" className="h-4 w-4" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onMimeReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={getRoleLabel("a03", lang)} title={getRoleLabel("a03", lang)}><img src={mimeModalIcon} alt="" aria-hidden="true" className="h-4 w-4 object-contain" /></button>
             )}
             {isSpiderCaughtLine && !dynamicText && onSpiderReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onSpiderReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("spiderEyeReveal", lang)} title={t("spiderEyeReveal", lang)}><Smartphone aria-hidden="true" className="h-4 w-4" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onSpiderReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("spiderEyeReveal", lang)} title={t("spiderEyeReveal", lang)}><img src={inspectIcon} alt="" aria-hidden="true" className="h-4 w-4 object-contain" /></button>
             )}
             {isSpyLine && onSpyReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onSpyReveal(sourcePlayerId); }} data-information-control data-information-role="f02" data-information-source={sourcePlayerId ?? "original"} className={revealButtonClass} aria-label={t("spyEyeReveal", lang)} title={t("spyEyeReveal", lang)}><Smartphone aria-hidden="true" className="h-4 w-4" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onSpyReveal(sourcePlayerId); }} data-information-control data-information-role="f02" data-information-source={sourcePlayerId ?? "original"} className={revealButtonClass} aria-label={t("spyEyeReveal", lang)} title={t("spyEyeReveal", lang)}><img src={inspectIcon} alt="" aria-hidden="true" className="h-4 w-4 object-contain" /></button>
             )}
             {isMonkeyLine && onMonkeyReveal && (
               <button type="button" onClick={(event) => { event.stopPropagation(); onMonkeyReveal(sourcePlayerId); }}
                 data-information-control className={revealButtonClass} aria-label={getRoleLabel("v26", lang)} title={getRoleLabel("v26", lang)}>
-                <Smartphone aria-hidden="true" className="h-4 w-4" />
+                <img src={inspectIcon} alt="" aria-hidden="true" className="h-4 w-4 object-contain" />
               </button>
             )}
           </div>
@@ -1339,7 +1341,7 @@ export const NightScript = ({
         return item;
       }) };
     });
-  }, [completedLineKeys, collectorCopies, sourceEffects, colossusNightSeed, nightNumber, filterLine, roleAssignments, effectivelyDead, _permanentlyDeadPlayerIds, prophecyGhostPlayerIds, localizedScripts, lang, sectionLabels, actorCopiedRole, actorPlayerId, actorCopyNoticeNight, actorPowerState.santaCoalCharges, actorPowerState.shepherdCharges, actorPowerState.shamanCharges, actorPowerState.foxDisabled, baseRoleAssignments, conditionKeys, shouldShowFortuneTellerLine, shouldShowMimeCopiedLine, deathTriggeredSourcePlayerIds, drunkardMechanicPlayerIds, drunkardReplacementRole, mimeMechanicalRole, mimePlayerId, dogWolfPlayerIds, dogWolfStates, abilityRoleAssignments, independentPowerStates, isPlayerActingPoisoned, spiderCaughtBySource, _playerEffects]);
+  }, [completedLineKeys, collectorCopies, sourceEffects, colossusNightSeed, nightNumber, filterLine, roleAssignments, effectivelyDead, _permanentlyDeadPlayerIds, prophecyGhostPlayerIds, localizedScripts, lang, sectionLabels, actorCopiedRole, actorPlayerId, actorCopyNoticeNight, actorPowerState.santaCoalCharges, actorPowerState.shepherdCharges, actorPowerState.shamanCharges, actorPowerState.foxDisabled, baseRoleAssignments, conditionKeys, shouldShowFortuneTellerLine, shouldShowMimeCopiedLine, deathTriggeredSourcePlayerIds, drunkardMechanicPlayerIds, drunkardReplacementRole, mimeMechanicalRole, mimePlayerId, dogWolfPlayerIds, dogWolfStates, abilityRoleAssignments, independentPowerStates, isPlayerActingPoisoned, spiderCaughtBySource, _playerEffects, illusionPlayerIds]);
 
   const getItemParticipants = useCallback((item: ScriptRenderItem): string[] => {
     const sourcePlayerId = item.sourcePlayerId ?? (item.actorLine || item.actorNotice ? actorPlayerId : item.mimeLine ? mimePlayerId : null);
@@ -1369,7 +1371,7 @@ export const NightScript = ({
       return packLine ? player.id !== mimePlayerId && (effects?.has("werewolf_turned") || WEREWOLF_ROLES.includes(role) || WEREWOLF_ROLES.includes(objectiveRoleAssignments[player.id]) || (role === "v06" && !isPlayerActingPoisoned(player.id)))
         : !!role && !!item.line.requires?.includes(role);
     }).map((player) => player.id);
-  }, [actorPlayerId, players, _playerEffects, _permanentlyDeadPlayerIds, prophecyGhostPlayerIds, abilityRoleAssignments, objectiveRoleAssignments, mimePlayerId, isPlayerActingPoisoned]);
+  }, [actorPlayerId, players, _playerEffects, _permanentlyDeadPlayerIds, prophecyGhostPlayerIds, abilityRoleAssignments, objectiveRoleAssignments, mimePlayerId, isPlayerActingPoisoned, dogWolfPlayerIds, dogWolfStates]);
 
   useEffect(() => {
     onScriptLinesChange?.(scriptLines.flatMap((section) => section.items.map((item) => ({
@@ -1497,7 +1499,9 @@ export const NightScript = ({
                     title={phoneLabel}
                     onClick={(event) => { event.stopPropagation(); onPhoneToggle(phoneMode, item.key, sourcePlayerId, item.progressOrder); }}
                     className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm transition-colors hover:bg-primary/20 ${phoneActive ? "bg-primary/20 ring-1 ring-inset ring-primary/30" : ""} ${phoneIconClass}`}
-                  ><Smartphone aria-hidden="true" className="h-4 w-4" /></button>
+                  >{phonePresentation?.artwork
+                    ? <img src={phonePresentation.artwork} alt="" aria-hidden="true" className="h-4 w-4 object-contain" />
+                    : <Smartphone aria-hidden="true" className="h-4 w-4" />}</button>
                 ) : null}
                 line={item.line}
                 poisonedRoles={poisonedRoles}

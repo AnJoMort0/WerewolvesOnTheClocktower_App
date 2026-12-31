@@ -159,7 +159,7 @@ export function PlayerStatusPopover({ children, embeddedTrigger = false, actions
     return { ...action, label: `${t("revertAction")} ${objectiveLabel(objective.role, playerName)}${siblings.length > 1 ? ` · #${siblings.indexOf(action) + 1}` : ""}` };
   });
   const groups = new Map<string, ContextAction[]>();
-  const groupLabels = { kill: t("actionKill"), poison: t("actionPoison"), protection: t("contextProtection"), relationship: t("contextRelationship"),
+  const groupLabels = { kill: t("actionKill"), tribunal: t("actionExecute"), poison: t("actionPoison"), protection: t("contextProtection"), relationship: t("contextRelationship"),
     blockers: t("contextPowerBlockers"), clothing: t("contextClothing"), votes: t("contextVotes"), spider: t("contextSpider"),
     copy: t("contextCopy"), resurrect: t("actionResurrect"), objective: t("contextObjective") };
   for (const action of placeContextSlots([...correctedActions, ...alignmentActions])) {

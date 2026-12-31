@@ -140,6 +140,19 @@ describe("PlayerStatusPopover", () => {
     fireEvent.click(exile);
     expect(onSetExiled).toHaveBeenCalledOnce();
   });
+
+  it("places Execute and Exile on their own popover line separate from Kill", () => {
+    const { getByRole, queryByRole } = render(<LanguageContext.Provider value="en">
+      <PlayerStatusPopover open actions={[
+        { id: "manual-kill", control: { id: "manual-kill", category: "kill" }, category: "Kill", label: "Kill – Manual", onSelect: vi.fn() },
+        { id: "manual-permanent", control: { id: "manual-permanent", category: "permanent" }, category: "Perma-Kill", label: "Perma-Kill – Manual", onSelect: vi.fn() },
+        { id: "execute", control: { id: "execute", category: "tribunal" }, category: "Tribunal", label: "Execute – Manual", onSelect: vi.fn() },
+      ]}><button type="button">Player</button></PlayerStatusPopover>
+    </LanguageContext.Provider>);
+    expect(getByRole("button", { name: "Kill" })).toHaveAttribute("aria-expanded", "false");
+    expect(getByRole("button", { name: "Execute – Manual" })).not.toHaveAttribute("aria-expanded");
+    expect(queryByRole("button", { name: "Kill – Manual" })).toBeNull();
+  });
 });
 
 it("retains source-specific corrections for prevented actions and distinguishes deliberate Override", async () => {

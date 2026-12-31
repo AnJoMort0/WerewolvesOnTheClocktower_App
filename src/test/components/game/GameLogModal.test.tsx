@@ -70,7 +70,7 @@ describe("GameLogModal", () => {
     expect(logRow).toHaveTextContent("Traveller power");
     expect(logRow).toHaveTextContent("Copied the most recently deceased player's power.");
     expect(logRow).toHaveTextContent("Mira");
-    expect(logRow?.querySelector("svg.lucide-zap")).toBeInTheDocument();
+    expect(logRow?.querySelector('img[src*="point.webp"]')).toBeInTheDocument();
   });
 
   it("renders dense rows, omits legacy activity rows and filters by clicked participants", () => {

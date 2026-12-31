@@ -26,14 +26,37 @@ export function circleLayout(slots: number, compact: boolean, availableWidth?: n
   const base = Math.min(260, 80 + slots * 12);
   const naturalX = Math.min(520, base * 2) * scale;
   const edgeSpace = seatSize ? Math.max(96, seatSize.width + 16) : 140;
-  const width = Math.min(naturalX * 2 + edgeSpace, availableWidth ?? Infinity);
-  const radiusX = Math.max(1, (width - edgeSpace) / 2);
+  const maxWidth = availableWidth ?? Infinity;
+  let width = Math.min(naturalX * 2 + edgeSpace, maxWidth);
+  let radiusX = Math.max(1, (width - edgeSpace) / 2);
+  const baseRadiusY = Math.min(280, base * 0.95) * scale;
+  // When measured seats would stretch vertically or narrow-stack at naturalX,
+  // fill available horizontal space first before increasing radiusY.
+  if (seatSize && slots > 2 && availableWidth !== undefined && availableWidth > width) {
+    const chordTooTight = 2 * radiusX * Math.sin(Math.PI / slots) < seatSize.width + 12;
+    let forcesVerticalStretch = false;
+    if (!chordTooTight) {
+      for (let seat = 0; seat < slots; seat++) {
+        const a = seatAngle(seat, slots), b = seatAngle(seat + 1, slots);
+        if (radiusX * Math.abs(Math.cos(a) - Math.cos(b)) >= seatSize.width + 12) continue;
+        const dy = Math.abs(Math.sin(a) - Math.sin(b));
+        if (dy > 0.001 && (seatSize.height + 12) / dy > baseRadiusY) {
+          forcesVerticalStretch = true;
+          break;
+        }
+      }
+    }
+    if (chordTooTight || forcesVerticalStretch) {
+      width = availableWidth;
+      radiusX = Math.max(1, (width - edgeSpace) / 2);
+    }
+  }
   // If the top pair is too close horizontally, increasing height alone cannot
   // separate them. Use arc spacing before the vertical scale becomes excessive.
   const narrow = (width < 600 && radiusX < naturalX)
     || (!!seatSize && slots > 2 && 2 * radiusX * Math.sin(Math.PI / slots) < seatSize.width + 12);
   const seatSpacing = seatSize ? Math.ceil(Math.hypot(seatSize.width, seatSize.height)) + 12 : 100;
-  let radiusY = Math.max(Math.min(280, base * 0.95) * scale, narrow ? slots * seatSpacing / 4 : 0);
+  let radiusY = Math.max(baseRadiusY, narrow ? slots * seatSpacing / 4 : 0);
   if (!narrow && seatSize) {
     for (let seat = 0; seat < slots; seat++) {
       const a = seatAngle(seat, slots), b = seatAngle(seat + 1, slots);

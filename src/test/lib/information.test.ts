@@ -605,7 +605,7 @@ describe("selected phone information", () => {
     expect(getMimeCopyCandidates({ ...base, roleAssignments, effectiveRoleAssignments: copyingSister, abilityRoleAssignments: copyingSister })).toEqual([]);
   });
 
-  it("computes Lamplighter (v21) expanded 20-role checkboxes safely including t10 and excludes t01", () => {
+  it("computes Lamplighter (v21) expanded 20-role checkboxes including t11 and excluding t01/t10", () => {
     const s = createGMGameState();
     s.roleAssignments = { lamp: "v21", actor: "a04", fox: "v04", monkey: "v26", gun: "t03", collector: "t05", harlot: "t08", bone: "t09", med: "t10", doom: "t11", lawyer: "t01" };
     s.actorIdolUses = 1; s.foxDisabled = true; s.monkeyDisabled = false;
@@ -618,14 +618,18 @@ describe("selected phone information", () => {
     expect(getLamplighterCheckboxes(s, "collector", "t05")).toEqual([false]);
     expect(getLamplighterCheckboxes(s, "harlot", "t08")).toEqual([true]);
     expect(getLamplighterCheckboxes(s, "bone", "t09")).toEqual([true, true]);
-    expect(getLamplighterCheckboxes(s, "med", "t10")).toEqual([]);
     expect(getLamplighterCheckboxes(s, "doom", "t11")).toEqual([true, false]);
 
-    // Poisoned Lamplighter seeing t10 (0 checkboxes) does not crash.
-    const medOnly = createGMGameState();
-    medOnly.roleAssignments = { lamp: "v21", med: "t10", lawyer: "t01" };
-    const res = resolveEyeInformation(medOnly, "lamp", "v21", context(medOnly, true));
-    expect(findInformation(res, "lamp", "v21")?.cards).toEqual([{ roleId: "t10", checkboxes: [] }]);
+    // t11 Doomsayer is eligible while t01 Lawyer and t10 Medium are excluded.
+    const doomOnly = createGMGameState();
+    doomOnly.roleAssignments = { lamp: "v21", doom: "t11", med: "t10", lawyer: "t01" };
+    doomOnly.travellerUses = { doom: 1 };
+    const res = resolveEyeInformation(doomOnly, "lamp", "v21", context(doomOnly, false));
+    expect(findInformation(res, "lamp", "v21")?.cards).toEqual([{ roleId: "t11", checkboxes: [true, false] }]);
+    const excludedOnly = createGMGameState();
+    excludedOnly.roleAssignments = { lamp: "v21", med: "t10", lawyer: "t01" };
+    const emptyRes = resolveEyeInformation(excludedOnly, "lamp", "v21", context(excludedOnly, false));
+    expect(findInformation(emptyRes, "lamp", "v21")?.cards).toEqual([]);
   });
 
   it("shares Spy spied_on history across a paired Owner and Dog", () => {

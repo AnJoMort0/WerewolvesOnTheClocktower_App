@@ -100,12 +100,13 @@ function describeCorrection(state: GMGameState, id: string): ContextControl | nu
   return null;
 }
 
-const CONTEXT_CATEGORY_ORDER = ["kill", "permanent", "poison", "protection", "relationship", "effect", "copy", "resurrect", "tribunal", "objective"] as const;
+const CONTEXT_CATEGORY_ORDER = ["kill", "permanent", "tribunal", "poison", "protection", "relationship", "effect", "copy", "resurrect", "objective"] as const;
 
 /** Visible groups describe mechanics, never the internal effect implementation. */
-export function contextGroup(control: ContextControl): "kill" | "poison" | "protection" | "relationship" | "blockers" | "clothing" | "votes" | "spider" | "copy" | "resurrect" | "objective" | null {
+export function contextGroup(control: ContextControl): "kill" | "tribunal" | "poison" | "protection" | "relationship" | "blockers" | "clothing" | "votes" | "spider" | "copy" | "resurrect" | "objective" | null {
   const effect = control.effect?.replace(/_(dog|mime)$/, "");
-  if (["kill", "permanent", "tribunal"].includes(control.category) || effect === "tetanus") return "kill";
+  if (control.category === "tribunal") return "tribunal";
+  if (["kill", "permanent"].includes(control.category) || effect === "tetanus") return "kill";
   if (effect === "poison" || control.category === "poison") return "poison";
   if (effect?.startsWith("immunity_") || effect?.startsWith("devil_advocate_") || control.category === "protection") return "protection";
   // The existing Host effect carries the Asleep artwork and wake blocker.

@@ -70,7 +70,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { generateRoster, ESSENTIAL_ROLES, EVIL_ROLES, ROLES, TRAVELLER_ROLES, WEREWOLF_ROLES, WEB_IMMUNE_ROLES, getExpectedWerewolfCount, hasSpyInformationPool, isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
+import { generateRoster, ESSENTIAL_ROLES, EVIL_ROLES, ROLES, TRAVELLER_ROLES, WEREWOLF_ROLES, WEB_IMMUNE_ROLES, getExpectedWerewolfCount, hasSpyInformationPool, isCopyableRole, isEightToElevenPlayerCount, isRoleId, type RoleId } from "@/lib/roles";
 import { LanguageContext, coerceLanguage, getEffectLabel, getRoleLabel, getTranslation, t, getToast, getValidation, format, type Language, type WinKind } from "@/lib/i18n";
 import { getActiveSeasonalRoleIds, resolveRoleImage } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
@@ -6086,6 +6086,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         language={lang}
         roleId={rulebookRoleId}
         beginnerMode={beginnerMode}
+        eightToElevenMode={!beginnerMode && isEightToElevenPlayerCount(players.filter((p) => !p.is_traveller).length)}
       />
 
       <GameLogModal

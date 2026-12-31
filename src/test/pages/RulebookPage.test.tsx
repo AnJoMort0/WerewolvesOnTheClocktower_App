@@ -24,6 +24,27 @@ describe("standalone rulebook lore explanations", () => {
     expect(screen.getByRole("button", { name: "Complete Rulebook" })).toHaveAttribute("aria-pressed", "true");
     expect(document.getElementById("t01")).toBeInTheDocument();
     expect(document.getElementById("t02")).not.toBeInTheDocument();
+
+    // Language buttons are available on the in-app /rulebook route too.
+    expect(screen.getByRole("button", { name: "English" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Português" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Français" })).toBeInTheDocument();
+
+    // 8-11 Players toggle switches to EIGHT_TO_ELEVEN_ROLE_SET.
+    fireEvent.click(screen.getByRole("button", { name: "8-11 Players" }));
+    expect(screen.getByRole("button", { name: "8-11 Players" })).toHaveAttribute("aria-pressed", "true");
+    expect(document.getElementById("a04")).toBeInTheDocument();
+    expect(document.getElementById("a05")).toBeInTheDocument();
+    expect(document.getElementById("l03")).toBeInTheDocument();
+    expect(document.getElementById("e02")).toBeInTheDocument();
+    expect(document.getElementById("f01")).not.toBeInTheDocument();
+    expect(document.getElementById("f02")).not.toBeInTheDocument();
+    expect(document.getElementById("a02")).not.toBeInTheDocument();
+    expect(document.getElementById("l02")).not.toBeInTheDocument();
+    expect(document.getElementById("m01")).not.toBeInTheDocument();
+    expect(document.getElementById("m11")).not.toBeInTheDocument();
+    expect(document.getElementById("s01")).not.toBeInTheDocument();
+    expect(document.getElementById("character-type-lover")).not.toBeInTheDocument();
   });
 
   it("opens a public character anchor and lets readers change language without game navigation", async () => {

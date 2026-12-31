@@ -11,6 +11,11 @@ describe("responsive circle geometry", () => {
     expect(expanded.radiusX).toBeGreaterThan(ordinary.radiusX);
     expect(circleLayout(8, false, 1400, size)).toEqual(expect.objectContaining({ height: circleLayout(8, false, 1400).height }));
     expect(circleLayout(16, false, 1400, size).height).toBeGreaterThan(circleLayout(16, false, 1400).height);
+    const wide = circleLayout(16, false, 1400, size);
+    const narrower = circleLayout(16, false, 1100, size);
+    expect(wide.width).toBe(1400);
+    expect(wide.radiusX).toBeGreaterThan(narrower.radiusX);
+    expect(wide.height).toBeLessThanOrEqual(narrower.height);
   });
 
   it("keeps opposing GM blocks apart at the ends of a dense phone oval, including scrollbar space", () => {
