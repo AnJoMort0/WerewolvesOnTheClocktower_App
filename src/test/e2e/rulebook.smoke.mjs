@@ -73,7 +73,7 @@ try {
   await cdp.evaluate(page, "document.fonts.ready");
   const beginnerPage = await cdp.page(`${base}${prefix}?lang=en&mode=beginner`);
   await cdp.wait(beginnerPage, "!!document.querySelector('article[lang=en]') && !!document.getElementById('v03')");
-  assert.equal(await cdp.evaluate(beginnerPage, "document.getElementById('t01') === null && document.getElementById('v28') === null && !!document.getElementById('character-type-lover')"), true);
+  assert.equal(await cdp.evaluate(beginnerPage, "!!document.getElementById('t01') && document.getElementById('t02') === null && document.getElementById('v28') === null && !!document.getElementById('character-type-lover')"), true);
   // Both build roots must resolve the checked-in skin packs, including the notice's seasonal condition.
   const skinsPage = await cdp.page(`${base}${prefix}?lang=en`);
   const vigilantePage = await cdp.page(`${base}${prefix}?lang=en#v32`);

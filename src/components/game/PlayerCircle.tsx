@@ -132,6 +132,8 @@ interface PlayerCircleProps {
   allowFlexibleRoleSkins?: boolean;
   nightNumber?: number;
   gameCyclePhase?: "night" | "day" | "tribunal";
+  centerContent?: React.ReactNode;
+  minCenterDiameter?: number;
 }
 
 export const PlayerCircle = ({
@@ -218,6 +220,8 @@ export const PlayerCircle = ({
   allowFlexibleRoleSkins = true,
   nightNumber = 1,
   gameCyclePhase = "night",
+  centerContent,
+  minCenterDiameter = 0,
 }: PlayerCircleProps) => {
   const [openPopoverId, setOpenPopoverId] = useState<string | null>(null);
   const roleLabel = useRoleLabel();
@@ -227,7 +231,8 @@ export const PlayerCircle = ({
   const seatedPlayers = players.filter((p) => p.seat_position !== null);
   const seatsRef = useRef<HTMLDivElement>(null);
   const [draggedPlayerId, setDraggedPlayerId] = useState<string | null>(null);
-  const cancelSeatMotion = useSeatingMotion(seatsRef, !!draggedPlayerId);
+  const [availableWidth, setAvailableWidth] = useState<number>();
+  const cancelSeatMotion = useSeatingMotion(seatsRef, !!draggedPlayerId, availableWidth);
   // Listen after sources populate dataTransfer, including roster and Traveller sources
   // outside this circle. No pointer-move state or reads from protected dragover data.
   useEffect(() => {
@@ -254,7 +259,6 @@ export const PlayerCircle = ({
 
   const publicDisplay = hideSensitiveInfo && !isGM;
   const containerRef = useRef<HTMLDivElement>(null);
-  const [availableWidth, setAvailableWidth] = useState<number>();
   const measureRoleSeats = isGM && !hideSensitiveInfo && (isPlaying || !!onPlayerClick);
   const [seatSize, setSeatSize] = useState<{ width: number; height: number }>();
   useEffect(() => {
@@ -274,8 +278,9 @@ export const PlayerCircle = ({
     measure();
     return () => observer.disconnect();
   }, [players, measureRoleSeats, publicDisplay]);
-  const layout = useMemo(() => circleLayout(totalSlots, compact, availableWidth, seatSize), [totalSlots, compact, availableWidth, seatSize]);
+  const layout = useMemo(() => circleLayout(totalSlots, compact, availableWidth, seatSize, minCenterDiameter), [totalSlots, compact, availableWidth, seatSize, minCenterDiameter]);
   const { radiusX, radiusY } = layout;
+  const innerDiameter = Math.max(0, Math.floor(Math.min(radiusX * 2 - (seatSize?.width ?? 96), radiusY * 2 - (seatSize?.height ?? 96)) - 16));
   const largeDisplay = publicDisplay && (availableWidth ?? 0) >= 600 && totalSlots <= 16;
   const publicName = largeDisplay ? "max-w-[132px] text-xl" : "max-w-[84px] text-sm";
 
@@ -449,12 +454,18 @@ export const PlayerCircle = ({
   return (
     <div ref={containerRef} className="w-full min-w-0">
     <div ref={seatsRef} data-player-circle className="relative mx-auto max-w-full" style={{ width: containerW, height: containerH }}>
-      <div className="absolute inset-0 flex items-center justify-center">
-        <div className="w-16 h-16 rounded-full border border-border/50 flex items-center justify-center">
-          <span className={`font-display tracking-wider ${publicDisplay ? "text-foreground text-base" : "text-muted-foreground/40 text-xs"}`}>
-            {seatedPlayers.length}/{totalSlots}
-          </span>
-        </div>
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+        {centerContent ? (
+          <div style={{ "--circle-inner-diameter": `${Math.max(112, innerDiameter)}px` } as React.CSSProperties}>
+            {centerContent}
+          </div>
+        ) : (
+          <div className="w-16 h-16 rounded-full border border-border/50 flex items-center justify-center">
+            <span className={`font-display tracking-wider ${publicDisplay ? "text-foreground text-base" : "text-muted-foreground/40 text-xs"}`}>
+              {seatedPlayers.length}/{totalSlots}
+            </span>
+          </div>
+        )}
       </div>
 
       {Array.from({ length: totalSlots }).map((_, i) => {
@@ -598,7 +609,7 @@ export const PlayerCircle = ({
                       className="absolute -bottom-1 -left-1 h-6 w-6 rounded border border-amber-300 object-cover shadow"
                     />
                   )}
-                  {seated && dogWolfOwnerRoles[seated.id] && (
+                  {!hideSensitiveInfo && seated && dogWolfOwnerRoles[seated.id] && (
                     <img
                       src={getRoleImage(dogWolfOwnerRoles[seated.id])}
                       alt={roleLabel(dogWolfOwnerRoles[seated.id])}
@@ -615,7 +626,7 @@ export const PlayerCircle = ({
                   </span>
                 )}
               </SeatControl>)}
-              <div data-player-power-usage className="gm-power-usage flex max-w-full flex-wrap justify-center gap-0.5 empty:hidden">
+              {!hideSensitiveInfo && <div data-player-power-usage className="gm-power-usage flex max-w-full flex-wrap justify-center gap-0.5 empty:hidden">
               {isGM && !isPermanentlyDead && (mechanicalRole === "v10" || mechanicalRole === "v18") && (
                 <div className="flex" onClick={event => event.stopPropagation()}>
                   <LimitedPowerUses
@@ -764,7 +775,7 @@ export const PlayerCircle = ({
                   />
                 </label>
               )}
-              </div>
+              </div>}
             </div>
           </div>
         ) : (

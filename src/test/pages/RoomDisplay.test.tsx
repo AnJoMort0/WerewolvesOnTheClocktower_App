@@ -70,12 +70,13 @@ describe("RoomDisplay", () => {
     expect(indicators).toHaveLength(1);
     const phase = document.querySelector("[data-display-phase]");
     expect(phase).toHaveTextContent("Night 1");
+    expect(document.querySelector("[data-player-circle]")).toHaveTextContent("2/2");
   });
 
   it.each([
     { phase: "day" as const, phaseNumber: 2, label: "Day 2" },
     { phase: "tribunal" as const, phaseNumber: 2, label: "Tribunal 2" },
-  ])("keeps $label in the top-left header without duplicating it above the clock", ({ phase, phaseNumber, label }) => {
+  ])("keeps $label in the top-left header and embeds the timer inside the player circle", ({ phase, phaseNumber, label }) => {
     mockState.lifecycle.snapshot = makeSnapshot({
       phase,
       phaseNumber,
@@ -91,7 +92,11 @@ describe("RoomDisplay", () => {
       },
     });
     render(<RoomDisplay />);
-    expect(screen.getByRole("timer")).toBeVisible();
+    const timer = screen.getByRole("timer");
+    expect(timer).toBeVisible();
+    const circle = document.querySelector("[data-player-circle]")!;
+    expect(circle).toContainElement(timer);
+    expect(circle).not.toHaveTextContent("2/2");
     const indicators = document.querySelectorAll(".phase-indicator");
     expect(indicators).toHaveLength(1);
     expect(document.querySelector("[data-display-phase]")).toHaveTextContent(label);

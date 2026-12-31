@@ -566,6 +566,7 @@ export const pt: Translation = {
         phase: "Mudança de fase",
         kill: "Morte",
         execute: "Execução",
+        exile: "Exílio",
         resurrect: "Ressuscitou",
         poison: "Envenenado",
         illusion: "Ilusão",

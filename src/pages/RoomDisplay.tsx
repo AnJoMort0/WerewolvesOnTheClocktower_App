@@ -18,8 +18,8 @@ import { SkinPackSelectButton } from "@/components/game/SkinPackSelector";
 import { LanguageContext, coerceLanguage, getTranslation, t } from "@/lib/i18n";
 import { normalizeStatusEffectSet } from "@/lib/effects";
 import type { StatusEffect } from "@/lib/effects";
-import { isRoleId } from "@/lib/roles";
-import { parseTimerState } from "@/lib/timerState";
+import { isEightToElevenPlayerCount, isRoleId } from "@/lib/roles";
+import { parseTimerState, type TimerProjection } from "@/lib/timerState";
 import { useProjectedRoomTimer } from "@/hooks/useProjectedRoomTimer";
 import { getLanConfig } from "@/lib/lanMode";
 import { buildJoinUrl, getDefaultJoinBaseUrl } from "@/lib/joinUrl";
@@ -144,12 +144,9 @@ function RoomDisplaySession({ roomId }: { roomId: string }) {
           </div>
         </div>
 
-        <main className="min-h-0 flex-1 overflow-auto px-3 py-4">
+        <main className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-4">
           <section className="mx-auto flex min-h-full w-full max-w-[112rem] flex-col items-center justify-center gap-4 xl:flex-row">
-            {visibleTimer && <div className="flex max-w-full shrink-0 flex-col items-center gap-4">
-              <VillageClock timer={visibleTimer} />
-            </div>}
-            <DisplayCircle snapshot={snapshot} />
+            <DisplayCircle snapshot={snapshot} timer={visibleTimer} />
             {snapshot.status === "playing" && <VillageChronicle entries={snapshot.chronicle ?? []} cycle={snapshot.phaseNumber} language={language} />}
           </section>
         </main>
@@ -170,7 +167,13 @@ function RoomDisplaySession({ roomId }: { roomId: string }) {
           illusionPlayerId={liveLog.illusionPlayerId}
           illusionPlayerIds={new Set(liveLog.illusionPlayerIds)}
         />}
-        <RulebookModal open={rulebookOpen} onOpenChange={setRulebookOpen} language={language} beginnerMode={snapshot.beginnerMode ?? false} />
+        <RulebookModal
+          open={rulebookOpen}
+          onOpenChange={setRulebookOpen}
+          language={language}
+          beginnerMode={snapshot.beginnerMode ?? false}
+          eightToElevenMode={isEightToElevenPlayerCount(snapshot.players.filter((player) => !player.is_traveller).length)}
+        />
         <GameOverModal
           result={snapshot.gameOver?.id !== dismissedGameOverId ? snapshot.gameOver : null}
           onDismiss={() => setDismissedGameOverId(snapshot.gameOver?.id ?? null)}
@@ -216,7 +219,7 @@ function RoomDisplaySession({ roomId }: { roomId: string }) {
 }
 
 // Private checkpoint signals leave the public circle untouched.
-const DisplayCircle = memo(function DisplayCircle({ snapshot }: { snapshot: RoomDisplaySnapshot }) {
+const DisplayCircle = memo(function DisplayCircle({ snapshot, timer }: { snapshot: RoomDisplaySnapshot; timer: TimerProjection | null }) {
   const finalCast = !!snapshot.gameOver && Object.keys(snapshot.publicRoleAssignments ?? {}).length > 0;
   const permanentlyDead = useMemo(() => new Set(finalCast ? [] : snapshot.permanentlyDead),
     [finalCast, snapshot.permanentlyDead]);
@@ -230,6 +233,8 @@ const DisplayCircle = memo(function DisplayCircle({ snapshot }: { snapshot: Room
     publicRoleAssignments={{ ...Object.fromEntries(snapshot.players.flatMap(player => (
       player.is_traveller && isRoleId(player.traveller_role) ? [[player.id, player.traveller_role]] : []
     ))), ...snapshot.publicRoleAssignments }}
+    centerContent={timer ? <VillageClock timer={timer} embedded /> : undefined}
+    minCenterDiameter={timer ? 160 : 0}
     hideSensitiveInfo
   />;
 });

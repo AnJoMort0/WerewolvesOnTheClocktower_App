@@ -355,7 +355,7 @@ export const LIMITED_USE_ROLES: RoleId[] = [...LAMPLIGHTER_VISIBLE_ROLES];
  *  (keys_info_chart.xlsx -> Information Powers -> Roles that point). */
 export const SPIDER_PERCEIVABLE_ROLES: ReadonlySet<RoleId> = new Set([
   "a01", "a02", "a03", "a04", "a05", "a07", "as01b",
-  "e01", "e02", "e03", "e04",
+  "e01", "e02", "e03",
   "f01",
   "l02", "l06",
   "m05", "m07", "m09", "m11",

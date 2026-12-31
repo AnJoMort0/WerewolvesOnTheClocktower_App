@@ -751,14 +751,13 @@ export function applyPhoneCommand(session: PhoneSession | null, actorId: string,
     return {
       session: revealed,
       completedSession: revealed,
-      ...(result.poisonedPlayerId ? {
-        action: {
-          action: PHONE_MODE.GYPSY_POISON_CHECK,
-          targetPlayerId: result.poisonedPlayerId,
-          sourcePlayerId: actorId,
-          gypsyReveal: result.reveal,
-        } as PhoneAction,
-      } : {}),
+      action: {
+        action: PHONE_MODE.GYPSY_POISON_CHECK,
+        targetPlayerId: result.poisonedPlayerId ?? target.id,
+        targetPlayerIds: result.reveal.playerIds,
+        sourcePlayerId: actorId,
+        gypsyReveal: result.reveal,
+      } as PhoneAction,
     };
   }
   if (session.mode === PHONE_MODE.WEREWOLF_HUNT && command.type === "select") {

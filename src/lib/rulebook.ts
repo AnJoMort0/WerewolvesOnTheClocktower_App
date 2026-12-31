@@ -110,7 +110,10 @@ function roleImage(characterId: RulebookCharacterId, options: RulebookRenderOpti
   return resolveRoleImage(characterId, options).src;
 }
 
-function activeFilterSet(options: RulebookRenderOptions) {
+function activeFilterSet(options: RulebookRenderOptions): ReadonlySet<string> | null {
+  if (options.beginnerMode && options.eightToElevenMode) {
+    return new Set([...BEGINNER_ROLE_SET].filter((id) => EIGHT_TO_ELEVEN_ROLE_SET.has(id)));
+  }
   return options.beginnerMode ? BEGINNER_ROLE_SET : options.eightToElevenMode ? EIGHT_TO_ELEVEN_ROLE_SET : null;
 }
 
@@ -133,11 +136,12 @@ function renderSectionBlocks(blocks: readonly RulebookSectionBlock[]): string {
 }
 
 function renderCharacterTypes(lang: Language, options: RulebookRenderOptions = {}): string {
+  const activeSet = activeFilterSet(options);
   const alignmentTypes: RulebookCharacterTypeId[] = options.beginnerMode
     ? ["villager", "evilBeing", "werewolf"]
     : ["villager", "evilBeing", "werewolf", "traveller"];
   const createdTypes: RulebookCharacterTypeId[] = options.beginnerMode
-    ? ["lover"]
+    ? (!activeSet || activeSet.has("s01") ? ["lover"] : [])
     : options.eightToElevenMode
       ? []
       : ["lover", "traitor", "betrayed", "enemy", "soldier"];

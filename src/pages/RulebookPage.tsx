@@ -22,9 +22,9 @@ export default function RulebookPage({ standalone = false }: { standalone?: bool
   const { hash } = useLocation();
   const [searchParams] = useSearchParams();
   const language = getInitialLanguage(searchParams.get("lang"));
-  const mode = searchParams.get("mode");
-  const beginnerMode = mode === "beginner";
-  const eightToElevenMode = mode === "8-11";
+  const modeSet = new Set(searchParams.getAll("mode").flatMap((value) => value.split(",")).map((value) => value.trim()).filter(Boolean));
+  const beginnerMode = modeSet.has("beginner");
+  const eightToElevenMode = modeSet.has("8-11");
   const { skinPackId, seasonalEnabled = true, flexibleEnabled = true } = useSkinPack();
   const [articleElement, setArticleElement] = useState<HTMLElement | null>(null);
   const html = useMemo(
@@ -61,9 +61,12 @@ export default function RulebookPage({ standalone = false }: { standalone?: bool
   };
 
   const switchRulebookMode = (target: "beginner" | "8-11") => {
+    const nextBeginner = target === "beginner" ? !beginnerMode : beginnerMode;
+    const nextEightToEleven = target === "8-11" ? !eightToElevenMode : eightToElevenMode;
+    const modes = [nextBeginner ? "beginner" : null, nextEightToEleven ? "8-11" : null].filter(Boolean);
     const next = new URLSearchParams(searchParams);
-    if (mode === target) next.delete("mode");
-    else next.set("mode", target);
+    if (modes.length > 0) next.set("mode", modes.join(","));
+    else next.delete("mode");
     navigate({ search: `?${next.toString()}`, hash }, { preventScrollReset: true });
   };
 
@@ -112,7 +115,7 @@ export default function RulebookPage({ standalone = false }: { standalone?: bool
           <Button type="button" size="sm" variant={beginnerMode ? "default" : "outline"} onClick={() => switchRulebookMode("beginner")}
             aria-pressed={beginnerMode} className="min-h-11 px-3 font-display">
             <Baby aria-hidden="true" />
-            {beginnerMode ? getTranslation(language).ui.completeRulebook : getTranslation(language).ui.beginnerMode}
+            {getTranslation(language).ui.beginnerMode}
           </Button>
           <Button type="button" size="sm" variant={eightToElevenMode ? "default" : "outline"} onClick={() => switchRulebookMode("8-11")}
             aria-pressed={eightToElevenMode} className="min-h-11 px-3 font-display">

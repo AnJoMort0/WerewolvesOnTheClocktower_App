@@ -334,7 +334,7 @@ export function GameLogModal({
                             {new Date(event.createdAt).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" })}
                           </time>
                           <div className="grid min-w-0 grid-cols-3 items-center gap-1 sm:grid-cols-[minmax(0,1fr)_minmax(5.5rem,1.15fr)_minmax(0,1fr)] sm:gap-1.5">
-                            {event.action === "execute" ? (
+                            {event.action === "execute" || event.action === "exile" ? (
                               <ParticipantCell label={copy.village} language={language} noRoleLabel={copy.noRole} />
                             ) : event.actor || event.actorRole ? (
                               <ParticipantCell

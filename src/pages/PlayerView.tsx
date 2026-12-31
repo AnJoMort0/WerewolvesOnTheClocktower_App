@@ -1589,7 +1589,7 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
         language={language}
         roleId={rulebookRoleId}
         beginnerMode={phaseInfo?.beginnerMode ?? false}
-        eightToElevenMode={!(phaseInfo?.beginnerMode ?? false) && isEightToElevenPlayerCount(roomPlayers.filter((p) => !p.is_traveller).length)}
+        eightToElevenMode={isEightToElevenPlayerCount(roomPlayers.filter((p) => !p.is_traveller).length)}
       />
       {!hidden && <GameOverModal
         result={gameOverDismissed ? null : gameOver}

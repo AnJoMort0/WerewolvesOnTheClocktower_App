@@ -12,6 +12,13 @@
 
 .phase-atmosphere--phone .village-clock { --diameter: 10rem; }
 .phase-atmosphere--phone[data-phase="tribunal"] .village-clock { --diameter: 11rem; }
+.village-clock--embedded {
+  --diameter: min(clamp(7rem, min(20vw, 34vh), 18rem), var(--circle-inner-diameter, 18rem));
+}
+[data-phase="tribunal"] .village-clock--embedded {
+  --diameter: min(clamp(7.5rem, min(22vw, 36vh), 19.5rem), var(--circle-inner-diameter, 19.5rem));
+}
+.village-clock--embedded p { margin-top: .35rem; font-size: .85rem; }
 .village-clock[data-urgency] { --dial: 3 100% 73%; }
 
 .village-clock__face {

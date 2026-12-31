@@ -1509,6 +1509,33 @@ describe("NightScript Dog-Wolf copy", () => {
     expect(metadata.every((line: { phoneMode: string }) => line.phoneMode === PHONE_MODE.EVIL_WITCH_POISON)).toBe(true);
   });
 
+  it("groups Monkey Tamer (v26) and paired Dog Wolf with independent modal phoneMode metadata", () => {
+    const lines = vi.fn();
+    const { container } = render(
+      <LanguageContext.Provider value="en">
+        <NightScript
+          {...baseProps}
+          activeRoles={new Set(["v26", "a02"])}
+          roleAssignments={{ owner: "v26", dog: "a02" }}
+          baseRoleAssignments={{ owner: "v26", dog: "a02" }}
+          abilityRoleAssignments={{ owner: "v26", dog: "v26" }}
+          dogWolfPlayerIds={["dog"]}
+          dogWolfStates={{ dog: createDogWolfState("owner") }}
+          players={["owner", "dog"].map((id, seat_position) => ({ id, name: id, seat_position }))}
+          onPhoneToggle={vi.fn()}
+          onScriptLinesChange={lines}
+        />
+      </LanguageContext.Provider>,
+    );
+    const group = container.querySelector("[data-script-group]")!;
+    expect(group.querySelectorAll("[data-script-line]")).toHaveLength(2);
+    const metadata = lines.mock.lastCall![0].filter((line: { groupKey?: string }) => line.groupKey);
+    expect(metadata).toHaveLength(2);
+    expect(metadata[0].groupKey).toBe(metadata[1].groupKey);
+    expect(metadata.map((line: { sourcePlayerId: string }) => line.sourcePlayerId)).toEqual(["owner", "dog"]);
+    expect(metadata.every((line: { phoneMode: string }) => line.phoneMode === PHONE_MODE.MONKEY_TAMER_REVEAL)).toBe(true);
+  });
+
   it("adds a parenthesized Dog line beneath the owner's line with an independent drag source", () => {
     const transfers = [
       { setData: vi.fn(), effectAllowed: "" },

@@ -65,7 +65,7 @@ import {
   TravellerRequestPanel,
 } from "@/components/game/TravellerControls";
 import { GMControls } from "@/components/game/GMControls";
-import { Copy, Check, Users, Send, AlertTriangle, X, Minus, Play, Pause, Settings, RotateCcw, Eye, EyeOff, Crosshair } from "lucide-react";
+import { Bell, Copy, Check, Users, Send, AlertTriangle, X, Minus, Play, Pause, Settings, RotateCcw, Eye, EyeOff, Crosshair } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -2491,14 +2491,26 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     if (!traveller) return;
     void runGameCommand(() => {
       applyPlayerStatusChange(playerId, "dead", "exile");
-      gmSet.chronicle(entries => [...entries, { id: createRandomId(), cycle: getState().nightNumber, kind: "departure", name: traveller.name }]);
+      const state = getState();
+      const role = state.roleAssignments[traveller.id] ?? (isRoleId(traveller.traveller_role) ? traveller.traveller_role : null);
+      const exileEvent: GameLogEvent = {
+        id: createRandomId(),
+        createdAt: Date.now(),
+        phase: state.gameCyclePhase === "day" ? state.dayPhase : state.gameCyclePhase,
+        phaseNumber: state.nightNumber,
+        action: "exile",
+        target: { ...gmLogSnapshot(state, traveller, players), role },
+        participants: [traveller.id],
+      };
+      gmSet.chronicle(entries => [...entries, { id: createRandomId(), cycle: state.nightNumber, kind: "departure", name: traveller.name }]);
+      setGameLogEvents(previous => [...previous, exileEvent].slice(-MAX_GAME_LOG_EVENTS));
       writeRoster([{ id: playerId, traveller_state: "exiled" }]);
       afterCommit(() => {
         toast.info(format(getTranslation(coerceLanguage(room?.language)).ui.travellers.infoExiled, { name: traveller.name }));
         setListPopoverId(null);
       });
     });
-  }, [applyPlayerStatusChange, players, room?.language, runGameCommand, writeRoster, afterCommit, gmSet, getState]);
+  }, [applyPlayerStatusChange, players, room?.language, runGameCommand, writeRoster, afterCommit, gmSet, getState, setGameLogEvents]);
 
   const handleSetIllusion = useCallback((playerId: string, sourcePlayerId?: string | null) => {
     const operation = () => replaceState(sourcePlayerId
@@ -2924,11 +2936,12 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
   const recordSpiderCatch = useCallback((targetPlayerId: string, sourcePlayerId: string | null | undefined) => {
     if (!sourcePlayerId || sourcePlayerId === targetPlayerId) return;
+    const state = getState();
     const sourceRole = abilityRoleAssignments[sourcePlayerId];
     if (sourceRole && WEB_IMMUNE_ROLES.includes(sourceRole)) return;
-    const targetEffects = playerEffects[targetPlayerId];
+    const targetEffects = state.playerEffects[targetPlayerId];
     if (!targetEffects?.has("webbed") && !targetEffects?.has("webbed_dog")) return;
-    const matchingSpiderIds = Object.entries(sourcedEffectTargets)
+    const matchingSpiderIds = Object.entries(state.sourcedEffectTargets)
       .filter(([, targets]) => targets.webbed === targetPlayerId || targets.webbed_dog === targetPlayerId)
       .map(([spiderPlayerId]) => spiderPlayerId);
     const spiderPlayerIds = matchingSpiderIds.length > 0
@@ -2938,9 +2951,9 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         .map(([spiderPlayerId]) => spiderPlayerId);
     for (const spiderId of spiderPlayerIds) replaceState(applySourceEffect(getState(), {
       source: effectSource(getState(), spiderId, "v23"), targetId: sourcePlayerId,
-      effect: dogWolfStates[sourcePlayerId] ? "caught_dog" : "caught",
+      effect: state.dogWolfStates[sourcePlayerId] ? "caught_dog" : "caught",
     }));
-  }, [abilityRoleAssignments, dogWolfStates, playerEffects, getState, replaceState, sourcedEffectTargets]);
+  }, [abilityRoleAssignments, getState, replaceState]);
 
   const setNightRoleUse = useCallback((role: RoleId, sourcePlayerId: string | null | undefined, used: boolean, useIndex = 0) => {
     const actorId = sourcePlayerId ?? getRolePlayerId(role);
@@ -3723,6 +3736,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         else setVillageElderLastTarget(targetPlayerId);
       }
       else if (roleSource === "v12") {
+        applyCaughtIfWebbed();
         const poisonStealerId = sourcePlayerId && abilityRoleAssignments[sourcePlayerId] === "v12"
           ? sourcePlayerId
           : getRolePlayerId("v12");
@@ -4235,7 +4249,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     return sorted;
   }, [room?.language, getState, phoneWorld, players, abilityRoleAssignments, attackCorrections, handleDragAction, runGameCommand,
     applyPlayerStatusChange, replaceState, isPlayerActingPoisoned, permanentlyDead, handleExile, handleExecute, washerwomanInGame]);
-  const applyPhoneAction = useCallback(({ action, targetPlayerId, targetPlayerIds, sourcePlayerId, santaReveal, shepherdReveal, monkeyReveal, foxReveal, investigatorReveal, washerwomanReveal, gamblerReveal }: PhoneAction, receiptId?: string) => {
+  const applyPhoneAction = useCallback(({ action, targetPlayerId, targetPlayerIds, sourcePlayerId, santaReveal, shepherdReveal, monkeyReveal, foxReveal, gypsyReveal, investigatorReveal, washerwomanReveal, gamblerReveal }: PhoneAction, receiptId?: string) => {
     if (action === PHONE_MODE.SANTA_DELIVER && sourcePlayerId && santaReveal) {
       replaceState(scheduleSantaGift(getState(), sourcePlayerId, santaReveal));
       handleDragAction("__catch__", targetPlayerId, sourcePlayerId);
@@ -4270,6 +4284,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     }
     if (action === PHONE_MODE.FOX_TAMER_CHECK) {
       if (!sourcePlayerId || !foxReveal) return;
+      for (const pid of foxReveal.playerIds) recordSpiderCatch(pid, sourcePlayerId);
       if (foxReveal.foxRanAway) {
         const powerState = independentPowerStates[sourcePlayerId];
         if (powerState) handleIndependentPowerStateChange(sourcePlayerId, { ...powerState, foxDisabled: true });
@@ -4280,12 +4295,16 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     }
     if (action === PHONE_MODE.GYPSY_POISON_CHECK) {
       if (!sourcePlayerId) return;
-      handleDragAction("role-v12", targetPlayerId, sourcePlayerId, { fromScriptLine: true, fromPhone: true });
+      for (const pid of (gypsyReveal?.playerIds ?? [targetPlayerId])) recordSpiderCatch(pid, sourcePlayerId);
+      if (!gypsyReveal || gypsyReveal.poisoned) {
+        handleDragAction("role-v12", targetPlayerId, sourcePlayerId, { fromScriptLine: true, fromPhone: true });
+      }
       markScriptRoleAction("v12", sourcePlayerId);
       return;
     }
     if (action === PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK) {
       if (!sourcePlayerId || !investigatorReveal) return;
+      for (const pid of investigatorReveal.playerIds) recordSpiderCatch(pid, sourcePlayerId);
       const actor = getPlayerLogSnapshot(sourcePlayerId);
       recordGameEvent({ action: "role_action", actor, actorRole: "v29",
         target: getPlayerLogSnapshot(targetPlayerId), participants: [sourcePlayerId, ...investigatorReveal.playerIds],
@@ -4295,6 +4314,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     }
     if (action === PHONE_MODE.WASHERWOMAN_CHECK) {
       if (!sourcePlayerId || !washerwomanReveal) return;
+      recordSpiderCatch(targetPlayerId, sourcePlayerId);
       recordGameEvent({ action: "role_action", actor: getPlayerLogSnapshot(sourcePlayerId), actorRole: "a07",
         target: getPlayerLogSnapshot(targetPlayerId), participants: [sourcePlayerId, targetPlayerId],
         detail: phoneInformationLogDetail({ washerwomanReveal }, coerceLanguage(room?.language), id => players.find(p => p.id === id)?.name) });
@@ -4329,7 +4349,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       : action === PHONE_MODE.EVIL_WITCH_POISON ? "poison"
       : action === PHONE_MODE.SHAMAN_SAVE ? "shaman" : action;
     handleDragAction(dragAction, targetPlayerId, sourcePlayerId, { fromScriptLine: true, fromPhone: true });
-  }, [roleAssignments, getPlayerLogSnapshot, handleDragAction, handleIndependentPowerStateChange, handlePlayerStatusChange, independentPowerStates, markScriptRoleAction, nightNumber, players, recordGameEvent, recordTravellerPowerEvent, room?.language, setFoxDisabled, setMonkeyDisabled, getState, replaceState]);
+  }, [roleAssignments, getPlayerLogSnapshot, handleDragAction, handleIndependentPowerStateChange, handlePlayerStatusChange, independentPowerStates, markScriptRoleAction, nightNumber, players, recordGameEvent, recordSpiderCatch, recordTravellerPowerEvent, room?.language, setFoxDisabled, setMonkeyDisabled, getState, replaceState]);
   const completePhoneLine = useCallback((session: PhoneSession) => {
     if (session.mode === PHONE_MODE.WEREWOLF_HUNT && !session.sourcePlayerId && session.pendingTargetPlayerId) {
       const targetId = session.pendingTargetPlayerId;
@@ -4410,8 +4430,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const toggleScriptPhone = (mode: PhoneMode, lineKey: string, sourcePlayerId: string | null, progressOrder: number | null) => {
     const groupKey = scriptLinesRef.current.find(line => line.key === lineKey)?.groupKey;
     if (!groupKey) return phone.toggle(mode, lineKey, sourcePlayerId, progressOrder);
-    return phone.toggleGroup(scriptLinesRef.current.filter(line => line.groupKey === groupKey && line.phoneMode)
-      .map(line => ({ mode: line.phoneMode!, lineKey: line.key, sourcePlayerId: line.sourcePlayerId ?? line.participantIds[0] ?? null, progressOrder: line.progressOrder })));
+    return phone.toggleGroup(scriptLinesRef.current.filter(line => line.groupKey === groupKey && (line.phoneMode || mode))
+      .map(line => ({ mode: line.phoneMode ?? mode, lineKey: line.key, sourcePlayerId: line.sourcePlayerId ?? line.participantIds[0] ?? null, progressOrder: line.progressOrder })));
   };
   const actionMirrors = useGMPlayerActionMirrors(roomId, gmSnapshotLoaded && room?.status === "playing", (mode) => (
     abilityRoleAssignments[mode.actorPlayerId] === getPlayerActionRole(mode.kind)
@@ -4696,9 +4716,14 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
   function openSeerChoice(sourceId?: string | null) {
     const source = sourceId ?? getRolePlayerId("m02");
-    if (source && findInformation(getState(), source, "m02")) { revealEye("m02", source); return; }
-    if (source && !usedNightPowerKeys.has(nightPowerUseKey(nightNumber, "m02", source, 0))) {
-      phone.toggle(PHONE_MODE.WEREWOLF_SEER_SAVE, `${nightNumber}:seer:${source}`, source);
+    if (!source) return;
+    if (findInformation(getState(), source, "m02")) { revealEye("m02", source); return; }
+    const pairedIds = [source, ...activeDogWolfPlayerIds.filter(id => id !== source && dogWolfStates[id]?.ownerPlayerId === source && abilityRoleAssignments[id] === "m02")];
+    const eligible = pairedIds.filter(id => !usedNightPowerKeys.has(nightPowerUseKey(nightNumber, "m02", id, 0)));
+    if (eligible.length > 1) {
+      void phone.toggleGroup(eligible.map(id => ({ mode: PHONE_MODE.WEREWOLF_SEER_SAVE, lineKey: `${nightNumber}:seer:${id}`, sourcePlayerId: id })));
+    } else if (eligible.length === 1) {
+      phone.toggle(PHONE_MODE.WEREWOLF_SEER_SAVE, `${nightNumber}:seer:${eligible[0]}`, eligible[0]);
     }
   }
 
@@ -4710,7 +4735,15 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       setNightRoleUse("m03", source, false);
       if (state) handleIndependentPowerStateChange(source, { ...state, vampireWolfUsed: false });
       else setVampireWolfUsed(false);
-    } else if (hasHuntVictims) phone.toggle(PHONE_MODE.VAMPIRE_WEREWOLF_TURN, `${nightNumber}:vampire:${source}`, source);
+    } else if (hasHuntVictims) {
+      const pairedIds = [source, ...activeDogWolfPlayerIds.filter(id => id !== source && dogWolfStates[id]?.ownerPlayerId === source && abilityRoleAssignments[id] === "m03")];
+      const eligible = pairedIds.filter(id => !(independentPowerStates[id]?.vampireWolfUsed ?? false));
+      if (eligible.length > 1) {
+        void phone.toggleGroup(eligible.map(id => ({ mode: PHONE_MODE.VAMPIRE_WEREWOLF_TURN, lineKey: `${nightNumber}:vampire:${id}`, sourcePlayerId: id })));
+      } else {
+        phone.toggle(PHONE_MODE.VAMPIRE_WEREWOLF_TURN, `${nightNumber}:vampire:${source}`, source);
+      }
+    }
   }
 
   function updateIndependentNightPower(playerId: string, state: PowerState) {
@@ -5024,6 +5057,10 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const assigningTravellers = players.filter((player) => (
     player.is_traveller && player.traveller_state === "assigning" && !player.character
   ));
+  const hasPendingSecretNotification = hideScreenMode && (
+    travellerRequests.length > 0
+    || (room?.status === "playing" && pruneResolvedPlayerActionState(playerActionState).requests.length > 0)
+  );
   const revealingTraveller = players.find((player) => player.is_traveller && player.traveller_state === "revealing") ?? null;
   // Keep a configured, unseated Traveller available for placement even when a
   // stale realtime fetch arrives between the reveal and acknowledgement.
@@ -5064,7 +5101,29 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       onDropCapture={event => {
         if ((checkpointExecuting.current || !checkpointReady.current)) { event.preventDefault(); event.stopPropagation(); }
       }}>
-      {hideScreenMode && <span data-secret-mode-indicator role="status" aria-label={tt("secretModeActive")} title={tt("secretModeActive")} className="pointer-events-none fixed bottom-2 left-2 z-30 flex h-7 w-7 items-center justify-center rounded-full border border-border bg-card text-blue-300 shadow-md"><EyeOff aria-hidden="true" className="h-3.5 w-3.5" /></span>}
+      {hideScreenMode && (
+        <div className="pointer-events-none fixed bottom-4 left-4 z-40 flex items-center gap-2">
+          <span
+            data-secret-mode-indicator
+            role="status"
+            aria-label={tt("secretModeActive")}
+            title={tt("secretModeActive")}
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-blue-400/60 bg-card/95 text-blue-300 shadow-lg backdrop-blur-sm"
+          >
+            <EyeOff aria-hidden="true" className="h-4 w-4" />
+          </span>
+          {hasPendingSecretNotification && (
+            <span
+              data-secret-mode-notification
+              aria-hidden="true"
+              className="relative flex h-9 w-9 items-center justify-center rounded-full border border-amber-400/70 bg-card/95 text-amber-300 shadow-lg backdrop-blur-sm"
+            >
+              <Bell aria-hidden="true" className="h-4 w-4" />
+              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-amber-400 ring-2 ring-card" />
+            </span>
+          )}
+        </div>
+      )}
       {checkpointProblem && !hideScreenMode && <div role="status" className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-primary bg-card p-3">
         <p>{checkpointProblem === "stale" ? gmRoomCopy.checkpointUpdated : tt("roomLoadError")}</p>
         <Button data-checkpoint-retry type="button" onClick={() => void recoverCheckpoint()}>{tt("retry")}</Button>
@@ -5613,7 +5672,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                           onDrop={(e) => handleListDrop(e, player.id)}
                           onDragEnter={handleListDragOver}
                           onDragOver={handleListDragOver}
-                          onClick={() => setListPopoverId(previous => previous === player.id ? null : player.id)}
                           {...listDragProps}
                         >
                           <div data-player-power-usage className="gm-power-usage flex min-w-0 flex-wrap items-center gap-0.5" onClick={event => event.stopPropagation()}>
@@ -6086,7 +6144,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         language={lang}
         roleId={rulebookRoleId}
         beginnerMode={beginnerMode}
-        eightToElevenMode={!beginnerMode && isEightToElevenPlayerCount(players.filter((p) => !p.is_traveller).length)}
+        eightToElevenMode={isEightToElevenPlayerCount(players.filter((p) => !p.is_traveller).length)}
       />
 
       <GameLogModal

@@ -41,9 +41,24 @@ describe("responsive circle geometry", () => {
     }
   });
 
-  it("retains desktop dimensions and starts at the Narrator, progressing left", () => {
+  it("avoids vertical cliff explosions across 24-seat desktop widths", () => {
+    const size = { width: 96, height: 138 };
+    for (let width = 700; width <= 1500; width += 10) {
+      const layout = circleLayout(24, false, width, size);
+      expect(layout.height, `width=${width}`).toBeLessThan(2400);
+      const points = Array.from({ length: 24 }, (_, i) => ({
+        x: layout.offsetX(i), y: layout.radiusY * Math.sin(layout.angle(i)),
+      }));
+      points.forEach((a, i) => points.slice(i + 1).forEach(b => {
+        expect(Math.abs(a.x - b.x) >= size.width || Math.abs(a.y - b.y) >= size.height,
+          JSON.stringify({ width, a, b })).toBe(true);
+      }));
+    }
+  });
+
+  it("retains compact desktop dimensions and starts at the Narrator, progressing left", () => {
     const layout = circleLayout(8, true, 1200);
-    expect(layout.width).toBeCloseTo(597.6);
+    expect(layout.width).toBeCloseTo(431.72);
     expect(layout.angle(0)).toBeCloseTo(Math.PI / 2);
     expect(layout.angle(2)).toBeCloseTo(Math.PI);
   });

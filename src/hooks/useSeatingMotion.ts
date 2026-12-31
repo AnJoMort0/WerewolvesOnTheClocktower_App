@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 
 /** Animate retained players from their previous coordinates, even after React moves a node. */
-export function useSeatingMotion(container: RefObject<HTMLElement>, dragging: boolean) {
+export function useSeatingMotion(container: RefObject<HTMLElement>, dragging: boolean, layoutKey?: number) {
   const positions = useRef(new Map<string, { x: number; y: number }>());
   const animations = useRef(new Map<string, Animation>());
+  const previousLayoutKey = useRef(layoutKey);
   const cancel = useCallback(() => {
     animations.current.forEach(animation => animation.cancel());
     animations.current.clear();
@@ -17,6 +18,8 @@ export function useSeatingMotion(container: RefObject<HTMLElement>, dragging: bo
   }, [cancel]);
 
   useLayoutEffect(() => {
+    const layoutChanged = previousLayoutKey.current !== layoutKey;
+    previousLayoutKey.current = layoutKey;
     const next = new Map<string, { x: number; y: number }>();
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     // Read resolved coordinates and in-flight offsets before changing animations.
@@ -38,7 +41,7 @@ export function useSeatingMotion(container: RefObject<HTMLElement>, dragging: bo
     animations.current.forEach((animation, id) => {
       if (!next.has(id)) { animation.cancel(); animations.current.delete(id); }
     });
-    if (dragging || reduceMotion) { cancel(); return; }
+    if (dragging || reduceMotion || layoutChanged) { cancel(); return; }
     updates.forEach(update => {
       if (!update) return;
       const { id, node, moved, dx, dy } = update;

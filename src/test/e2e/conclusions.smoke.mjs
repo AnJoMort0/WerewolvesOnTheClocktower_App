@@ -78,7 +78,7 @@ try {
   }
   for (const target of ['Guest3','Guest4']) {
     await cdp.wait(gm,"!document.querySelector('[aria-busy=true]')");
-    await cdp.evaluate(gm,`[...document.querySelectorAll('div.bg-card.border.rounded-lg.p-2')].find(r=>r.querySelector('span.font-body.text-sm.flex-1')?.textContent==='${target}').click()`);
+    await cdp.evaluate(gm,`[...document.querySelectorAll('div.bg-card.border.rounded-lg.p-2')].find(r=>r.querySelector('span.font-body.text-sm.flex-1')?.textContent==='${target}').querySelector('[data-status-trigger]').click()`);
     await cdp.contextAction(gm,'drag:role-s01:'+data.find(p=>p.seat_position===5).id);
     await cdp.call('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',windowsVirtualKeyCode:27},gm);
     await cdp.wait(gm,"!document.querySelector('[aria-busy=true]')");
@@ -107,7 +107,7 @@ try {
     await cdp.evaluate(gmB, "(()=>{const article=document.querySelector('[role=dialog] article');let node=article;while(node&&node.scrollHeight<=node.clientHeight)node=node.parentElement;if(!node)throw Error('No rulebook scroller');node.scrollTop=400;window.localRulebookScroller=node;window.localRulebookScroll=node.scrollTop;})()");
     // A durable write from A must not replace B's mounted rulebook or scroll.
     const victimRow = "([...document.querySelectorAll('div.bg-card.border.rounded-lg.p-2')].find(r=>r.querySelector('span.font-body.text-sm.flex-1')?.textContent==='Guest1'))";
-    await cdp.evaluate(gm, victimRow+".click()");
+    await cdp.evaluate(gm, victimRow+".querySelector('[data-status-trigger]').click()");
     await cdp.contextAction(gm,"manual-kill::manual");
     await cdp.call("Input.dispatchKeyEvent",{type:"keyDown",key:"Escape",windowsVirtualKeyCode:27},gm);
     await cdp.wait(gm,"!document.querySelector('[aria-busy=true]')");

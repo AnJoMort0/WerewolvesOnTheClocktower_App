@@ -52,7 +52,7 @@ try {
   await screenshot("gm-room", true);
   await cdp.evaluate(gm, "document.querySelector('[data-script-line]').scrollIntoView({block:'start'})");
   await screenshot("night-script-roster");
-  assert.ok(await cdp.evaluate(gm, "[...document.querySelectorAll('[data-script-actions] button')].every(button=>!!button.querySelector('svg.lucide-smartphone'))"));
+  assert.ok(await cdp.evaluate(gm, "[...document.querySelectorAll('[data-script-actions] button')].every(button=>!!button.querySelector('img, svg.lucide-smartphone'))"));
   assert.equal(await cdp.evaluate(gm, "document.querySelectorAll('[data-character-property=appears-good]').length"), 2);
   await cdp.evaluate(gm, "document.querySelector('[data-gm-controls=presentation] button[aria-pressed]').click()");
   await cdp.wait(gm, "!!document.querySelector('[data-secret-mode-indicator]')");

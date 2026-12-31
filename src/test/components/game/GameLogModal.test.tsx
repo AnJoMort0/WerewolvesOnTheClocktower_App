@@ -127,3 +127,30 @@ it("distinguishes prevented, saved and successful attack outcomes in the log", (
   expect(screen.getByText("Saved")).toBeInTheDocument();
   expect(screen.getByText("Successful")).toBeInTheDocument();
 });
+
+it.each(["en", "pt", "fr"] as const)("renders exiled Travellers like executions in %s with exile artwork", (language) => {
+  const exiled = { ...snapshot("trav", "Nomad", "t01"), status: "dead" as const, permanentlyDead: true };
+  render(
+    <LanguageContext.Provider value={language}>
+      <GameLogModal
+        open
+        onOpenChange={vi.fn()}
+        language={language}
+        events={[{ id: "exile-1", createdAt: 1, phase: "tribunal", phaseNumber: 2, action: "exile", target: exiled }]}
+        players={[{ id: "trav", name: "Nomad", seat_position: 0, character: "t01", is_alive: false }]}
+        roleAssignments={{ trav: "t01" }}
+        playerStatuses={{ trav: "dead" }}
+        permanentlyDead={new Set(["trav"])}
+        playerEffects={{}}
+        poisonedPlayerId={null}
+        illusionPlayerId={null}
+      />
+    </LanguageContext.Provider>,
+  );
+  const copy = getTranslation(language).ui.gameLog;
+  const row = document.querySelector("[data-log-row]");
+  expect(row).toHaveTextContent(copy.village);
+  expect(row).toHaveTextContent(copy.actionLabels.exile);
+  expect(row).toHaveTextContent("Nomad");
+  expect(row?.querySelector('img[src*="ghost_exiled.webp"]')).toBeInTheDocument();
+});

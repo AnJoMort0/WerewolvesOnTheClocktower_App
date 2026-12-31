@@ -100,7 +100,7 @@ try {
     console.log(`PASS (${hosted ? "disposable hosted Supabase" : "prepared offline LAN"}): paired dedicated Washerwoman modals, hidden phone delivery, independent GM/player completion, authoritative zero receipts/logs and remote closure recovery.`);
   } else {
   await cdp.wait(gm, "document.querySelector('[data-script-group]')?.querySelectorAll('[data-script-line]').length===2");
-  assert.ok(await cdp.evaluate(gm, "[...document.querySelectorAll('[data-script-group] [data-phone-control]')].every(b=>!!b.querySelector('svg.lucide-smartphone'))"));
+  assert.ok(await cdp.evaluate(gm, "[...document.querySelectorAll('[data-script-group] [data-phone-control]')].every(b=>!!b.querySelector('img, svg.lucide-smartphone'))"));
   await cdp.evaluate(gm, "document.querySelector('[data-script-group]').scrollIntoView({block:'center'})"); await shot(gm, "grouped-script-en");
   let state = await openGroup();
   const originalIds = [session(state, "Owner").id, session(state, "Dog").id];

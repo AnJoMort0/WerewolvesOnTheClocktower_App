@@ -73,8 +73,9 @@ describe("Excel-driven role collection contracts", () => {
       "v01", "v02", "v03", "v04", "v05", "v08", "v09", "v10", "v11", "v12", "v15", "v17", "v18", "v19", "v20", "v21", "v24", "v26", "v27", "v28", "v29", "v30", "v32",
       "x01",
     ]);
-    expect(SPIDER_PERCEIVABLE_ROLES.size).toBe(39);
+    expect(SPIDER_PERCEIVABLE_ROLES.size).toBe(38);
     expect(SPIDER_PERCEIVABLE_ROLES.has("v04")).toBe(true);
+    expect(SPIDER_PERCEIVABLE_ROLES.has("e04")).toBe(false);
     expect(SPIDER_PERCEIVABLE_ROLES.has("v23")).toBe(false);
     expect(SPIDER_PERCEIVABLE_ROLES.has("f02")).toBe(false);
   });

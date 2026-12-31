@@ -60,6 +60,7 @@ export function contextActionPresentation(control: ContextControl, language: Lan
 export function logActionPresentation(event: GameLogEvent, language: Language): { name: string; artwork?: string } {
   const copy = getTranslation(language).ui.gameLog;
   if (event.action === "traveller_join") return { name: copy.actionLabels.traveller_join, artwork: flexibleIcon };
+  if (event.action === "exile") return { name: copy.actionLabels.exile, artwork: exiledIcon };
   if (event.effect) return { name: getEffectLabel(event.effect, language), artwork: STATUS_EFFECT_ICONS[event.effect] };
   if (event.source === "s01-suicide") return contextActionPresentation({ id: event.source, category: "kill" }, language);
   if (event.attackOutcome) return contextActionPresentation({ id: event.action === "execute" ? "execute" : "kill",

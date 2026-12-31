@@ -590,9 +590,22 @@ describe("GM-controlled phone rules", () => {
     const result = applyPhoneCommand(session, "gypsy", {
       id: "confirm", sessionId: "gypsy", sequence: 1, type: "confirm", targetPlayerId: "target",
     }, changed);
-    expect(result.action).toMatchObject({ action: PHONE_MODE.GYPSY_POISON_CHECK, sourcePlayerId: "gypsy", targetPlayerId: "left" });
+    expect(result.action).toMatchObject({ action: PHONE_MODE.GYPSY_POISON_CHECK, sourcePlayerId: "gypsy", targetPlayerId: "left", targetPlayerIds: ["left", "target", "right"] });
     expect(result.session?.gypsyReveal).toEqual({ targetPlayerId: "target", playerIds: ["left", "target", "right"], poisoned: true });
     expect(JSON.stringify(getPhoneView(result.session, "gypsy", changed))).not.toContain("poisonedPlayerId");
+
+    // Still emits an action with all 3 inspected players when none are poisoned so Spider Tamer can catch Gypsy.
+    const cleanWorld: PhoneWorld = { packBlocked: false, players: changed.players.map((p) => ({ ...p, poisoned: false })) };
+    const cleanResult = applyPhoneCommand(session, "gypsy", {
+      id: "confirm-clean", sessionId: "gypsy", sequence: 2, type: "confirm", targetPlayerId: "target",
+    }, cleanWorld);
+    expect(cleanResult.action).toMatchObject({
+      action: PHONE_MODE.GYPSY_POISON_CHECK,
+      sourcePlayerId: "gypsy",
+      targetPlayerId: "target",
+      targetPlayerIds: ["left", "target", "right"],
+      gypsyReveal: { targetPlayerId: "target", playerIds: ["left", "target", "right"], poisoned: false },
+    });
   });
 
   it("only offers the Pyromaniac the acquitted target belonging to that copied power", () => {

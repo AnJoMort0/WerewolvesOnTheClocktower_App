@@ -1376,7 +1376,8 @@ export const NightScript = ({
   useEffect(() => {
     onScriptLinesChange?.(scriptLines.flatMap((section) => section.items.map((item) => ({
       key: item.key, requires: item.line.requires ?? [], sourcePlayerId: item.sourcePlayerId,
-      groupKey: item.groupKey, phoneMode: getScriptPhoneMode(item.line),
+      groupKey: item.groupKey,
+      phoneMode: getScriptPhoneMode(item.line) ?? (item.line.requires?.length === 1 && item.line.requires[0] === "v26" ? PHONE_MODE.MONKEY_TAMER_REVEAL : null),
       participantIds: getItemParticipants(item), progressOrder: item.progressOrder,
       countsAsAction: !(item.line.requires?.[0] === "as01b" && getItemParticipants(item).some(id => _playerEffects[id]?.has("lover")))
         && ((!!item.line.phoneMode && item.line.phoneMode !== PHONE_MODE.WEREWOLF_ALLIES)
@@ -1582,7 +1583,7 @@ export const NightScript = ({
               );
               });
               return leading.groupKey ? <div key={leading.groupKey} data-script-group={leading.groupKey}
-                className="space-y-1 rounded-xl border border-gold/25 bg-card/20 p-1">{rendered}</div> : rendered;
+                className="space-y-1.5 rounded-xl border-2 border-amber-400/50 bg-amber-500/[0.06] p-2 shadow-sm">{rendered}</div> : rendered;
             })}
           </div>
         ))}

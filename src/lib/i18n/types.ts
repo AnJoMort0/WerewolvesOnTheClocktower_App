@@ -169,6 +169,7 @@ type GameLogActionKey =
   | "phase"
   | "kill"
   | "execute"
+  | "exile"
   | "resurrect"
   | "poison"
   | "illusion"

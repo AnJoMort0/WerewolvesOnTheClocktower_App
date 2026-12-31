@@ -352,4 +352,21 @@ describe("PlayerCircle drag and power controls", () => {
       playerEffects={{ traveller: new Set(["evil_being"]) }} hideSensitiveInfo />);
     expect(getByAltText(roleLabel)).toHaveAttribute("src", ROLES.t01.image);
   });
+
+  it("hides Dog's owner badge and power usage controls in secret mode", () => {
+    const owner = { id: "owner", name: "Owner", seat_position: 0, character: "v02", is_alive: true };
+    const { queryByAltText, rerender } = render(<PlayerCircle isGM isPlaying totalSlots={1}
+      onDropPlayer={vi.fn()} players={[owner]} roleAssignments={{ owner: "v02" }}
+      dogWolfOwnerRoles={{ owner: "a02" }} vampireRetentions={{ owner: true }}
+      onVampireVictimToggle={vi.fn()} hideSensitiveInfo />);
+    expect(queryByAltText(getRoleLabel("a02", "pt"))).not.toBeInTheDocument();
+    expect(document.querySelector("[data-player-power-usage]")).not.toBeInTheDocument();
+
+    rerender(<PlayerCircle isGM isPlaying totalSlots={1}
+      onDropPlayer={vi.fn()} players={[owner]} roleAssignments={{ owner: "v02" }}
+      dogWolfOwnerRoles={{ owner: "a02" }} vampireRetentions={{ owner: true }}
+      onVampireVictimToggle={vi.fn()} hideSensitiveInfo={false} />);
+    expect(queryByAltText(getRoleLabel("a02", "pt"))).toBeInTheDocument();
+    expect(document.querySelector("[data-player-power-usage]")).toBeInTheDocument();
+  });
 });
