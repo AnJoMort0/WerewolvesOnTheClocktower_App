@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LIMITED_USE_ROLES, MIME_COPY_ROLES, ROLES, TRAVELLER_ROLES } from "@/lib/roles";
-import { pickTravellerAlignment, pickTravellerRole } from "@/lib/travellers";
+import { desiredPublicTravellerRole, pickTravellerAlignment, pickTravellerRole } from "@/lib/travellers";
 
 describe("Traveller setup rules", () => {
   it("uses every unique Traveller before allowing a duplicate", () => {
@@ -20,6 +20,12 @@ describe("Traveller setup rules", () => {
     expect(pickTravellerRole(["t01", "t02", "t03", "t04", "t05"], () => 0)).toBe("t07");
     expect((MIME_COPY_ROLES as readonly string[])).not.toContain("t06");
     expect((LIMITED_USE_ROLES as readonly string[])).not.toContain("t06");
+  });
+
+  it("publishes only Traveller roles as the public traveller_role", () => {
+    expect(desiredPublicTravellerRole("t03")).toBe("t03");
+    expect(desiredPublicTravellerRole("v01")).toBeNull();
+    expect(desiredPublicTravellerRole(undefined)).toBeNull();
   });
 
 });

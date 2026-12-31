@@ -1,35 +1,21 @@
 import { seatAngle } from "@/lib/circleLayout";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, Dices, Route, Search, ThumbsDown, ThumbsUp, X } from "lucide-react";
+import { Check, Dices, Route, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { GameModal, GamePanel } from "./GameModal";
 import { ActionSelectionPrompt } from "./ActionSelectionPrompt";
+import { RoleCardPicker } from "./RoleCardPicker";
 import { format, getRoleLabel, getTranslation, type Language } from "@/lib/i18n";
 import { PHONE_ACTION_PRESENTATION } from "@/lib/phoneActionPresentation";
 import { PHONE_MODE } from "@/lib/phoneActionModes";
 import type { PhoneView } from "@/lib/phoneActions";
 import { type RoleId } from "@/lib/roles";
-import { getRoleGroup, getRoleTeam, ROLE_DISPLAY_ORDER, ROLE_TEAM_LABELS, type RoleTeam } from "@/lib/rolePresentation";
-import { resolveRoleImage } from "@/lib/skinPacks";
-import { useSkinPack } from "@/lib/skinPackContext";
+import { getRoleGroup, ROLE_DISPLAY_ORDER } from "@/lib/rolePresentation";
 import { getGamblerPathPlayerIds } from "@/lib/gambler";
 
 const MAP_RADIUS_PERCENT = 39;
 
 const GUESSABLE_ROLES = ROLE_DISPLAY_ORDER;
-
-function normalizeSearchText(value: string): string {
-  return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
-}
-
-const ROLE_SECTIONS: Array<{ team: "villagers" | "evilBeing" | "flexible" | "solo" | "traveller"; teams: RoleTeam[] }> = [
-  { team: "villagers", teams: ["villagers"] },
-  { team: "evilBeing", teams: ["evilBeing"] },
-  { team: "flexible", teams: ["flexible", "villagersFlex"] },
-  { team: "solo", teams: ["solo"] },
-  { team: "traveller", teams: ["traveller"] },
-];
 
 export function GamblerGuessModal({ session, language, pending = false, connected = true, embedded = false,
   onConfirmPlayers, onConfirmRole, onIgnore, onClose }: {
@@ -46,18 +32,15 @@ export function GamblerGuessModal({ session, language, pending = false, connecte
   const ui = getTranslation(language).ui;
   const text = ui.phoneActions;
   const actions = ui.actions;
-  const { skinPackId, seasonalEnabled = true, flexibleEnabled = true } = useSkinPack();
   const [endpoints, setEndpoints] = useState<string[]>([]);
   const [longerPath, setLongerPath] = useState(false);
   const [lastRemoved, setLastRemoved] = useState<{ id: string; anchor: string; previousPathKey: string } | null>(null);
   const [selectedRoleId, setSelectedRoleId] = useState<RoleId | null>(null);
-  const [roleQuery, setRoleQuery] = useState("");
   useEffect(() => {
     setEndpoints([]);
     setLongerPath(false);
     setLastRemoved(null);
     setSelectedRoleId(null);
-    setRoleQuery("");
   }, [session.id]);
 
   const players = useMemo(() => [...session.players]
@@ -69,9 +52,6 @@ export function GamblerGuessModal({ session, language, pending = false, connecte
   const selectedPlayerSet = new Set(selectedPlayerIds);
   const endpointSet = new Set(endpoints);
   const choosingRole = !!session.pendingTargetPlayerIds?.length && !session.gamblerReveal;
-  useEffect(() => {
-    if (!choosingRole) setRoleQuery("");
-  }, [choosingRole]);
   const reveal = session.gamblerReveal;
   const bodyRef = useRef<HTMLDivElement>(null);
   const previousResult = useRef({ id: session.id, revealed: !!reveal });
@@ -88,13 +68,6 @@ export function GamblerGuessModal({ session, language, pending = false, connecte
     if (group === "lame") return session.hasLameRolesInGame === true;
     return true;
   });
-  const normalizedRoleQuery = normalizeSearchText(roleQuery.trim());
-  const displayedRoles = choosingRole && normalizedRoleQuery
-    ? visibleRoles.filter((roleId) => (
-      normalizeSearchText(roleId).includes(normalizedRoleQuery)
-      || normalizeSearchText(getRoleLabel(roleId, language)).includes(normalizedRoleQuery)
-    ))
-    : visibleRoles;
 
   const toggleEndpoint = (playerId: string) => {
     if (!session.players.some((player) => player.id === playerId && player.selectable)) return;
@@ -162,37 +135,19 @@ export function GamblerGuessModal({ session, language, pending = false, connecte
     </p>}
   </div>;
 
-  const roleGrid = <div data-testid="gambler-role-grid" className="space-y-5">
-    {choosingRole && displayedRoles.length === 0 ? (
-      <p role="status" className="rounded-md border border-border/60 bg-card/60 px-3 py-6 text-center text-sm text-muted-foreground">
-        {ui.noMatchingRoles}
-      </p>
-    ) : ROLE_SECTIONS.map((section) => {
-      const roles = displayedRoles.filter((roleId) => section.teams.includes(getRoleTeam(roleId)));
-      if (roles.length === 0) return null;
-      return <section key={section.team} className="space-y-2" aria-labelledby={`gambler-${section.team}`}>
-        <h3 id={`gambler-${section.team}`} className="sticky top-0 z-10 border-b border-violet-400/30 bg-card/95 py-1 font-display text-sm uppercase tracking-wider text-violet-200">
-          {ROLE_TEAM_LABELS[section.team][language]}
-        </h3>
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-          {roles.map((roleId) => {
-            const selected = selectedRoleId === roleId || reveal?.roleId === roleId;
-            return <button key={roleId} type="button" disabled={!!reveal || pending || !connected}
-              aria-label={getRoleLabel(roleId, language)} aria-pressed={selected}
-              onClick={() => setSelectedRoleId(roleId)}
-              className={`min-w-0 rounded-md border p-2 text-center transition-colors ${selected
-                ? "border-violet-300 bg-violet-500/20 ring-1 ring-violet-300/40"
-                : "border-border bg-card/60 hover:border-violet-400/60"}`}>
-              <img src={resolveRoleImage(roleId, { skinPackId, seasonalEnabled, flexibleEnabled }).src} alt="" draggable={false}
-                className="mx-auto aspect-square w-full max-w-20 rounded object-cover" />
-              <span className="mt-1 block truncate text-[10px] text-muted-foreground">{roleId}</span>
-              <strong className="block text-xs leading-tight text-foreground">{getRoleLabel(roleId, language)}</strong>
-            </button>;
-          })}
-        </div>
-      </section>;
-    })}
-  </div>;
+  const roleGrid = (
+    <RoleCardPicker
+      roles={visibleRoles}
+      selectedRoleId={reveal?.roleId ?? selectedRoleId}
+      onSelect={setSelectedRoleId}
+      language={language}
+      disabled={!!reveal || pending || !connected}
+      searchable={choosingRole}
+      accent="violet"
+      gridTestId="gambler-role-grid"
+      sectionIdPrefix="gambler"
+    />
+  );
 
   const content = ignored ? <div role="status" className="rounded-lg border border-muted-foreground/30 bg-muted/20 p-6 text-center text-muted-foreground">
     {format(text.ignoredComplete, {
@@ -211,20 +166,6 @@ export function GamblerGuessModal({ session, language, pending = false, connecte
     <ActionSelectionPrompt instruction={text.chooseCharacter}
       selection={selectedRoleId ? getRoleLabel(selectedRoleId, language) : null}
       selectionLabel={text.selectedTarget} emptyLabel={text.noCharacterSelected} />
-    <div className="relative">
-      <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-      <Input
-        type="search"
-        value={roleQuery}
-        onChange={(event) => setRoleQuery(event.target.value)}
-        placeholder={ui.searchRoles}
-        aria-label={ui.searchRoles}
-        autoComplete="off"
-        spellCheck={false}
-        disabled={pending || !connected}
-        className="h-9 bg-background/80 pl-8 text-sm"
-      />
-    </div>
     {roleGrid}
   </div> : <div className="space-y-4">
     <ActionSelectionPrompt instruction={text.chooseOneOrTwoPlayers}

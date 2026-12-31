@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import PlayerView from "@/pages/PlayerView";
-import { getRoleLabel, t } from "@/lib/i18n";
+import { getRoleLabel, getTranslation, t } from "@/lib/i18n";
 import { encodePlayerCharacterMetadata } from "@/lib/playerCharacter";
 
 const backend = vi.hoisted(() => {
@@ -357,7 +357,14 @@ describe("player recovery and room isolation", () => {
     await loaded();
     fireEvent.click(screen.getByRole("button", { name: t("resurrectPlayer", "en") }));
     expect(await screen.findByText("Choose a character.")).toBeInTheDocument();
-    expect(screen.getAllByRole("combobox")).toHaveLength(1);
+    expect(screen.getByTestId("archangel-role-grid")).toBeInTheDocument();
+    const confirm = screen.getByRole("button", { name: "Confirm" });
+    expect(confirm).toBeDisabled();
+    const search = screen.getByRole("searchbox", { name: getTranslation("en").ui.searchRoles });
+    fireEvent.change(search, { target: { value: "v01" } });
+    const targetRoleButton = screen.getByRole("button", { name: getRoleLabel("v01", "en") });
+    fireEvent.click(targetRoleButton);
+    expect(confirm).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Human" })).not.toBeInTheDocument();
   });
 
@@ -405,5 +412,34 @@ describe("player recovery and room isolation", () => {
     const publicCard = await screen.findByRole("button", { name: "Gunslinger" });
     expect(publicCard.querySelector("img")).toHaveAttribute("alt", "Gunslinger");
     expect(publicCard.textContent).toBe("");
+  });
+
+  it("updates the hidden player circle immediately when a Traveller's public role changes", async () => {
+    backend.state.traveller = true;
+    backend.state.travellerState = "placed";
+    backend.state.travellerRole = "t01";
+    backend.state.travellerAlignment = "villager";
+    backend.state.character = encodePlayerCharacterMetadata("t01", {});
+
+    showPlayer();
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: "Hide Role" }));
+    expect(await screen.findByRole("button", { name: getRoleLabel("t01", "en") })).toBeInTheDocument();
+
+    backend.state.travellerRole = "t03";
+    const allPlayersChannel = Array.from(backend.channels).find((c) => c.topic === "room-room-all-players")!;
+    act(() => {
+      allPlayersChannel.listeners.find((l) => l.filter.event === "*")!.handler({ new: { id: "player", traveller_role: "t03" } });
+    });
+    expect(await screen.findByRole("button", { name: getRoleLabel("t03", "en") })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: getRoleLabel("t01", "en") })).not.toBeInTheDocument();
+
+    backend.state.travellerRole = null;
+    act(() => {
+      allPlayersChannel.listeners.find((l) => l.filter.event === "*")!.handler({ new: { id: "player", traveller_role: null } });
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: getRoleLabel("t03", "en") })).not.toBeInTheDocument();
+    });
   });
 });

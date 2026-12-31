@@ -164,7 +164,7 @@ import { useDevelopmentMode } from "@/hooks/useDevelopmentMode";
 import { DevelopmentTools } from "@/components/game/DevelopmentTools";
 import { isTestPlayer, nextTestPlayers } from "@/lib/testPlayers";
 import { ROLE_DRAG_ACTIONS as SHARED_ROLE_DRAG_ACTIONS } from "@/lib/roleActions";
-import { isAbilityGhost, beginnerTraveller, pickTravellerAlignment, pickTravellerRole, type TravellerAlignment, type TravellerState } from "@/lib/travellers";
+import { isAbilityGhost, beginnerTraveller, desiredPublicTravellerRole, pickTravellerAlignment, pickTravellerRole, type TravellerAlignment, type TravellerState } from "@/lib/travellers";
 import { acceptTimerRevision, formatTimerCountdown, parseTimerState, type TimerState } from "@/lib/timerState";
 import { useProjectedRoomTimer } from "@/hooks/useProjectedRoomTimer";
 import { transitionWithRecovery } from "@/lib/timerTransitionClient";
@@ -1272,6 +1272,35 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     const result = conclusion(event?.winKind, event?.tieWinnerGroups);
     return event && result ? { id: event.id, ...result } : null;
   }, [room?.status, gameLogEvents]);
+
+  // Keep public Traveller card in players.traveller_role synchronized after role changes or swaps.
+  const travellerRoleSyncInFlight = useRef<Map<string, RoleId | null>>(new Map());
+  useEffect(() => {
+    if (!gmSnapshotLoaded || room?.status !== "playing" || pendingChanges || checkpointBusy) return;
+    for (const player of players) {
+      if (!player.is_traveller || (player.traveller_state !== "placed" && player.traveller_state !== "exiled")) continue;
+      if (!(player.id in roleAssignments)) continue;
+      const nextRole = desiredPublicTravellerRole(roleAssignments[player.id]);
+      if (player.traveller_role === nextRole) {
+        travellerRoleSyncInFlight.current.delete(player.id);
+        continue;
+      }
+      if (travellerRoleSyncInFlight.current.has(player.id)
+        && travellerRoleSyncInFlight.current.get(player.id) === nextRole) continue;
+      travellerRoleSyncInFlight.current.set(player.id, nextRole);
+      void Promise.resolve(
+        supabase.from("players").update({ traveller_role: nextRole }).eq("id", player.id),
+      ).then(({ error }) => {
+        if (error) {
+          travellerRoleSyncInFlight.current.delete(player.id);
+          return;
+        }
+        setPlayers((prev) => prev.map((p) => (p.id === player.id ? { ...p, traveller_role: nextRole } : p)));
+      }).catch(() => {
+        travellerRoleSyncInFlight.current.delete(player.id);
+      });
+    }
+  }, [gmSnapshotLoaded, room?.status, pendingChanges, checkpointBusy, players, roleAssignments]);
 
   // Traveller alignment lives in the database row, so restore its mechanical
   // effects after a GM reload. Travellers are always visible to the Spy.
@@ -5667,7 +5696,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
                       const rowContent = (
                         <div
-                          className={`gm-roster-row grid grid-cols-[3.25rem_minmax(0,1fr)] items-center gap-2 bg-card border rounded-lg p-2 ${borderClass} ${isPermanentDead ? playerEffectGlows[player.id]?.length ? "opacity-70" : "opacity-40 grayscale" : ""} ${listDragProps.draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
+                          className={`gm-roster-row grid grid-cols-[3.25rem_minmax(0,1fr)] items-center gap-2 bg-card border rounded-lg p-2 ${borderClass} ${exiledTravellerIds.has(player.id) ? "opacity-40 grayscale" : isPermanentDead ? playerEffectGlows[player.id]?.length ? "opacity-70" : "opacity-40 grayscale" : ""} ${listDragProps.draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
                           data-roster-player={player.id}
                           onDrop={(e) => handleListDrop(e, player.id)}
                           onDragEnter={handleListDragOver}
@@ -5851,7 +5880,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                           <div className="flex min-w-0 flex-wrap items-center gap-2">
                           {roleDef && roleId && (
                             <div className="relative m-1 w-8 h-8 flex-shrink-0">
-                              <GMEffectGlow categories={playerEffectGlows[player.id] ?? []} />
+                              {!exiledTravellerIds.has(player.id) && <GMEffectGlow categories={playerEffectGlows[player.id] ?? []} />}
                               <img
                                 src={resolveRoleImage(roleId, {
                                   skinPackId, seasonalEnabled, flexibleEnabled,
@@ -5862,7 +5891,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                   },
                                 }).src}
                                 alt={roleLabel(roleId)}
-                                className={`w-8 h-8 rounded ${isPermanentDead ? "grayscale" : ""}`}
+                                className={`w-8 h-8 rounded ${isPermanentDead || exiledTravellerIds.has(player.id) ? "grayscale" : ""}`}
                               />
                               {(status === "dead-this-night" || isPermanentDead) && (
                                 <X className={`absolute inset-0 m-auto w-6 h-6 ${isPermanentDead ? "text-muted-foreground" : "text-destructive"}`} strokeWidth={3} />

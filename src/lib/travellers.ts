@@ -9,6 +9,11 @@ export function isAbilityGhost(dead: boolean, travellerState?: TravellerState | 
   return dead && travellerState !== "exiled";
 }
 
+/** Public circle/display Traveller card: only Traveller roles may be shown publicly. */
+export function desiredPublicTravellerRole(role: RoleId | undefined): RoleId | null {
+  return role && TRAVELLER_ROLES.includes(role) ? role : null;
+}
+
 export function pickTravellerRole(usedRoles: Iterable<RoleId>, random = Math.random): RoleId {
   return drawTraveller(TRAVELLER_ROLES, usedRoles, random);
 }

@@ -280,7 +280,17 @@ export const PlayerCircle = ({
   }, [players, measureRoleSeats, publicDisplay]);
   const layout = useMemo(() => circleLayout(totalSlots, compact, availableWidth, seatSize, minCenterDiameter), [totalSlots, compact, availableWidth, seatSize, minCenterDiameter]);
   const { radiusX, radiusY } = layout;
-  const innerDiameter = Math.max(0, Math.floor(Math.min(radiusX * 2 - (seatSize?.width ?? 96), radiusY * 2 - (seatSize?.height ?? 96)) - 16));
+  const seatW = seatSize?.width ?? 96;
+  const seatH = seatSize?.height ?? 96;
+  let minClearRadius = Math.min(radiusX - seatW / 2, radiusY - seatH / 2);
+  for (let i = 0; i < totalSlots; i++) {
+    const cx = Math.abs(layout.offsetX(i));
+    const cy = Math.abs(radiusY * Math.sin(layout.angle(i)));
+    const dx = Math.max(0, cx - seatW / 2);
+    const dy = Math.max(0, cy - seatH / 2);
+    minClearRadius = Math.min(minClearRadius, Math.max(dx, dy));
+  }
+  const innerDiameter = Math.max(0, Math.floor((minClearRadius - 8) * 2));
   const largeDisplay = publicDisplay && (availableWidth ?? 0) >= 600 && totalSlots <= 16;
   const publicName = largeDisplay ? "max-w-[132px] text-xl" : "max-w-[84px] text-sm";
 
@@ -330,6 +340,7 @@ export const PlayerCircle = ({
   };
 
   const getStatusClasses = (playerId: string) => {
+    if (exiledPlayerIds.has(playerId)) return "grayscale opacity-50";
     if (hideSensitiveInfo) return permanentlyDead.has(playerId) ? "grayscale opacity-50" : "";
     const isPDead = permanentlyDead.has(playerId);
     if (isPDead && isGM && effectGlows[playerId]?.length) return "opacity-70";
@@ -456,7 +467,7 @@ export const PlayerCircle = ({
     <div ref={seatsRef} data-player-circle className="relative mx-auto max-w-full" style={{ width: containerW, height: containerH }}>
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
         {centerContent ? (
-          <div style={{ "--circle-inner-diameter": `${Math.max(112, innerDiameter)}px` } as React.CSSProperties}>
+          <div style={{ "--circle-inner-diameter": `${Math.max(72, innerDiameter)}px` } as React.CSSProperties}>
             {centerContent}
           </div>
         ) : (
@@ -487,6 +498,7 @@ export const PlayerCircle = ({
         const roleDef = role ? ROLES[role] : null;
         const rawStatus = seated ? (playerStatuses[seated.id] || "alive") : "alive";
         const rawIsPermanentlyDead = seated ? permanentlyDead.has(seated.id) : false;
+        const isExiled = seated ? exiledPlayerIds.has(seated.id) : false;
         const status = hideSensitiveInfo ? "alive" : rawStatus;
         const isPermanentlyDead = rawIsPermanentlyDead;
         const dragProps = seated ? getDragProps(seated.id) : {};
@@ -540,7 +552,7 @@ export const PlayerCircle = ({
                 onClick={onPlayerClick ? () => onPlayerClick(seated.id) : canUnseat ? () => handleUnseat(seated.id) : undefined}
                 className="flex flex-col items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
                 <span className="relative m-1 block">
-                  {isGM && !hideSensitiveInfo && <GMEffectGlow categories={effectGlows[seated.id] ?? []} />}
+                  {isGM && !hideSensitiveInfo && !isExiled && <GMEffectGlow categories={effectGlows[seated.id] ?? []} />}
                   {roleDef && role ? (
                     <span
                       className={`block h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg border-2 shadow-md ${getBorderClass(seated.id)}`}
@@ -548,7 +560,7 @@ export const PlayerCircle = ({
                       <img
                         src={getRoleImage(role, seated.id)}
                         alt={role ? roleLabel(role) : ""}
-                        className={`w-full h-full object-cover ${isPermanentlyDead ? "grayscale" : ""}`}
+                        className={`w-full h-full object-cover ${isPermanentlyDead || isExiled ? "grayscale" : ""}`}
                       />
                     </span>
                   ) : (

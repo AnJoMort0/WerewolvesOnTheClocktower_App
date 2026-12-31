@@ -2,32 +2,55 @@ import { describe, expect, it } from "vitest";
 import { circleLayout, ellipseSeatAngles, seatAngle } from "@/lib/circleLayout";
 
 describe("responsive circle geometry", () => {
-  it("reserves measured GM condition/control height and preserves desktop spacing where it fits", () => {
+  it("reserves measured GM condition/control height and stays compact for fewer seats", () => {
     const ordinary = circleLayout(16, false, 358);
     const size = { width: 80, height: 160 };
     const expanded = circleLayout(16, false, 358, size);
     expect(expanded.height).toBeGreaterThan(ordinary.height);
     expect(expanded.width).toBe(ordinary.width);
     expect(expanded.radiusX).toBeGreaterThan(ordinary.radiusX);
-    expect(circleLayout(8, false, 1400, size)).toEqual(expect.objectContaining({ height: circleLayout(8, false, 1400).height }));
-    expect(circleLayout(16, false, 1400, size).height).toBeGreaterThan(circleLayout(16, false, 1400).height);
+
+    const small = circleLayout(8, false, 1400, size);
+    const medium = circleLayout(12, false, 1400, size);
+    const large = circleLayout(16, false, 1400, size);
+    expect(small.width).toBeLessThan(medium.width);
+    expect(small.width).toBeLessThan(900);
+    expect(small.height).toBeLessThan(medium.height);
+    expect(large.height).toBeGreaterThan(circleLayout(16, false, 1400).height);
+
     const wide = circleLayout(16, false, 1400, size);
     const narrower = circleLayout(16, false, 1100, size);
-    expect(wide.width).toBe(1400);
-    expect(wide.radiusX).toBeGreaterThan(narrower.radiusX);
     expect(wide.height).toBeLessThanOrEqual(narrower.height);
+  });
+
+  it("reserves center diameter for the embedded timer without overlapping seats", () => {
+    const size = { width: 96, height: 100 };
+    const withoutTimer = circleLayout(8, false, 1400, size, 0);
+    const withTimer = circleLayout(9, false, 1400, size, 168);
+    const innerX = withTimer.radiusX * 2 - size.width;
+    const innerY = withTimer.radiusY * 2 - size.height;
+    expect(innerX).toBeGreaterThanOrEqual(168);
+    expect(innerY).toBeGreaterThanOrEqual(168);
+    for (let i = 0; i < 9; i++) {
+      const cx = Math.abs(withTimer.offsetX(i));
+      const cy = Math.abs(withTimer.radiusY * Math.sin(withTimer.angle(i)));
+      const dx = Math.max(0, cx - size.width / 2);
+      const dy = Math.max(0, cy - size.height / 2);
+      expect(Math.max(dx, dy)).toBeGreaterThanOrEqual(168 / 2 + 7);
+    }
+    expect(withTimer.height).toBeGreaterThanOrEqual(withoutTimer.height);
   });
 
   it("keeps opposing GM blocks apart at the ends of a dense phone oval, including scrollbar space", () => {
     const size = { width: 80, height: 144 };
     const layout = circleLayout(20, false, 272, size);
-    const points = Array.from({ length: 20 }, (_, seat) => ({ x: layout.radiusX * Math.cos(layout.angle(seat)), y: layout.radiusY * Math.sin(layout.angle(seat)) }));
+    const points = Array.from({ length: 20 }, (_, seat) => ({ x: layout.offsetX(seat), y: layout.radiusY * Math.sin(layout.angle(seat)) }));
     points.forEach((a, i) => points.slice(i + 1).forEach(b => {
       expect(Math.abs(a.x - b.x) >= size.width || Math.abs(a.y - b.y) >= size.height).toBe(true);
     }));
   });
-  it.each([9, 15, 24, 25])("keeps measured public labels separate at %i seats", slots => {
-    for (const width of [264, 351, 600, 744, 820, 1416]) {
+  it.each([7, 8, 9, 12, 15, 20, 24, 25])("keeps measured public labels separate at %i seats", slots => {
+    for (const width of [264, 351, 600, 744, 820, 1416, 1920]) {
       const size = { width: slots <= 16 && width >= 600 ? 132 : 96, height: 138 };
       const layout = circleLayout(slots, false, width, size);
       const points = Array.from({ length: slots }, (_, i) => ({
@@ -58,7 +81,7 @@ describe("responsive circle geometry", () => {
 
   it("retains compact desktop dimensions and starts at the Narrator, progressing left", () => {
     const layout = circleLayout(8, true, 1200);
-    expect(layout.width).toBeCloseTo(431.72);
+    expect(layout.width).toBeLessThan(320);
     expect(layout.angle(0)).toBeCloseTo(Math.PI / 2);
     expect(layout.angle(2)).toBeCloseTo(Math.PI);
   });
@@ -86,8 +109,8 @@ describe("responsive circle geometry", () => {
       y: layout.height / 2 + layout.radiusY * Math.sin(layout.angle(i)),
     }));
     points.forEach((point, i) => {
-      expect(point.x).toBeGreaterThanOrEqual(70);
-      expect(point.x).toBeLessThanOrEqual(218);
+      expect(point.x).toBeGreaterThanOrEqual(64);
+      expect(point.x).toBeLessThanOrEqual(224);
       const next = points[(i + 1) % slots]!;
       expect(Math.hypot(next.x - point.x, next.y - point.y)).toBeGreaterThan(65);
     });

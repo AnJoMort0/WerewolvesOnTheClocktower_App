@@ -144,7 +144,7 @@ function RoomDisplaySession({ roomId }: { roomId: string }) {
           </div>
         </div>
 
-        <main className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-4">
+        <main className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-2">
           <section className="mx-auto flex min-h-full w-full max-w-[112rem] flex-col items-center justify-center gap-4 xl:flex-row">
             <DisplayCircle snapshot={snapshot} timer={visibleTimer} />
             {snapshot.status === "playing" && <VillageChronicle entries={snapshot.chronicle ?? []} cycle={snapshot.phaseNumber} language={language} />}
@@ -234,7 +234,7 @@ const DisplayCircle = memo(function DisplayCircle({ snapshot, timer }: { snapsho
       player.is_traveller && isRoleId(player.traveller_role) ? [[player.id, player.traveller_role]] : []
     ))), ...snapshot.publicRoleAssignments }}
     centerContent={timer ? <VillageClock timer={timer} embedded /> : undefined}
-    minCenterDiameter={timer ? 160 : 0}
+    minCenterDiameter={timer ? 168 : 0}
     hideSensitiveInfo
   />;
 });

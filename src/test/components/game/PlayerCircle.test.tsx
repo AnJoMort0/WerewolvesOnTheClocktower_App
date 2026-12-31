@@ -369,4 +369,17 @@ describe("PlayerCircle drag and power controls", () => {
     expect(queryByAltText(getRoleLabel("a02", "pt"))).toBeInTheDocument();
     expect(document.querySelector("[data-player-power-usage]")).toBeInTheDocument();
   });
+
+  it("always greyscales exiled Travellers in the GM circle and suppresses effect glow", () => {
+    const traveller = { id: "trav", name: "Traveller", seat_position: 0, character: "t01", is_alive: false };
+    const { container, getByAltText } = render(<PlayerCircle isGM isPlaying totalSlots={1}
+      onDropPlayer={vi.fn()} players={[traveller]} roleAssignments={{ trav: "t01" }}
+      permanentlyDead={new Set(["trav"])} exiledPlayerIds={new Set(["trav"])}
+      effectGlows={{ trav: ["poison"] }} poisonedPlayerIds={new Set(["trav"])} />);
+    const seat = container.querySelector('[data-seated-player="trav"]')!;
+    const card = seat.querySelector(".grayscale.opacity-50");
+    expect(card).toBeInTheDocument();
+    expect(getByAltText(getRoleLabel("t01", "pt"))).toHaveClass("grayscale");
+    expect(container.querySelector("[data-effect-glow]")).toBeNull();
+  });
 });

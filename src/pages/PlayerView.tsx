@@ -8,9 +8,11 @@ import { personalConclusion, type Conclusion } from "@/lib/conclusion";
 import { VillageClock } from "@/components/game/VillageClock";
 import { ellipseSeatAngles, seatAngle } from "@/lib/circleLayout";
 import { presentInformationCard } from "@/lib/informationPresentation";
-import { RoleSelector } from "@/components/game/RoleSelector";
+import { GameModal } from "@/components/game/GameModal";
+import { RoleCardPicker } from "@/components/game/RoleCardPicker";
+import { ROLE_DISPLAY_ORDER } from "@/lib/rolePresentation";
 import { isSoloObjective } from "@/lib/alignment";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { motion, AnimatePresence } from "framer-motion";
@@ -19,7 +21,7 @@ import { HoldToRevealButton } from "@/components/game/HoldToRevealButton";
 import { PhaseAtmosphere } from "@/components/game/PhaseAtmosphere";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { EVIL_ROLES, isEightToElevenPlayerCount, isRoleId, ROLES, WEREWOLF_ROLES, type RoleId } from "@/lib/roles";
+import { ALL_ROLE_IDS, BEGINNER_ROLE_SET, EVIL_ROLES, isEightToElevenPlayerCount, isRoleId, ROLES, TRAVELLER_ROLES, WEREWOLF_ROLES, type RoleId } from "@/lib/roles";
 import { RevealModal } from "@/components/game/RevealModal";
 import { GameOverModal } from "@/components/game/GameOverModal";
 import { GameLogModal } from "@/components/game/GameLogModal";
@@ -914,6 +916,18 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
     });
   }, [isBoneCollector, playerId, sendPlayerActionRequest]);
 
+  const archangelRoles = useMemo(() => {
+    const ordered = [
+      ...ROLE_DISPLAY_ORDER,
+      ...ALL_ROLE_IDS.filter((id) => !ROLE_DISPLAY_ORDER.includes(id)),
+    ];
+    return ordered.filter((id) => (
+      !TRAVELLER_ROLES.includes(id)
+      && (!phaseInfo?.beginnerMode || BEGINNER_ROLE_SET.has(id))
+      && (characterMetadata.advancedEnabled || ROLES[id].category !== "a")
+    ));
+  }, [phaseInfo?.beginnerMode, characterMetadata.advancedEnabled]);
+
   if (closed) return <ClosedRoom language={language} />;
 
   if (removed) {
@@ -965,10 +979,11 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
   const isDead = playerIsDead;
   const seatedPlayers = roomPlayers.filter((p) => p.seat_position !== null).sort((a, b) => (a.seat_position ?? 0) - (b.seat_position ?? 0));
   const totalSlots = Math.max(roomStatus === "lobby" ? roomPlayers.length : seatedPlayers.length, ...seatedPlayers.map(p => p.seat_position! + 1), 1);
-  const publicCircleRadiusY = Math.max(120, totalSlots * 72 / 4);
-  const publicCircleHeight = publicCircleRadiusY * 2 + 60;
-  const publicSeatAngle = ellipseSeatAngles(totalSlots, 110, publicCircleRadiusY);
+  const publicCircleRadiusY = Math.max(94, Math.round(totalSlots * (totalSlots <= 10 ? 52 : 64) / 4));
+  const publicCircleHeight = publicCircleRadiusY * 2 + 54;
+  const publicSeatAngle = ellipseSeatAngles(totalSlots, 108, publicCircleRadiusY);
   const actionMode: PlayerDeviceActionMode | null = assassinationMode ? "v10" : resurrectionMode ? "v18" : webMode ? "v23" : null;
+  const archangelModalOpen = !hidden && isArchangelPower && actionMode === "v18";
   const actionPlayers = seatedPlayers.length > 0 ? seatedPlayers : roomPlayers;
   const actionTotalSlots = actionPlayers.length || 1;
   const actionIcon = actionMode === "v18" ? RotateCcw : actionMode === "v23" ? Waypoints : Crosshair;
@@ -1189,7 +1204,7 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
                     </div>
                     {seatedPlayers.map((p) => {
                       const angle = publicSeatAngle(p.seat_position!);
-                      const cx = 50 + (110 / 280 * 100) * Math.cos(angle);
+                      const cx = 50 + (108 / 280 * 100) * Math.cos(angle);
                       const cy = publicCircleRadiusY * Math.sin(angle) + publicCircleHeight / 2;
                       const isMe = p.id === playerId;
                       const pDead = !p.is_alive;
@@ -1213,7 +1228,7 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
                           >
                             {publicTravellerRole ? (
                               <img
-                                src={ROLES[publicTravellerRole].image}
+                                src={resolveRoleImage(publicTravellerRole, { skinPackId, seasonalEnabled, flexibleEnabled }).src}
                                 alt={getRoleLabel(publicTravellerRole, language)}
                                 className="h-full w-full object-cover"
                               />
@@ -1240,7 +1255,7 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
                 <PlayerPhoneAction key={privateSession.id} session={privateSession} playerId={playerId}
                   language={language} pending={phone.pending} connected={phone.connected} onSend={phone.send}
                   onRoleClick={openRulebook} />
-              ) : actionMode ? (
+              ) : actionMode && !archangelModalOpen ? (
                 <motion.div
                   key={`${actionMode}-mode`}
                   initial={{ opacity: 0, scale: 0.95 }}
@@ -1256,15 +1271,11 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
                     </h2>
                   </div>
                   {isDoomsayerPower && actionMode === "v10" ? <p>{t("doomsayerConfirm", language)}</p> : <>
-                  <ActionSelectionPrompt instruction={getTranslation(language).ui.phoneActions[isArchangelPower && actionMode === "v18" ? "chooseCharacter" : "chooseOnePlayer"]}
-                    selection={isArchangelPower && actionMode === "v18" ? actionTargetId ? getRoleLabel(actionTargetId as RoleId, language) : undefined : actionPlayers.find((candidate) => candidate.id === actionTargetId)?.name}
+                  <ActionSelectionPrompt instruction={getTranslation(language).ui.phoneActions.chooseOnePlayer}
+                    selection={actionPlayers.find((candidate) => candidate.id === actionTargetId)?.name}
                     selectionLabel={getTranslation(language).ui.phoneActions.selectedTarget}
                     emptyLabel={getTranslation(language).ui.phoneActions.noTargetSelected} />
-                  {isArchangelPower && actionMode === "v18" ? <RoleSelector
-                    value={(resurrectionTargetId ?? "v01") as RoleId} onChange={setResurrectionTargetId}
-                    beginnerMode={phaseInfo?.beginnerMode}
-                    advancedEnabled={characterMetadata.advancedEnabled} />
-                  : <div className="relative mx-auto" style={{ width: 280, height: 280 }}>
+                  <div className="relative mx-auto" style={{ width: 280, height: 280 }}>
                     <div className="absolute inset-0 flex items-center justify-center">
                       <div className={`h-12 w-12 rounded-full border ${actionCenterClass}`} />
                     </div>
@@ -1303,7 +1314,6 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
                       );
                     })}
                   </div>
-                  }
                   </>}
                   <div className="grid grid-cols-2 gap-2">
                     <Button
@@ -1495,7 +1505,7 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
                         disabled={!canStartResurrection}
                         onClick={() => {
                           setResurrectionMode(true);
-                          setResurrectionTargetId(isArchangelPower ? "v01" : null);
+                          setResurrectionTargetId(null);
                           setAssassinationMessage(null);
                         }}
                         className="w-full border-emerald-400/50 bg-emerald-500/10 font-display tracking-wider text-emerald-100 hover:bg-emerald-500/20"
@@ -1572,6 +1582,46 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
           </div>
         )}
       </motion.div>
+
+      {archangelModalOpen && (
+        <GameModal
+          open
+          wide
+          onClose={closeActionMode}
+          title={actionTitle}
+          closeLabel={getTranslation(language).ui.actions.close}
+          footer={
+            <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+              <Button type="button" variant="secondary" onClick={closeActionMode} disabled={actionSubmitting}>
+                {getTranslation(language).ui.actions.exit}
+              </Button>
+              <Button type="button" disabled={!resurrectionTargetId || actionSubmitting} onClick={confirmActionMode}>
+                <RotateCcw className="mr-2 h-4 w-4" />
+                {getTranslation(language).ui.actions.confirm}
+              </Button>
+            </div>
+          }
+        >
+          <div className="space-y-4">
+            <ActionSelectionPrompt
+              instruction={getTranslation(language).ui.phoneActions.chooseCharacter}
+              selection={resurrectionTargetId ? getRoleLabel(resurrectionTargetId as RoleId, language) : null}
+              selectionLabel={getTranslation(language).ui.phoneActions.selectedTarget}
+              emptyLabel={getTranslation(language).ui.phoneActions.noCharacterSelected}
+            />
+            <RoleCardPicker
+              roles={archangelRoles}
+              selectedRoleId={resurrectionTargetId as RoleId | null}
+              onSelect={(roleId) => setResurrectionTargetId(roleId)}
+              language={language}
+              disabled={actionSubmitting}
+              accent="emerald"
+              gridTestId="archangel-role-grid"
+              sectionIdPrefix="archangel"
+            />
+          </div>
+        </GameModal>
+      )}
 
       {hiddenNightAction && playerId && <PlayerPhoneAction key={hiddenNightAction.id} session={hiddenNightAction} playerId={playerId}
         language={language} pending={phone.pending} connected={phone.connected} onSend={phone.send}
