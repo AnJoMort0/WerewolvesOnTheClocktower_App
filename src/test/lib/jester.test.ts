@@ -212,11 +212,11 @@ describe("Jester private phone, catalogue and scripts", () => {
     expect(getPhoneView({ ...completed.completedSession!, resolvedTargetPlayerIds: ["other"] }, "jester", w)).not.toHaveProperty("resolvedTargetPlayerIds");
     expect(reconcilePhoneSession(scheduled, { ...w, jesterTargetsBySource: {} })).toBeNull();
   });
-  it("registers an ordinary Beginner Evil Being, its source artwork, manual Ghost source and two available skins", () => {
+  it("registers an ordinary non-Beginner Evil Being, its source artwork, manual Ghost source and two available skins", () => {
     expect(EVIL_ROLES).toContain("m09"); expect(WEREWOLF_ROLES).not.toContain("m09");
-    expect(BEGINNER_ROLE_SET.has("m09")).toBe(true); expect(LIMITED_USE_ROLES).not.toContain("m09");
+    expect(BEGINNER_ROLE_SET.has("m09")).toBe(false); expect(LIMITED_USE_ROLES).not.toContain("m09");
     expect(getRoleTeam("m09")).toBe("evilBeing");
-    expect(ROLE_DISPLAY_ORDER.filter(role => getRoleTeam(role) === "evilBeing" && role.startsWith("m")).slice(-1)).toEqual(["m09"]);
+    expect(ROLE_DISPLAY_ORDER.filter(role => getRoleTeam(role) === "evilBeing" && role.startsWith("m")).slice(-2)).toEqual(["m09", "m11"]);
     expect(RULEBOOK_CHARACTERS.m09.objective).toEqual(RULEBOOK_CHARACTERS.m04.objective);
     expect(contextualIntents(night(), world(), "other")).toContainEqual(expect.objectContaining({ role: "m09", action: "role-m09", category: "kill" }));
     for (const language of ["en", "pt", "fr"] as const) {

@@ -341,10 +341,6 @@
       "source": "d525e286e2c8b25fdf29ae63c860308bf1eecd00a24c8870b55b4812d1940e05",
       "display": "607fdf8b42445f16fffe8b1a52b1607da1b21c9a9dbf9ee65e9891a90e88ad19"
     },
-    "roles/a06.png": {
-      "source": "ef3e1992df19b30d68dbaeefaf522b98b9ce716abcff7937f7542670aabdc2f3",
-      "display": "70d5e4e8fcef528062a34ee02c9ad406175a073fa57280abd512e0fcb0006e5f"
-    },
     "roles/a07.png": {
       "source": "9b81e31043a66abdcabfd884beefa850e73e84a6cb695855fbad3487aceca23a",
       "display": "65053f57bdbaed8664907fb185da40e64a8f302597f0f902a8baa5fde96c8a22"
@@ -441,6 +437,10 @@
       "source": "607e469cbb5b817baab38cfcae006ed27519406618c0321ab1990d1b9da68407",
       "display": "c7144f9af3611a8e2d8b9ad69187fb45a45ba3f4a40b5f68309362afcc69c060"
     },
+    "roles/m11.png": {
+      "source": "ef3e1992df19b30d68dbaeefaf522b98b9ce716abcff7937f7542670aabdc2f3",
+      "display": "70d5e4e8fcef528062a34ee02c9ad406175a073fa57280abd512e0fcb0006e5f"
+    },
     "roles/s01.png": {
       "source": "9e954d8e25405b71b8e25bc9bdb44cabbf06b8dfd330f516e43b45682b99c119",
       "display": "28df5dd02f41323fc87ee6d2b2abf0ca2b800a90310c2ffed2957d5cb67717b5"
@@ -528,14 +528,6 @@
     "roles/skin_packs/dynamic_flexibles/t05_good.png": {
       "source": "9798f3a04c9e4f3357319ca8d6015038c32d878e370e692822b88eb4dec9322a",
       "display": "21824937b5249304e87408f9a8d505893ececa8074ad67e36d5505fd9361bc73"
-    },
-    "roles/skin_packs/dynamic_flexibles/t06_evil.png": {
-      "source": "82658613884eade47263c3c64a5fa2dd65a96af86aecdfe1a209cabd5a21f3cd",
-      "display": "b89c3f82513b74df44e8df80f90b80340a45974a58b35d890c1416dc16b3e72f"
-    },
-    "roles/skin_packs/dynamic_flexibles/t06_good.png": {
-      "source": "4e0aa746d0cf981e6f62877ee124964d293f770ebc7204199148590c161b0d3b",
-      "display": "ad09ca378a9c2a116080f5ebc3be6986e12b10724d7a9862057d0606544b37f1"
     },
     "roles/skin_packs/dynamic_flexibles/t07_evil.png": {
       "source": "84b5bfcc37eea162ec6661576f73642e04a82db80c0eac9af6c842cc3a9a082e",
@@ -697,10 +689,6 @@
       "source": "3ca964fc0508922389d54ac670196b4ca96691c02845346860f7131a457c8747",
       "display": "346346c340d862be2769db1a2c6a458ea9d93b035386d5d4dd53b86e6c80a9fb"
     },
-    "roles/skin_packs/thiercelieux/a06_thiercelieux.png": {
-      "source": "04c0420641cea75fa03a4f573f869f25c0165c0f50bf7266b730db13c6971608",
-      "display": "84fa27dfab29f2ea172c9be8f54dc4830cfd4f8a86b62757c678340d616fa92e"
-    },
     "roles/skin_packs/thiercelieux/as01b_thiercelieux.png": {
       "source": "48724f850de1e116e961d9a865c78cdb25c8fab4ba20f709545b5844efb840b9",
       "display": "0adbe2c35a18e962f9890e3d5ffba981faf5509054059e1d7da2d4b010ff0b14"
@@ -784,14 +772,6 @@
     "roles/skin_packs/thiercelieux/dynamic_flexibles/t05_good.png": {
       "source": "8add61dc1f24b02668390f831f6744164c70b4f102257c37bce78e4babbfe1dc",
       "display": "adab9941e58b781bd80efbc8a602983ddd0625045ea176d39d8879bab7aefb3e"
-    },
-    "roles/skin_packs/thiercelieux/dynamic_flexibles/t06_evil.png": {
-      "source": "9a56e20cfedf57af2b1bec59a8f4308bc2352b154c2955cb0ce9070fb3f9ff6d",
-      "display": "c012b18c0f01370404538c4ef645b72de27ae0f9db1f1956ea527d62a6409c79"
-    },
-    "roles/skin_packs/thiercelieux/dynamic_flexibles/t06_good.png": {
-      "source": "142dc5911956fccb295894dfb5c8549d4461c811c8862f00e82be14e58bd360d",
-      "display": "6c0991fce18f317107f36717a98cf739e5ecb0a0ecb111633ef0c318ec85a849"
     },
     "roles/skin_packs/thiercelieux/dynamic_flexibles/t07_evil.png": {
       "source": "72276467d455eb15bcb56a76bef1bddc10fda9464bd1a1106f7847f94c4227bf",
@@ -913,6 +893,10 @@
       "source": "69ef10dce33a64eb3582b13831e892421a8958b5db332d7f4462ee642e3da72f",
       "display": "6717f41acfdb2cc4c450fbd6834a6ab4cdc5b44c540c45683a14688caf71e47d"
     },
+    "roles/skin_packs/thiercelieux/m11_thiercelieux.png": {
+      "source": "04c0420641cea75fa03a4f573f869f25c0165c0f50bf7266b730db13c6971608",
+      "display": "84fa27dfab29f2ea172c9be8f54dc4830cfd4f8a86b62757c678340d616fa92e"
+    },
     "roles/skin_packs/thiercelieux/s01_thiercelieux.png": {
       "source": "c9a8870c57cb072e1774778b1f758bc5651085e969c57d6da0742db16dad7b31",
       "display": "29282525c2a5fc340bc8e0393a42cc0399a5f8c7f556bbba8c13a8ed00bc27d7"
@@ -941,10 +925,6 @@
       "source": "c10fc69abead3d93126859ef4fd6532585c1b61e92fc55dfcdbe8dd152750d40",
       "display": "786bd9f465c94d3741ed2e09b8326ab9c57eba1b04da12b14bc95d3980cee726"
     },
-    "roles/skin_packs/thiercelieux/t06_thiercelieux.png": {
-      "source": "55b7feecf9f5e2eab289960002cbe6c9ae2cdfb4913dbb803b6660eae3102f84",
-      "display": "7d829bdae711f33e96dacec4ec625d1f04dcee18dfef3faf223e17b43a8c21ed"
-    },
     "roles/skin_packs/thiercelieux/t07_thiercelieux.png": {
       "source": "9ad0ba96c6a864390395062c023c75db2abc034d28584422d80168c53279493c",
       "display": "e7fbb5fb05881344148702c4508edb69b0d4bfa7c45c89b1d3d96330d68c9ec4"
@@ -960,6 +940,10 @@
     "roles/skin_packs/thiercelieux/t10_thiercelieux.png": {
       "source": "c3a97c59a0abe9fdf8e1571558c51e62d9941c628c1ff120034915224d892983",
       "display": "c6537df26fa0bb31a29d3b8bb9bee3b40637abcc625131ce640f7c69dcc6e394"
+    },
+    "roles/skin_packs/thiercelieux/t11_thiercelieux.png": {
+      "source": "ddc95d1691e69448c1cf37aba02620633e2cf0df9275b96d6ed9a6d8501601cb",
+      "display": "977c39e23df897e6ef95f25205eea4acbd12573531971cb2e6862486d3178254"
     },
     "roles/skin_packs/thiercelieux/v01_thiercelieux.png": {
       "source": "6ea1bc69a3eb1538090783b12a742aa0ef223278f1183048ffca38bbfea77d74",
@@ -1108,10 +1092,6 @@
     "roles/t05.png": {
       "source": "99a7b89ad348d781fada7f7dc14cfdce60c9088ee2444baa7d1919778fd78094",
       "display": "f6b59d5a53e82a1ebf87307feea21066051a83b505346b609ce72d35b5eea277"
-    },
-    "roles/t06.png": {
-      "source": "bf79f5a124340a92c82841f16f699ca6e9779983ce2e42c1555806d93b35b347",
-      "display": "8e75163974dff456eac0868976e1c8bdd5e3b59d98e5987700e5091def7c4510"
     },
     "roles/t07.png": {
       "source": "af03cd51abc34f8c52d13246f6069233571176241b98f444eeb9df69fbb131fb",

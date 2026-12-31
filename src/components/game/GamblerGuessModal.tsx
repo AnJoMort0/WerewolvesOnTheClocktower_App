@@ -4,27 +4,18 @@ import { Check, Dices, Route, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GameModal, GamePanel } from "./GameModal";
 import { ActionSelectionPrompt } from "./ActionSelectionPrompt";
+import { RoleCardPicker } from "./RoleCardPicker";
 import { format, getRoleLabel, getTranslation, type Language } from "@/lib/i18n";
 import { PHONE_ACTION_PRESENTATION } from "@/lib/phoneActionPresentation";
 import { PHONE_MODE } from "@/lib/phoneActionModes";
 import type { PhoneView } from "@/lib/phoneActions";
 import { type RoleId } from "@/lib/roles";
-import { getRoleGroup, getRoleTeam, ROLE_DISPLAY_ORDER, ROLE_TEAM_LABELS, type RoleTeam } from "@/lib/rolePresentation";
-import { resolveRoleImage } from "@/lib/skinPacks";
-import { useSkinPack } from "@/lib/skinPackContext";
+import { getRoleGroup, ROLE_DISPLAY_ORDER } from "@/lib/rolePresentation";
 import { getGamblerPathPlayerIds } from "@/lib/gambler";
 
 const MAP_RADIUS_PERCENT = 39;
 
 const GUESSABLE_ROLES = ROLE_DISPLAY_ORDER;
-
-const ROLE_SECTIONS: Array<{ team: "villagers" | "evilBeing" | "flexible" | "solo" | "traveller"; teams: RoleTeam[] }> = [
-  { team: "villagers", teams: ["villagers"] },
-  { team: "evilBeing", teams: ["evilBeing"] },
-  { team: "flexible", teams: ["flexible", "villagersFlex"] },
-  { team: "solo", teams: ["solo"] },
-  { team: "traveller", teams: ["traveller"] },
-];
 
 export function GamblerGuessModal({ session, language, pending = false, connected = true, embedded = false,
   onConfirmPlayers, onConfirmRole, onIgnore, onClose }: {
@@ -41,7 +32,6 @@ export function GamblerGuessModal({ session, language, pending = false, connecte
   const ui = getTranslation(language).ui;
   const text = ui.phoneActions;
   const actions = ui.actions;
-  const { skinPackId, seasonalEnabled = true, flexibleEnabled = true } = useSkinPack();
   const [endpoints, setEndpoints] = useState<string[]>([]);
   const [longerPath, setLongerPath] = useState(false);
   const [lastRemoved, setLastRemoved] = useState<{ id: string; anchor: string; previousPathKey: string } | null>(null);
@@ -145,33 +135,19 @@ export function GamblerGuessModal({ session, language, pending = false, connecte
     </p>}
   </div>;
 
-  const roleGrid = <div data-testid="gambler-role-grid" className="space-y-5">
-    {ROLE_SECTIONS.map((section) => {
-      const roles = visibleRoles.filter((roleId) => section.teams.includes(getRoleTeam(roleId)));
-      if (roles.length === 0) return null;
-      return <section key={section.team} className="space-y-2" aria-labelledby={`gambler-${section.team}`}>
-        <h3 id={`gambler-${section.team}`} className="sticky top-0 z-10 border-b border-violet-400/30 bg-card/95 py-1 font-display text-sm uppercase tracking-wider text-violet-200">
-          {ROLE_TEAM_LABELS[section.team][language]}
-        </h3>
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-          {roles.map((roleId) => {
-            const selected = selectedRoleId === roleId || reveal?.roleId === roleId;
-            return <button key={roleId} type="button" disabled={!!reveal || pending || !connected}
-              aria-label={getRoleLabel(roleId, language)} aria-pressed={selected}
-              onClick={() => setSelectedRoleId(roleId)}
-              className={`min-w-0 rounded-md border p-2 text-center transition-colors ${selected
-                ? "border-violet-300 bg-violet-500/20 ring-1 ring-violet-300/40"
-                : "border-border bg-card/60 hover:border-violet-400/60"}`}>
-              <img src={resolveRoleImage(roleId, { skinPackId, seasonalEnabled, flexibleEnabled }).src} alt="" draggable={false}
-                className="mx-auto aspect-square w-full max-w-20 rounded object-cover" />
-              <span className="mt-1 block truncate text-[10px] text-muted-foreground">{roleId}</span>
-              <strong className="block text-xs leading-tight text-foreground">{getRoleLabel(roleId, language)}</strong>
-            </button>;
-          })}
-        </div>
-      </section>;
-    })}
-  </div>;
+  const roleGrid = (
+    <RoleCardPicker
+      roles={visibleRoles}
+      selectedRoleId={reveal?.roleId ?? selectedRoleId}
+      onSelect={setSelectedRoleId}
+      language={language}
+      disabled={!!reveal || pending || !connected}
+      searchable={choosingRole}
+      accent="violet"
+      gridTestId="gambler-role-grid"
+      sectionIdPrefix="gambler"
+    />
+  );
 
   const content = ignored ? <div role="status" className="rounded-lg border border-muted-foreground/30 bg-muted/20 p-6 text-center text-muted-foreground">
     {format(text.ignoredComplete, {

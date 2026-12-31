@@ -20,7 +20,7 @@ import { replaceLover, toggleLover } from "@/lib/relationships";
 
 function game() {
   const s = createGMGameState();
-  s.roleAssignments = { source: "e04", copy: "a04", first: "e01", second: "v02", witch: "e02", illusionist: "a06" };
+  s.roleAssignments = { source: "e04", copy: "a04", first: "e01", second: "v02", witch: "e02", illusionist: "m11" };
   s.actorCopiedRole = "e04";
   s.lastNightDeadPlayerIds = ["first", "second"];
   return s;
@@ -113,9 +113,9 @@ describe("Current-action information corrections", () => {
     const old = findInformation(s, "source", "e04")!;
     const independent = reconcile(s, revertSourceEffect(s, s.sourceEffects.applications[0].id));
     expect(findInformation(independent, "source", "e04")).toMatchObject({ id: old.id, revision: old.revision, cards: old.cards });
-    const changed = applySourceEffect(independent, { source: effectSource(s, "illusionist", "a06"), effect: "illusion", targetId: "first" });
+    const changed = applySourceEffect(independent, { source: effectSource(s, "illusionist", "m11"), effect: "illusion", targetId: "first" });
     const next = reconcile(independent, changed), result = findInformation(next, "source", "e04")!;
-    expect(result.cards[0].roleId).toBe("a06"); expect(result.cards[1]).toEqual(old.cards[1]);
+    expect(result.cards[0].roleId).toBe("m11"); expect(result.cards[1]).toEqual(old.cards[1]);
     expect(reconcile(next, next).informationResults).toEqual(next.informationResults);
   });
 
@@ -135,10 +135,10 @@ describe("Current-action information corrections", () => {
 
   it("preserves a phone's illusion answer through source expiry and corrects it without another action", () => {
     let s = game(); s.roleAssignments.source = "v26"; s.nightNumber = 2; s.gameplay.cycle.nightNumber = 2;
-    s = applySourceEffect(s, { source: effectSource(s, "illusionist", "a06"), targetId: "first", effect: "illusion", expires: { boundary: "turn", night: 2, role: "a06" } });
+    s = applySourceEffect(s, { source: effectSource(s, "illusionist", "m11"), targetId: "first", effect: "illusion", expires: { boundary: "turn", night: 2, role: "m11" } });
     s.phoneSessions.monkey = { ...session(s, PHONE_MODE.MONKEY_TAMER_REVEAL), monkeyReveal: resolveMonkeyReveal("source", "first", world(s))! };
     s = reconcile({ ...s, phoneSessions: {} }, s); const receipt = s.phoneSessions.monkey;
-    const expired = reconcile(s, expireSourceEffects(s, "turn", 2, ["a06"]));
+    const expired = reconcile(s, expireSourceEffects(s, "turn", 2, ["m11"]));
     expect(expired.phoneSessions.monkey.monkeyReveal).toEqual(receipt.monkeyReveal);
     expect(expired.phoneSessions.monkey.resultRevision).toBe(receipt.resultRevision);
     const corrected = reconcile(expired, revertSourceEffect(expired, s.sourceEffects.applications[0].id));
@@ -276,7 +276,7 @@ describe("Durable phone action corrections", () => {
     let s = game(); s.roleAssignments.source = "t02"; s.nightNumber = 2; s.gameplay.cycle.nightNumber = 2;
     s.phoneSessions.gambler = { ...session(s, PHONE_MODE.GAMBLER_GUESS), gamblerReveal: { playerIds: ["first"], roleId: "e01", correct: true } };
     s = reconcile({ ...s, phoneSessions: {} }, s);
-    const illusion = applySourceEffect(s, { source: effectSource(s, "illusionist", "a06"), targetId: "first", effect: "illusion" });
+    const illusion = applySourceEffect(s, { source: effectSource(s, "illusionist", "m11"), targetId: "first", effect: "illusion" });
     const wrong = reconcile(s, illusion);
     expect(wrong.phoneSessions.gambler.gamblerReveal?.correct).toBe(false); expect(wrong.playerStatuses.source).toBe("dead-this-night");
     expect(reconcileActionSessions(reconcile(wrong, recovered(wrong))).phoneSessions.gambler).toEqual(wrong.phoneSessions.gambler);

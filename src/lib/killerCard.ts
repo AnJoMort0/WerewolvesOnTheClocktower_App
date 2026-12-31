@@ -23,8 +23,8 @@ export function resolveKillerCard(
       : source === "t02-suicide" ? "t02"
       : source;
     if (illusionRole === sourceRole) {
-      const role = ROLES["a06"];
-      return { image: role.image, label: getRoleLabel("a06", lang), roleId: "a06" };
+      const role = ROLES["m11"];
+      return { image: role.image, label: getRoleLabel("m11", lang), roleId: "m11" };
     }
   }
   if (source === "soldier") {

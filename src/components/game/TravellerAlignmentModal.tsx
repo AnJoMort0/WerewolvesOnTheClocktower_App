@@ -1,4 +1,5 @@
-import { seatAngle } from "@/lib/circleLayout";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { circleLayout } from "@/lib/circleLayout";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GameModal } from "@/components/game/GameModal";
@@ -43,6 +44,26 @@ export function TravellerAlignmentModal({
     flexible: { effects: evil ? ["evil_being"] : [] },
   }).src;
   const total = Math.max(players.length, 1);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [availableWidth, setAvailableWidth] = useState<number>();
+  useEffect(() => {
+    if (!open || !evil) return;
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const nextWidth = container.clientWidth;
+      if (nextWidth > 0) setAvailableWidth(previous => previous === nextWidth ? previous : nextWidth);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    measure();
+    return () => observer.disconnect();
+  }, [open, evil]);
+  const layout = useMemo(
+    () => circleLayout(total, true, availableWidth ?? 300, { width: 68, height: 64 }),
+    [total, availableWidth],
+  );
+  const inset = layout.width / 2 - layout.radiusX;
 
   return <GameModal
     open={open}
@@ -75,21 +96,23 @@ export function TravellerAlignmentModal({
       </div>
       {evil && <div className="space-y-3">
         <p className="font-display text-sm text-destructive">{copy.revealWerewolves}</p>
-        <div className="relative mx-auto aspect-square w-full max-w-[300px] overflow-hidden">
-          {players.map((player, index) => {
-            const angle = seatAngle(index, total);
-            const x = 34 * Math.cos(angle) + 50;
-            const y = 34 * Math.sin(angle) + 50;
-            return <div key={player.id} className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center" style={{ left: `${x}%`, top: `${y}%` }}>
-              <span className={`relative flex h-11 w-11 items-center justify-center rounded-full border-2 ${player.isWerewolf ? "border-destructive bg-destructive/25 shadow-[0_0_14px_hsl(var(--destructive)/0.55)]" : "border-border/50 bg-card"} ${player.isAlive === false ? "opacity-50 grayscale" : ""}`}>
-                {player.isWerewolf
-                  ? <img src={werewolfIcon} alt="" className="h-8 w-8 rounded-full" />
-                  : <span className="font-display text-xs font-bold">{player.name.charAt(0).toUpperCase()}</span>}
-                {player.isAlive === false && <X className="absolute h-7 w-7 text-muted-foreground" strokeWidth={3} />}
-              </span>
-              <span className={`mt-1 max-w-20 truncate text-[10px] ${player.isWerewolf ? "font-semibold text-destructive" : "text-muted-foreground"}`}>{player.name}</span>
-            </div>;
-          })}
+        <div ref={containerRef} className="w-full min-w-0 overflow-hidden">
+          <div data-traveller-werewolf-circle className="relative mx-auto max-w-full" style={{ width: layout.width, height: layout.height }}>
+            {players.map((player, index) => {
+              const angle = layout.angle(index);
+              const x = `calc(50% + ${layout.offsetX(index) / layout.radiusX} * max(0px, 50% - ${inset}px))`;
+              const y = layout.radiusY * Math.sin(angle) + layout.height / 2;
+              return <div key={player.id} data-traveller-circle-player={player.id} className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center" style={{ left: x, top: y }}>
+                <span className={`relative flex h-11 w-11 items-center justify-center rounded-full border-2 ${player.isWerewolf ? "border-destructive bg-destructive/25 shadow-[0_0_14px_hsl(var(--destructive)/0.55)]" : "border-border/50 bg-card"} ${player.isAlive === false ? "opacity-50 grayscale" : ""}`}>
+                  {player.isWerewolf
+                    ? <img src={werewolfIcon} alt="" className="h-8 w-8 rounded-full" />
+                    : <span className="font-display text-xs font-bold">{player.name.charAt(0).toUpperCase()}</span>}
+                  {player.isAlive === false && <X className="absolute h-7 w-7 text-muted-foreground" strokeWidth={3} />}
+                </span>
+                <span className={`mt-1 max-w-[76px] truncate text-[10px] leading-tight ${player.isWerewolf ? "font-semibold text-destructive" : "text-muted-foreground"}`}>{player.name}</span>
+              </div>;
+            })}
+          </div>
         </div>
       </div>}
     </div>

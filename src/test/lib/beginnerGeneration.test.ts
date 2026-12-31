@@ -1,15 +1,30 @@
 import { describe, expect, it } from "vitest";
 import { beginnerEligible, matchBeginnerSeats } from "@/lib/beginnerPlayers";
 import { createGMGameState, decodeGMCheckpoint, encodeGMCheckpoint } from "@/lib/gmGameState";
-import { ALL_ROLE_IDS, assignRoles, generateRoster, type RoleId, getExpectedWerewolfCount, hasSpyInformationPool, INFO_ROLES, isWithinRandomTeamLimit, ROLES, WEREWOLF_ROLES } from "@/lib/roles";
+import {
+  ALL_ROLE_IDS,
+  EIGHT_TO_ELEVEN_ROLE_SET,
+  INFO_ROLES,
+  ROLES,
+  assignRoles,
+  countRandomAlliesAndFlexibles,
+  countRandomPackMembers,
+  generateRoster,
+  getExpectedWerewolfCount,
+  getMaxAlliesAndFlexibles,
+  hasSpyInformationPool,
+  isWithinRandomTeamLimit,
+  type RoleId,
+} from "@/lib/roles";
 
 describe("explicit preferences", () => {
   const winter = new Date(2026, 11, 25);
   it("reserves complete compatible sets in both generators, even against seasonal weights", () => {
     for (const [count, selected] of [
-      [8, ["v08b", "v30"]], [9, ["v01", "v10", "v07", "v02"]], [10, ["l04", "v30"]],
-      [11, ["a01", "v21", "v23", "v10", "x01"]], [12, ["m01", "m02", "f02", "v30"]],
-      [16, ["s02", "as01b", "m05", "v08b", "a06", "v30"]], [24, ["l03", "l04", "l01", "v21", "v01", "f02", "x01"]],
+      [8, ["v02", "v03", "v08"]], [10, ["l03", "v02", "v08", "v13"]], [10, ["l04", "v02", "a04"]],
+      [11, ["a05", "v03", "v11", "v14", "v22"]], [12, ["m01", "m02", "f02", "v30"]],
+      [16, ["s02", "as01b", "m05", "v08b", "v30"]], [24, ["s02", "as01b", "m05", "m11", "l04", "v21", "v01", "x01"]],
+      [36, ["l03", "m05", "m11", "v21", "v01", "a03"]],
     ] as [number, RoleId[]][]) {
       for (let draw = 0; draw < 25; draw++) {
         const deal = draw % 2 ? assignRoles(count, true, selected, false, winter, ["v24"])
@@ -22,10 +37,18 @@ describe("explicit preferences", () => {
   });
   it("maximizes distinct choices when a family, prerequisites and team limits compete", () => {
     for (let draw = 0; draw < 40; draw++) {
-      expect(assignRoles(8, true, ["l04", "v08b", "v02", "v02", "v03", "v10"])).toEqual(expect.arrayContaining(["v02", "v03", "v10"]));
+      const small = assignRoles(8, true, ["l04", "v02", "v03", "v11", "v13"]);
+      expect(small.some(r => INFO_ROLES.includes(r))).toBe(true);
+      expect(small.filter(r => ["v02", "v03", "v11", "v13"].includes(r))).toHaveLength(3);
+      expect(small).not.toContain("l04");
       const roles = assignRoles(12, true, ["m01", "m02", "m03", "m04", "v30", "t01"]);
-      expect(roles.filter(r => ["m01", "m02", "m03"].includes(r))).toHaveLength(2);
-      expect(roles).toContain("v30"); expect(roles).not.toContain("m04"); expect(roles).not.toContain("t01");
+      const pack = countRandomPackMembers(roles);
+      expect(roles.filter(r => ["m01", "m02", "m03"].includes(r)).length).toBeGreaterThanOrEqual(2);
+      expect(roles.filter(r => ["m01", "m02", "m03"].includes(r)).length).toBeLessThanOrEqual(pack.totalPack - 1);
+      expect(roles).toContain("m04");
+      expect(roles).toContain("v30");
+      expect(roles).not.toContain("t01");
+      expect(isWithinRandomTeamLimit(roles, 12)).toBe(true);
     }
   });
   it("handles catalogue-wide requests without duplicates or partial families", () => {
@@ -41,12 +64,19 @@ describe("explicit preferences", () => {
   it("uses independent Beginner lists, availability and prerequisites", () => {
     const preferred: RoleId[] = ["v30", "s01", "v08b", "a01", "x01"];
     const summer = new Date(2026, 6, 1);
-    const room = assignRoles(10, false, preferred, true, summer);
+    const room = assignRoles(12, false, preferred, true, summer);
     expect(room).toContain("s01"); expect(room).not.toContain("v30");
-    const individual = generateRoster(10, true, preferred, false, summer, 10)!;
+    const individual = generateRoster(12, true, preferred, false, summer, 12)!;
     expect(individual).toEqual(expect.arrayContaining(["v30", "v08", "v08b"]));
     expect(individual.every(beginnerEligible)).toBe(true);
     expect(individual).not.toContain("x01");
+    // 8-11 players also stays valid with all seats marked beginners in both modes.
+    for (const beginnerMode of [false, true]) {
+      const small = generateRoster(10, true, [], beginnerMode, summer, 10)!;
+      expect(small).toHaveLength(10);
+      expect(small.every(beginnerEligible)).toBe(true);
+      expect(small.every(id => EIGHT_TO_ELEVEN_ROLE_SET.has(id))).toBe(true);
+    }
   });
 });
 
@@ -59,7 +89,17 @@ describe("individual beginner generation", () => {
         for (let attempt = 0; attempt < 8; attempt++) {
           const roles = generateRoster(count, advanced, ["a01", "v31", "m07", "x01"], false, new Date(2026, 11, 20), marked)!;
           expect(roles).toHaveLength(count);
-          expect(roles.filter(id => WEREWOLF_ROLES.includes(id))).toHaveLength(getExpectedWerewolfCount(count));
+          const pack = countRandomPackMembers(roles);
+          const base = getExpectedWerewolfCount(count);
+          if (count < 12) {
+            expect(pack.totalPack).toBe(2);
+            expect(roles.every(id => EIGHT_TO_ELEVEN_ROLE_SET.has(id))).toBe(true);
+          } else {
+            expect(pack.totalPack).toBeGreaterThanOrEqual(base);
+            expect(pack.totalPack).toBeLessThanOrEqual(base + 1);
+            expect(countRandomAlliesAndFlexibles(roles)).toBeGreaterThanOrEqual(1);
+            expect(countRandomAlliesAndFlexibles(roles)).toBeLessThanOrEqual(getMaxAlliesAndFlexibles(pack.totalPack, count));
+          }
           expect(isWithinRandomTeamLimit(roles, count)).toBe(true);
           expect(hasSpyInformationPool(roles)).toBe(true);
           expect(roles.some(id => INFO_ROLES.includes(id))).toBe(true);

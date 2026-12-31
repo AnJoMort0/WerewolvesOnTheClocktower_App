@@ -169,6 +169,7 @@ type GameLogActionKey =
   | "phase"
   | "kill"
   | "execute"
+  | "exile"
   | "resurrect"
   | "poison"
   | "illusion"
@@ -203,8 +204,6 @@ interface GameLogStrings {
   investigatorCount: string;
   washerwomanResult: string;
   swanCount: string;
-  bureaucratUse: string;
-  bureaucratUseReversed: string;
   phaseLabels: Record<GameLogPhaseKey, string>;
   actionLabels: Record<GameLogActionKey, string>;
 }
@@ -492,12 +491,15 @@ export interface UIStrings {
   confirmChanges: string;
   advancedCharacters: string;
   addPreferredRole: string;
+  searchRoles: string;
+  noMatchingRoles: string;
   preferredRoleHint: string;
   normalMode: string;
   gameMode: string;
   gameModeDragHint: string;
   beginnerMode: string;
   completeRulebook: string;
+  eightToElevenMode: string;
   inspectObservations: string;
   devTestPlayers: string;
   developmentMode: string;
@@ -588,7 +590,6 @@ export interface UIStrings {
   has2VotesAgainst: string; // "tem 2 votos contra."
   votesDouble: string;      // "vota a dobrar."
   noVote: string;           // "não tem voto."
-  bureaucratPoisoned: string;
   currentObjective: string;
   objectiveSupportWhiteWolf: string;
   objectiveSupportSecretLover: string;

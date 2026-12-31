@@ -17,6 +17,19 @@ export type ContextIntent = { id: string; category: ContextCategory; sourceId?: 
   operation: "drag" | "manual-kill" | "manual-permanent" | "manual-resurrect" | "cupid-protect" | "wolf-protect" | "enemy-protect" | "alignment";
   action?: string; override?: boolean };
 
+/** Living Boy Owner and living-owner Dog share their "Accused" history/tag. */
+function getBoyPairedGroup(state: GMGameState, playerId: string): string[] {
+  const dog = state.dogWolfStates[playerId];
+  const ownerId = dog && !dog.actorModeActive && dog.ownerPlayerId && !state.permanentlyDead.has(dog.ownerPlayerId)
+    ? dog.ownerPlayerId
+    : !dog && !state.permanentlyDead.has(playerId) ? playerId : null;
+  if (!ownerId) return [playerId];
+  const pairedDogs = Object.entries(state.dogWolfStates)
+    .filter(([, s]) => !s.actorModeActive && s.ownerPlayerId === ownerId)
+    .map(([id]) => id);
+  return [...new Set([ownerId, ...pairedDogs])];
+}
+
 /** Presentation adapter only. Selection invokes the same operation as a script, drag or phone. */
 export function contextualIntents(state: GMGameState, world: PhoneWorld, targetId: string): ContextIntent[] {
   const target = world.players.find(p => p.id === targetId);
@@ -72,7 +85,7 @@ export function contextualIntents(state: GMGameState, world: PhoneWorld, targetI
       }
       if (night && role === "e02") drag("poison", "poison");
       if (night && role === "v24") drag("poison");
-      if (night && role === "a06" && !source.actingPoisoned) drag("effect", "illusion", "illusion");
+      if (night && role === "m11" && !source.actingPoisoned) drag("effect", "illusion", "illusion");
       if (night && dyingHunter) drag("kill");
       if (night && role === "s02" && state.nightNumber % 3 === 0 && canWhiteWolfTarget(world.players.map(p => ({
         id: p.id, role: p.abilityRole, alive: !p.dead, werewolfTurned: p.werewolfTurned,
@@ -95,7 +108,7 @@ export function contextualIntents(state: GMGameState, world: PhoneWorld, targetI
       if (night && role === "v11" && power.villageElderLastTarget !== targetId) drag("effect", undefined, "vote_against");
       if (night && role === "v16" && !own) drag("effect", undefined, "host");
       if (night && role === "v19" && !source.actingPoisoned) drag("effect", undefined, "prophecy");
-      if (!night && role === "v22" && !sourceHasHistory(state, source.id, targetId, ["accused", "accused_dog", "accused_next", "accused_next_dog"])) drag("effect", undefined, "accused_next");
+      if (!night && role === "v22" && !getBoyPairedGroup(state, source.id).some(id => sourceHasHistory(state, id, targetId, ["accused", "accused_dog", "accused_next", "accused_next_dog"]))) drag("effect", undefined, "accused_next");
       if (night && role === "f01" && state.nightNumber > 1 && !source.actingPoisoned) drag("effect", undefined, "vote_revoked");
       if (role === "v23") {
         const web = applications.find(a => a.source.playerId === source.id && (a.effect === "webbed" || a.effect === "webbed_dog"));

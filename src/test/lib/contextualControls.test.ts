@@ -53,7 +53,9 @@ describe("contextual apply/correction slots", () => {
       expect(contextGroup({ id: effect, category: "effect", effect }), effect).toBe(family);
     }
     for (const effect of ["spied_on", "prophecy", "soldier", "alert"] as const) expect(contextGroup({ id: effect, category: "effect", effect })).toBeNull();
-    for (const category of ["kill", "permanent", "tribunal"] as const) expect(contextGroup({ id: category, category })).toBe("kill");
+    for (const category of ["kill", "permanent"] as const) expect(contextGroup({ id: category, category })).toBe("kill");
+    expect(contextGroup({ id: "execute", category: "tribunal" })).toBe("tribunal");
+    expect(contextGroup({ id: "exile", category: "tribunal" })).toBe("tribunal");
   });
   it("keeps an earlier allocation and another target from hiding the current apply slot", () => {
     let state = game("e02"); state.powerAllocationIds.source = "first-life";
@@ -67,7 +69,7 @@ describe("contextual apply/correction slots", () => {
   });
   it.each([false, true])("keeps source-owned poison/protection/effect slots after correction recovery (copy=%s)", copied => {
     for (const [role, effect] of [["e02", "poison"], ["v24", "poison"], ["v17", "immunity_full"],
-      ["a06", "illusion"], ["v09", "soldier"], ["v22", copied ? "accused_next_dog" : "accused_next"],
+      ["m11", "illusion"], ["v09", "soldier"], ["v22", copied ? "accused_next_dog" : "accused_next"],
       ["t04", "devil_advocate_execution"]] as const) {
       if (copied && role === "t04") continue; // Travellers cannot be copied.
       let state = game(role, copied);
@@ -160,8 +162,8 @@ describe("contextual apply/correction slots", () => {
       for (const language of ["en", "pt", "fr"] as const) {
         const presentation = contextActionPresentation(control, language);
         expect(presentation.name).toBe(getRoleLabel(mechanicalRole, language));
-        if (control.presentation?.kind === "information") expect(presentation.artwork).toContain("/inspect.webp");
-        else expect(presentation.artwork).toBeUndefined();
+        if (control.presentation?.kind === "information" || control.presentation?.kind === "poison-transfer") expect(presentation.artwork).toContain("/inspect.webp");
+        else if (control.presentation?.kind === "phone") expect(presentation.artwork).toBeTruthy();
         expect(contextControlLabel(control, { action: presentation.name, manual: "Manual", override: "Override",
           roleName: role => getRoleLabel(role, language), sourceName: () => "Player B", duplicateRoles: new Set() }))
           .toBe(`${getRoleLabel(mechanicalRole, language)} – ${getRoleLabel(actingRole, language)}`);

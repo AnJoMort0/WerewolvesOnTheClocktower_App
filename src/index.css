@@ -17,7 +17,7 @@
   gap: 0.5rem;
 }
 
-@media (min-width: 64rem) and (min-aspect-ratio: 1/1) {
+@media (min-width: 48rem) and (min-aspect-ratio: 1/1) {
   .gm-interaction-grid[data-multiple="true"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
@@ -319,6 +319,43 @@ body:has([data-conclusion]) [data-sonner-toaster].toaster-stack { z-index: 49; }
 
   .paper-texture {
     background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.06'/%3E%3C/svg%3E");
+  }
+
+  .village-gazette {
+    background-color: #ebe0c6;
+    background-image:
+      url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.065'/%3E%3C/svg%3E"),
+      linear-gradient(180deg, rgba(120, 92, 48, 0.09) 0%, transparent 12%, transparent 48%, rgba(100, 74, 34, 0.06) 50%, transparent 52%, transparent 88%, rgba(110, 82, 40, 0.12) 100%),
+      radial-gradient(ellipse at 50% 45%, #f4ebd4 0%, #e8dbc0 68%, #d7c5a1 100%);
+    box-shadow:
+      inset 0 0 0 3px #ebe0c6,
+      inset 0 0 0 4px rgba(41, 37, 36, 0.55),
+      inset 0 0 28px rgba(102, 74, 34, 0.16),
+      0 18px 40px -12px rgba(0, 0, 0, 0.65),
+      0 2px 6px rgba(0, 0, 0, 0.4);
+  }
+
+  .gazette-rule {
+    border-top: 3px solid rgba(28, 25, 23, 0.88);
+    border-bottom: 1px solid rgba(28, 25, 23, 0.72);
+    height: 7px;
+  }
+
+  .gazette-masthead-ornament {
+    letter-spacing: 0.18em;
+  }
+
+  @media (forced-colors: active) {
+    .village-gazette {
+      background: Canvas;
+      color: CanvasText;
+      border-color: ButtonBorder;
+      box-shadow: none;
+    }
+
+    .gazette-rule {
+      border-color: ButtonBorder;
+    }
   }
 
   .rulebook-content {

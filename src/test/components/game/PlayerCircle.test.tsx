@@ -142,22 +142,13 @@ describe("PlayerCircle drag and power controls", () => {
     rerender(<PlayerCircle {...props} {...poison} isGM={false} />);
     expect(container.querySelector("[data-effect-glow]")).toBeNull();
   });
-  it("shows two public Bureaucrat uses only on the GM circle", () => {
-    const onBureaucratUseToggle = vi.fn();
+  it("does not render archived Bureaucrat (t06) checkboxes on the GM circle", () => {
     const props = { isGM: true, isPlaying: true, totalSlots: 1, onDropPlayer: vi.fn(),
       players: [{ id: "bureaucrat", name: "Bureaucrat", seat_position: 0, character: "t06", is_alive: true, is_traveller: true }],
-      roleAssignments: { bureaucrat: "t06" as const }, onBureaucratUseToggle };
-    const { getByRole, rerender, queryByRole } = render(<PlayerCircle {...props} />);
-    expect(getByRole("checkbox", { name: "Poder usado · Bureaucrat · 1" })).not.toBeChecked();
-    expect(getByRole("checkbox", { name: "Poder usado · Bureaucrat · 2" })).not.toBeChecked();
-    fireEvent.click(getByRole("checkbox", { name: "Poder usado · Bureaucrat · 1" }));
-    expect(onBureaucratUseToggle).toHaveBeenCalledWith("bureaucrat", 0);
-    rerender(<PlayerCircle {...props} bureaucratUsesByPlayer={{ bureaucrat: 1 }} />);
-    expect(getByRole("checkbox", { name: "Poder usado · Bureaucrat · 1" })).toBeChecked();
-    fireEvent.click(getByRole("checkbox", { name: "Poder usado · Bureaucrat · 2" }));
-    expect(onBureaucratUseToggle).toHaveBeenCalledWith("bureaucrat", 1);
-    rerender(<PlayerCircle {...props} isGM={false} bureaucratUsesByPlayer={{ bureaucrat: 2 }} />);
+      roleAssignments: { bureaucrat: "t06" } as unknown as Record<string, import("@/lib/roles").RoleId> };
+    const { queryByRole } = render(<PlayerCircle {...props} />);
     expect(queryByRole("checkbox", { name: "Poder usado · Bureaucrat · 1" })).toBeNull();
+    expect(queryByRole("checkbox", { name: "Poder usado · Bureaucrat · 2" })).toBeNull();
   });
   it("distinguishes GM affiliations while keeping public circles neutral", () => {
     const players = [
@@ -360,5 +351,35 @@ describe("PlayerCircle drag and power controls", () => {
       roleAssignments={{ traveller: "t01" }} publicRoleAssignments={{ traveller: "t01" }}
       playerEffects={{ traveller: new Set(["evil_being"]) }} hideSensitiveInfo />);
     expect(getByAltText(roleLabel)).toHaveAttribute("src", ROLES.t01.image);
+  });
+
+  it("hides Dog's owner badge and power usage controls in secret mode", () => {
+    const owner = { id: "owner", name: "Owner", seat_position: 0, character: "v02", is_alive: true };
+    const { queryByAltText, rerender } = render(<PlayerCircle isGM isPlaying totalSlots={1}
+      onDropPlayer={vi.fn()} players={[owner]} roleAssignments={{ owner: "v02" }}
+      dogWolfOwnerRoles={{ owner: "a02" }} vampireRetentions={{ owner: true }}
+      onVampireVictimToggle={vi.fn()} hideSensitiveInfo />);
+    expect(queryByAltText(getRoleLabel("a02", "pt"))).not.toBeInTheDocument();
+    expect(document.querySelector("[data-player-power-usage]")).not.toBeInTheDocument();
+
+    rerender(<PlayerCircle isGM isPlaying totalSlots={1}
+      onDropPlayer={vi.fn()} players={[owner]} roleAssignments={{ owner: "v02" }}
+      dogWolfOwnerRoles={{ owner: "a02" }} vampireRetentions={{ owner: true }}
+      onVampireVictimToggle={vi.fn()} hideSensitiveInfo={false} />);
+    expect(queryByAltText(getRoleLabel("a02", "pt"))).toBeInTheDocument();
+    expect(document.querySelector("[data-player-power-usage]")).toBeInTheDocument();
+  });
+
+  it("always greyscales exiled Travellers in the GM circle and suppresses effect glow", () => {
+    const traveller = { id: "trav", name: "Traveller", seat_position: 0, character: "t01", is_alive: false };
+    const { container, getByAltText } = render(<PlayerCircle isGM isPlaying totalSlots={1}
+      onDropPlayer={vi.fn()} players={[traveller]} roleAssignments={{ trav: "t01" }}
+      permanentlyDead={new Set(["trav"])} exiledPlayerIds={new Set(["trav"])}
+      effectGlows={{ trav: ["poison"] }} poisonedPlayerIds={new Set(["trav"])} />);
+    const seat = container.querySelector('[data-seated-player="trav"]')!;
+    const card = seat.querySelector(".grayscale.opacity-50");
+    expect(card).toBeInTheDocument();
+    expect(getByAltText(getRoleLabel("t01", "pt"))).toHaveClass("grayscale");
+    expect(container.querySelector("[data-effect-glow]")).toBeNull();
   });
 });

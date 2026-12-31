@@ -2,7 +2,7 @@ import { getEffectLabel, getRoleLabel, getTranslation, type Language } from "./i
 import { STATUS_EFFECT_ICONS } from "./effectPresentation";
 import type { ContextControl } from "./contextualControls";
 import type { GameLogEvent } from "./gameLog";
-import { getPhoneActionTitle } from "./phoneActionPresentation";
+import { getPhoneActionTitle, PHONE_ACTION_PRESENTATION } from "./phoneActionPresentation";
 import { PHONE_MODE } from "./phoneActionModes";
 import ghostIcon from "@/assets/display/icons/ghost.webp";
 import executedIcon from "@/assets/display/icons/ghost_executed.webp";
@@ -11,6 +11,7 @@ import resurrectIcon from "@/assets/display/icons/ghost_resurrect.webp";
 import poisonedIcon from "@/assets/display/icons/poisoned.webp";
 import illusionIcon from "@/assets/display/icons/illusion.webp";
 import inspectIcon from "@/assets/display/icons/inspect.webp";
+import pointIcon from "@/assets/display/icons/point.webp";
 import flexibleIcon from "@/assets/display/icons/flexible.webp";
 import cardSwitchIcon from "@/assets/display/icons/card_switch.webp";
 import soloIcon from "@/assets/display/icons/solo.webp";
@@ -31,7 +32,9 @@ export function contextActionPresentation(control: ContextControl, language: Lan
     const presentation = control.presentation;
     return { name: presentation.kind === "information" ? getRoleLabel(presentation.role, language)
       : getPhoneActionTitle(presentation.kind === "phone" ? presentation.mode : PHONE_MODE.GYPSY_POISON_CHECK, translation),
-      artwork: presentation.kind === "information" ? inspectIcon : undefined };
+      artwork: presentation.kind === "information" ? inspectIcon
+        : presentation.kind === "phone" ? PHONE_ACTION_PRESENTATION[presentation.mode].artwork
+          : inspectIcon };
   }
   if (control.effect === "poison") return { name: copy.actionPoison, artwork: poisonedIcon };
   if (control.effect === "illusion") return { name: copy.actionIllusion, artwork: illusionIcon };
@@ -57,6 +60,7 @@ export function contextActionPresentation(control: ContextControl, language: Lan
 export function logActionPresentation(event: GameLogEvent, language: Language): { name: string; artwork?: string } {
   const copy = getTranslation(language).ui.gameLog;
   if (event.action === "traveller_join") return { name: copy.actionLabels.traveller_join, artwork: flexibleIcon };
+  if (event.action === "exile") return { name: copy.actionLabels.exile, artwork: exiledIcon };
   if (event.effect) return { name: getEffectLabel(event.effect, language), artwork: STATUS_EFFECT_ICONS[event.effect] };
   if (event.source === "s01-suicide") return contextActionPresentation({ id: event.source, category: "kill" }, language);
   if (event.attackOutcome) return contextActionPresentation({ id: event.action === "execute" ? "execute" : "kill",
@@ -75,6 +79,9 @@ export function logActionPresentation(event: GameLogEvent, language: Language): 
   if (event.action in categories) {
     const action = event.action as keyof typeof categories;
     return { ...contextActionPresentation({ id: action === "execute" ? "execute" : action === "illusion" ? "drag:illusion:" : action, category: categories[action] }, language), name: copy.actionLabels[action] };
+  }
+  if (event.action === "role_action" || event.action === "traveller_power") {
+    return { name: event.title ?? copy.actionLabels[event.action], artwork: pointIcon };
   }
   return { name: event.title ?? copy.actionLabels[event.action] };
 }

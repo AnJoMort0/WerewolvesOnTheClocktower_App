@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createGMGameState, decodeGMCheckpoint, encodeGMCheckpoint, type GMGameState } from "@/lib/gmGameState";
 import { findInformation, captureInformationConditions, resolveObservation, type ObservationPlayer, type EyeRole } from "@/lib/information";
-import { getMimeCopyCandidates, resolveEyeInformation, revertEyeInformation, type InformationContext } from "@/lib/informationResolution";
+import { getLamplighterCheckboxes, getMimeCopyCandidates, hasSharedSpyHistory, hasSpiderDisplayableCards, resolveEyeInformation, revertEyeInformation, type InformationContext } from "@/lib/informationResolution";
 import { presentInformationCard } from "@/lib/informationPresentation";
 import { seerTargets, applyAttack, makeAttackObservations, revertAttackEvent, saveAttacks, projectAttackState } from "@/lib/attackState";
 import { applySourceEffect, effectSource, projectSourceEffects, revertSourceEffect, sealSourceEffects, sourceHasHistory, transferPoison } from "@/lib/sourceEffects";
@@ -12,12 +12,12 @@ import { createDogWolfState } from "@/lib/dogWolf";
 import { clothingNumbers } from "@/lib/washerwoman";
 import { resolveFoxReveal, resolveInvestigatorReveal, resolveMonkeyReveal, resolveWasherwomanReveal, resolveGypsyReveal, reconcilePhoneInformation, type PhoneWorld, type PhoneSession } from "@/lib/phoneActions";
 import { PHONE_MODE } from "@/lib/phoneActionModes";
-import { ROLES, WEB_IMMUNE_ROLES, type RoleId } from "@/lib/roles";
+import { type RoleId } from "@/lib/roles";
 
 const roster = (ids: string[]) => ids.map((id, seat_position) => ({ id, name: id, seat_position }));
 function game(): GMGameState {
   const state = createGMGameState();
-  state.roleAssignments = { source: "e04", copy: "a04", first: "e01", second: "v02", illusionist: "a06", hunter: "v08" };
+  state.roleAssignments = { source: "e04", copy: "a04", first: "e01", second: "v02", illusionist: "m11", hunter: "v08" };
   state.actorCopiedRole = "e04";
   state.lastNightDeadPlayerIds = ["first", "second"];
   return state;
@@ -27,53 +27,48 @@ const restored = (s: GMGameState) => { const decoded = decodeGMCheckpoint(encode
 const observer = (id: string, seat_position: number, patch: Partial<ObservationPlayer> = {}): ObservationPlayer => ({ id, seat_position, dead: false, evil: false, poisoned: false, illusion: false, alert: false, ...patch });
 
 describe("shared information resolution", () => {
-  it("keeps Spider's normal card count and uses only eligible incorrect in-game characters when poisoned", () => {
-    let s = game(); s.roleAssignments = { source: "v23", first: "e02", second: "e03", hunter: "v08", villager: "v02", immune: "v22" };
+  it("keeps Spider's normal card count and uses only eligible perceivable in-game wrong characters when poisoned", () => {
+    let s = game(); s.roleAssignments = { source: "v23", first: "e02", second: "e03", hunter: "v08", healer: "v17", nonPerceivable: "v02" };
     s.spiderCaughtBySource.source = ["first", "second"];
     s = resolveEyeInformation(s, "source", "v23", context(s, true));
     const result = findInformation(s, "source", "v23")!;
     expect(result.cards).toHaveLength(2);
     expect(new Set(result.cards.map(c => c.roleId)).size).toBe(2);
-    for (const card of result.cards) expect(["v23", "v08", "v02"]).toContain(card.roleId);
+    for (const card of result.cards) expect(["v08", "v17"]).toContain(card.roleId);
     const saved = restored(s);
     expect(findInformation(resolveEyeInformation(saved, "source", "v23", context(saved, true)), "source", "v23")).toEqual(result);
   });
-  it("fills only an insufficient Spider pool with eligible absent cards and never invents an empty-night card", () => {
-    let s = game(); s.roleAssignments = { source: "v23", first: "e02", second: "e03", third: "v02", immune: "v10" };
+  it("shows fewer cards (down to 0) when poisoned Spider lacks enough in-game perceivable wrong cards", () => {
+    let s = game(); s.roleAssignments = { source: "v23", first: "e02", second: "e03", third: "v02", immune: "v10", extra: "v08" };
     s.spiderCaughtBySource.source = ["first", "second", "third"];
     s = resolveEyeInformation(s, "source", "v23", context(s, true));
-    const cards = findInformation(s, "source", "v23")!.cards.map(c => c.roleId);
-    expect(cards).toHaveLength(3); expect(cards[0]).toBe("v23");
-    expect(cards.filter(card => Object.values(s.roleAssignments).includes(card))).toEqual(["v23"]);
-    expect(cards.some(card => ["e02", "e03", "v02", "v10", "v18", "v22"].includes(card))).toBe(false);
+    expect(findInformation(s, "source", "v23")!.cards.map(c => c.roleId)).toEqual(["v08"]);
+    // Zero eligible wrong perceivable in-game roles -> 0 cards and stays asleep.
+    delete s.roleAssignments.extra;
+    s = resolveEyeInformation(s, "source", "v23", context(s, true));
+    expect(findInformation(s, "source", "v23")?.cards).toEqual([]);
     s.spiderCaughtBySource.source = [];
     s = resolveEyeInformation(s, "source", "v23", context(s, true));
     expect(findInformation(s, "source", "v23")?.cards).toEqual([]);
   });
-  it("preserves Spider's real multiplicity and illusion precedence without using web-immune copied powers", () => {
-    let s = game(); s.roleAssignments = { source: "v23", first: "e02", second: "e03", wolfA: "e01", wolfB: "e01", copy: "a04" };
+  it("preserves Spider's real multiplicity and illusion precedence using only perceivable in-game roles", () => {
+    let s = game(); s.roleAssignments = { source: "v23", first: "e02", second: "e03", wolfA: "e01", wolfB: "e01", copy: "a04", extraA: "v08", extraB: "v17" };
     s.spiderCaughtBySource.source = ["source", "first", "second"];
     const ctx = { ...context(s, true), abilities: { ...s.roleAssignments, copy: "v22" as const } };
     s = resolveEyeInformation(s, "source", "v23", ctx);
     const cards = findInformation(s, "source", "v23")!.cards.map(c => c.roleId);
-    expect(cards[0]).toBe("e01"); expect(new Set(cards).size).toBe(3); expect(cards).not.toContain("a04");
+    expect(cards).toHaveLength(3); expect(new Set(cards).size).toBe(3); expect(cards).not.toContain("a04");
+    for (const role of cards) expect(["e01", "v08", "v17"]).toContain(role);
     const ordinary = game(); ordinary.spiderCaughtBySource.source = ["first", "first"];
     expect(findInformation(resolveEyeInformation(ordinary, "source", "v23", context(ordinary)), "source", "v23")?.cards).toEqual([{ roleId: "e01" }, { roleId: "e01" }]);
   });
-  it("exhausts distinct in-play and absent wrong cards before repeating, preserving all 99 caught-player cards and recovery", () => {
+  it("does not invent absent or repeated cards when poisoned Spider catches more targets than eligible perceivable roles", () => {
     let s = createGMGameState();
-    s.roleAssignments = { source: "v23", wolfA: "e01", wolfB: "e01", ...Object.fromEntries(Array.from({ length: 97 }, (_, i) => [`caught${i}`, "e02" as const])) };
+    s.roleAssignments = { source: "v23", wolfA: "e01", wolfB: "e01", ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`caught${i}`, "e02" as const])) };
     s.spiderCaughtBySource.source = Object.keys(s.roleAssignments).filter(id => id !== "source");
-    const ordinary = findInformation(resolveEyeInformation(s, "source", "v23", context(s)), "source", "v23")!;
-    const wrong = (Object.keys(ROLES) as RoleId[]).filter(role => !WEB_IMMUNE_ROLES.includes(role) && !["e01", "e02"].includes(role));
     s = resolveEyeInformation(s, "source", "v23", context(s, true));
     const result = findInformation(s, "source", "v23")!;
-    const cards = result.cards.map(card => card.roleId);
-    expect(cards).toHaveLength(ordinary.cards.length);
-    expect(cards[0]).toBe("v23");
-    expect(new Set(cards.slice(0, wrong.length))).toEqual(new Set(wrong));
-    expect(cards.slice(wrong.length).length).toBeGreaterThan(0);
-    expect(cards.every(role => wrong.includes(role))).toBe(true);
+    expect(result.cards).toEqual([]);
     const saved = restored(s);
     expect(findInformation(resolveEyeInformation(saved, "source", "v23", context(saved, true)), "source", "v23")).toEqual(result);
   });
@@ -115,8 +110,8 @@ describe("shared information resolution", () => {
     let s = game(); const ctx = { ...context(s, true), illusions: new Set(["first"]) };
     s = resolveEyeInformation(s, "source", "e04", ctx);
     s = resolveEyeInformation(s, "copy", "e04", { ...ctx, poisoned: false });
-    expect(findInformation(s, "source", "e04")?.cards.map(c => c.roleId)).toEqual(["a06", "e04"]);
-    expect(findInformation(s, "copy", "e04")?.cards.map(c => c.roleId)).toEqual(["a06", "v02"]);
+    expect(findInformation(s, "source", "e04")?.cards.map(c => c.roleId)).toEqual(["m11", "e04"]);
+    expect(findInformation(s, "copy", "e04")?.cards.map(c => c.roleId)).toEqual(["m11", "v02"]);
     const result = findInformation(s, "source", "e04");
     s = restored(s);
     const random = vi.fn(() => .9);
@@ -137,7 +132,7 @@ describe("shared information resolution", () => {
     if (variant === "Drunkard") { s.roleAssignments.source = "a01"; s.drunkardReplacementRole = "e04"; }
     s = resolveEyeInformation(s, "source", "e04", { ...context(s, true), illusions: new Set(["first"]) });
     const saved = findInformation(restored(s), "source", "e04")!;
-    expect(saved.cards[0].roleId).toBe("a06"); expect(saved.cards[1].roleId).not.toBe("v02");
+    expect(saved.cards[0].roleId).toBe("m11"); expect(saved.cards[1].roleId).not.toBe("v02");
     const again = resolveEyeInformation(s, "source", "e04", { ...context(s, true), illusions: new Set(["first"]) });
     expect(findInformation(again, "source", "e04")).toEqual(saved);
   });
@@ -215,7 +210,7 @@ describe("shared information resolution", () => {
     const ctx = { ...context(s, true), illusions: new Set(["first"]), seerTargetId: "first",
       players: roster(["source", "first"]), abilities: { first: "e03" as const } };
     s = resolveEyeInformation(s, "source", role, ctx);
-    expect(findInformation(s, "source", role)?.cards[0].roleId).toBe("a06");
+    expect(findInformation(s, "source", role)?.cards[0].roleId).toBe("m11");
     const saved = findInformation(s, "source", role);
     const random = vi.fn(() => .9);
     s = resolveEyeInformation(restored(s), "source", role, { ...ctx, random });
@@ -402,7 +397,7 @@ describe("shared information resolution", () => {
       s = applyAttack(s, { source: { kind: actor ? "player" : "pack", playerId: actor, powerId: role, mechanicalRole: role, label: role }, attackKind: actor ? "individual" : "group-hunt", targetId: "second", selectedTargetId: "second", blocked, intrinsicProtection: false, bypassProtection: false, observations: [] }).state;
     }
     s = resolveEyeInformation(s, "source", "v01", { ...context(s), illusions: new Set(["hunter"]) });
-    expect(findInformation(s, "source", "v01")?.cards.map(c => c.roleId)).toEqual(["e01", "a06", "s02"]);
+    expect(findInformation(s, "source", "v01")?.cards.map(c => c.roleId)).toEqual(["e01", "m11", "s02"]);
     s = revertAttackEvent(s, s.gameplay.attacks.events[0].id);
     // Correcting a current action reconciles its delivered answer.
     s = resolveEyeInformation(s, "source", "v01", context(s));
@@ -547,7 +542,7 @@ describe("selected phone information", () => {
     const result = resolveMonkeyReveal("source", "source", w)!;
     expect(["e01", "e02"]).toContain(result.roleId); expect(result.evil).toBe(true);
     w.players[1].illusion = true;
-    expect(resolveMonkeyReveal("source", "one", w)?.roleId).toBe("a06");
+    expect(resolveMonkeyReveal("source", "one", w)?.roleId).toBe("m11");
   });
   it("confuses Fox, Investigator and Washerwoman before poison while Gypsy ignores illusions", () => {
     const w = world(); w.players[0].actingPoisoned = true; w.players[1].illusion = true; w.players[1].poisoned = true;
@@ -567,5 +562,82 @@ describe("selected phone information", () => {
       const draft = structuredClone(s); change(draft); expect(decodeGMCheckpoint(encodeGMCheckpoint(draft))).toBeNull();
     }
     expect(decodeGMCheckpoint({ ...encodeGMCheckpoint(s) as object, version: 9 })).toBeNull();
+  });
+
+  it("handles Spider Tamer (v23) zero-eligible sleep suppression and Illusion override when poisoned", () => {
+    const s = game();
+    s.roleAssignments = { source: "v23", first: "e02", second: "e03", third: "v02" };
+    s.spiderCaughtBySource = { source: ["first", "second"] };
+    expect(hasSpiderDisplayableCards(s, "source", s.roleAssignments, new Set(), true)).toBe(false);
+    const singleCaught = { ...s, spiderCaughtBySource: { source: ["first"] } };
+    expect(hasSpiderDisplayableCards(singleCaught, "source", singleCaught.roleAssignments, new Set(["first"]), true)).toBe(true);
+    expect(findInformation(resolveEyeInformation(singleCaught, "source", "v23", {
+      ...context(singleCaught, true), illusions: new Set(["first"]),
+    }), "source", "v23")?.cards.map(c => c.roleId)).toEqual(["m11"]);
+  });
+
+  it("lets Mime (a03) copy Actor (a04) as dual card only when Actor actively copies an eligible Mime role", () => {
+    const base = {
+      mimeId: "mime",
+      travellerPlayerIds: new Set<string>(),
+      playerStatuses: {},
+      playerEffects: {},
+      permanentlyDead: new Set<string>(),
+      dogWolfPlayerIds: [],
+      dogWolfStates: {},
+      drunkardReplacementRole: null,
+      illusionPlayerIds: new Set<string>(),
+      poisonedPlayerIds: new Set<string>(),
+      lastNightDeadPlayerIds: [],
+      seerVictims: new Set<string>(),
+      abilityGhosts: [],
+      random: () => 0,
+    };
+    const roleAssignments = { mime: "a03" as RoleId, actor: "a04" as RoleId };
+    // Before inheritance: excluded.
+    expect(getMimeCopyCandidates({ ...base, roleAssignments, effectiveRoleAssignments: roleAssignments, abilityRoleAssignments: roleAssignments })).toEqual([]);
+    // Actively copying Mime-eligible v02: dual card { a04, v02, v02 }.
+    const copyingBear = { ...roleAssignments, actor: "v02" as RoleId };
+    expect(getMimeCopyCandidates({ ...base, roleAssignments, effectiveRoleAssignments: copyingBear, abilityRoleAssignments: copyingBear }))
+      .toEqual([{ displayRole: "a04", mechanicalRole: "v02", cornerRole: "v02" }]);
+    // Actively copying non-Mime role l03: excluded.
+    const copyingSister = { ...roleAssignments, actor: "l03" as RoleId };
+    expect(getMimeCopyCandidates({ ...base, roleAssignments, effectiveRoleAssignments: copyingSister, abilityRoleAssignments: copyingSister })).toEqual([]);
+  });
+
+  it("computes Lamplighter (v21) expanded 20-role checkboxes including t11 and excluding t01/t10", () => {
+    const s = createGMGameState();
+    s.roleAssignments = { lamp: "v21", actor: "a04", fox: "v04", monkey: "v26", gun: "t03", collector: "t05", harlot: "t08", bone: "t09", med: "t10", doom: "t11", lawyer: "t01" };
+    s.actorIdolUses = 1; s.foxDisabled = true; s.monkeyDisabled = false;
+    s.usedTravellerPowerIds = new Set(["gun", "harlot"]);
+    s.travellerUses = { bone: 2, doom: 1 };
+    expect(getLamplighterCheckboxes(s, "actor", "a04")).toEqual([true, false]);
+    expect(getLamplighterCheckboxes(s, "fox", "v04")).toEqual([true]);
+    expect(getLamplighterCheckboxes(s, "monkey", "v26")).toEqual([false]);
+    expect(getLamplighterCheckboxes(s, "gun", "t03")).toEqual([true]);
+    expect(getLamplighterCheckboxes(s, "collector", "t05")).toEqual([false]);
+    expect(getLamplighterCheckboxes(s, "harlot", "t08")).toEqual([true]);
+    expect(getLamplighterCheckboxes(s, "bone", "t09")).toEqual([true, true]);
+    expect(getLamplighterCheckboxes(s, "doom", "t11")).toEqual([true, false]);
+
+    // t11 Doomsayer is eligible while t01 Lawyer and t10 Medium are excluded.
+    const doomOnly = createGMGameState();
+    doomOnly.roleAssignments = { lamp: "v21", doom: "t11", med: "t10", lawyer: "t01" };
+    doomOnly.travellerUses = { doom: 1 };
+    const res = resolveEyeInformation(doomOnly, "lamp", "v21", context(doomOnly, false));
+    expect(findInformation(res, "lamp", "v21")?.cards).toEqual([{ roleId: "t11", checkboxes: [true, false] }]);
+    const excludedOnly = createGMGameState();
+    excludedOnly.roleAssignments = { lamp: "v21", med: "t10", lawyer: "t01" };
+    const emptyRes = resolveEyeInformation(excludedOnly, "lamp", "v21", context(excludedOnly, false));
+    expect(findInformation(emptyRes, "lamp", "v21")?.cards).toEqual([]);
+  });
+
+  it("shares Spy spied_on history across a paired Owner and Dog", () => {
+    let s = game();
+    s.roleAssignments = { spy: "f02", dog: "a02", target: "v02" };
+    s.dogWolfStates = { dog: { ownerPlayerId: "spy", ownerSelectedNight: 1, powerState: { ...EMPTY_POWER_STATE }, independentRole: null, objectiveRoleOverride: null, actorCopiedRole: null, actorIdolPlayerId: null, actorIdolUses: 0, actorModeActive: false, adoptiveDadPlayerId: null, enemyPlayerIds: [] } };
+    s = applySourceEffect(s, { source: effectSource(s, "spy", "f02"), targetId: "target", effect: "spied_on" });
+    expect(hasSharedSpyHistory(s, "spy", "target")).toBe(true);
+    expect(hasSharedSpyHistory(s, "dog", "target")).toBe(true);
   });
 });

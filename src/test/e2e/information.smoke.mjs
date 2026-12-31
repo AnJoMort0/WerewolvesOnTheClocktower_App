@@ -29,7 +29,7 @@ try {
   await cdp.call("Page.reload", {}, gm); await cdp.click(gm, "Start LAN game");
   await cdp.wait(gm, "location.pathname.startsWith('/gm/') && !!document.querySelector('input[data-game-mode=beginner]')");
   const roomId = await cdp.evaluate(gm, "location.pathname.split('/').pop()"), read = readLanCheckpoint(roomId);
-  const roles = { Fortune: "e04", Little: "v01", Lamp: "v21", Spider: "v23", Seer: "m02", Spy: "f02", Mime: "a03", Monkey: "v26", Witch: "e02", Illusionist: "a06", Hunter: "v08", Wolf: "e01", Bear: "v02", Victim: "v03" };
+  const roles = { Fortune: "e04", Little: "v01", Lamp: "v21", Spider: "v23", Seer: "m02", Spy: "f02", Mime: "a03", Monkey: "v26", Witch: "e02", Illusionist: "m11", Hunter: "v08", Wolf: "e01", Bear: "v02", Victim: "v03" };
   await cdp.evaluate(gm, `fetch('/api/lan/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({table:'players',operation:'insert',values:
     ${JSON.stringify(Object.keys(roles))}.map((name,seat_position)=>({room_id:${JSON.stringify(roomId)},name,seat_position}))})})`);
   const players = await cdp.evaluate(gm, `fetch('/api/lan/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({table:'players',filters:[['room_id',${JSON.stringify(roomId)}]],order:'seat_position'})}).then(r=>r.json()).then(r=>r.data)`);
@@ -49,7 +49,7 @@ try {
     for(const dead of s.permanentlyDead) s.playerStatuses[dead]='dead';
     s.gameplay.deaths.records=s.permanentlyDead.map(playerId=>({id:'prior-death-'+playerId,playerId,cycleId:'prior-cycle',nightNumber:1,phase:'night',attackIds:[],role:s.roleAssignments[playerId],ability:s.roleAssignments[playerId],effects:[],finalized:true,returned:false,revoked:false,exile:false,knightResolved:true,loverResolved:true}));
     const effect=(key,source,role,target,effect)=>({id:key,actionId:key,cycleId:s.gameplay.cycle.id,source:{kind:'player',playerId:source,powerId:source+':'+role+':'+role,mechanicalRole:role,label:role},targetId:target,selectedTargetId:target,effect,expires:{boundary:effect==='caught'?'dawn':'turn',night:effect==='caught'?2:3,role},ended:false,reverted:false,observations:[],requiredDeathIds:[],costs:[],allocationId:null});
-    s.sourceEffects.applications=[effect('fixture-poison',${JSON.stringify(id("Witch"))},'e02',${JSON.stringify(id("Fortune"))},'poison'),effect('fixture-illusion',${JSON.stringify(id("Illusionist"))},'a06',${JSON.stringify(id("Wolf"))},'illusion'),effect('fixture-catch',${JSON.stringify(id("Spider"))},'v23',${JSON.stringify(id("Bear"))},'caught')];
+    s.sourceEffects.applications=[effect('fixture-poison',${JSON.stringify(id("Witch"))},'e02',${JSON.stringify(id("Fortune"))},'poison'),effect('fixture-illusion',${JSON.stringify(id("Illusionist"))},'m11',${JSON.stringify(id("Wolf"))},'illusion'),effect('fixture-catch',${JSON.stringify(id("Spider"))},'v23',${JSON.stringify(id("Bear"))},'caught')];
     s.poisonTargetsBySource={'fixture-poison':${JSON.stringify(id("Fortune"))}}; s.illusionTargetsBySource={'fixture-illusion':${JSON.stringify(id("Wolf"))}};
     s.playerEffects[${JSON.stringify(id("Bear"))}]=['caught']; s.spiderCaughtBySource[${JSON.stringify(id("Spider"))}]=[${JSON.stringify(id("Bear"))}];
     const r=await fetch('/api/lan/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'commit_gm_checkpoint',args:{p_room_id:${JSON.stringify(roomId)},p_command:{id:'fixture-inputs',expectedRevision:saved.revision,checkpoint,players:s.permanentlyDead.map(id=>({id,is_alive:false})),phase:{phase:'night',number:2,beginnerMode:false,expectedTimerRevision:saved.timerState?.revision??0}}}})});
@@ -70,7 +70,7 @@ try {
   await cdp.wait(fortunePhone, "!!document.querySelector('[role=dialog] img[alt=Illusionist]')");
   assert.ok(attempts.length >= 2); assert.ok(attempts.every(command => JSON.stringify(command) === JSON.stringify(attempts[0])), "Reveal retry changed its resolved command");
   let result = (await saved()).informationResults.find(r => r.role === "e04");
-  assert.equal(result.cards[0].roleId, "a06"); assert.notEqual(result.cards[1].roleId, "v02");
+  assert.equal(result.cards[0].roleId, "m11"); assert.notEqual(result.cards[1].roleId, "v02");
   assert.equal(await cdp.evaluate(otherPhone, "!!document.querySelector('[role=dialog]')"), false);
   const identity = result.id, cards = result.cards;
   await cdp.call("Page.reload", {}, fortunePhone); await cdp.wait(fortunePhone, "!!document.querySelector('[role=dialog] img[alt=Illusionist]')");

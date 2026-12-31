@@ -1,5 +1,5 @@
 import { parseScriptText } from "@/lib/scriptText";
-import { BEGINNER_ROLE_SET, isRoleId, isWerewolfRole } from "@/lib/roles";
+import { BEGINNER_ROLE_SET, EIGHT_TO_ELEVEN_ROLE_SET, isRoleId, isWerewolfRole } from "@/lib/roles";
 import { getRoleLabel, getTranslation, type Language } from "@/lib/i18n";
 import { getRoleGroup, getRoleTeam, ROLE_DISPLAY_ORDER, ROLE_TEAM_LABELS, type RoleGroup, type RoleTeam } from "@/lib/rolePresentation";
 import {
@@ -32,6 +32,7 @@ export const RULEBOOK_SUMMARY_ID = "rulebook-summary";
 
 export interface RulebookRenderOptions {
   beginnerMode?: boolean;
+  eightToElevenMode?: boolean;
   skinPackId?: SkinPackId;
   seasonalEnabled?: boolean;
   flexibleEnabled?: boolean;
@@ -109,12 +110,20 @@ function roleImage(characterId: RulebookCharacterId, options: RulebookRenderOpti
   return resolveRoleImage(characterId, options).src;
 }
 
-function characterListsForGroup(groupId: RoleGroup, beginnerMode = false): {
+function activeFilterSet(options: RulebookRenderOptions): ReadonlySet<string> | null {
+  if (options.beginnerMode && options.eightToElevenMode) {
+    return new Set([...BEGINNER_ROLE_SET].filter((id) => EIGHT_TO_ELEVEN_ROLE_SET.has(id)));
+  }
+  return options.beginnerMode ? BEGINNER_ROLE_SET : options.eightToElevenMode ? EIGHT_TO_ELEVEN_ROLE_SET : null;
+}
+
+function characterListsForGroup(groupId: RoleGroup, options: RulebookRenderOptions = {}): {
   heading?: keyof typeof RULEBOOK_TEXT.evilSubgroups;
   ids: RulebookCharacterId[];
 }[] {
+  const filterSet = activeFilterSet(options);
   const ids = ROLE_DISPLAY_ORDER.filter((roleId) => getRoleGroup(roleId) === groupId
-    && (!beginnerMode || BEGINNER_ROLE_SET.has(roleId)));
+    && (!filterSet || filterSet.has(roleId)));
   if (groupId !== "evil") return ids.length ? [{ ids }] : [];
   return ([
     { heading: "werewolves", ids: ids.filter(isWerewolfRole) },
@@ -126,13 +135,16 @@ function renderSectionBlocks(blocks: readonly RulebookSectionBlock[]): string {
   return blocks.map((block) => renderSectionBlock(block)).join("\n");
 }
 
-function renderCharacterTypes(lang: Language, beginnerMode = false): string {
-  const alignmentTypes: RulebookCharacterTypeId[] = beginnerMode
+function renderCharacterTypes(lang: Language, options: RulebookRenderOptions = {}): string {
+  const activeSet = activeFilterSet(options);
+  const alignmentTypes: RulebookCharacterTypeId[] = options.beginnerMode
     ? ["villager", "evilBeing", "werewolf"]
     : ["villager", "evilBeing", "werewolf", "traveller"];
-  const createdTypes: RulebookCharacterTypeId[] = beginnerMode
-    ? ["lover"]
-    : ["lover", "traitor", "betrayed", "enemy", "soldier"];
+  const createdTypes: RulebookCharacterTypeId[] = options.beginnerMode
+    ? (!activeSet || activeSet.has("s01") ? ["lover"] : [])
+    : options.eightToElevenMode
+      ? []
+      : ["lover", "traitor", "betrayed", "enemy", "soldier"];
   const renderType = (id: RulebookCharacterTypeId) => {
     const type = RULEBOOK_CHARACTER_TYPES[id];
     return `<article class="rulebook-type" id="character-type-${id}">
@@ -148,8 +160,8 @@ function renderCharacterTypes(lang: Language, beginnerMode = false): string {
     <h3 id="character-types">${renderInline(RULEBOOK_TEXT.characterTypes.heading[lang])}</h3>
     <h4>${renderInline(RULEBOOK_TEXT.characterTypes.alignments[lang])}</h4>
     ${alignmentTypes.map(renderType).join("")}
-    <h4>${renderInline(RULEBOOK_TEXT.characterTypes.created[lang])}</h4>
-    ${createdTypes.map(renderType).join("")}
+    ${createdTypes.length > 0 ? `<h4>${renderInline(RULEBOOK_TEXT.characterTypes.created[lang])}</h4>
+    ${createdTypes.map(renderType).join("")}` : ""}
   </section>`;
 }
 
@@ -174,7 +186,8 @@ function renderSectionBlock(block: RulebookSectionBlock): string {
   return "";
 }
 
-function renderNightScript(lang: Language, beginnerMode = false): string {
+function renderNightScript(lang: Language, options: RulebookRenderOptions = {}): string {
+  const filterSet = activeFilterSet(options);
   const labels = getTranslation(lang).ui.rulebookUi.nightScript;
   const phases = [
     ["firstNight", labels.firstNight],
@@ -187,7 +200,7 @@ function renderNightScript(lang: Language, beginnerMode = false): string {
       <h3 id="rulebook-${phase}">${renderInline(label)}</h3>
       <ul class="rulebook-night-script-list">
         ${RULEBOOK_NIGHT_SCRIPT[phase]
-          .filter((line) => !beginnerMode || line.refs.some((ref) => ref === "general" || BEGINNER_ROLE_SET.has(ref)))
+          .filter((line) => !filterSet || line.refs.some((ref) => ref === "general" || filterSet.has(ref)))
           .map((line) => `<li id="${escapeAttribute(line.id)}">${parseScriptText(line.text[lang]).segments.map(segment => segment.isRole ? `<span class="rule-role">${renderInline(segment.text)}</span>` : renderInline(segment.text)).join("")}</li>`)
           .join("")}
       </ul>
@@ -198,7 +211,7 @@ function renderNightScript(lang: Language, beginnerMode = false): string {
 function renderCharacterIndex(lang: Language, options: RulebookRenderOptions = {}): string {
   const groups = RULEBOOK_TEXT.groups
     .map((group) => {
-      const lists = characterListsForGroup(group.id, options.beginnerMode);
+      const lists = characterListsForGroup(group.id, options);
       if (!lists.length) return "";
 
       const renderLinks = (ids: RulebookCharacterId[]) => ids
@@ -249,7 +262,7 @@ function renderCharacterIndex(lang: Language, options: RulebookRenderOptions = {
 function renderCharacterTables(lang: Language, options: RulebookRenderOptions = {}): string {
   return RULEBOOK_TEXT.groups
     .map((group) => {
-      const lists = characterListsForGroup(group.id, options.beginnerMode);
+      const lists = characterListsForGroup(group.id, options);
       if (!lists.length) return "";
 
       const rows = lists.map(({ heading, ids }) => `
@@ -373,10 +386,10 @@ function renderFullRulebook(lang: Language, options: RulebookRenderOptions = {})
     <h1 id="${RULEBOOK_TOP_ID}">${renderInline(RULEBOOK_TEXT.title[lang])}</h1>
     ${renderCharacterIndex(lang, options)}
     <section class="rulebook-basics">${renderSectionBlocks(generalRules.slice(0, phaseIndex))}
-      ${renderCharacterTypes(lang, options.beginnerMode)}
+      ${renderCharacterTypes(lang, options)}
       ${renderSectionBlocks(generalRules.slice(phaseIndex))}</section>
     ${renderCharacterTables(lang, options)}
-    ${renderNightScript(lang, options.beginnerMode)}
+    ${renderNightScript(lang, options)}
   `;
 }
 

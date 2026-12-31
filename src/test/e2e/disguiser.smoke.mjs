@@ -50,7 +50,7 @@ try {
     ["Fortune", "e04"],
     ["Monkey", "v26"],
     ["Priest", "v25"],
-    ["Illusionist", "a06"],
+    ["Illusionist", "m11"],
   ];
   const values = ordered.map(([name], seat_position) => ({ room_id: roomId, name, seat_position }));
   const players = await cdp.evaluate(gm, `fetch('/api/lan/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(${JSON.stringify({ table: "players", operation: "insert", values })})}).then(r=>r.json()).then(r=>r.data)`);

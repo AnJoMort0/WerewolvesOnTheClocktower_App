@@ -182,7 +182,7 @@ describe("NightScript phone controls", () => {
     const { container, rerender } = render(<LanguageContext.Provider value="en"><NightScript {...props} /></LanguageContext.Provider>);
     const action = container.querySelector<HTMLButtonElement>(phoneModeSelector(PHONE_MODE.GAMBLER_GUESS));
     expect(action).toBeInTheDocument();
-    expect(action?.querySelector(".lucide-smartphone")).toBeInTheDocument();
+    expect(action?.querySelector("img")?.getAttribute("src")).toContain("inspect.webp");
     expect(action?.closest("[data-script-line]")?.querySelector("span.line-through")).toBeNull();
     fireEvent.click(action!);
     expect(onPhoneToggle).toHaveBeenCalledWith(PHONE_MODE.GAMBLER_GUESS, expect.any(String), "gambler", expect.any(Number));
@@ -222,8 +222,8 @@ describe("NightScript phone controls", () => {
     const { container, rerender } = render(<LanguageContext.Provider value="en"><NightScript {...props} /></LanguageContext.Provider>);
     const visit = container.querySelector<HTMLButtonElement>(phoneModeSelector(PHONE_MODE.SLEEPWALKER_VISIT))!;
     const confession = container.querySelector<HTMLButtonElement>(phoneModeSelector(PHONE_MODE.PRIEST_CONFESSION))!;
-    expect(visit.querySelector(".lucide-smartphone")).toBeInTheDocument();
-    expect(confession.querySelector(".lucide-smartphone")).toBeInTheDocument();
+    expect(visit.querySelector("img")?.getAttribute("src")).toContain("asleep.webp");
+    expect(confession.querySelector("img")?.getAttribute("src")).toContain("inspect.webp");
     fireEvent.click(visit);
     fireEvent.click(confession);
     expect(onPhoneToggle).toHaveBeenCalledWith(PHONE_MODE.SLEEPWALKER_VISIT, expect.any(String), "sleepwalker", expect.any(Number));
@@ -242,7 +242,7 @@ describe("NightScript phone controls", () => {
       players: [{ id: "spider", name: "Spider", seat_position: 0 }], onPhoneToggle };
     const { container, rerender } = render(<LanguageContext.Provider value="en"><NightScript {...firstProps} /></LanguageContext.Provider>);
     const firstControl = container.querySelector<HTMLButtonElement>(phoneModeSelector(PHONE_MODE.SPIDER_TAMER_WEB))!;
-    expect(firstControl.querySelector(".lucide-smartphone")).toBeInTheDocument();
+    expect(firstControl.querySelector("img")?.getAttribute("src")).toContain("webbed.webp");
     fireEvent.click(firstControl);
     expect(onPhoneToggle).toHaveBeenLastCalledWith(PHONE_MODE.SPIDER_TAMER_WEB, expect.any(String), "spider", null);
 
@@ -276,7 +276,7 @@ describe("NightScript phone controls", () => {
     const { container, rerender } = render(<LanguageContext.Provider value="en"><NightScript {...props} /></LanguageContext.Provider>);
     const curse = container.querySelector<HTMLButtonElement>(phoneModeSelector(PHONE_MODE.MOTHER_OF_WEREWOLVES_CURSE));
     expect(curse).toBeInTheDocument();
-    expect(curse?.querySelector(".lucide-smartphone")).toBeInTheDocument();
+    expect(curse?.querySelector("img")?.getAttribute("src")).toContain("cursed.webp");
     const draggableLine = curse?.closest<HTMLElement>('[draggable="true"]');
     const dataTransfer = { setData: vi.fn(), effectAllowed: "" };
     fireEvent.dragStart(draggableLine!, { dataTransfer });
@@ -491,7 +491,7 @@ describe("NightScript phone controls", () => {
       onPhoneToggle={onPhoneToggle} />);
     const eyes = getAllByRole("button", { name: getRoleLabel("v26", "pt") });
     expect(eyes).toHaveLength(2);
-    eyes.forEach((eye) => { expect(eye.querySelector('svg.lucide-smartphone')).toBeInTheDocument(); fireEvent.click(eye); });
+    eyes.forEach((eye) => { expect(eye.querySelector("img")?.getAttribute("src")).toContain("inspect.webp"); fireEvent.click(eye); });
     expect(onPhoneToggle).toHaveBeenCalledWith(PHONE_MODE.MONKEY_TAMER_REVEAL, expect.any(String), "monkey", expect.any(Number));
     expect(onPhoneToggle).toHaveBeenCalledWith(PHONE_MODE.MONKEY_TAMER_REVEAL, expect.any(String), "actor", expect.any(Number));
     expect(container.querySelector(phoneModeSelector(PHONE_MODE.MONKEY_TAMER_REVEAL))).not.toBeInTheDocument();
@@ -506,8 +506,8 @@ describe("NightScript phone controls", () => {
       expect(button.closest("[data-script-actions]")).toBeInTheDocument();
       fireEvent.click(button);
     });
-    expect(container.querySelector(`${phoneModeSelector(PHONE_MODE.WEREWOLF_ALLIES)} .lucide-smartphone`)).toBeInTheDocument();
-    expect(container.querySelector(`${phoneModeSelector(PHONE_MODE.EVIL_WITCH_POISON)} .lucide-smartphone`)).toBeInTheDocument();
+    expect(container.querySelector(`${phoneModeSelector(PHONE_MODE.WEREWOLF_ALLIES)} img`)?.getAttribute("src")).toContain("evil_being.webp");
+    expect(container.querySelector(`${phoneModeSelector(PHONE_MODE.EVIL_WITCH_POISON)} img`)?.getAttribute("src")).toContain("poisoned.webp");
     expect(onPhoneToggle).toHaveBeenCalledWith(PHONE_MODE.WEREWOLF_ALLIES, expect.any(String), null, null);
     expect(onPhoneToggle).toHaveBeenCalledWith(PHONE_MODE.EVIL_WITCH_POISON, expect.any(String), "witch", expect.anything());
     expect(onLineCompletedChange).not.toHaveBeenCalled();
@@ -541,12 +541,12 @@ describe("NightScript phone controls", () => {
       conditionKeys={{ hasRedXPlayers: true }} onPhoneToggle={onPhoneToggle}
     />);
     container.querySelectorAll("button[data-phone-control]").forEach((button) => fireEvent.click(button));
-    expect(container.querySelector(`${phoneModeSelector(PHONE_MODE.SHAMAN_SAVE)} .lucide-smartphone`)).toBeInTheDocument();
+    expect(container.querySelector(`${phoneModeSelector(PHONE_MODE.SHAMAN_SAVE)} img`)?.getAttribute("src")).toContain("ghost_resurrect.webp");
     expect(onPhoneToggle).toHaveBeenCalledWith(PHONE_MODE.SHAMAN_SAVE, expect.any(String), "mime", expect.anything());
     expect(onPhoneToggle).not.toHaveBeenCalledWith(PHONE_MODE.SHAMAN_SAVE, expect.any(String), "shaman", expect.anything());
   });
 
-  it("uses the Smartphone icon for the pack hunt action", () => {
+  it("uses the assassinate artwork icon for the pack hunt action", () => {
     const { container } = render(<NightScript {...baseProps}
       activeRoles={new Set(["e01"])}
       roleAssignments={{ wolf: "e01" }}
@@ -554,10 +554,10 @@ describe("NightScript phone controls", () => {
       onPhoneToggle={vi.fn()}
     />);
 
-    expect(container.querySelector(`${phoneModeSelector(PHONE_MODE.WEREWOLF_HUNT)} .lucide-smartphone`)).toBeInTheDocument();
+    expect(container.querySelector(`${phoneModeSelector(PHONE_MODE.WEREWOLF_HUNT)} img`)?.getAttribute("src")).toContain("assassinate.webp");
   });
 
-  it("uses the Smartphone icon for the Captain", () => {
+  it("uses the soldier artwork icon for the Captain", () => {
     const { container } = render(<NightScript {...baseProps}
       activeRoles={new Set(["v09"])}
       roleAssignments={{ captain: "v09" }}
@@ -566,7 +566,7 @@ describe("NightScript phone controls", () => {
     />);
 
     const control = container.querySelector(phoneModeSelector(PHONE_MODE.CAPTAIN_APPOINT_SOLDIER));
-    expect(control?.querySelector(".lucide-smartphone")).toBeInTheDocument();
+    expect(control?.querySelector("img")?.getAttribute("src")).toContain("soldier.webp");
     expect(control?.querySelector(".lucide-rotate-ccw")).not.toBeInTheDocument();
   });
 });
@@ -653,7 +653,7 @@ describe("NightScript conditional behavior", () => {
     expect(container.textContent).toContain("The Bunny Tamer heard nothing tonight.");
   });
 
-  it("keeps the Dog's Boy accusation separate from the original Boy's answer", () => {
+  it("shares the Dog's Boy accusation with the living original Boy", () => {
     const props = { ...baseProps,
       activeRoles: new Set(["v22" as const, "a02" as const, "e01" as const]),
       roleAssignments: { boy: "v22" as const, dog: "a02" as const, wolf: "e01" as const },
@@ -664,7 +664,7 @@ describe("NightScript conditional behavior", () => {
       playerEffects: { wolf: new Set(["accused_next_dog"]) },
     };
     const { container } = render(<LanguageContext.Provider value="en"><NightScript {...props} /></LanguageContext.Provider>);
-    expect(container.textContent?.match(/wolf: YES/g)).toHaveLength(1);
+    expect(container.textContent?.match(/wolf: YES/g)).toHaveLength(2);
   });
   it("shows an eye action on the Mime script line", () => {
     const onMimeReveal = vi.fn();
@@ -967,12 +967,12 @@ describe("NightScript conditional behavior", () => {
     const { container, rerender } = render(
       <LanguageContext.Provider value="en"><NightScript {...props} /></LanguageContext.Provider>,
     );
-    expect(container.textContent).toContain("Wolf: YES, Villager: NO, Hidden: ILLUSION");
+    expect(container.textContent).toContain("Wolf: YES, Villager: NO, Hidden: NO");
     expect(container.textContent).not.toContain("Old target:");
 
     rerender(<LanguageContext.Provider value="en"><NightScript {...props}
       poisonedPlayerId="boy" poisonedPlayerIds={new Set(["boy"])} /></LanguageContext.Provider>);
-    expect(container.textContent).toContain("Wolf: NO, Villager: YES, Hidden: ILLUSION");
+    expect(container.textContent).toContain("Wolf: NO, Villager: YES, Hidden: NO");
   });
 
   it("shows (Were)wolf Tamer (m06) and non-wolf-disguised Disguiser (m10) as innocent to the Boy", () => {
@@ -1000,10 +1000,10 @@ describe("NightScript conditional behavior", () => {
       poisonedPlayerId="boy" poisonedPlayerIds={new Set(["boy"])} /></LanguageContext.Provider>);
     expect(container.textContent).toContain("Tamer: YES, Disg: YES");
 
-    // Werewolf disguise or undisguised m10 shows YES to healthy Boy; Illusion overrides m06.
+    // Werewolf disguise or undisguised m10 shows YES to healthy Boy; Illusion overrides m06 to innocent NO.
     rerender(<LanguageContext.Provider value="en"><NightScript {...props} disguisedRolesByPlayer={{ disg: "e01" }}
       illusionPlayerId="tamer" illusionPlayerIds={new Set(["tamer"])} /></LanguageContext.Provider>);
-    expect(container.textContent).toContain("Tamer: ILLUSION, Disg: YES");
+    expect(container.textContent).toContain("Tamer: NO, Disg: YES");
 
     rerender(<LanguageContext.Provider value="en"><NightScript {...props} /></LanguageContext.Provider>);
     expect(container.textContent).toContain("Tamer: NO, Disg: YES");
@@ -1347,7 +1347,7 @@ describe("NightScript Bone Collector copy", () => {
       conditionKeys={{ vigilanteEligible: true, vigilanteCanAct: true }} onPhoneToggle={toggle} /></LanguageContext.Provider>);
     const button = container.querySelector<HTMLButtonElement>('[data-phone-mode="vigilante-assassination"]')!;
     expect(button).not.toBeDisabled();
-    expect(button.querySelector("svg.lucide-smartphone")).not.toBeNull();
+    expect(button.querySelector("img")?.getAttribute("src")).toContain("assassinate.webp");
     fireEvent.click(button);
     expect(toggle).toHaveBeenCalledWith(PHONE_MODE.VIGILANTE_ASSASSINATION, expect.any(String), "vigilante", expect.any(Number));
   });
@@ -1459,7 +1459,7 @@ describe("NightScript Bone Collector copy", () => {
       </LanguageContext.Provider>,
     );
 
-    const revealButton = container.querySelector<HTMLImageElement>('button svg.lucide-smartphone')?.closest("button") ?? null;
+    const revealButton = container.querySelector<HTMLButtonElement>('button[data-information-control]') ?? null;
     expect(revealButton).toBeInTheDocument();
     fireEvent.click(revealButton!);
     expect(onFortuneTellerReveal).toHaveBeenCalledWith("collector");
@@ -1500,13 +1500,40 @@ describe("NightScript Dog-Wolf copy", () => {
     expect(group.querySelectorAll("[data-line-checkbox]")).toHaveLength(2);
     const phones = group.querySelectorAll("[data-phone-control]");
     expect(phones).toHaveLength(2);
-    for (const phone of phones) { expect(phone.querySelector("svg.lucide-smartphone")).not.toBeNull(); expect(phone).toHaveAttribute("aria-pressed", "true"); fireEvent.click(phone); }
+    for (const phone of phones) { expect(phone.querySelector("img")?.getAttribute("src")).toContain("poisoned.webp"); expect(phone).toHaveAttribute("aria-pressed", "true"); fireEvent.click(phone); }
     expect(toggle.mock.calls.map(call => call[2])).toEqual(["owner", "dog"]);
     const metadata = lines.mock.lastCall![0].filter((line: { groupKey?: string }) => line.groupKey);
     expect(metadata).toHaveLength(2);
     expect(metadata[0].groupKey).toBe(metadata[1].groupKey);
     expect(metadata.map((line: { sourcePlayerId: string }) => line.sourcePlayerId)).toEqual(["owner", "dog"]);
     expect(metadata.every((line: { phoneMode: string }) => line.phoneMode === PHONE_MODE.EVIL_WITCH_POISON)).toBe(true);
+  });
+
+  it("groups Monkey Tamer (v26) and paired Dog Wolf with independent modal phoneMode metadata", () => {
+    const lines = vi.fn();
+    const { container } = render(
+      <LanguageContext.Provider value="en">
+        <NightScript
+          {...baseProps}
+          activeRoles={new Set(["v26", "a02"])}
+          roleAssignments={{ owner: "v26", dog: "a02" }}
+          baseRoleAssignments={{ owner: "v26", dog: "a02" }}
+          abilityRoleAssignments={{ owner: "v26", dog: "v26" }}
+          dogWolfPlayerIds={["dog"]}
+          dogWolfStates={{ dog: createDogWolfState("owner") }}
+          players={["owner", "dog"].map((id, seat_position) => ({ id, name: id, seat_position }))}
+          onPhoneToggle={vi.fn()}
+          onScriptLinesChange={lines}
+        />
+      </LanguageContext.Provider>,
+    );
+    const group = container.querySelector("[data-script-group]")!;
+    expect(group.querySelectorAll("[data-script-line]")).toHaveLength(2);
+    const metadata = lines.mock.lastCall![0].filter((line: { groupKey?: string }) => line.groupKey);
+    expect(metadata).toHaveLength(2);
+    expect(metadata[0].groupKey).toBe(metadata[1].groupKey);
+    expect(metadata.map((line: { sourcePlayerId: string }) => line.sourcePlayerId)).toEqual(["owner", "dog"]);
+    expect(metadata.every((line: { phoneMode: string }) => line.phoneMode === PHONE_MODE.MONKEY_TAMER_REVEAL)).toBe(true);
   });
 
   it("adds a parenthesized Dog line beneath the owner's line with an independent drag source", () => {
@@ -1614,8 +1641,8 @@ describe("NightScript Dog-Wolf copy", () => {
       </LanguageContext.Provider>,
     );
 
-    const eyeButtons = Array.from(container.querySelectorAll("button"))
-      .filter((button) => button.querySelector('svg.lucide-smartphone'));
+    const eyeButtons = Array.from(container.querySelectorAll("button[data-information-control]"))
+      .filter((button) => button.querySelector("img")?.getAttribute("src")?.includes("inspect.webp"));
     expect(eyeButtons).toHaveLength(1);
     fireEvent.click(eyeButtons[0]);
     expect(onSpiderReveal).toHaveBeenCalledWith("dog");
@@ -1775,5 +1802,74 @@ describe("NightScript Dog-Wolf copy", () => {
       .find((line) => line.textContent?.includes("continuam a acordar e a caçar"));
     expect(draggableWerewolfLine).toBeDefined();
     expect(draggableWerewolfLine).toHaveTextContent("o ataque não pode assassinar");
+  });
+
+  it("shows Boy (v22) innocent NO for an Illusion target even when poisoned and wolf", () => {
+    const { container } = render(
+      <LanguageContext.Provider value="en">
+        <NightScript
+          {...baseProps}
+          activeRoles={new Set(["v22", "e01"])}
+          roleAssignments={{ boy: "v22", wolf: "e01" }}
+          abilityRoleAssignments={{ boy: "v22", wolf: "e01" }}
+          poisonedPlayerIds={new Set(["boy"])}
+          illusionPlayerIds={new Set(["wolf"])}
+          playerEffects={{ wolf: new Set(["accused_next"]) }}
+          players={[
+            { id: "boy", name: "Boy", seat_position: 0 },
+            { id: "wolf", name: "Wolf", seat_position: 1 },
+          ]}
+        />
+      </LanguageContext.Provider>,
+    );
+    expect(container.textContent).toContain("Wolf: NO");
+    expect(container.textContent).not.toContain("ILLUSION");
+  });
+
+  it("suppresses poisoned Spider Tamer (v23) caught wake-up line when 0 eligible wrong perceivable roles exist", () => {
+    const { container } = render(
+      <LanguageContext.Provider value="en">
+        <NightScript
+          {...baseProps}
+          activeRoles={new Set(["v23", "e02", "v02"])}
+          roleAssignments={{ spider: "v23", witch: "e02", bear: "v02" }}
+          abilityRoleAssignments={{ spider: "v23", witch: "e02", bear: "v02" }}
+          poisonedPlayerIds={new Set(["spider"])}
+          spiderCaughtBySource={{ spider: ["witch"] }}
+          playerEffects={{ witch: new Set(["caught"]) }}
+          conditionKeys={{ spiderHasCaught: true }}
+          players={[
+            { id: "spider", name: "Spider", seat_position: 0 },
+            { id: "witch", name: "Witch", seat_position: 1 },
+            { id: "bear", name: "Bear", seat_position: 2 },
+          ]}
+        />
+      </LanguageContext.Provider>,
+    );
+    expect(container.querySelector('[data-script-condition="spiderHasCaught"]')).toBeNull();
+    expect(container.textContent).not.toContain("Spider Tamer");
+  });
+
+  it("shares Boy (v22) accused_next between a living Owner and paired Dog", () => {
+    const { container } = render(
+      <LanguageContext.Provider value="en">
+        <NightScript
+          {...baseProps}
+          activeRoles={new Set(["v22", "a02", "e01"])}
+          roleAssignments={{ boy: "v22", dog: "a02", wolf: "e01" }}
+          abilityRoleAssignments={{ boy: "v22", dog: "v22", wolf: "e01" }}
+          dogWolfPlayerIds={["dog"]}
+          dogWolfStates={{ dog: createDogWolfState("boy") }}
+          playerEffects={{ wolf: new Set(["accused_next"]) }}
+          players={[
+            { id: "boy", name: "Boy", seat_position: 0 },
+            { id: "dog", name: "Dog", seat_position: 1 },
+            { id: "wolf", name: "Wolf", seat_position: 2 },
+          ]}
+        />
+      </LanguageContext.Provider>,
+    );
+    const matches = container.textContent?.match(/Wolf: YES/g) ?? [];
+    expect(matches).toHaveLength(2);
   });
 });

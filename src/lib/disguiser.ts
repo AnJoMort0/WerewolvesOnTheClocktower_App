@@ -107,6 +107,15 @@ export function reconcileDisguiser(state: GMGameState): GMGameState {
   return changed ? { ...state, disguiser: { stack, handledAttackIds } } : state;
 }
 
+/** Clear active disguise on Grave Robber role swap, ignoring already-handled current-cycle hunts until the next hunt. */
+export function clearDisguiseForRoleChange(state: GMGameState): GMGameState {
+  const currentHuntIds = state.gameplay.attacks.events
+    .filter(e => e.kind === "attack" && e.attackKind === "group-hunt")
+    .map(e => e.id);
+  const handledAttackIds = [...new Set([...state.disguiser.handledAttackIds, ...currentHuntIds])];
+  return { ...state, disguiser: { stack: [], handledAttackIds } };
+}
+
 /** Manual GM popover override. Preserves already-handled current-cycle hunt IDs so they do not re-apply. */
 export function setDisguiseTarget(state: GMGameState, targetPlayerId: string, enabled: boolean): GMGameState {
   if (!hasDisguiserInGame(state) || !state.roleAssignments[targetPlayerId]) {

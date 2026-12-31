@@ -113,4 +113,65 @@ describe("Gambler guess modal", () => {
     expect(screen.getByRole("status")).toHaveTextContent("chose not to use this action");
     expect(screen.queryByRole("button", { name: "Ignore" })).not.toBeInTheDocument();
   });
+
+  it("filters roles case- and accent-insensitively by name or ID and hides empty sections", () => {
+    const onConfirmRole = vi.fn();
+    const choosing = { ...view, pendingTargetPlayerIds: ["b", "c"] };
+    const { rerender } = render(<GamblerGuessModal embedded session={choosing} language="en"
+      onConfirmPlayers={vi.fn()} onConfirmRole={onConfirmRole} />);
+
+    const search = screen.getByRole("searchbox", { name: "Search characters..." });
+    fireEvent.change(search, { target: { value: "BEAR" } });
+    expect(screen.getByRole("button", { name: "Bear Tamer" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Villagers" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Evil Beings" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Flexible" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Solo" })).not.toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: "m11" } });
+    expect(screen.getByRole("button", { name: "Illusionist" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Evil Beings" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Villagers" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Illusionist" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(onConfirmRole).toHaveBeenCalledWith("m11");
+
+    fireEvent.change(search, { target: { value: "zzz-no-match" } });
+    expect(screen.getByRole("status")).toHaveTextContent("No matching characters.");
+
+    fireEvent.change(search, { target: { value: "" } });
+    expect(screen.queryByText("No matching characters.")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Villagers" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Flexible" })).toBeVisible();
+
+    rerender(<GamblerGuessModal embedded session={choosing} language="pt"
+      onConfirmPlayers={vi.fn()} onConfirmRole={onConfirmRole} />);
+    const ptSearch = screen.getByRole("searchbox", { name: "Pesquisar personagens..." });
+    fireEvent.change(ptSearch, { target: { value: "espiao" } });
+    expect(screen.getByRole("button", { name: "Espião" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Aldeões" })).not.toBeInTheDocument();
+  });
+
+  it("hides the search bar during player selection and after reveal, keeping the full reveal list", () => {
+    const props = { embedded: true, language: "en" as const, onConfirmPlayers: vi.fn(), onConfirmRole: vi.fn() };
+    const { rerender } = render(<GamblerGuessModal {...props} session={view} />);
+    expect(screen.queryByRole("searchbox", { name: "Search characters..." })).not.toBeInTheDocument();
+
+    const choosing = { ...view, pendingTargetPlayerIds: ["b", "c"] };
+    rerender(<GamblerGuessModal {...props} session={choosing} />);
+    const search = screen.getByRole("searchbox", { name: "Search characters..." });
+    fireEvent.change(search, { target: { value: "m11" } });
+    expect(screen.queryByRole("button", { name: "Bear Tamer" })).not.toBeInTheDocument();
+
+    const body = document.querySelector<HTMLDivElement>("[data-game-body]")!;
+    body.scrollTop = 500;
+    rerender(<GamblerGuessModal {...props} session={{ ...choosing, completed: true,
+      gamblerReveal: { playerIds: ["b", "c"], roleId: "m11", correct: false } }} />);
+
+    expect(body.scrollTop).toBe(0);
+    expect(screen.queryByRole("searchbox", { name: "Search characters..." })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Bear Tamer" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Illusionist" })).toHaveAttribute("aria-pressed", "true");
+  });
 });

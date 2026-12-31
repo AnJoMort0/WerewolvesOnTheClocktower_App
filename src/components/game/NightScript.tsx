@@ -5,6 +5,7 @@ import type { SourceEffects } from "@/lib/sourceEffects";
 import { useEffect, useMemo, useCallback, useRef, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { Smartphone, Moon, Sun } from "lucide-react";
+import { hasSpiderDisplayableCards } from "@/lib/informationResolution";
 import { getScriptPhoneMode } from "@/lib/phoneActions";
 import { PHONE_MODE, type PhoneMode } from "@/lib/phoneActionModes";
 import { PHONE_ACTION_PRESENTATION } from "@/lib/phoneActionPresentation";
@@ -22,6 +23,8 @@ import { useSkinPack } from "@/lib/skinPackContext";
 import { resolveObservation } from "@/lib/information";
 import poisonedIcon from "@/assets/display/icons/poisoned.webp";
 import cursedIcon from "@/assets/display/icons/cursed.webp";
+import inspectIcon from "@/assets/display/icons/inspect.webp";
+import mimeModalIcon from "@/assets/display/icons/mime_modal.webp";
 import { toast } from "sonner";
 import type { PlayerStatus } from "@/lib/effects";
 import { EMPTY_POWER_STATE, type PowerState } from "@/lib/powerState";
@@ -48,7 +51,7 @@ const DRAG_ACTION_BY_ROLE: Partial<Record<RoleId, string>> = {
   e01: "kill",
   m06: "kill",
   e03: "shaman",
-  a06: "illusion",
+  m11: "illusion",
   ...ROLE_DRAG_ACTIONS,
 };
 
@@ -194,7 +197,7 @@ function getLineDragAction(line: ScriptLine): "poison" | "kill" | "shaman" | "il
   // Werewolf line has multiple requires now - check if e01 is included
   if (line.requires.includes("e01" as RoleId) && line.requires.includes("m01" as RoleId)) return "kill";
   if (line.requires.length === 1 && line.requires[0] === ("e03" as RoleId)) return "shaman";
-  if (line.requires.length === 1 && line.requires[0] === ("a06" as RoleId)) return "illusion";
+  if (line.requires.length === 1 && line.requires[0] === ("m11" as RoleId)) return "illusion";
   return null;
 }
 
@@ -621,31 +624,31 @@ function ScriptLineDisplay({
                 aria-label={t("revealFortuneTellerTitle", lang)}
                 title={t("revealFortuneTellerTitle", lang)}
               >
-                <Smartphone aria-hidden="true" className="h-4 w-4" />
+                <img src={inspectIcon} alt="" aria-hidden="true" className="h-4 w-4 object-contain" />
               </button>
             )}
             {isLittleGirlLine && onLittleGirlReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onLittleGirlReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealLittleGirlTitle", lang)} title={t("revealLittleGirlTitle", lang)}><Smartphone aria-hidden="true" className="h-4 w-4" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onLittleGirlReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealLittleGirlTitle", lang)} title={t("revealLittleGirlTitle", lang)}><img src={inspectIcon} alt="" aria-hidden="true" className="h-4 w-4 object-contain" /></button>
             )}
             {isLamplighterLine && onLamplighterReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onLamplighterReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealLamplighterTitle", lang)} title={t("revealLamplighterTitle", lang)}><Smartphone aria-hidden="true" className="h-4 w-4" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onLamplighterReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealLamplighterTitle", lang)} title={t("revealLamplighterTitle", lang)}><img src={inspectIcon} alt="" aria-hidden="true" className="h-4 w-4 object-contain" /></button>
             )}
             {isWerewolfSeerLine && onWerewolfSeerReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onWerewolfSeerReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealVampireWolfTitle", lang)} title={t("revealVampireWolfTitle", lang)}><Smartphone aria-hidden="true" className="h-4 w-4" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onWerewolfSeerReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("revealVampireWolfTitle", lang)} title={t("revealVampireWolfTitle", lang)}><img src={inspectIcon} alt="" aria-hidden="true" className="h-4 w-4 object-contain" /></button>
             )}
             {isMimeRevealLine && onMimeReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onMimeReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={getRoleLabel("a03", lang)} title={getRoleLabel("a03", lang)}><Smartphone aria-hidden="true" className="h-4 w-4" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onMimeReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={getRoleLabel("a03", lang)} title={getRoleLabel("a03", lang)}><img src={mimeModalIcon} alt="" aria-hidden="true" className="h-4 w-4 object-contain" /></button>
             )}
             {isSpiderCaughtLine && !dynamicText && onSpiderReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onSpiderReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("spiderEyeReveal", lang)} title={t("spiderEyeReveal", lang)}><Smartphone aria-hidden="true" className="h-4 w-4" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onSpiderReveal(sourcePlayerId); }} data-information-control className={revealButtonClass} aria-label={t("spiderEyeReveal", lang)} title={t("spiderEyeReveal", lang)}><img src={inspectIcon} alt="" aria-hidden="true" className="h-4 w-4 object-contain" /></button>
             )}
             {isSpyLine && onSpyReveal && (
-              <button type="button" onClick={(event) => { event.stopPropagation(); onSpyReveal(sourcePlayerId); }} data-information-control data-information-role="f02" data-information-source={sourcePlayerId ?? "original"} className={revealButtonClass} aria-label={t("spyEyeReveal", lang)} title={t("spyEyeReveal", lang)}><Smartphone aria-hidden="true" className="h-4 w-4" /></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); onSpyReveal(sourcePlayerId); }} data-information-control data-information-role="f02" data-information-source={sourcePlayerId ?? "original"} className={revealButtonClass} aria-label={t("spyEyeReveal", lang)} title={t("spyEyeReveal", lang)}><img src={inspectIcon} alt="" aria-hidden="true" className="h-4 w-4 object-contain" /></button>
             )}
             {isMonkeyLine && onMonkeyReveal && (
               <button type="button" onClick={(event) => { event.stopPropagation(); onMonkeyReveal(sourcePlayerId); }}
                 data-information-control className={revealButtonClass} aria-label={getRoleLabel("v26", lang)} title={getRoleLabel("v26", lang)}>
-                <Smartphone aria-hidden="true" className="h-4 w-4" />
+                <img src={inspectIcon} alt="" aria-hidden="true" className="h-4 w-4 object-contain" />
               </button>
             )}
           </div>
@@ -808,20 +811,35 @@ export const NightScript = ({
 
   const shouldShowFortuneTellerLine = lastNightDeadPlayerIds.length > 0;
 
+  const getBoyPairedGroup = (sourcePlayerId: string): string[] => {
+    const dog = dogWolfStates[sourcePlayerId];
+    const ownerId = dog && !dog.actorModeActive && dog.ownerPlayerId && !_permanentlyDeadPlayerIds.has(dog.ownerPlayerId)
+      ? dog.ownerPlayerId
+      : !dog && !_permanentlyDeadPlayerIds.has(sourcePlayerId) ? sourcePlayerId : null;
+    if (!ownerId) return [sourcePlayerId];
+    const pairedDogs = Object.entries(dogWolfStates)
+      .filter(([, s]) => !s.actorModeActive && s.ownerPlayerId === ownerId)
+      .map(([id]) => id);
+    return [...new Set([ownerId, ...pairedDogs])];
+  };
+
   const getBoyDynamicText = (line: ScriptLine, sourcePlayerId: string): string | undefined => {
     // `accused_next` is the target selected at the most recent Tribunal and is
     // the information the Boy receives tonight. `accused` is only the lasting
     // history marker that prevents the Boy from selecting that player again.
-    const accusedEffect = dogWolfStates[sourcePlayerId] ? "accused_next_dog" : "accused_next";
+    // A living Boy Owner and paired Dog share their "Accused" tag.
+    const pairIds = getBoyPairedGroup(sourcePlayerId);
+    const isPaired = pairIds.length > 1;
+    const accusedEffects = isPaired ? ["accused_next", "accused_next_dog"] : [dogWolfStates[sourcePlayerId] ? "accused_next_dog" : "accused_next"];
     const accusedPlayers = players.filter((player) => sourceEffects
-      ? sourceEffects.applications.some(a => a.source.playerId === sourcePlayerId && a.targetId === player.id && a.effect === accusedEffect && !a.ended && !a.reverted)
-      : _playerEffects[player.id]?.has(accusedEffect));
+      ? sourceEffects.applications.some(a => a.source.playerId && pairIds.includes(a.source.playerId) && a.targetId === player.id && accusedEffects.includes(a.effect) && !a.ended && !a.reverted)
+      : accusedEffects.some(effect => _playerEffects[player.id]?.has(effect)));
     if (accusedPlayers.length === 0) return undefined;
     const sourcePoisoned = isPlayerActingPoisoned(sourcePlayerId);
     const ui = getTranslation(lang).ui;
-    const labels = ui.nightScript;
     const answers = accusedPlayers.map((player) => {
-      if (illusionPlayerIds.has(player.id)) return `${player.name}: ${labels.boyIllusion}`;
+      // Excel ruling: Illusion overrides Poison — Boy always sees an Illusion target as innocent (NO).
+      if (illusionPlayerIds.has(player.id)) return `${player.name}: ${ui.actions.no}`;
       const effects = _playerEffects[player.id] ?? new Set<string>();
       const isWerewolf = appearsAsWerewolfToBoy({
         abilityRole: abilityRoleAssignments[player.id],
@@ -864,8 +882,8 @@ export const NightScript = ({
     if (line.requires?.length === 1 && line.requires[0] === "s02" && line.conditionKey === "whitewolfNight" && conditionKeys.whitewolfSolo) {
       return dyn.whiteWolfSoloKill;
     }
-    if (line.requires?.length === 1 && line.requires[0] === "v25" && sourcePlayerId && isPlayerActingPoisoned(sourcePlayerId)) {
-      return `~~${dyn.priestAsleep}~~`;
+    if (line.requires?.length === 1 && line.requires[0] === "v25" && sourcePlayerId) {
+      return isPlayerActingPoisoned(sourcePlayerId) ? `~~${dyn.priestAsleep}~~` : undefined;
     }
     if (line.requires?.length === 1 && line.requires[0] === "v25" && poisonedRoles.has("v25")) {
       return `~~${dyn.priestAsleep}~~`;
@@ -1071,9 +1089,21 @@ export const NightScript = ({
         const standardSourcePlayerId = line.requires?.length === 1
           ? Object.entries(roleAssignments).find(([, role]) => role === line.requires?.[0])?.[0]
           : undefined;
-        const sourceHasCaught = line.conditionKey !== "spiderHasCaught"
-          || !standardSourcePlayerId
-          || (spiderCaughtBySource[standardSourcePlayerId]?.length ?? 0) > 0;
+        const spiderCanWake = (sourceId: string | undefined) => {
+          if (line.conditionKey !== "spiderHasCaught" || !sourceId) return true;
+          if ((spiderCaughtBySource[sourceId]?.length ?? 0) === 0) return false;
+          if (!isPlayerActingPoisoned(sourceId)) return true;
+          return hasSpiderDisplayableCards({
+            roleAssignments, spiderCaughtBySource,
+            sourceEffects: sourceEffects ?? { applications: [], transfers: [], hostBloodiedPlayerIds: [] },
+            playerEffects: _playerEffects as Record<string, Set<import("@/lib/effects").StatusEffect>>,
+            gameplay: { attacks: { events: [], observationBaseline: [] } } as never,
+            permanentlyDead: _permanentlyDeadPlayerIds, disguiser: { stack: [], handledAttackIds: [] },
+            actorCopiedRole: actorCopiedRole ?? null, drunkardReplacementRole, collectorCopies: collectorCopies ?? {},
+            dogWolfStates, mimeMechanicalRole,
+          }, sourceId, abilityRoleAssignments, illusionPlayerIds, true);
+        };
+        const sourceHasCaught = spiderCanWake(standardSourcePlayerId);
         if (sourceHasCaught) {
           items.push({
             line,
@@ -1088,7 +1118,18 @@ export const NightScript = ({
 
       if (isCopiedRoleLine && !isSharedCopiedRoleLine && actorCanPerform) {
         const conditionMatches = (!line.conditionKey || !!conditionKeys[line.conditionKey])
-          && (line.conditionKey !== "spiderHasCaught" || (spiderCaughtBySource[actorPlayerId]?.length ?? 0) > 0);
+          && (line.conditionKey !== "spiderHasCaught" || !actorPlayerId || (
+            (spiderCaughtBySource[actorPlayerId]?.length ?? 0) > 0
+            && (!isPlayerActingPoisoned(actorPlayerId) || hasSpiderDisplayableCards({
+              roleAssignments, spiderCaughtBySource,
+              sourceEffects: sourceEffects ?? { applications: [], transfers: [], hostBloodiedPlayerIds: [] },
+              playerEffects: _playerEffects as Record<string, Set<import("@/lib/effects").StatusEffect>>,
+              gameplay: { attacks: { events: [], observationBaseline: [] } } as never,
+              permanentlyDead: _permanentlyDeadPlayerIds, disguiser: { stack: [], handledAttackIds: [] },
+              actorCopiedRole: actorCopiedRole ?? null, drunkardReplacementRole, collectorCopies: collectorCopies ?? {},
+              dogWolfStates, mimeMechanicalRole,
+            }, actorPlayerId, abilityRoleAssignments, illusionPlayerIds, true))
+          ));
         const actorHasCharges = !(line.requires?.length === 1 && (line.requires[0] === "e03" && actorPowerState.shamanCharges >= CHARGE_POWERS.e03.max
           || line.requires[0] === "x01" && actorPowerState.santaCoalCharges >= CHARGE_POWERS.x01.max || line.requires[0] === "v30" && actorPowerState.shepherdCharges >= CHARGE_POWERS.v30.max));
         const actorFoxEnabled = !(line.requires?.length === 1 && line.requires[0] === "v04" && actorPowerState.foxDisabled);
@@ -1132,7 +1173,26 @@ export const NightScript = ({
             .some((playerId) => _permanentlyDeadPlayerIds.has(playerId));
           if (!enemyDied) return false;
         } else if (line.conditionKey && !conditionKeys[line.conditionKey]) return false;
-        if (line.conditionKey === "spiderHasCaught" && (spiderCaughtBySource[dogPlayerId]?.length ?? 0) === 0) return false;
+        if (line.conditionKey === "spiderHasCaught") {
+          if ((spiderCaughtBySource[dogPlayerId]?.length ?? 0) === 0) return false;
+          if (isPlayerActingPoisoned(dogPlayerId) && !hasSpiderDisplayableCards({
+            roleAssignments, spiderCaughtBySource,
+            sourceEffects: sourceEffects ?? { applications: [], transfers: [], hostBloodiedPlayerIds: [] },
+            playerEffects: _playerEffects as Record<string, Set<import("@/lib/effects").StatusEffect>>,
+            gameplay: { attacks: { events: [], observationBaseline: [] } } as never,
+            permanentlyDead: _permanentlyDeadPlayerIds, disguiser: { stack: [], handledAttackIds: [] },
+            actorCopiedRole: actorCopiedRole ?? null, drunkardReplacementRole, collectorCopies: collectorCopies ?? {},
+            dogWolfStates, mimeMechanicalRole,
+          }, dogPlayerId, abilityRoleAssignments, illusionPlayerIds, true)) return false;
+        }
+        // Unpoisoned Dog paired with an unpoisoned living Priest shares the Priest's unanimous confession modal.
+        if (abilityRole === "v25" && line.phoneMode === PHONE_MODE.PRIEST_CONFESSION
+          && !state.actorModeActive
+          && !_permanentlyDeadPlayerIds.has(ownerPlayerId)
+          && !effectivelyDead.has(ownerPlayerId)
+          && abilityRoleAssignments[ownerPlayerId] === "v25"
+          && !isPlayerActingPoisoned(ownerPlayerId)
+          && !isPlayerActingPoisoned(dogPlayerId)) return false;
         const powerState = independentPowerStates[dogPlayerId];
         if (abilityRole === "e03" && (powerState?.shamanCharges ?? 0) >= CHARGE_POWERS.e03.max) return false;
         if (abilityRole === "x01" && (powerState?.santaCoalCharges ?? 0) >= CHARGE_POWERS.x01.max || abilityRole === "v30" && (powerState?.shepherdCharges ?? 0) >= CHARGE_POWERS.v30.max) return false;
@@ -1281,13 +1341,25 @@ export const NightScript = ({
         return item;
       }) };
     });
-  }, [completedLineKeys, collectorCopies, sourceEffects, colossusNightSeed, nightNumber, filterLine, roleAssignments, effectivelyDead, _permanentlyDeadPlayerIds, prophecyGhostPlayerIds, localizedScripts, lang, sectionLabels, actorCopiedRole, actorPlayerId, actorCopyNoticeNight, actorPowerState.santaCoalCharges, actorPowerState.shepherdCharges, actorPowerState.shamanCharges, actorPowerState.foxDisabled, baseRoleAssignments, conditionKeys, shouldShowFortuneTellerLine, shouldShowMimeCopiedLine, deathTriggeredSourcePlayerIds, drunkardMechanicPlayerIds, drunkardReplacementRole, mimeMechanicalRole, mimePlayerId, dogWolfPlayerIds, dogWolfStates, abilityRoleAssignments, independentPowerStates, isPlayerActingPoisoned, spiderCaughtBySource, _playerEffects]);
+  }, [completedLineKeys, collectorCopies, sourceEffects, colossusNightSeed, nightNumber, filterLine, roleAssignments, effectivelyDead, _permanentlyDeadPlayerIds, prophecyGhostPlayerIds, localizedScripts, lang, sectionLabels, actorCopiedRole, actorPlayerId, actorCopyNoticeNight, actorPowerState.santaCoalCharges, actorPowerState.shepherdCharges, actorPowerState.shamanCharges, actorPowerState.foxDisabled, baseRoleAssignments, conditionKeys, shouldShowFortuneTellerLine, shouldShowMimeCopiedLine, deathTriggeredSourcePlayerIds, drunkardMechanicPlayerIds, drunkardReplacementRole, mimeMechanicalRole, mimePlayerId, dogWolfPlayerIds, dogWolfStates, abilityRoleAssignments, independentPowerStates, isPlayerActingPoisoned, spiderCaughtBySource, _playerEffects, illusionPlayerIds]);
 
   const getItemParticipants = useCallback((item: ScriptRenderItem): string[] => {
     const sourcePlayerId = item.sourcePlayerId ?? (item.actorLine || item.actorNotice ? actorPlayerId : item.mimeLine ? mimePlayerId : null);
     if (sourcePlayerId && !(item.line.requires?.some((role) => role === "l03" || role === "l04")
       && !item.actorLine && !item.mimeLine && !item.dogWolfLine && !item.drunkardLine)) {
       if (_playerEffects[sourcePlayerId]?.has("cursed")) return [];
+      if (item.line.phoneMode === PHONE_MODE.PRIEST_CONFESSION && !item.dogWolfLine && !item.mimeLine && !isPlayerActingPoisoned(sourcePlayerId)) {
+        const pairedDogs = dogWolfPlayerIds.filter((dogId) => {
+          const s = dogWolfStates[dogId];
+          return !!s && !s.actorModeActive && s.ownerPlayerId === sourcePlayerId
+            && abilityRoleAssignments[dogId] === "v25"
+            && (!_permanentlyDeadPlayerIds.has(dogId) || prophecyGhostPlayerIds.has(dogId))
+            && !isPlayerActingPoisoned(dogId)
+            && !_playerEffects[dogId]?.has("cursed")
+            && !_playerEffects[dogId]?.has("coal");
+        });
+        if (pairedDogs.length > 0) return Array.from(new Set([sourcePlayerId, ...pairedDogs, ...(item.actorJoins && actorPlayerId ? [actorPlayerId] : [])]));
+      }
       return item.actorJoins && actorPlayerId ? Array.from(new Set([sourcePlayerId, actorPlayerId])) : [sourcePlayerId];
     }
     const packLine = (item.line.requires?.length ?? 0) > 1 && item.line.requires?.includes("e01");
@@ -1299,12 +1371,13 @@ export const NightScript = ({
       return packLine ? player.id !== mimePlayerId && (effects?.has("werewolf_turned") || WEREWOLF_ROLES.includes(role) || WEREWOLF_ROLES.includes(objectiveRoleAssignments[player.id]) || (role === "v06" && !isPlayerActingPoisoned(player.id)))
         : !!role && !!item.line.requires?.includes(role);
     }).map((player) => player.id);
-  }, [actorPlayerId, players, _playerEffects, _permanentlyDeadPlayerIds, prophecyGhostPlayerIds, abilityRoleAssignments, objectiveRoleAssignments, mimePlayerId, isPlayerActingPoisoned]);
+  }, [actorPlayerId, players, _playerEffects, _permanentlyDeadPlayerIds, prophecyGhostPlayerIds, abilityRoleAssignments, objectiveRoleAssignments, mimePlayerId, isPlayerActingPoisoned, dogWolfPlayerIds, dogWolfStates]);
 
   useEffect(() => {
     onScriptLinesChange?.(scriptLines.flatMap((section) => section.items.map((item) => ({
       key: item.key, requires: item.line.requires ?? [], sourcePlayerId: item.sourcePlayerId,
-      groupKey: item.groupKey, phoneMode: getScriptPhoneMode(item.line),
+      groupKey: item.groupKey,
+      phoneMode: getScriptPhoneMode(item.line) ?? (item.line.requires?.length === 1 && item.line.requires[0] === "v26" ? PHONE_MODE.MONKEY_TAMER_REVEAL : null),
       participantIds: getItemParticipants(item), progressOrder: item.progressOrder,
       countsAsAction: !(item.line.requires?.[0] === "as01b" && getItemParticipants(item).some(id => _playerEffects[id]?.has("lover")))
         && ((!!item.line.phoneMode && item.line.phoneMode !== PHONE_MODE.WEREWOLF_ALLIES)
@@ -1427,7 +1500,9 @@ export const NightScript = ({
                     title={phoneLabel}
                     onClick={(event) => { event.stopPropagation(); onPhoneToggle(phoneMode, item.key, sourcePlayerId, item.progressOrder); }}
                     className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm transition-colors hover:bg-primary/20 ${phoneActive ? "bg-primary/20 ring-1 ring-inset ring-primary/30" : ""} ${phoneIconClass}`}
-                  ><Smartphone aria-hidden="true" className="h-4 w-4" /></button>
+                  >{phonePresentation?.artwork
+                    ? <img src={phonePresentation.artwork} alt="" aria-hidden="true" className="h-4 w-4 object-contain" />
+                    : <Smartphone aria-hidden="true" className="h-4 w-4" />}</button>
                 ) : null}
                 line={item.line}
                 poisonedRoles={poisonedRoles}
@@ -1508,7 +1583,7 @@ export const NightScript = ({
               );
               });
               return leading.groupKey ? <div key={leading.groupKey} data-script-group={leading.groupKey}
-                className="space-y-1 rounded-xl border border-gold/25 bg-card/20 p-1">{rendered}</div> : rendered;
+                className="space-y-1.5 rounded-xl border-2 border-amber-400/50 bg-amber-500/[0.06] p-2 shadow-sm">{rendered}</div> : rendered;
             })}
           </div>
         ))}

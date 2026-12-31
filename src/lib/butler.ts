@@ -1,3 +1,4 @@
+import { hasSharedSpyHistory } from "./informationResolution";
 import { getEffectiveRoleAssignments } from "./actor";
 import { canColossusRetaliate, placeColossusLines } from "./colossus";
 import { getDogWolfPlayerIds } from "./dogWolf";
@@ -14,7 +15,7 @@ import { powerRoles } from "./powerUsage";
 import { isProphecyRetentionActive } from "./prophecy";
 import { conversionDisablesPower } from "./returnActions";
 import { ROLES, isRoleId, type RoleId } from "./roles";
-import { enemyDiedSinceLastNight, sourceHasHistory } from "./sourceEffects";
+import { enemyDiedSinceLastNight } from "./sourceEffects";
 import { replayAttacks } from "./attackResolution";
 import { vigilanteCompleted, vigilanteEligible } from "./vigilante";
 
@@ -364,7 +365,7 @@ export function resolveButlerAssistance(
         role === "f02" && inGamePlayerIds.some((pid) => (
           pid !== source
           && !isTravellerPlayer(pid, baseRoleAssignments[pid], rosterById)
-          && !sourceHasHistory(state, source, pid, ["spied_on"])
+          && !hasSharedSpyHistory(state, source, pid)
         ))
       )),
   };

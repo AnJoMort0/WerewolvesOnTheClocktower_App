@@ -3344,8 +3344,8 @@ export const RULEBOOK_CHARACTERS = {
         origin: WOTCT,
     },
 
-    // a06 | Illusionist
-    "a06": {
+    // m11 | Illusionist
+    "m11": {
         name: { pt: "Ilusionista", fr: "Illusionniste", en: "Illusionist" },
         mainDescription: {
             pt: [
@@ -3353,11 +3353,11 @@ export const RULEBOOK_CHARACTERS = {
                 `<red>Cada noite</red>, escolhe um jogador vivo (pode ser a si próprio). Esse jogador estará escondido por uma Ilusão.`,
                 `Se a Vidente, o Lobisomem Vidente, o Domador da Aranha, o Domador do Macaco, o Padre, o Faroleiro ou o Espião virem uma Ilusão, verão o papel “Ilusionista”.`,
                 `Se o Mimo copia uma Ilusão, ele copia o Ilusionista.`,
-                `O Urso, o Coelho e a Raposa ficam confusos com Ilusões.`,
+                `O Urso, o Coelho, a Raposa e o Pastor ficam confusos com Ilusões.`,
                 `O Corvo e o Cisne ficam confusos se uma Criatura Malvada viva for uma Ilusão.`,
                 `Se o alvo da Lavadeira ou do Detetive Privado for uma Ilusão, ficam confusos.`,
                 `Se o assassino da vítima vista pela Menina for uma Ilusão, a Menina verá o papel “Ilusionista”.`,
-                `Se o jogador acusado pelo Pedro for uma Ilusão, o Pedro recebe como informação “ILUSÃO” (confuso).`,
+                `Se o jogador acusado pelo Pedro for uma Ilusão, o Pedro é informado de que é inocente.`,
                 `Se o Apostador apostar num papel escondido por uma Ilusão, o Apostador perde a aposta. Se apostar que um jogador é o Ilusionista, e um dos jogadores está sobre o efeito de uma Ilusão, o Apostador ganha a aposta.`,
             ],
             fr: [
@@ -3365,11 +3365,11 @@ export const RULEBOOK_CHARACTERS = {
                 `<red>Chaque nuit</red>, il choisit un joueur vivant (qui peut être soi-même). Celui-ci sera offusqué par une Illusion.`,
                 `Si la Voyante, le Loup-garou Voyant, le Maître de l'Araignée, le Maître du Singe, le Prêtre, le Falotier ou l’Espion voit une Illusion, ils verront le rôle “Illusionniste”.`,
                 `Si le Mime copie une Illusion, il copiera l'Illusionniste.`,
-                `L'Ours, le Lapin et le Renard sont confus par les Illusions.`,
+                `L'Ours, le Lapin, le Renard et le Berger sont confus par les Illusions.`,
                 `Le Corbeau et le Cygne seront confus si une Créature Maléfique vivante est une Illusion.`,
                 `Si la cible de la Lavandière ou du Détective Privé est une Illusion, ils seront confus.`,
                 `Si l’assassin de la victime vue par la Petite Fille est une Illusion, la Petite Fille verra le rôle « Illusionniste ».`,
-                `Si le joueur accusé par l’Enfant est une Illusion, l’Enfant reçoit l’information « ILLUSION » (confus).`,
+                `Si le joueur accusé par l’Enfant est une Illusion, l’Enfant est informé qu’il est innocent.`,
                 `Si le Parieur parie sur un rôle caché par une Illusion, il perd son pari. S’il parie qu’un joueur est l’Illusionniste, et qu’un des joueurs est sous l’effet d’une Illusion, le Parieur gagne son pari.`,
             ],
             en: [
@@ -3377,11 +3377,11 @@ export const RULEBOOK_CHARACTERS = {
                 `<red>Each night</red>, he chooses a living player, possibly himself. That player is hidden by an Illusion.`,
                 `If the Fortune Teller, Werewolf Seer, Spider Tamer, Monkey Tamer, Priest, Lamplighter, or Spy sees an Illusion, that character sees the “Illusionist” role.`,
                 `If the Mime copies an Illusion, the Mime copies the Illusionist.`,
-                `The Bear, Bunny and Fox are confused by Illusions.`,
+                `The Bear, Bunny, Fox and Shepherd are confused by Illusions.`,
                 `The Raven and Swan are confused if a living Evil Being is an Illusion.`,
                 `If the target of the Washerwoman or Private Investigator is an Illusion, they are confused.`,
                 `If the assassin of the victim seen by the Little Girl is an Illusion, the Little Girl sees the “Illusionist” role.`,
-                `If the player accused by the Boy is an Illusion, the Boy receives “ILLUSION” (confused).`,
+                `If the player accused by the Boy is an Illusion, the Boy is told they are innocent.`,
                 `If the Gambler bets on a role hidden by an Illusion, the Gambler loses the bet. If the Gambler bets that a player is the Illusionist, and one of the players is under the effect of an Illusion, the Gambler wins the bet.`
             ]
         },
@@ -3793,49 +3793,6 @@ export const RULEBOOK_CHARACTERS = {
             fr: [`Juge`, BOCT],
             en: [`Judge`, BOCT]
         },
-    },
-
-    // t06 | Bureaucrat
-    "t06": {
-        name: { pt: "Burocrata", fr: "Bureaucrate", en: "Bureaucrat" },
-        mainDescription: {
-            pt: [
-                `<red>Duas vezes por jogo, no início do Tribunal,</red> o Burocrata pode pedir <red>publicamente</red> que os votos desse Tribunal sejam anónimos.`,
-                `O pedido deve ser feito antes de começar as nomeações.`
-            ],
-            fr: [
-                `<red>Deux fois par partie, au début du Tribunal,</red> le Bureaucrate peut demander <red>publiquement</red> que les votes de ce Tribunal soient anonymes.`,
-                `La demande doit être faite avant le début des nominations.`
-            ],
-            en: [
-                `<red>Twice per game, at the start of the Tribunal,</red> the Bureaucrat may <red>publicly</red> request that the votes in that Tribunal be anonymous.`,
-                `The request must be made before nominations begin.`
-            ]
-        },
-        details: [{
-            title: {
-                pt: `Se envenenado:`,
-                fr: `Si empoisonné :`,
-                en: `If poisoned:` },
-            description: {
-                pt: `O poder não funciona.`,
-                fr: `Le pouvoir ne fonctionne pas.`,
-                en: `The power does not work.` }
-        }],
-        objective: TRAVELLER_OBJECTIVE,
-        lore: [
-            {
-                text: {
-                    pt: `O Burocrata ficou muito ofendido com o sistema de votação arcaico do Tribunal. Tanto que nem questionou por que razão o tribunal desta aldeia, que, note-se, tem um Juiz, realiza votações públicas para decidir sobre execuções.`,
-                    fr: `Le Bureaucrate a été très offensé par le système de vote archaïque du Tribunal. À tel point qu’il ne s’est même pas demandé pourquoi le tribunal de ce village, qui dispose pourtant d’un Juge, organise des votes publics pour décider des exécutions.`,
-                    en: `The Bureaucrat was very offended by the Tribunal's archaic voting system. So much so that he did not question why this town's courthouse, which mind you does have a Judge, holds a public vote for matters of execution.`
-                },
-            },
-        ],
-        origin: {
-            pt: [`Tocador de Realejo`, BOCT],
-            fr: [`Joueur d'Orgue de Barbarie`, BOCT],
-            en: [`Organ Grinder`, BOCT] },
     },
 
     // t10 | Medium
@@ -4911,8 +4868,8 @@ export const RULEBOOK_NIGHT_SCRIPT = {
             }
         },
         {
-            id: "normal-a06",
-            refs: ["a06"],
+            id: "normal-m11",
+            refs: ["m11"],
             text: {
                 pt: "O {Ilusionista} acorda e indica um jogador vivo cuja identidade será obstruída.",
                 fr: "L’{Illusionniste} se réveille et indique un joueur vivant dont l’identité sera obstruée.",

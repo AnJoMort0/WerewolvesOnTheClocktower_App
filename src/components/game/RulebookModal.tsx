@@ -17,9 +17,10 @@ interface RulebookModalProps {
   language: Language;
   roleId?: RoleId | null;
   beginnerMode?: boolean;
+  eightToElevenMode?: boolean;
 }
 
-export function RulebookModal({ open, onOpenChange, language, roleId = null, beginnerMode = false }: RulebookModalProps) {
+export function RulebookModal({ open, onOpenChange, language, roleId = null, beginnerMode = false, eightToElevenMode = false }: RulebookModalProps) {
   const [viewRoleId, setViewRoleId] = useState<RulebookCharacterId | null>(roleId);
   const [pendingScroll, setPendingScroll] = useState<"top" | "summary" | null>(null);
   const [articleElement, setArticleElement] = useState<HTMLElement | null>(null);
@@ -27,8 +28,8 @@ export function RulebookModal({ open, onOpenChange, language, roleId = null, beg
   const expandedLoreIds = useRef(new Set<string>());
   const { skinPackId, seasonalEnabled = true, flexibleEnabled = true } = useSkinPack();
   const html = useMemo(
-    () => getRulebookHtml(language, viewRoleId, { skinPackId, seasonalEnabled, flexibleEnabled, beginnerMode }),
-    [language, viewRoleId, skinPackId, seasonalEnabled, flexibleEnabled, beginnerMode],
+    () => getRulebookHtml(language, viewRoleId, { skinPackId, seasonalEnabled, flexibleEnabled, beginnerMode, eightToElevenMode }),
+    [language, viewRoleId, skinPackId, seasonalEnabled, flexibleEnabled, beginnerMode, eightToElevenMode],
   );
   const title = viewRoleId ? getRoleLabel(viewRoleId, language) : t("rulebook", language);
 

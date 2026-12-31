@@ -3,7 +3,7 @@ import { GameModal } from "./GameModal";
 import { PhoneActionScreen } from "./PhoneActionScreen";
 import { ActionSelectionPrompt } from "./ActionSelectionPrompt";
 import { format, getTranslation, type Language } from "@/lib/i18n";
-import { getHuntConsensus, type PhoneCommand, type PhoneSession, type PhoneView } from "@/lib/phoneActions";
+import { getHuntConsensus, getPriestConsensus, type PhoneCommand, type PhoneSession, type PhoneView } from "@/lib/phoneActions";
 import { getPhoneActionTitle } from "@/lib/phoneActionPresentation";
 import { PHONE_MODE } from "@/lib/phoneActionModes";
 import type { RoleId } from "@/lib/roles";
@@ -24,7 +24,8 @@ export function GMPhoneActionModal({ session, view, language, onClose, onSend, o
   const draftSelection = usePhoneSelection(session.id);
   const translation = getTranslation(language);
   const text = translation.ui.phoneActions;
-  const consensus = getHuntConsensus(session);
+  const consensus = getHuntConsensus(session) ?? getPriestConsensus(session);
+  const sharedPriest = session.mode === PHONE_MODE.PRIEST_CONFESSION && session.participantIds.length > 1;
   const proposal = session.pendingTargetPlayerId ?? consensus;
   const name = (id: string | null) => view.players.find((player) => player.id === id)?.name ?? translation.ui.unknown;
   const title = getPhoneActionTitle(session.mode, translation);
@@ -38,7 +39,7 @@ export function GMPhoneActionModal({ session, view, language, onClose, onSend, o
   const approvalPending = !!proposal && requiresApproval && !session.completed && !session.approvalResult;
   const subtitle = approvalPending ? undefined : proposal ? format(text.selection, { actor: name(session.sourcePlayerId), target: name(proposal) })
     : session.priestReveal ? format(text.selection, { actor: name(session.sourcePlayerId), target: name(session.priestReveal.targetPlayerId) })
-    : session.mode === PHONE_MODE.WEREWOLF_HUNT ? text.huntVotes
+    : session.mode === PHONE_MODE.WEREWOLF_HUNT || sharedPriest ? text.huntVotes
     : session.mode === PHONE_MODE.COLOSSUS_RETALIATION ? text.colossusInstructions : undefined;
   const resolve = (accepted: boolean) => {
     if (!proposal) return;
@@ -60,7 +61,7 @@ export function GMPhoneActionModal({ session, view, language, onClose, onSend, o
     {session.resolvedTargetPlayerIds?.length ? <p className="mt-3 text-sm" data-resolved-victims>
       {text.resolvedTarget} · {session.resolvedTargetPlayerIds.map(id => name(id)).join(", ")}
     </p> : null}
-    {session.mode === PHONE_MODE.WEREWOLF_HUNT && <ul className="mt-3 space-y-1 text-sm">
+    {(session.mode === PHONE_MODE.WEREWOLF_HUNT || sharedPriest) && <ul className="mt-3 space-y-1 text-sm">
       {session.participantIds.map((id) => <li key={id} className="flex justify-between gap-4">
         <span>{name(id)}</span>
         <span className="text-muted-foreground">{session.votes[id] ? name(session.votes[id]) : "—"}</span>

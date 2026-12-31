@@ -76,16 +76,11 @@ describe("in-app rulebook rendering", () => {
     expect(page.querySelector("#a07 .role-description")?.textContent).not.toContain("_Shaman_");
   });
 
-  it("shows the Bureaucrat in all languages without a night script line", () => {
-    for (const language of ["en", "pt", "fr"] as const) {
-      const html = getRulebookHtml(language, "t06");
-      expect(html).toContain('id="t06"');
-      expect(html).toContain(getRoleLabel("t06", language));
-      expect(html).not.toContain('id="normal-t06"');
-    }
-    expect(ROLE_DISPLAY_ORDER.indexOf("t06")).toBeLessThan(ROLE_DISPLAY_ORDER.indexOf("t10"));
-    expect(ROLE_DISPLAY_ORDER.slice(-3)).toEqual(["t06", "t10", "x01"]);
+  it("excludes archived Bureaucrat (t06) from the rulebook and display order", () => {
+    expect(ROLE_DISPLAY_ORDER).not.toContain("t06");
+    expect(ROLE_DISPLAY_ORDER.slice(-2)).toEqual(["t10", "x01"]);
     expect(ROLE_DISPLAY_ORDER.indexOf("t11")).toBe(ROLE_DISPLAY_ORDER.indexOf("t07") + 1);
+    expect(ROLE_DISPLAY_ORDER.indexOf("m11")).toBe(ROLE_DISPLAY_ORDER.indexOf("m09") + 1);
   });
 
   it("calls the Washerwoman only from the second night", () => {

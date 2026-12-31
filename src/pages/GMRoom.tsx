@@ -24,7 +24,7 @@ import { gmLogSnapshot } from "@/lib/gmLogSnapshot";
 import { contextActionPresentation } from "@/lib/actionPresentation";
 import { spendProtectionUse, toggleProtectionUse } from "@/lib/protectionUsage";
 import { findInformation, type EyeRole } from "@/lib/information";
-import { getMimeCopyCandidates as resolveMimeCopyCandidates, sealInformationActions, revertEyeInformation, resolveEyeInformation } from "@/lib/informationResolution";
+import { getMimeCopyCandidates as resolveMimeCopyCandidates, hasSharedSpyHistory, sealInformationActions, revertEyeInformation, resolveEyeInformation } from "@/lib/informationResolution";
 import { activeEffectTarget, applySourceEffect, currentApplications, endSourceEffect, projectSourceEffects, removeSourceEffect, expireSourceEffects, transferPoison, revertSourceEffect, sourceHasHistory, enemyDiedSinceLastNight, effectSource, sealSourceEffects } from "@/lib/sourceEffects";
 import { toggleLover, replaceLover, protectCouple, reconcileRelationships, revertRelationship, sealRelationships } from "@/lib/relationships";
 import { pendingAngelTargetIds, queueAngelReturn, resolveAngelReturns, convertVampireTarget, conversionFor, conversionDisablesPower, setConversionRetention, revertReturnAction, reconcileReturnActions, sealReturnActions } from "@/lib/returnActions";
@@ -65,12 +65,12 @@ import {
   TravellerRequestPanel,
 } from "@/components/game/TravellerControls";
 import { GMControls } from "@/components/game/GMControls";
-import { Copy, Check, Users, Send, AlertTriangle, X, Minus, Play, Pause, Settings, RotateCcw, Eye, EyeOff, Crosshair } from "lucide-react";
+import { Bell, Copy, Check, Users, Send, AlertTriangle, X, Minus, Play, Pause, Settings, RotateCcw, Eye, EyeOff, Crosshair } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { generateRoster, ESSENTIAL_ROLES, EVIL_ROLES, ROLES, TRAVELLER_ROLES, WEREWOLF_ROLES, WEB_IMMUNE_ROLES, getExpectedWerewolfCount, hasSpyInformationPool, isCopyableRole, isRoleId, type RoleId } from "@/lib/roles";
+import { generateRoster, ESSENTIAL_ROLES, EVIL_ROLES, ROLES, TRAVELLER_ROLES, WEREWOLF_ROLES, WEB_IMMUNE_ROLES, getExpectedWerewolfCount, hasSpyInformationPool, isCopyableRole, isEightToElevenPlayerCount, isRoleId, type RoleId } from "@/lib/roles";
 import { LanguageContext, coerceLanguage, getEffectLabel, getRoleLabel, getTranslation, t, getToast, getValidation, format, type Language, type WinKind } from "@/lib/i18n";
 import { getActiveSeasonalRoleIds, resolveRoleImage } from "@/lib/skinPacks";
 import { useSkinPack } from "@/lib/skinPackContext";
@@ -164,7 +164,7 @@ import { useDevelopmentMode } from "@/hooks/useDevelopmentMode";
 import { DevelopmentTools } from "@/components/game/DevelopmentTools";
 import { isTestPlayer, nextTestPlayers } from "@/lib/testPlayers";
 import { ROLE_DRAG_ACTIONS as SHARED_ROLE_DRAG_ACTIONS } from "@/lib/roleActions";
-import { isAbilityGhost, beginnerTraveller, pickTravellerAlignment, pickTravellerRole, type TravellerAlignment, type TravellerState } from "@/lib/travellers";
+import { isAbilityGhost, beginnerTraveller, desiredPublicTravellerRole, pickTravellerAlignment, pickTravellerRole, type TravellerAlignment, type TravellerState } from "@/lib/travellers";
 import { acceptTimerRevision, formatTimerCountdown, parseTimerState, type TimerState } from "@/lib/timerState";
 import { useProjectedRoomTimer } from "@/hooks/useProjectedRoomTimer";
 import { transitionWithRecovery } from "@/lib/timerTransitionClient";
@@ -239,7 +239,7 @@ function serializeEffects(effects: Record<string, Set<StatusEffect>>): Record<st
 const POISON_DRAG_ROLE: RoleId = "e02";
 const KILL_DRAG_ROLE: RoleId = "e01";
 const SHAMAN_ROLE: RoleId = "e03";
-const ILLUSION_DRAG_ROLE: RoleId = "a06";
+const ILLUSION_DRAG_ROLE: RoleId = "m11";
 const EFFECT_SOURCE_ROLES: Partial<Record<StatusEffect, RoleId>> = {
   soldier: "v09",
   vote_against: "v11",
@@ -372,7 +372,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     colossusUsedPlayerIds,
     colossusNightSeed,
     usedTravellerPowerIds,
-    bureaucratUsesByPlayer,
     gameLogEvents,
     actorIdolUses,
     actorCopiedRole,
@@ -428,7 +427,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     colossusUsedPlayerIds: setColossusUsedPlayerIds,
     colossusNightSeed: setColossusNightSeed,
     usedTravellerPowerIds: setUsedTravellerPowerIds,
-    bureaucratUsesByPlayer: setBureaucratUsesByPlayer,
     werewolfDeathFlags: setWerewolfDeathFlags,
     scriptActionLineKeys: setScriptActionLineKeys,
     gameLogEvents: setGameLogEvents,
@@ -1275,6 +1273,35 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     return event && result ? { id: event.id, ...result } : null;
   }, [room?.status, gameLogEvents]);
 
+  // Keep public Traveller card in players.traveller_role synchronized after role changes or swaps.
+  const travellerRoleSyncInFlight = useRef<Map<string, RoleId | null>>(new Map());
+  useEffect(() => {
+    if (!gmSnapshotLoaded || room?.status !== "playing" || pendingChanges || checkpointBusy) return;
+    for (const player of players) {
+      if (!player.is_traveller || (player.traveller_state !== "placed" && player.traveller_state !== "exiled")) continue;
+      if (!(player.id in roleAssignments)) continue;
+      const nextRole = desiredPublicTravellerRole(roleAssignments[player.id]);
+      if (player.traveller_role === nextRole) {
+        travellerRoleSyncInFlight.current.delete(player.id);
+        continue;
+      }
+      if (travellerRoleSyncInFlight.current.has(player.id)
+        && travellerRoleSyncInFlight.current.get(player.id) === nextRole) continue;
+      travellerRoleSyncInFlight.current.set(player.id, nextRole);
+      void Promise.resolve(
+        supabase.from("players").update({ traveller_role: nextRole }).eq("id", player.id),
+      ).then(({ error }) => {
+        if (error) {
+          travellerRoleSyncInFlight.current.delete(player.id);
+          return;
+        }
+        setPlayers((prev) => prev.map((p) => (p.id === player.id ? { ...p, traveller_role: nextRole } : p)));
+      }).catch(() => {
+        travellerRoleSyncInFlight.current.delete(player.id);
+      });
+    }
+  }, [gmSnapshotLoaded, room?.status, pendingChanges, checkpointBusy, players, roleAssignments]);
+
   // Traveller alignment lives in the database row, so restore its mechanical
   // effects after a GM reload. Travellers are always visible to the Spy.
   useEffect(() => {
@@ -1930,9 +1957,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   };
   const stageTravellerRole = (id: string, role: RoleId) => {
     gmSet.pendingTravellerRoles(previous => ({ ...previous, [id]: role }));
-    setBureaucratUsesByPlayer(previous => {
-      const next = { ...previous }; delete next[id]; return next;
-    });
   };
 
   const changeTravellerRole = async (playerId: string, role: RoleId) => {
@@ -2496,18 +2520,30 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     if (!traveller) return;
     void runGameCommand(() => {
       applyPlayerStatusChange(playerId, "dead", "exile");
-      gmSet.chronicle(entries => [...entries, { id: createRandomId(), cycle: getState().nightNumber, kind: "departure", name: traveller.name }]);
+      const state = getState();
+      const role = state.roleAssignments[traveller.id] ?? (isRoleId(traveller.traveller_role) ? traveller.traveller_role : null);
+      const exileEvent: GameLogEvent = {
+        id: createRandomId(),
+        createdAt: Date.now(),
+        phase: state.gameCyclePhase === "day" ? state.dayPhase : state.gameCyclePhase,
+        phaseNumber: state.nightNumber,
+        action: "exile",
+        target: { ...gmLogSnapshot(state, traveller, players), role },
+        participants: [traveller.id],
+      };
+      gmSet.chronicle(entries => [...entries, { id: createRandomId(), cycle: state.nightNumber, kind: "departure", name: traveller.name }]);
+      setGameLogEvents(previous => [...previous, exileEvent].slice(-MAX_GAME_LOG_EVENTS));
       writeRoster([{ id: playerId, traveller_state: "exiled" }]);
       afterCommit(() => {
         toast.info(format(getTranslation(coerceLanguage(room?.language)).ui.travellers.infoExiled, { name: traveller.name }));
         setListPopoverId(null);
       });
     });
-  }, [applyPlayerStatusChange, players, room?.language, runGameCommand, writeRoster, afterCommit, gmSet, getState]);
+  }, [applyPlayerStatusChange, players, room?.language, runGameCommand, writeRoster, afterCommit, gmSet, getState, setGameLogEvents]);
 
   const handleSetIllusion = useCallback((playerId: string, sourcePlayerId?: string | null) => {
     const operation = () => replaceState(sourcePlayerId
-      ? applySourceEffect(getState(), { source: effectSource(getState(), sourcePlayerId, "a06"), targetId: playerId, effect: "illusion" })
+      ? applySourceEffect(getState(), { source: effectSource(getState(), sourcePlayerId, "m11"), targetId: playerId, effect: "illusion" })
       : removeSourceEffect(getState(), playerId, "illusion"));
     if (planning()) operation(); else void runGameCommand(operation, {}, `illusion:${sourcePlayerId}:${playerId}`);
   }, [getState, planning, replaceState, runGameCommand]);
@@ -2873,7 +2909,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   }, [dayPhase, gameCyclePhase, nightNumber, setGameLogEvents]);
 
   const recordTravellerPowerEvent = useCallback((
-    role: "t02" | "t03" | "t04" | "t05" | "t06",
+    role: "t02" | "t03" | "t04" | "t05",
     actorPlayerId: string,
     targetPlayerIds: string[],
     detail: string,
@@ -2929,11 +2965,12 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
   const recordSpiderCatch = useCallback((targetPlayerId: string, sourcePlayerId: string | null | undefined) => {
     if (!sourcePlayerId || sourcePlayerId === targetPlayerId) return;
+    const state = getState();
     const sourceRole = abilityRoleAssignments[sourcePlayerId];
     if (sourceRole && WEB_IMMUNE_ROLES.includes(sourceRole)) return;
-    const targetEffects = playerEffects[targetPlayerId];
+    const targetEffects = state.playerEffects[targetPlayerId];
     if (!targetEffects?.has("webbed") && !targetEffects?.has("webbed_dog")) return;
-    const matchingSpiderIds = Object.entries(sourcedEffectTargets)
+    const matchingSpiderIds = Object.entries(state.sourcedEffectTargets)
       .filter(([, targets]) => targets.webbed === targetPlayerId || targets.webbed_dog === targetPlayerId)
       .map(([spiderPlayerId]) => spiderPlayerId);
     const spiderPlayerIds = matchingSpiderIds.length > 0
@@ -2943,9 +2980,9 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         .map(([spiderPlayerId]) => spiderPlayerId);
     for (const spiderId of spiderPlayerIds) replaceState(applySourceEffect(getState(), {
       source: effectSource(getState(), spiderId, "v23"), targetId: sourcePlayerId,
-      effect: dogWolfStates[sourcePlayerId] ? "caught_dog" : "caught",
+      effect: state.dogWolfStates[sourcePlayerId] ? "caught_dog" : "caught",
     }));
-  }, [abilityRoleAssignments, dogWolfStates, playerEffects, getState, replaceState, sourcedEffectTargets]);
+  }, [abilityRoleAssignments, getState, replaceState]);
 
   const setNightRoleUse = useCallback((role: RoleId, sourcePlayerId: string | null | undefined, used: boolean, useIndex = 0) => {
     const actorId = sourcePlayerId ?? getRolePlayerId(role);
@@ -2972,17 +3009,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       return next;
     });
   }, [getState, players, abilityRoleAssignments, setUsedTravellerPowerIds]);
-
-  const toggleBureaucratUse = useCallback((playerId: string, index: number) => {
-    if (!tribunalEligibility(getState(), players).canUseParticipationPower(playerId)) return;
-    const current = bureaucratUsesByPlayer[playerId] ?? 0;
-    const nextUses = current > index ? index : index + 1;
-    setBureaucratUsesByPlayer((previous) => {
-      return { ...previous, [playerId]: nextUses };
-    });
-    const copy = getTranslation((room?.language as Language) || "pt").ui.gameLog;
-    recordTravellerPowerEvent("t06", playerId, [], nextUses > current ? copy.bureaucratUse : copy.bureaucratUseReversed);
-  }, [getState, players, bureaucratUsesByPlayer, recordTravellerPowerEvent, room?.language, setBureaucratUsesByPlayer]);
 
   useEffect(() => {
     const replacementRole = pendingDrunkardSetupLogRef.current;
@@ -3230,7 +3256,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     const visible = new Set(visibleRoles);
     const sources = Object.entries(abilityRoleAssignments).filter(([id, role]) => role === "f02" && !permanentlyDead.has(id));
     const additions = sources.flatMap(([source]) => Object.entries(abilityRoleAssignments).filter(([id, role]) => id !== drunkardPlayerId && (visible.has(role) || id === actorPlayerId && visible.has("a04"))
-      && !sourceHasHistory(getState(), source, id, ["spied_on"])).map(([target]) => ({ source, target })));
+      && !hasSharedSpyHistory(getState(), source, id)).map(([target]) => ({ source, target })));
     if (!additions.length) return;
     void runGameCommand(() => {
       for (const { source, target } of additions) replaceState(applySourceEffect(getState(), { source: effectSource(getState(), source, "f02"), targetId: target, effect: "spied_on" }));
@@ -3294,9 +3320,18 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     const beforeCopy = getState();
     replaceState(collectDeadPower(beforeCopy, collectorId, targetPlayerId, targetRole));
     if (getState() === beforeCopy) return false;
+    if (washerwomanInGame) {
+      replaceState(applySourceEffect(getState(), {
+        source: effectSource(getState(), collectorId, "t05"),
+        targetId: collectorId,
+        effect: "clothes_stained",
+        expires: { boundary: "dawn", night: gameCyclePhase === "night" ? nightNumber : nightNumber + 1, role: "t05" },
+        observations: [{ playerId: collectorId, effect: "clothes_stained" }],
+      }));
+    }
     replaceState(sealSelection(beforeCopy, getState(), "role-t05", collectorId, targetPlayerId, getPlayerLogSnapshot));
     return true;
-  }, [getState, replaceState, actorPlayerId, collectorCopies, effectiveActorCopiedRole, effectiveRoleAssignments, permanentlyDead, usedTravellerPowerIds, getPlayerLogSnapshot]);
+  }, [getState, replaceState, actorPlayerId, collectorCopies, effectiveActorCopiedRole, effectiveRoleAssignments, permanentlyDead, usedTravellerPowerIds, getPlayerLogSnapshot, washerwomanInGame, gameCyclePhase, nightNumber]);
 
   const resolveDragAction = useCallback((
     action: string,
@@ -3326,7 +3361,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       : action === "shaman"
       ? "e03"
       : action === "illusion"
-      ? "a06"
+      ? "m11"
       : isRoleId(roleAction)
       ? roleAction
       : null;
@@ -3585,9 +3620,9 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     } else if (action === "shaman") {
       handleShamanDrop(targetPlayerId, sourcePlayerId);
     } else if (action === "illusion") {
-      const illusionistId = sourcePlayerId && abilityRoleAssignments[sourcePlayerId] === "a06" ? sourcePlayerId : getRolePlayerId("a06");
+      const illusionistId = sourcePlayerId && abilityRoleAssignments[sourcePlayerId] === "m11" ? sourcePlayerId : getRolePlayerId("m11");
       if (illusionistId && isPlayerActingPoisoned(illusionistId)) {
-        recordGMNightAttempt("a06", illusionistId);
+        recordGMNightAttempt("m11", illusionistId);
         return;
       }
       if (meta.fromScriptLine && illusionistId && illusionTargetsBySource[illusionistId] === targetPlayerId) return;
@@ -3640,8 +3675,14 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       }
       else if (roleSource === "v22") {
         const dogBoy = !!sourcePlayerId && !!dogWolfStates[sourcePlayerId];
-        const usedEffect = dogBoy ? "accused_dog" : "accused";
-        if (sourcePlayerId && !sourceHasHistory(getState(), sourcePlayerId, targetPlayerId, [usedEffect, "accused_next", "accused_next_dog"])) applySourcedEffect(sourcePlayerId, targetPlayerId, dogBoy ? "accused_next_dog" : "accused_next");
+        const dogBoyState = sourcePlayerId ? dogWolfStates[sourcePlayerId] : undefined;
+        const ownerId = dogBoyState && !dogBoyState.actorModeActive && dogBoyState.ownerPlayerId && !permanentlyDead.has(dogBoyState.ownerPlayerId)
+          ? dogBoyState.ownerPlayerId
+          : !dogBoy && sourcePlayerId && !permanentlyDead.has(sourcePlayerId) ? sourcePlayerId : null;
+        const boyGroup = ownerId
+          ? [...new Set([ownerId, ...Object.entries(dogWolfStates).filter(([, s]) => !s.actorModeActive && s.ownerPlayerId === ownerId).map(([id]) => id)])]
+          : sourcePlayerId ? [sourcePlayerId] : [];
+        if (sourcePlayerId && !boyGroup.some(id => sourceHasHistory(getState(), id, targetPlayerId, ["accused", "accused_dog", "accused_next", "accused_next_dog"]))) applySourcedEffect(sourcePlayerId, targetPlayerId, dogBoy ? "accused_next_dog" : "accused_next");
       }
       else if (roleSource === "v16") {
         // Sonâmbulo: if poisoned → random (excluding intended target & sleepwalker)
@@ -3724,6 +3765,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         else setVillageElderLastTarget(targetPlayerId);
       }
       else if (roleSource === "v12") {
+        applyCaughtIfWebbed();
         const poisonStealerId = sourcePlayerId && abilityRoleAssignments[sourcePlayerId] === "v12"
           ? sourcePlayerId
           : getRolePlayerId("v12");
@@ -4088,6 +4130,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         // Information powers see the card a player was dealt. Copying changes
         // their ability, never the identity shown to another character.
         displayRole: roleAssignments[player.id],
+        dogOwnerPlayerId: dogWolfStates[player.id] && !dogWolfStates[player.id].actorModeActive
+          ? dogWolfStates[player.id].ownerPlayerId : null,
         disguisedRole: disguisedCardForPlayer(gmGameState, player.id, roleAssignments[player.id], abilityRoleAssignments) ?? undefined,
         disguisedTargetPlayerId: activeDisguiseTargetId(gmGameState) ?? undefined,
         actingPoisoned: isPlayerActingPoisoned(player.id),
@@ -4234,7 +4278,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     return sorted;
   }, [room?.language, getState, phoneWorld, players, abilityRoleAssignments, attackCorrections, handleDragAction, runGameCommand,
     applyPlayerStatusChange, replaceState, isPlayerActingPoisoned, permanentlyDead, handleExile, handleExecute, washerwomanInGame]);
-  const applyPhoneAction = useCallback(({ action, targetPlayerId, targetPlayerIds, sourcePlayerId, santaReveal, shepherdReveal, monkeyReveal, foxReveal, investigatorReveal, washerwomanReveal, gamblerReveal }: PhoneAction, receiptId?: string) => {
+  const applyPhoneAction = useCallback(({ action, targetPlayerId, targetPlayerIds, sourcePlayerId, santaReveal, shepherdReveal, monkeyReveal, foxReveal, gypsyReveal, investigatorReveal, washerwomanReveal, gamblerReveal }: PhoneAction, receiptId?: string) => {
     if (action === PHONE_MODE.SANTA_DELIVER && sourcePlayerId && santaReveal) {
       replaceState(scheduleSantaGift(getState(), sourcePlayerId, santaReveal));
       handleDragAction("__catch__", targetPlayerId, sourcePlayerId);
@@ -4269,6 +4313,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     }
     if (action === PHONE_MODE.FOX_TAMER_CHECK) {
       if (!sourcePlayerId || !foxReveal) return;
+      for (const pid of foxReveal.playerIds) recordSpiderCatch(pid, sourcePlayerId);
       if (foxReveal.foxRanAway) {
         const powerState = independentPowerStates[sourcePlayerId];
         if (powerState) handleIndependentPowerStateChange(sourcePlayerId, { ...powerState, foxDisabled: true });
@@ -4279,12 +4324,16 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     }
     if (action === PHONE_MODE.GYPSY_POISON_CHECK) {
       if (!sourcePlayerId) return;
-      handleDragAction("role-v12", targetPlayerId, sourcePlayerId, { fromScriptLine: true, fromPhone: true });
+      for (const pid of (gypsyReveal?.playerIds ?? [targetPlayerId])) recordSpiderCatch(pid, sourcePlayerId);
+      if (!gypsyReveal || gypsyReveal.poisoned) {
+        handleDragAction("role-v12", targetPlayerId, sourcePlayerId, { fromScriptLine: true, fromPhone: true });
+      }
       markScriptRoleAction("v12", sourcePlayerId);
       return;
     }
     if (action === PHONE_MODE.PRIVATE_INVESTIGATOR_CHECK) {
       if (!sourcePlayerId || !investigatorReveal) return;
+      for (const pid of investigatorReveal.playerIds) recordSpiderCatch(pid, sourcePlayerId);
       const actor = getPlayerLogSnapshot(sourcePlayerId);
       recordGameEvent({ action: "role_action", actor, actorRole: "v29",
         target: getPlayerLogSnapshot(targetPlayerId), participants: [sourcePlayerId, ...investigatorReveal.playerIds],
@@ -4294,6 +4343,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
     }
     if (action === PHONE_MODE.WASHERWOMAN_CHECK) {
       if (!sourcePlayerId || !washerwomanReveal) return;
+      recordSpiderCatch(targetPlayerId, sourcePlayerId);
       recordGameEvent({ action: "role_action", actor: getPlayerLogSnapshot(sourcePlayerId), actorRole: "a07",
         target: getPlayerLogSnapshot(targetPlayerId), participants: [sourcePlayerId, targetPlayerId],
         detail: phoneInformationLogDetail({ washerwomanReveal }, coerceLanguage(room?.language), id => players.find(p => p.id === id)?.name) });
@@ -4328,7 +4378,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       : action === PHONE_MODE.EVIL_WITCH_POISON ? "poison"
       : action === PHONE_MODE.SHAMAN_SAVE ? "shaman" : action;
     handleDragAction(dragAction, targetPlayerId, sourcePlayerId, { fromScriptLine: true, fromPhone: true });
-  }, [roleAssignments, getPlayerLogSnapshot, handleDragAction, handleIndependentPowerStateChange, handlePlayerStatusChange, independentPowerStates, markScriptRoleAction, nightNumber, players, recordGameEvent, recordTravellerPowerEvent, room?.language, setFoxDisabled, setMonkeyDisabled, getState, replaceState]);
+  }, [roleAssignments, getPlayerLogSnapshot, handleDragAction, handleIndependentPowerStateChange, handlePlayerStatusChange, independentPowerStates, markScriptRoleAction, nightNumber, players, recordGameEvent, recordSpiderCatch, recordTravellerPowerEvent, room?.language, setFoxDisabled, setMonkeyDisabled, getState, replaceState]);
   const completePhoneLine = useCallback((session: PhoneSession) => {
     if (session.mode === PHONE_MODE.WEREWOLF_HUNT && !session.sourcePlayerId && session.pendingTargetPlayerId) {
       const targetId = session.pendingTargetPlayerId;
@@ -4409,8 +4459,8 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const toggleScriptPhone = (mode: PhoneMode, lineKey: string, sourcePlayerId: string | null, progressOrder: number | null) => {
     const groupKey = scriptLinesRef.current.find(line => line.key === lineKey)?.groupKey;
     if (!groupKey) return phone.toggle(mode, lineKey, sourcePlayerId, progressOrder);
-    return phone.toggleGroup(scriptLinesRef.current.filter(line => line.groupKey === groupKey && line.phoneMode)
-      .map(line => ({ mode: line.phoneMode!, lineKey: line.key, sourcePlayerId: line.sourcePlayerId ?? line.participantIds[0] ?? null, progressOrder: line.progressOrder })));
+    return phone.toggleGroup(scriptLinesRef.current.filter(line => line.groupKey === groupKey && (line.phoneMode || mode))
+      .map(line => ({ mode: line.phoneMode ?? mode, lineKey: line.key, sourcePlayerId: line.sourcePlayerId ?? line.participantIds[0] ?? null, progressOrder: line.progressOrder })));
   };
   const actionMirrors = useGMPlayerActionMirrors(roomId, gmSnapshotLoaded && room?.status === "playing", (mode) => (
     abilityRoleAssignments[mode.actorPlayerId] === getPlayerActionRole(mode.kind)
@@ -4695,9 +4745,14 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
   function openSeerChoice(sourceId?: string | null) {
     const source = sourceId ?? getRolePlayerId("m02");
-    if (source && findInformation(getState(), source, "m02")) { revealEye("m02", source); return; }
-    if (source && !usedNightPowerKeys.has(nightPowerUseKey(nightNumber, "m02", source, 0))) {
-      phone.toggle(PHONE_MODE.WEREWOLF_SEER_SAVE, `${nightNumber}:seer:${source}`, source);
+    if (!source) return;
+    if (findInformation(getState(), source, "m02")) { revealEye("m02", source); return; }
+    const pairedIds = [source, ...activeDogWolfPlayerIds.filter(id => id !== source && dogWolfStates[id]?.ownerPlayerId === source && abilityRoleAssignments[id] === "m02")];
+    const eligible = pairedIds.filter(id => !usedNightPowerKeys.has(nightPowerUseKey(nightNumber, "m02", id, 0)));
+    if (eligible.length > 1) {
+      void phone.toggleGroup(eligible.map(id => ({ mode: PHONE_MODE.WEREWOLF_SEER_SAVE, lineKey: `${nightNumber}:seer:${id}`, sourcePlayerId: id })));
+    } else if (eligible.length === 1) {
+      phone.toggle(PHONE_MODE.WEREWOLF_SEER_SAVE, `${nightNumber}:seer:${eligible[0]}`, eligible[0]);
     }
   }
 
@@ -4709,7 +4764,15 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       setNightRoleUse("m03", source, false);
       if (state) handleIndependentPowerStateChange(source, { ...state, vampireWolfUsed: false });
       else setVampireWolfUsed(false);
-    } else if (hasHuntVictims) phone.toggle(PHONE_MODE.VAMPIRE_WEREWOLF_TURN, `${nightNumber}:vampire:${source}`, source);
+    } else if (hasHuntVictims) {
+      const pairedIds = [source, ...activeDogWolfPlayerIds.filter(id => id !== source && dogWolfStates[id]?.ownerPlayerId === source && abilityRoleAssignments[id] === "m03")];
+      const eligible = pairedIds.filter(id => !(independentPowerStates[id]?.vampireWolfUsed ?? false));
+      if (eligible.length > 1) {
+        void phone.toggleGroup(eligible.map(id => ({ mode: PHONE_MODE.VAMPIRE_WEREWOLF_TURN, lineKey: `${nightNumber}:vampire:${id}`, sourcePlayerId: id })));
+      } else {
+        phone.toggle(PHONE_MODE.VAMPIRE_WEREWOLF_TURN, `${nightNumber}:vampire:${source}`, source);
+      }
+    }
   }
 
   function updateIndependentNightPower(playerId: string, state: PowerState) {
@@ -4718,7 +4781,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       return;
     }
     const role = abilityRoleAssignments[playerId];
-    if (dayPhase === "tribunal" && ["v13", "v14", "t01", "t06"].includes(role) && !tribunalEligibility(getState(), players).canUseParticipationPower(playerId)) return;
+    if (dayPhase === "tribunal" && ["v13", "v14", "t01"].includes(role) && !tribunalEligibility(getState(), players).canUseParticipationPower(playerId)) return;
     if (role === "m03" && state.vampireWolfUsed !== independentPowerStates[playerId]?.vampireWolfUsed) {
       toggleVampireChoice(playerId);
       return;
@@ -4771,11 +4834,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
     for (const poisonedId of poisonedPlayerIds) {
       const poisonedRole = abilityRoleAssignments[poisonedId];
-      if (poisonedRole === "t06" && !permanentlyDead.has(poisonedId)
-        && playerStatuses[poisonedId] !== "dead" && playerStatuses[poisonedId] !== "dead-this-night") {
-        const name = players.find((player) => player.id === poisonedId)?.name;
-        if (name) lines.push({ id: `bureaucrat:${poisonedId}`, text: `{${name}} ${t("bureaucratPoisoned", lng)}` });
-      }
       if (poisonedRole === "v12" && poisonedId !== mimePlayerId) {
         const name = players.find(p => p.id === poisonedId)?.name;
         if (name && !(playerEffects[poisonedId]?.has("vote_double"))) {
@@ -4898,7 +4956,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
     // f02 Espião — not all in-game players have been spied
     const inGamePlayerIds = players.filter((p) => p.seat_position !== null).map((p) => p.id);
-    keys["spyHasUnseen"] = gmGameState.informationResults.some(r => r.role === "f02") || Object.entries(abilityRoleAssignments).some(([source, role]) => role === "f02" && inGamePlayerIds.some(pid => pid !== source && !players.find(p => p.id === pid)?.is_traveller && !sourceHasHistory(gmGameState, source, pid, ["spied_on"])));
+    keys["spyHasUnseen"] = gmGameState.informationResults.some(r => r.role === "f02") || Object.entries(abilityRoleAssignments).some(([source, role]) => role === "f02" && inGamePlayerIds.some(pid => pid !== source && !players.find(p => p.id === pid)?.is_traveller && !hasSharedSpyHistory(gmGameState, source, pid)));
 
     return keys;
   }, [gmGameState, seerVictims, cubSecondHunt, abilityRoleAssignments, astronomerBlocksWerewolvesTonight, deathTriggeredSourcePlayerIds, effectiveRoleAssignments, getRolePlayerId, independentPowerStates, playerStatuses, lastNightDeadPlayerIds, permanentlyDead, killSources, playerEffects, nightNumber, poisonedPlayerIds, cupidCharges, bigBadWolfCharges, vampireWolfUsed, hasHuntVictims, players, mimeMechanicalRole, spiderWebbedDied]);
@@ -5028,6 +5086,10 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
   const assigningTravellers = players.filter((player) => (
     player.is_traveller && player.traveller_state === "assigning" && !player.character
   ));
+  const hasPendingSecretNotification = hideScreenMode && (
+    travellerRequests.length > 0
+    || (room?.status === "playing" && pruneResolvedPlayerActionState(playerActionState).requests.length > 0)
+  );
   const revealingTraveller = players.find((player) => player.is_traveller && player.traveller_state === "revealing") ?? null;
   // Keep a configured, unseated Traveller available for placement even when a
   // stale realtime fetch arrives between the reveal and acknowledgement.
@@ -5068,7 +5130,29 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
       onDropCapture={event => {
         if ((checkpointExecuting.current || !checkpointReady.current)) { event.preventDefault(); event.stopPropagation(); }
       }}>
-      {hideScreenMode && <span data-secret-mode-indicator role="status" aria-label={tt("secretModeActive")} title={tt("secretModeActive")} className="pointer-events-none fixed bottom-2 left-2 z-30 flex h-7 w-7 items-center justify-center rounded-full border border-border bg-card text-blue-300 shadow-md"><EyeOff aria-hidden="true" className="h-3.5 w-3.5" /></span>}
+      {hideScreenMode && (
+        <div className="pointer-events-none fixed bottom-4 left-4 z-40 flex items-center gap-2">
+          <span
+            data-secret-mode-indicator
+            role="status"
+            aria-label={tt("secretModeActive")}
+            title={tt("secretModeActive")}
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-blue-400/60 bg-card/95 text-blue-300 shadow-lg backdrop-blur-sm"
+          >
+            <EyeOff aria-hidden="true" className="h-4 w-4" />
+          </span>
+          {hasPendingSecretNotification && (
+            <span
+              data-secret-mode-notification
+              aria-hidden="true"
+              className="relative flex h-9 w-9 items-center justify-center rounded-full border border-amber-400/70 bg-card/95 text-amber-300 shadow-lg backdrop-blur-sm"
+            >
+              <Bell aria-hidden="true" className="h-4 w-4" />
+              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-amber-400 ring-2 ring-card" />
+            </span>
+          )}
+        </div>
+      )}
       {checkpointProblem && !hideScreenMode && <div role="status" className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-primary bg-card p-3">
         <p>{checkpointProblem === "stale" ? gmRoomCopy.checkpointUpdated : tt("roomLoadError")}</p>
         <Button data-checkpoint-retry type="button" onClick={() => void recoverCheckpoint()}>{tt("retry")}</Button>
@@ -5103,7 +5187,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           alignment={revealingTraveller.traveller_alignment}
           roleId={revealingTraveller.traveller_role as RoleId}
           gmMirror
-          players={players.filter((player) => player.seat_position !== null).map((player) => ({
+          players={players.filter((player) => player.seat_position !== null).sort((a, b) => (a.seat_position ?? 0) - (b.seat_position ?? 0)).map((player) => ({
             id: player.id,
             name: player.name,
             isAlive: !permanentlyDead.has(player.id),
@@ -5266,8 +5350,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                   travellerUses={travellerUses}
                   onTravellerUseToggle={(id, index) => setTravellerUses(previous => ({ ...previous, [id]: (previous[id] ?? 0) > index ? index : index + 1 }))}
                   onTravellerPowerUsedToggle={toggleTravellerPowerUsed}
-                  bureaucratUsesByPlayer={bureaucratUsesByPlayer}
-                  onBureaucratUseToggle={toggleBureaucratUse}
                   baseRoleAssignments={rolesAssigned ? roleAssignments : undefined}
                   objectiveRoleAssignments={rolesAssigned ? objectiveRoleAssignments : undefined}
                   playerStatuses={playerStatuses}
@@ -5614,12 +5696,11 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
 
                       const rowContent = (
                         <div
-                          className={`gm-roster-row grid grid-cols-[3.25rem_minmax(0,1fr)] items-center gap-2 bg-card border rounded-lg p-2 ${borderClass} ${isPermanentDead ? playerEffectGlows[player.id]?.length ? "opacity-70" : "opacity-40 grayscale" : ""} ${listDragProps.draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
+                          className={`gm-roster-row grid grid-cols-[3.25rem_minmax(0,1fr)] items-center gap-2 bg-card border rounded-lg p-2 ${borderClass} ${exiledTravellerIds.has(player.id) ? "opacity-40 grayscale" : isPermanentDead ? playerEffectGlows[player.id]?.length ? "opacity-70" : "opacity-40 grayscale" : ""} ${listDragProps.draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
                           data-roster-player={player.id}
                           onDrop={(e) => handleListDrop(e, player.id)}
                           onDragEnter={handleListDragOver}
                           onDragOver={handleListDragOver}
-                          onClick={() => setListPopoverId(previous => previous === player.id ? null : player.id)}
                           {...listDragProps}
                         >
                           <div data-player-power-usage className="gm-power-usage flex min-w-0 flex-wrap items-center gap-0.5" onClick={event => event.stopPropagation()}>
@@ -5656,12 +5737,6 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                 title={tt("powerUsed")} aria-label={tt("powerUsed")}
                                 onCheckedChange={() => toggleTravellerPowerUsed(player.id)}
                               />
-                          )}
-                          {mechanicalRoleId === "t06" && !isPermanentDead && (
-                            <div className="flex gap-1 flex-shrink-0" onClick={(event) => event.stopPropagation()}>
-                              <LimitedPowerUses consumedUses={(bureaucratUsesByPlayer[player.id] ?? 0)} maxUses={2}
-                accessibleName={`${tt("powerUsed")} · ${player.name}`} onToggle={index => toggleBureaucratUse(player.id, index)} />
-                            </div>
                           )}
                           {(mechanicalRoleId === "x01" || mechanicalRoleId === "v30") && !isPermanentDead && !isMime && independentPowerState && <LimitedPowerUses data-game-command
                             consumedUses={independentPowerState[CHARGE_POWERS[mechanicalRoleId].field]} maxUses={CHARGE_POWERS[mechanicalRoleId].max}
@@ -5805,7 +5880,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                           <div className="flex min-w-0 flex-wrap items-center gap-2">
                           {roleDef && roleId && (
                             <div className="relative m-1 w-8 h-8 flex-shrink-0">
-                              <GMEffectGlow categories={playerEffectGlows[player.id] ?? []} />
+                              {!exiledTravellerIds.has(player.id) && <GMEffectGlow categories={playerEffectGlows[player.id] ?? []} />}
                               <img
                                 src={resolveRoleImage(roleId, {
                                   skinPackId, seasonalEnabled, flexibleEnabled,
@@ -5816,7 +5891,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
                                   },
                                 }).src}
                                 alt={roleLabel(roleId)}
-                                className={`w-8 h-8 rounded ${isPermanentDead ? "grayscale" : ""}`}
+                                className={`w-8 h-8 rounded ${isPermanentDead || exiledTravellerIds.has(player.id) ? "grayscale" : ""}`}
                               />
                               {(status === "dead-this-night" || isPermanentDead) && (
                                 <X className={`absolute inset-0 m-auto w-6 h-6 ${isPermanentDead ? "text-muted-foreground" : "text-destructive"}`} strokeWidth={3} />
@@ -6098,6 +6173,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
         language={lang}
         roleId={rulebookRoleId}
         beginnerMode={beginnerMode}
+        eightToElevenMode={isEightToElevenPlayerCount(players.filter((p) => !p.is_traveller).length)}
       />
 
       <GameLogModal

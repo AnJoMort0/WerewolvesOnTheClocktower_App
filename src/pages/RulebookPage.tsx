@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowUp, Baby, X } from "lucide-react";
+import { ArrowLeft, ArrowUp, Baby, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SkinPackSelectButton } from "@/components/game/SkinPackSelector";
 import { getRulebookHtml, RULEBOOK_SUMMARY_ID, RULEBOOK_TOP_ID, isRulebookCharacterId } from "@/lib/rulebook";
@@ -22,12 +22,14 @@ export default function RulebookPage({ standalone = false }: { standalone?: bool
   const { hash } = useLocation();
   const [searchParams] = useSearchParams();
   const language = getInitialLanguage(searchParams.get("lang"));
-  const beginnerMode = searchParams.get("mode") === "beginner";
+  const modeSet = new Set(searchParams.getAll("mode").flatMap((value) => value.split(",")).map((value) => value.trim()).filter(Boolean));
+  const beginnerMode = modeSet.has("beginner");
+  const eightToElevenMode = modeSet.has("8-11");
   const { skinPackId, seasonalEnabled = true, flexibleEnabled = true } = useSkinPack();
   const [articleElement, setArticleElement] = useState<HTMLElement | null>(null);
   const html = useMemo(
-    () => getRulebookHtml(language, null, { skinPackId, seasonalEnabled, flexibleEnabled, beginnerMode }),
-    [language, skinPackId, seasonalEnabled, flexibleEnabled, beginnerMode],
+    () => getRulebookHtml(language, null, { skinPackId, seasonalEnabled, flexibleEnabled, beginnerMode, eightToElevenMode }),
+    [language, skinPackId, seasonalEnabled, flexibleEnabled, beginnerMode, eightToElevenMode],
   );
 
   useEffect(() => {
@@ -47,7 +49,7 @@ export default function RulebookPage({ standalone = false }: { standalone?: bool
     if (targetId && targetId !== RULEBOOK_TOP_ID && document.fonts) void document.fonts.ready.then(scroll);
     else scroll();
     return () => { cancelled = true; window.cancelAnimationFrame(frame); };
-  }, [hash, roleId, language, beginnerMode]);
+  }, [hash, roleId, language, beginnerMode, eightToElevenMode]);
 
   const scrollUp = () => {
     const summary = document.getElementById(RULEBOOK_SUMMARY_ID);
@@ -58,11 +60,14 @@ export default function RulebookPage({ standalone = false }: { standalone?: bool
     });
   };
 
-  const switchRulebookMode = () => {
+  const switchRulebookMode = (target: "beginner" | "8-11") => {
+    const nextBeginner = target === "beginner" ? !beginnerMode : beginnerMode;
+    const nextEightToEleven = target === "8-11" ? !eightToElevenMode : eightToElevenMode;
+    const modes = [nextBeginner ? "beginner" : null, nextEightToEleven ? "8-11" : null].filter(Boolean);
     const next = new URLSearchParams(searchParams);
-    if (beginnerMode) next.delete("mode");
-    else next.set("mode", "beginner");
-    navigate({ search: `?${next.toString()}` });
+    if (modes.length > 0) next.set("mode", modes.join(","));
+    else next.delete("mode");
+    navigate({ search: `?${next.toString()}`, hash }, { preventScrollReset: true });
   };
 
   const leaveRulebook = () => {
@@ -87,27 +92,35 @@ export default function RulebookPage({ standalone = false }: { standalone?: bool
         <X className="h-5 w-5" />
       </Button>}
       <nav aria-label={t("rulebook", language)} className={`mx-auto mb-4 flex max-w-6xl flex-wrap items-center justify-between gap-3 ${standalone ? "" : "pr-14"}`}>
-        {standalone ? <div className="flex flex-wrap gap-2" aria-label="Language">
-          {([['en', 'English'], ['pt', 'Português'], ['fr', 'Français']] as const).map(([code, label]) => (
-            <Button key={code} size="sm" variant={language === code ? "default" : "secondary"}
-              aria-pressed={language === code} onClick={() => {
-                window.localStorage.setItem("preferred_language", code);
-                const next = new URLSearchParams(searchParams);
-                next.set("lang", code);
-                navigate({ search: `?${next.toString()}`, hash }, { preventScrollReset: true });
-              }}>{label}</Button>
-          ))}
-        </div> : <Button asChild variant="secondary" size="sm">
-          <Link to="/">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            {t("backHome", language)}
-          </Link>
-        </Button>}
+        <div className="flex flex-wrap items-center gap-2">
+          {!standalone && <Button asChild variant="secondary" size="sm">
+            <Link to="/">
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              {t("backHome", language)}
+            </Link>
+          </Button>}
+          <div className="flex flex-wrap gap-2" aria-label="Language">
+            {([['en', 'English'], ['pt', 'Português'], ['fr', 'Français']] as const).map(([code, label]) => (
+              <Button key={code} size="sm" variant={language === code ? "default" : "secondary"}
+                aria-pressed={language === code} onClick={() => {
+                  window.localStorage.setItem("preferred_language", code);
+                  const next = new URLSearchParams(searchParams);
+                  next.set("lang", code);
+                  navigate({ search: `?${next.toString()}`, hash }, { preventScrollReset: true });
+                }}>{label}</Button>
+            ))}
+          </div>
+        </div>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <Button type="button" size="sm" variant={beginnerMode ? "default" : "outline"} onClick={switchRulebookMode}
+          <Button type="button" size="sm" variant={beginnerMode ? "default" : "outline"} onClick={() => switchRulebookMode("beginner")}
             aria-pressed={beginnerMode} className="min-h-11 px-3 font-display">
             <Baby aria-hidden="true" />
-            {beginnerMode ? getTranslation(language).ui.completeRulebook : getTranslation(language).ui.beginnerMode}
+            {getTranslation(language).ui.beginnerMode}
+          </Button>
+          <Button type="button" size="sm" variant={eightToElevenMode ? "default" : "outline"} onClick={() => switchRulebookMode("8-11")}
+            aria-pressed={eightToElevenMode} className="min-h-11 px-3 font-display">
+            <Users aria-hidden="true" />
+            {getTranslation(language).ui.eightToElevenMode}
           </Button>
           <SkinPackSelectButton language={language} className="h-11 w-11" />
         </div>

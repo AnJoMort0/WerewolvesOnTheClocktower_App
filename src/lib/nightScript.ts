@@ -68,7 +68,7 @@ const NIGHT_SCRIPT_STEPS = {
     { id: "normal-v24", requires: ["v24"], phoneMode: PHONE_MODE.VINTNER_POISON },
     { id: "normal-v20", requires: ["v20"], conditionKey: "houseMaidVisible" },
     { id: "normal-v12", requires: ["v12"], conditionKey: "poisonedCharacterPresent", phoneMode: PHONE_MODE.GYPSY_POISON_CHECK },
-    { id: "normal-a06", requires: ["a06"], phoneMode: PHONE_MODE.ILLUSIONIST_HIDE },
+    { id: "normal-m11", requires: ["m11"], phoneMode: PHONE_MODE.ILLUSIONIST_HIDE },
     { id: "normal-e04", requires: ["e04"] },
     { id: "normal-f02", requires: ["f02"], conditionKey: "spyHasUnseen" },
     { id: "normal-v03", requires: ["v03"] },

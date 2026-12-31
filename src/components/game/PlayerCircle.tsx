@@ -40,7 +40,7 @@ type DragActionMeta = {
 const POISON_DRAG_ROLE: RoleId = "e02";
 const KILL_DRAG_ROLE: RoleId = "e01";
 const SHAMAN_ROLE: RoleId = "e03";
-const ILLUSION_DRAG_ROLE: RoleId = "a06";
+const ILLUSION_DRAG_ROLE: RoleId = "m11";
 const ROLE_DRAG_ACTIONS: Partial<Record<RoleId, string>> = {
   ...SHARED_ROLE_DRAG_ACTIONS,
   m06: "kill",
@@ -61,8 +61,6 @@ interface PlayerCircleProps {
   travellerUses?: Record<string, number>;
   onTravellerUseToggle?: (playerId: string, index: number) => void;
   onTravellerPowerUsedToggle?: (playerId: string) => void;
-  bureaucratUsesByPlayer?: Record<string, number>;
-  onBureaucratUseToggle?: (playerId: string, index: number) => void;
   baseRoleAssignments?: Record<string, RoleId>;
   objectiveRoleAssignments?: Record<string, RoleId>;
   playerStatuses?: Record<string, PlayerStatus>;
@@ -134,6 +132,8 @@ interface PlayerCircleProps {
   allowFlexibleRoleSkins?: boolean;
   nightNumber?: number;
   gameCyclePhase?: "night" | "day" | "tribunal";
+  centerContent?: React.ReactNode;
+  minCenterDiameter?: number;
 }
 
 export const PlayerCircle = ({
@@ -149,8 +149,6 @@ export const PlayerCircle = ({
   usedTravellerPowerIds = new Set(),
   travellerUses = {}, onTravellerUseToggle,
   onTravellerPowerUsedToggle,
-  bureaucratUsesByPlayer = {},
-  onBureaucratUseToggle,
   baseRoleAssignments,
   objectiveRoleAssignments,
   playerStatuses = {},
@@ -222,6 +220,8 @@ export const PlayerCircle = ({
   allowFlexibleRoleSkins = true,
   nightNumber = 1,
   gameCyclePhase = "night",
+  centerContent,
+  minCenterDiameter = 0,
 }: PlayerCircleProps) => {
   const [openPopoverId, setOpenPopoverId] = useState<string | null>(null);
   const roleLabel = useRoleLabel();
@@ -231,7 +231,8 @@ export const PlayerCircle = ({
   const seatedPlayers = players.filter((p) => p.seat_position !== null);
   const seatsRef = useRef<HTMLDivElement>(null);
   const [draggedPlayerId, setDraggedPlayerId] = useState<string | null>(null);
-  const cancelSeatMotion = useSeatingMotion(seatsRef, !!draggedPlayerId);
+  const [availableWidth, setAvailableWidth] = useState<number>();
+  const cancelSeatMotion = useSeatingMotion(seatsRef, !!draggedPlayerId, availableWidth);
   // Listen after sources populate dataTransfer, including roster and Traveller sources
   // outside this circle. No pointer-move state or reads from protected dragover data.
   useEffect(() => {
@@ -258,18 +259,22 @@ export const PlayerCircle = ({
 
   const publicDisplay = hideSensitiveInfo && !isGM;
   const containerRef = useRef<HTMLDivElement>(null);
-  const [availableWidth, setAvailableWidth] = useState<number>();
   const measureRoleSeats = isGM && !hideSensitiveInfo && (isPlaying || !!onPlayerClick);
+  const measureSeats = publicDisplay || (isGM && !hideSensitiveInfo);
   const [seatSize, setSeatSize] = useState<{ width: number; height: number }>();
   useEffect(() => {
     const container = containerRef.current;
     if (!container || typeof ResizeObserver === "undefined") return;
-    const seats = Array.from(seatsRef.current?.querySelectorAll<HTMLElement>("[data-seated-player]") ?? []);
+    const seated = Array.from(seatsRef.current?.querySelectorAll<HTMLElement>("[data-seated-player]") ?? []);
+    const seats = seated.length > 0
+      ? seated
+      : Array.from(seatsRef.current?.querySelectorAll<HTMLElement>("[data-seat-position]") ?? []);
     const measure = () => {
-      setAvailableWidth(container.getBoundingClientRect().width);
-      const size = (publicDisplay || measureRoleSeats) && seats.length
-        ? { width: Math.max(...seats.map(seat => seat.offsetWidth)), height: Math.max(...seats.map(seat => seat.offsetHeight)) }
-        : undefined;
+      const nextWidth = container.getBoundingClientRect().width;
+      setAvailableWidth(previous => previous === nextWidth ? previous : nextWidth);
+      const maxWidth = measureSeats && seats.length ? Math.max(...seats.map(seat => seat.offsetWidth)) : 0;
+      const maxHeight = measureSeats && seats.length ? Math.max(...seats.map(seat => seat.offsetHeight)) : 0;
+      const size = maxWidth > 0 && maxHeight > 0 ? { width: maxWidth, height: maxHeight } : undefined;
       setSeatSize(previous => previous?.width === size?.width && previous?.height === size?.height ? previous : size);
     };
     const observer = new ResizeObserver(measure);
@@ -277,9 +282,20 @@ export const PlayerCircle = ({
     seats.forEach(seat => observer.observe(seat));
     measure();
     return () => observer.disconnect();
-  }, [players, measureRoleSeats, publicDisplay]);
-  const layout = useMemo(() => circleLayout(totalSlots, compact, availableWidth, seatSize), [totalSlots, compact, availableWidth, seatSize]);
+  }, [players, totalSlots, measureSeats]);
+  const layout = useMemo(() => circleLayout(totalSlots, compact, availableWidth, seatSize, minCenterDiameter), [totalSlots, compact, availableWidth, seatSize, minCenterDiameter]);
   const { radiusX, radiusY } = layout;
+  const seatW = seatSize?.width ?? 96;
+  const seatH = seatSize?.height ?? 96;
+  let minClearRadius = Math.min(radiusX - seatW / 2, radiusY - seatH / 2);
+  for (let i = 0; i < totalSlots; i++) {
+    const cx = Math.abs(layout.offsetX(i));
+    const cy = Math.abs(radiusY * Math.sin(layout.angle(i)));
+    const dx = Math.max(0, cx - seatW / 2);
+    const dy = Math.max(0, cy - seatH / 2);
+    minClearRadius = Math.min(minClearRadius, Math.max(dx, dy));
+  }
+  const innerDiameter = Math.max(0, Math.floor((minClearRadius - 8) * 2));
   const largeDisplay = publicDisplay && (availableWidth ?? 0) >= 600 && totalSlots <= 16;
   const publicName = largeDisplay ? "max-w-[132px] text-xl" : "max-w-[84px] text-sm";
 
@@ -329,6 +345,7 @@ export const PlayerCircle = ({
   };
 
   const getStatusClasses = (playerId: string) => {
+    if (exiledPlayerIds.has(playerId)) return "grayscale opacity-50";
     if (hideSensitiveInfo) return permanentlyDead.has(playerId) ? "grayscale opacity-50" : "";
     const isPDead = permanentlyDead.has(playerId);
     if (isPDead && isGM && effectGlows[playerId]?.length) return "opacity-70";
@@ -453,12 +470,18 @@ export const PlayerCircle = ({
   return (
     <div ref={containerRef} className="w-full min-w-0">
     <div ref={seatsRef} data-player-circle className="relative mx-auto max-w-full" style={{ width: containerW, height: containerH }}>
-      <div className="absolute inset-0 flex items-center justify-center">
-        <div className="w-16 h-16 rounded-full border border-border/50 flex items-center justify-center">
-          <span className={`font-display tracking-wider ${publicDisplay ? "text-foreground text-base" : "text-muted-foreground/40 text-xs"}`}>
-            {seatedPlayers.length}/{totalSlots}
-          </span>
-        </div>
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+        {centerContent ? (
+          <div style={{ "--circle-inner-diameter": `${Math.max(72, innerDiameter)}px` } as React.CSSProperties}>
+            {centerContent}
+          </div>
+        ) : (
+          <div className="w-16 h-16 rounded-full border border-border/50 flex items-center justify-center">
+            <span className={`font-display tracking-wider ${publicDisplay ? "text-foreground text-base" : "text-muted-foreground/40 text-xs"}`}>
+              {seatedPlayers.length}/{totalSlots}
+            </span>
+          </div>
+        )}
       </div>
 
       {Array.from({ length: totalSlots }).map((_, i) => {
@@ -480,6 +503,7 @@ export const PlayerCircle = ({
         const roleDef = role ? ROLES[role] : null;
         const rawStatus = seated ? (playerStatuses[seated.id] || "alive") : "alive";
         const rawIsPermanentlyDead = seated ? permanentlyDead.has(seated.id) : false;
+        const isExiled = seated ? exiledPlayerIds.has(seated.id) : false;
         const status = hideSensitiveInfo ? "alive" : rawStatus;
         const isPermanentlyDead = rawIsPermanentlyDead;
         const dragProps = seated ? getDragProps(seated.id) : {};
@@ -533,7 +557,7 @@ export const PlayerCircle = ({
                 onClick={onPlayerClick ? () => onPlayerClick(seated.id) : canUnseat ? () => handleUnseat(seated.id) : undefined}
                 className="flex flex-col items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
                 <span className="relative m-1 block">
-                  {isGM && !hideSensitiveInfo && <GMEffectGlow categories={effectGlows[seated.id] ?? []} />}
+                  {isGM && !hideSensitiveInfo && !isExiled && <GMEffectGlow categories={effectGlows[seated.id] ?? []} />}
                   {roleDef && role ? (
                     <span
                       className={`block h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg border-2 shadow-md ${getBorderClass(seated.id)}`}
@@ -541,7 +565,7 @@ export const PlayerCircle = ({
                       <img
                         src={getRoleImage(role, seated.id)}
                         alt={role ? roleLabel(role) : ""}
-                        className={`w-full h-full object-cover ${isPermanentlyDead ? "grayscale" : ""}`}
+                        className={`w-full h-full object-cover ${isPermanentlyDead || isExiled ? "grayscale" : ""}`}
                       />
                     </span>
                   ) : (
@@ -602,7 +626,7 @@ export const PlayerCircle = ({
                       className="absolute -bottom-1 -left-1 h-6 w-6 rounded border border-amber-300 object-cover shadow"
                     />
                   )}
-                  {seated && dogWolfOwnerRoles[seated.id] && (
+                  {!hideSensitiveInfo && seated && dogWolfOwnerRoles[seated.id] && (
                     <img
                       src={getRoleImage(dogWolfOwnerRoles[seated.id])}
                       alt={roleLabel(dogWolfOwnerRoles[seated.id])}
@@ -619,7 +643,7 @@ export const PlayerCircle = ({
                   </span>
                 )}
               </SeatControl>)}
-              <div data-player-power-usage className="gm-power-usage flex max-w-full flex-wrap justify-center gap-0.5 empty:hidden">
+              {!hideSensitiveInfo && <div data-player-power-usage className="gm-power-usage flex max-w-full flex-wrap justify-center gap-0.5 empty:hidden">
               {isGM && !isPermanentlyDead && (mechanicalRole === "v10" || mechanicalRole === "v18") && (
                 <div className="flex" onClick={event => event.stopPropagation()}>
                   <LimitedPowerUses
@@ -683,12 +707,6 @@ export const PlayerCircle = ({
                     title={t("powerUsed")} aria-label={t("powerUsed")}
                     onCheckedChange={() => onTravellerPowerUsedToggle(seated.id)}
                   />
-              )}
-              {isGM && !isPermanentlyDead && mechanicalRole === "t06" && onBureaucratUseToggle && (
-                <div className="flex" onClick={(event) => event.stopPropagation()}>
-                  <LimitedPowerUses consumedUses={(bureaucratUsesByPlayer[seated.id] ?? 0)} maxUses={2}
-                accessibleName={`${t("powerUsed")} · ${seated.name}`} onToggle={index => onBureaucratUseToggle(seated.id, index)} />
-                </div>
               )}
               {/* Cupid (s01) protection charges */}
               {isGM && mechanicalRole === ("s01" as RoleId) && showCupidCheckboxes && !isPermanentlyDead && onCupidChargeToggle && (
@@ -774,7 +792,7 @@ export const PlayerCircle = ({
                   />
                 </label>
               )}
-              </div>
+              </div>}
             </div>
           </div>
         ) : (
@@ -813,7 +831,7 @@ export const PlayerCircle = ({
         .map((position) => {
         const midpoint = position + 0.5;
         const angle = layout.angle(midpoint);
-        const x = seatLeft(radiusX * Math.cos(angle));
+        const x = seatLeft(layout.offsetX(midpoint));
         const y = radiusY * Math.sin(angle) + containerH / 2;
         return <div
           key={`insert-${position}`}

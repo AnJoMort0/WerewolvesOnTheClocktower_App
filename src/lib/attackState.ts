@@ -105,7 +105,7 @@ export function saveAttacks(state: GMGameState, targetId: string, source: Attack
     .filter(a => a.targetId === targetId && a.attackKind !== "tetanus" && (!groupOnly || a.attackKind === "group-hunt")).map(a => a.id);
   if (!attackIds.length) return state;
   const observations: AttackObservation[] = [
-    ...(clothes && source.mechanicalRole === "e03" && source.playerId
+    ...(clothes && (source.mechanicalRole === "e03" || source.mechanicalRole === "m03") && source.playerId
       ? [{ playerId: source.playerId, effect: "clothes_bloodied" as const }, { playerId: targetId, effect: "clothes_bloodied" as const }] : []),
     ...(state.gameCyclePhase === "night" && source.playerId ? [{ playerId: source.playerId, effect: "acted_tonight" as const }] : []),
   ];

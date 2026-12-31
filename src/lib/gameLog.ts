@@ -8,6 +8,7 @@ type GameLogAction =
   | "phase"
   | "kill"
   | "execute"
+  | "exile"
   | "resurrect"
   | "poison"
   | "illusion"

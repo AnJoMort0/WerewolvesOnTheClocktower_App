@@ -47,7 +47,7 @@ describe("Seasonals and shared roster generation", () => {
     expect(ROLE_DISPLAY_ORDER[ROLE_DISPLAY_ORDER.length - 1]).toBe("x01");
     expect(BEGINNER_ROLE_SET.has("x01")).toBe(false); expect(BEGINNER_ROLE_SET.has("v30")).toBe(false);
     expect(getDrunkardReplacementCandidates()).not.toContain("v30");
-    expect(INFO_ROLES).toEqual(expect.arrayContaining(["x01", "v30"]));
+    expect(INFO_ROLES).toContain("v30"); expect(INFO_ROLES).not.toContain("x01");
     expect(MIME_COPY_ROLES).toEqual(expect.arrayContaining(["x01", "v30"]));
     expect(MIME_COPY_ROLES).not.toContain("v31"); expect(MIME_COPY_ROLES).not.toContain("t10");
     expect(ROLES.x01.image).toBeTruthy(); // Manual pickers use the unfiltered registry all year.
@@ -56,15 +56,14 @@ describe("Seasonals and shared roster generation", () => {
   it("biases active Santa draws without reserving a slot or bypassing balance", () => {
     let seed = 123456;
     vi.spyOn(Math, "random").mockImplementation(() => ((seed = (1664525 * seed + 1013904223) >>> 0) / 2 ** 32));
-    let santa = 0, shepherd = 0;
+    let santa = 0, vintner = 0;
     for (let i = 0; i < 1200; i++) {
-      const roles = assignRoles(8, false, [], false, new Date(2026, 11, 25));
-      santa += Number(roles.includes("x01")); shepherd += Number(roles.includes("v30"));
-      expect(roles).toHaveLength(8); expect(isWithinRandomTeamLimit(roles, 8)).toBe(true);
-      expect(roles.filter(r => r === "e01")).toHaveLength(2);
-      expect(assignRoles(8, false, ["x01"], false, new Date(2026, 6, 1))).not.toContain("x01");
+      const roles = assignRoles(12, false, [], false, new Date(2026, 11, 25));
+      santa += Number(roles.includes("x01")); vintner += Number(roles.includes("v24"));
+      expect(roles).toHaveLength(12); expect(isWithinRandomTeamLimit(roles, 12)).toBe(true);
+      expect(assignRoles(12, false, ["x01"], false, new Date(2026, 6, 1))).not.toContain("x01");
     }
-    expect(santa).toBeGreaterThan(shepherd * 1.8); expect(santa).toBeLessThan(1100);
+    expect(santa).toBeGreaterThan(vintner * 1.8); expect(santa).toBeLessThan(1100);
   });
 });
 
@@ -194,7 +193,7 @@ describe("Shepherd selection and stable information", () => {
     expect(resolveShepherdReveal("source", ["a", "b"], w)?.sameAlignment).toBe(true);
     w.players[0].actingPoisoned = true; expect(resolveShepherdReveal("source", ["a", "b"], w)?.sameAlignment).toBe(false);
     w.players[1].illusion = true; w.players[2].effectiveObjective = { ref: { kind: "werewolves" }, supporter: false };
-    expect(resolveShepherdReveal("source", ["a", "b"], w)?.sameAlignment).toBe(true);
+    expect(resolveShepherdReveal("source", ["a", "b"], w)).toMatchObject({ sameAlignment: false, confused: true });
   });
 
   it("keeps saved answers stable until relevant inputs change, and refunds the same allocation only", () => {

@@ -167,7 +167,7 @@ it("releases a failed local authorization after a newer authoritative revision",
 
 it("captures living allies independently of wake eligibility and hides dead players", () => {
   const players = [...world.players, { ...player("ankou", "m04"), canWake: false },
-    player("cupid", "m05"), player("illusionist", "a06"),
+    player("cupid", "m05"), player("illusionist", "m11"),
     { ...player("converted", "v01"), effectiveObjective: { ref: { kind: "werewolves" as const }, supporter: false } },
     { ...player("former", "m04"), evil: true, effectiveObjective: { ref: { kind: "village" as const }, supporter: false } },
     { ...player("ghost", "e01"), dead: true, canWake: false }, { ...player("pending", "m04"), redX: true }];
@@ -204,7 +204,7 @@ it("reconciles a deliberate reveal through sync without consuming a hidden actio
 
 it("recovers committed eye information over the existing private topic after missed delivery, phone refresh and GM storage loss", () => {
   const receipt: InformationResult = { id: "answer", receiverId: "victim", powerId: "private-power", cycleId: "cycle", role: "e04", actingRole: "e04", revision: 1,
-    visible: true, inputs: "[]", cards: [{ roleId: "a06", name: "Secret target" }], targetIds: ["secret-target-id"], requiredDeathIds: [],
+    visible: true, inputs: "[]", cards: [{ roleId: "m11", name: "Secret target" }], targetIds: ["secret-target-id"], requiredDeathIds: [],
     conditions: { receiverId: "victim", poisoned: true, inverted: false, poisonIds: ["private-poison-source"], illusionIds: {} } };
   const props = { roomId: "room", contextKey: "night:1", enabled: true, world, onAction: vi.fn(), informationResults: [] as InformationResult[] };
   const gm = renderHook(p => useGMPhoneActions(p), { initialProps: props });

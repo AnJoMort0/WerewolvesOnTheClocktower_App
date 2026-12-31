@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createGMGameState, decodeGMCheckpoint, encodeGMCheckpoint, type GMGameState } from "@/lib/gmGameState";
 import { applyAttack, revertAttackEvent, sealAttackCommand } from "@/lib/attackState";
-import { finalizeDeaths, returnFromDeath, currentDeath, collectDeadPower, inheritActorAfterDeath, reconcileDeaths, reconcileLovers, brotherRescueTargets, linkDeathConsequence } from "@/lib/deathLifecycle";
+import { finalizeDeaths, returnFromDeath, currentDeath, collectDeadPower, inheritActorAfterDeath, reconcileDeaths, reconcileLovers, settleGraveExchanges, brotherRescueTargets, linkDeathConsequence } from "@/lib/deathLifecycle";
 import { queueAngelReturn, resolveAngelReturns, convertVampireTarget, conversionDisablesPower, setConversionRetention, revertReturnAction, reconcileReturnActions } from "@/lib/returnActions";
 import { readPowerState, writePowerState, resetPowerUses, powerRoles } from "@/lib/powerUsage";
 import { createDogWolfState } from "@/lib/dogWolf";
@@ -62,11 +62,11 @@ describe("legitimate allocations", () => {
     expect(readPowerState(s, id).judgeCharges).toBe(0); expect(s.judgeCharges).toBe(2);
   });
 
-  it.each(["t01", "t03", "t05", "t06", "t08", "t09", "a04", "v27"] as RoleId[])("renews %s's own finite tracking", role => {
+  it.each(["t01", "t03", "t05", "t08", "t09", "a04", "v27"] as RoleId[])("renews %s's own finite tracking", role => {
     let s = game(); s.roleAssignments.target = role; s.actorIdolUses = 2;
-    s.travellerUses.target = 2; s.bureaucratUsesByPlayer.target = 2; s.usedTravellerPowerIds.add("target"); s.colossusUsedPlayerIds.add("target");
+    s.travellerUses.target = 2; s.usedTravellerPowerIds.add("target"); s.colossusUsedPlayerIds.add("target");
     s.usedTravellerPowerIds.add("collector"); s = returnFromDeath(kill(s, "target"), "target");
-    expect(s.travellerUses.target).toBe(0); expect(s.bureaucratUsesByPlayer.target).toBe(0);
+    expect(s.travellerUses.target).toBe(0);
     expect(s.usedTravellerPowerIds.has("target")).toBe(false); expect(s.colossusUsedPlayerIds.has("target")).toBe(false);
     expect(s.usedTravellerPowerIds.has("collector")).toBe(true); if (role === "a04") expect(s.actorIdolUses).toBe(0);
   });
@@ -251,6 +251,37 @@ describe("copy return rules", () => {
     let s = game(); s.dogWolfStates.dog = createDogWolfState(owner); s.dogWolfStates.dog.powerState.judgeCharges = 2;
     s = collectDeadPower(kill(s, "dog"), "collector", "dog", "a02");
     expect(s.dogWolfStates.collector.ownerPlayerId).toBe(owner); expect(s.dogWolfStates.collector.powerState.judgeCharges).toBe(0);
+  });
+
+  it("transfers Secret Lover (as01b) lover mark on Actor inheritance and Grave Robber swap so partner survives", () => {
+    // Actor inheritance
+    let s = game(); s.roleAssignments = { actor: "a04", sl: "as01b", partner: "v02" };
+    s.playerEffects.sl = new Set(["lover"]); s.playerEffects.partner = new Set(["lover"]);
+    s = kill(s, "sl");
+    s = inheritActorAfterDeath(s, "actor", "sl", s.roleAssignments);
+    expect(s.actorCopiedRole).toBe("as01b");
+    expect(s.playerEffects.actor?.has("lover")).toBe(true);
+    expect(s.playerEffects.sl?.has("lover")).toBe(false);
+    expect(reconcileLovers(s).playerStatuses.partner).not.toBe("dead-this-night");
+
+    // Grave Robber swap
+    let g = game(); g.roleAssignments = { gr: "a05", sl: "as01b", partner: "v02" };
+    g.playerEffects.sl = new Set(["lover"]); g.playerEffects.partner = new Set(["lover"]);
+    g = applySourceEffect(g, { source: effectSource(g, "gr", "a05"), targetId: "sl", effect: "dug_up" });
+    g = kill(g, "sl");
+    g = settleGraveExchanges(g, ["sl"], ["gr"]);
+    expect(g.roleAssignments.gr).toBe("as01b");
+    expect(g.playerEffects.gr?.has("lover")).toBe(true);
+    expect(g.playerEffects.sl?.has("lover")).toBe(false);
+    expect(reconcileLovers(g).playerStatuses.partner).not.toBe("dead-this-night");
+  });
+
+  it("marks both Vampire Werewolf (m03) and saved target with clothes_bloodied", () => {
+    let s = attack(game(), "target", true).state;
+    s = convertVampireTarget(s, "vampire", "target");
+    s = projectSourceEffects(s);
+    expect(s.playerEffects.vampire?.has("clothes_bloodied")).toBe(true);
+    expect(s.playerEffects.target?.has("clothes_bloodied")).toBe(true);
   });
 
 });
