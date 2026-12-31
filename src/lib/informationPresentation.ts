@@ -22,7 +22,7 @@ export function reconcilePhoneInformationLogs(state: GMGameState, language: Lang
 export function phoneInformationLogDetail(result: Pick<PhoneSession, "washerwomanReveal" | "investigatorReveal" | "gamblerReveal" | "shepherdReveal">,
   language: Language, playerName: (id: string) => string | undefined): string | undefined {
   const ui = getTranslation(language).ui;
-  if (result.shepherdReveal) return `${result.shepherdReveal.playerIds.map(id => playerName(id) ?? ui.gameLog.unknownPlayer).join(", ")}: ${result.shepherdReveal.sameAlignment ? ui.actions.yes : ui.actions.no}`;
+  if (result.shepherdReveal) return `${result.shepherdReveal.playerIds.map(id => playerName(id) ?? ui.gameLog.unknownPlayer).join(", ")}: ${result.shepherdReveal.confused ? ui.information.confused : result.shepherdReveal.sameAlignment ? ui.actions.yes : ui.actions.no}`;
   if (result.washerwomanReveal) return format(ui.gameLog.washerwomanResult, {
     numbers: result.washerwomanReveal.confused ? ui.information.confused : result.washerwomanReveal.numbers.join(", ") || "0",
   });

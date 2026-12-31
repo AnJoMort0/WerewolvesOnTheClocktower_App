@@ -203,8 +203,6 @@ interface GameLogStrings {
   investigatorCount: string;
   washerwomanResult: string;
   swanCount: string;
-  bureaucratUse: string;
-  bureaucratUseReversed: string;
   phaseLabels: Record<GameLogPhaseKey, string>;
   actionLabels: Record<GameLogActionKey, string>;
 }
@@ -588,7 +586,6 @@ export interface UIStrings {
   has2VotesAgainst: string; // "tem 2 votos contra."
   votesDouble: string;      // "vota a dobrar."
   noVote: string;           // "não tem voto."
-  bureaucratPoisoned: string;
   currentObjective: string;
   objectiveSupportWhiteWolf: string;
   objectiveSupportSecretLover: string;

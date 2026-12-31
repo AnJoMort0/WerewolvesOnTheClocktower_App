@@ -10,8 +10,8 @@ import { ROLES, type RoleId } from "@/lib/roles";
 
 describe("shared reveal dialogs", () => {
   it("shows the Illusionist when the Little Girl's selected victim was killed by an illusion", () => {
-    expect(resolveKillerCard("e01", { killer: "e01" }, "killer", "en")).toMatchObject({ roleId: "a06", label: "Illusionist" });
-    expect(resolveKillerCard("soldier", { soldier: "v09" }, "soldier", "en")).toMatchObject({ roleId: "a06", label: "Illusionist" });
+    expect(resolveKillerCard("e01", { killer: "e01" }, "killer", "en")).toMatchObject({ roleId: "m11", label: "Illusionist" });
+    expect(resolveKillerCard("soldier", { soldier: "v09" }, "soldier", "en")).toMatchObject({ roleId: "m11", label: "Illusionist" });
   });
 
   it("opens the rulebook over a copied card without dismissing the GM-controlled reveal", () => {
@@ -59,7 +59,7 @@ describe("shared reveal dialogs", () => {
   it("renders committed mixed Fortune Teller results without manual replacement", () => {
     const onRoleClick = vi.fn();
     render(<RevealModal open language="en" title="Fortune Teller" onClose={vi.fn()} onRoleClick={onRoleClick}
-      cards={[presentInformationCard({ roleId: "a06", name: "Wolf player" }, "en"), presentInformationCard({ roleId: "v26", name: "Seer player" }, "en")]} />);
+      cards={[presentInformationCard({ roleId: "m11", name: "Wolf player" }, "en"), presentInformationCard({ roleId: "v26", name: "Seer player" }, "en")]} />);
     expect(screen.getByRole("img", { name: "Illusionist" })).toBeVisible();
     expect(screen.getByText("Wolf player")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Monkey Tamer" }));

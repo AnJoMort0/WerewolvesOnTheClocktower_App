@@ -82,7 +82,6 @@ export function createGMGameState() {
     colossusUsedPlayerIds: new Set<string>(),
     colossusNightSeed: Math.random(),
     usedTravellerPowerIds: new Set<string>(),
-    bureaucratUsesByPlayer: ({}) as Record<string, number>,
     werewolfDeathFlags: ({}) as Record<string, boolean>,
     scriptActionLineKeys: new Set<string>(),
     chronicle: [] as Notice[],
@@ -106,7 +105,7 @@ export function createGMGameState() {
 
 export type GMGameState = ReturnType<typeof createGMGameState>;
 
-const GM_CHECKPOINT_VERSION = 22;
+const GM_CHECKPOINT_VERSION = 23;
 const SET_FIELDS = [
   "beginnerPlayerIds",
   "permanentlyDead", "nightTargetedPlayerIds", "clothesPersistentCharredPlayerIds", "completedScriptLineKeys",

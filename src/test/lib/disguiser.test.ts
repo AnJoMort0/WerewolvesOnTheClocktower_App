@@ -19,8 +19,8 @@ import { RULEBOOK_CHARACTERS } from "@/lib/i18n/rulebookContent";
 import { getEffectLabel, getRoleLabel } from "@/lib/i18n";
 import { STATUS_EFFECT_ICONS } from "@/lib/effectPresentation";
 import { applyAttack, revertAttackEvent, saveAttacks } from "@/lib/attackState";
-import { applySourceEffect, projectSourceEffects } from "@/lib/sourceEffects";
-import { returnFromDeath } from "@/lib/deathLifecycle";
+import { applySourceEffect, projectSourceEffects, reconcileSourceEffects, revertSourceEffect } from "@/lib/sourceEffects";
+import { finalizeDeaths, returnFromDeath, settleGraveExchanges } from "@/lib/deathLifecycle";
 import { resolveEyeInformation, type InformationContext } from "@/lib/informationResolution";
 import { captureInformationConditions, findInformation, resolveIdentity, resolveObservation } from "@/lib/information";
 import { applyPhoneCommand, getPhoneView, resolveMonkeyReveal, type PhoneSession, type PhoneWorld } from "@/lib/phoneActions";
@@ -291,8 +291,8 @@ describe("Disguiser Werewolf reveal scope, precedence, and blockers", () => {
 
   it("applies Illusion > Poison > Disguise precedence; Coal & Burn suppress while Poison on m10 does not", () => {
     // resolveIdentity precedence
-    expect(resolveIdentity("m10", true, true, ["v02", "v03"], () => 0, "v02")).toBe("a06");
-    expect(resolveIdentity("m10", true, false, ["v02", "v03"], () => 0, "v02")).toBe("a06");
+    expect(resolveIdentity("m10", true, true, ["v02", "v03"], () => 0, "v02")).toBe("m11");
+    expect(resolveIdentity("m10", true, false, ["v02", "v03"], () => 0, "v02")).toBe("m11");
     expect(resolveIdentity("m10", false, false, ["v02", "v03"], () => 0, "v02")).toBe("v02");
     expect(resolveIdentity("m10", false, true, ["m10", "v02", "v03"], () => 0, "v02")).toBe("v03");
 
@@ -320,7 +320,7 @@ describe("Disguiser Werewolf reveal scope, precedence, and blockers", () => {
       expect(resolveMonkeyReveal("monkey", "d", poisonedMonkeyWorld)?.roleId).toBe("v03");
 
       const illusionedWorld = buildPhoneWorld({ ...s, illusionTargetsBySource: { ill: "d" } });
-      expect(resolveMonkeyReveal("monkey", "d", illusionedWorld)?.roleId).toBe("a06");
+      expect(resolveMonkeyReveal("monkey", "d", illusionedWorld)?.roleId).toBe("m11");
     } finally {
       randomSpy.mockRestore();
     }
@@ -451,7 +451,7 @@ describe("Disguiser Werewolf reveal scope, precedence, and blockers", () => {
   });
 
   it("shows the Disguise to Spider Tamer (v23) when the webbed player is hit by a group hunt while m10 is disguised", () => {
-    let s = baseGame({ spider: "v23", webbed: "v02", wolf: "e01", disg: "m10", seer: "m02", extra: "v03" });
+    let s = baseGame({ spider: "v23", webbed: "v02", wolf: "e01", disg: "m10", seer: "m02", extra: "v03", hunter: "v08" });
     s = projectSourceEffects(applySourceEffect(s, {
       source: { kind: "player", label: "v23", mechanicalRole: "v23", playerId: "spider", powerId: "player:spider:v23" },
       targetId: "webbed",
@@ -476,9 +476,9 @@ describe("Disguiser Werewolf reveal scope, precedence, and blockers", () => {
     // Individual special wolf action (m02) is NOT masked by group-hunt disguise logic.
     expect(spiderGroupHuntDisguisedCard(s, "spider", "seer")).toBeNull();
 
-    // Illusion on caught wolf overrides disguise -> a06.
+    // Illusion on caught wolf overrides disguise -> m11.
     const illRes = resolveEyeInformation(s, "spider", "v23", ctx({ illusions: new Set(["wolf"]) }));
-    expect(findInformation(illRes, "spider", "v23")?.cards).toEqual([{ roleId: "a06" }]);
+    expect(findInformation(illRes, "spider", "v23")?.cards).toEqual([{ roleId: "m11" }]);
 
     // Poisoned Spider excludes disguised card (v02), caught wolf (e01), and m10.
     const poisoned = resolveEyeInformation(s, "spider", "v23", ctx({ poisoned: true }));
@@ -501,5 +501,34 @@ describe("Disguiser Werewolf reveal scope, precedence, and blockers", () => {
     const cleared = setDisguiseTarget(reconciled, "extra", false);
     const reconciledClear = reconcileCurrentInformation(reconciled, cleared, buildPhoneWorld(cleared));
     expect(findInformation(reconciledClear, "spider", "v23")?.cards).toEqual([{ roleId: "e01" }]);
+  });
+
+  it("clears Disguise when Grave Robber swaps with m10 and restores it on revert", () => {
+    let s = baseGame({ d: "m10", v: "v02", gr: "a05", wolf: "e01" });
+    s = packAttack(s, "v", false).state;
+    expect(activeDisguiseTargetId(s)).toBe("v");
+
+    // Kill d and dig d up with Grave Robber.
+    s = packAttack(s, "d", false).state;
+    s = applySourceEffect(s, {
+      source: { kind: "player", label: "a05", mechanicalRole: "a05", playerId: "gr", powerId: "player:gr:a05" },
+      targetId: "d",
+      effect: "dug_up",
+    });
+    s = finalizeDeaths(s, ["d"]);
+
+    const beforeSwap = s;
+    const afterSwap = reconcileDisguiser(settleGraveExchanges(s, ["d"], ["gr"]));
+    expect(afterSwap.roleAssignments.gr).toBe("m10");
+    expect(afterSwap.roleAssignments.d).toBe("a05");
+    expect(activeDisguise(afterSwap)).toBeNull();
+
+    // Reverting the Grave Robber selection restores both roles AND the prior disguise.
+    const dugApp = afterSwap.sourceEffects.applications.find(a => a.effect === "dug_up")!;
+    const reverted = reconcileDisguiser(reconcileSourceEffects(revertSourceEffect(afterSwap, dugApp.id)));
+    expect(reverted.roleAssignments.d).toBe("m10");
+    expect(activeDisguiseTargetId(reverted)).toBe("d");
+    expect(disguisedCardForPlayer(reverted, "d")).toBe("m10");
+    expect(beforeSwap.roleAssignments.d).toBe("m10");
   });
 });

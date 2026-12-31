@@ -476,7 +476,6 @@ export const en: Translation = {
     has2VotesAgainst: "has 2 votes against them.",
     votesDouble: "has a double vote.",
     noVote: "has no vote.",
-    bureaucratPoisoned: "is poisoned and cannot make the votes anonymous at this Tribunal.",
     currentObjective: "Current objective: {objective}",
     objectiveSupportWhiteWolf: "support the White Werewolf's victory (your survival is optional)",
     objectiveSupportSecretLover: "support the Secret Lover and their partner (your survival is optional)",
@@ -553,8 +552,6 @@ export const en: Translation = {
       investigatorCount: "Selected three neighbors and learned that {count} acted tonight.",
       washerwomanResult: "Inspected clothes and received: {numbers}.",
       swanCount: "Received the nightly count of neighboring Evil Being pairs.",
-      bureaucratUse: "Requested anonymous Tribunal votes.",
-      bureaucratUseReversed: "Corrected a Bureaucrat use mark.",
       phaseLabels: {
         setup: "Setup",
         night: "Night",

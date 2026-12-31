@@ -67,9 +67,9 @@ describe("Excel-driven role collection contracts", () => {
     expect(LIMITED_USE_ROLES).not.toContain("t01");
     expect(EXTRA_DEATH_ROLES).toEqual(["l06", "s02", "v07", "v08", "v09", "v10", "v15", "v27", "v32"]);
     expect([...MIME_COPY_ROLES].sort()).toEqual([
-      "a01", "a02", "a04", "a05", "a06", "a07",
+      "a01", "a02", "a04", "a05", "a07",
       "e01", "e02", "e03", "e04",
-      "f01", "l06", "m01", "m02",
+      "f01", "l06", "m01", "m02", "m11",
       "v01", "v02", "v03", "v04", "v05", "v08", "v09", "v10", "v11", "v12", "v15", "v17", "v18", "v19", "v20", "v21", "v24", "v26", "v27", "v28", "v29", "v30", "v32",
       "x01",
     ]);

@@ -15,11 +15,11 @@ describe("Traveller setup rules", () => {
     expect(pickTravellerAlignment(() => 0.5)).toBe("evil");
   });
 
-  it("includes the Bureaucrat in the Traveller draft without exposing public uses to the Mime or Lamplighter", () => {
-    expect(ROLES.t06.category).toBe("t");
-    expect(pickTravellerRole(["t01", "t02", "t03", "t04", "t05"], () => 0)).toBe("t06");
-    expect(MIME_COPY_ROLES).not.toContain("t06");
-    expect(LIMITED_USE_ROLES).not.toContain("t06");
+  it("excludes archived Bureaucrat (t06) from playable Travellers, Mime, and Lamplighter", () => {
+    expect("t06" in ROLES).toBe(false);
+    expect(pickTravellerRole(["t01", "t02", "t03", "t04", "t05"], () => 0)).toBe("t07");
+    expect((MIME_COPY_ROLES as readonly string[])).not.toContain("t06");
+    expect((LIMITED_USE_ROLES as readonly string[])).not.toContain("t06");
   });
 
 });

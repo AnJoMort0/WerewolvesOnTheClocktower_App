@@ -45,7 +45,7 @@ describe("skin packs", () => {
   });
 
   it("automatically discovers all existing Miller's Hollow Traveller alignments without leaking them publicly", () => {
-    for (const roleId of ["t01", "t02", "t03", "t04", "t05", "t06", "t07", "t08", "t09", "t10"] as const) {
+    for (const roleId of ["t01", "t02", "t03", "t04", "t05", "t07", "t08", "t09", "t10"] as const) {
       for (const evil of [false, true]) {
         expect(resolveRoleImage(roleId, { skinPackId: "thiercelieux", seasonalEnabled: false,
           flexible: { effects: evil ? ["evil_being"] : [] } }).src).toContain(`thiercelieux/dynamic_flexibles/${roleId}_${evil ? "evil" : "good"}`);
@@ -118,7 +118,7 @@ describe("skin packs", () => {
     }).variant).toBe("solo");
   });
 
-  it.each(["t01", "t02", "t03", "t06"] as const)("keeps %s neutral publicly and resolves its private Traveller alignment", (roleId) => {
+  it.each(["t01", "t02", "t03"] as const)("keeps %s neutral publicly and resolves its private Traveller alignment", (roleId) => {
     expect(resolveRoleImage(roleId, { skinPackId: "default" })).toEqual({
       src: ROLES[roleId].image,
       source: "default",

@@ -31,7 +31,7 @@ try {
     assert.equal(result.error, null);
     return result.data;
   };
-  const roles = ["v31", "x01", "e03", "v30", "v08b", "v25", "v08", "e01", "e04", "v04", "m08", "m06", "m07", "v03", "a06", "e02"];
+  const roles = ["v31", "x01", "e03", "v30", "v08b", "v25", "v08", "e01", "e04", "v04", "m08", "m06", "m07", "v03", "m11", "e02"];
   const players = await query({ table: "players", operation: "insert", values: roles.map((_, seat_position) => ({ room_id: roomId, name: "Teste" + (seat_position + 1), seat_position })) });
   const assignments = Object.fromEntries(players.map(p => [p.id, roles[p.seat_position]]));
   await cdp.click(gm, "Confirm & Assign Roles");

@@ -38,7 +38,7 @@ describe("owner-approved random team balance", () => {
     expect(isWithinRandomTeamLimit(["e01", "e01", "e02", "a04"], 8)).toBe(true);
     expect(isWithinRandomTeamLimit(["e01", "e01", "e02", "a04", "a05"], 8)).toBe(false);
     expect(isWithinRandomTeamLimit(["e01", "e01", "e02", "f02"], 8)).toBe(false);
-    expect(isWithinRandomTeamLimit(["e01", "e01", "e02", "a06"], 8)).toBe(false);
+    expect(isWithinRandomTeamLimit(["e01", "e01", "e02", "m11"], 8)).toBe(false);
     expect(isWithinRandomTeamLimit(["e01", "e01", "e02", "m04"], 8)).toBe(false);
     expect(isWithinRandomTeamLimit(["e01", "e01", "e02", "a02"], 8)).toBe(false);
     expect(isWithinRandomTeamLimit(["e01", "e01", "e02", "l02"], 8)).toBe(false);
@@ -66,7 +66,7 @@ describe("owner-approved random team balance", () => {
       for (const count of [8, 9, 10, 11, 12, 13, 16, 19, 24, 40, 72, 100]) {
         for (let draw = 0; draw < 60; draw++) {
           const beginner = draw % 3 === 0, advanced = draw % 2 === 0;
-          const roles = assignRoles(count, advanced, ["a06", "m05", "f02", "a04", "l03", "s02"], beginner);
+          const roles = assignRoles(count, advanced, ["m11", "m05", "f02", "a04", "l03", "s02"], beginner);
           expect(roles).toHaveLength(count);
           expect(roles).toEqual(expect.arrayContaining(["e02", "e03", "e04"]));
           const pack = countRandomPackMembers(roles);
@@ -96,7 +96,7 @@ describe("owner-approved random team balance", () => {
 
 it("rejects a complete catalogue with Spy in setup, random eligibility and checkpoint recovery while retaining ordinary manual team freedom", () => {
   const full: RoleId[] = ALL_ROLE_IDS.flatMap(r => Array.from({ length: ROLES[r].groupSize ?? 1 }, () => r));
-  expect(full).toHaveLength(81);
+  expect(full).toHaveLength(80);
   expect(hasSpyInformationPool(full)).toBe(false);
   expect(validateRoleSelection(full, "en")).toContain("The Spy requires at least one character to be absent from the game.");
   expect(canRandomlyAssignRole("f02", full.filter(r => r !== "f02"), full.length)).toBe(false);

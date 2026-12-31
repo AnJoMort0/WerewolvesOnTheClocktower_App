@@ -49,9 +49,11 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
   const isRoleAction = isRoleActionPhoneMode(session.mode);
   const usesVictimList = session.mode === PHONE_MODE.WEREWOLF_SEER_SAVE
     || session.mode === PHONE_MODE.VAMPIRE_WEREWOLF_TURN;
+  const sharedPriest = session.mode === PHONE_MODE.PRIEST_CONFESSION && session.participantIds.length > 1;
+  const liveVote = (session.mode === PHONE_MODE.WEREWOLF_HUNT || sharedPriest) && !gmControlled;
   const selected = session.foxReveal?.targetPlayerId ?? session.investigatorReveal?.targetPlayerId ?? session.washerwomanReveal?.targetPlayerId ?? session.gypsyReveal?.targetPlayerId ?? session.priestReveal?.targetPlayerId ?? session.pendingTargetPlayerId
     ?? (selectedPlayerId !== undefined ? selectedPlayerId
-      : session.mode === PHONE_MODE.WEREWOLF_HUNT && !gmControlled ? session.votes[playerId] : selectedId);
+      : liveVote ? session.votes[playerId] : selectedId);
   const target = session.players.find((p) => p.id === selected && p.selectable);
   const resultTarget = session.players.find((player) => player.id === session.pendingTargetPlayerId);
   const resultTargets = (session.pendingTargetPlayerIds ?? (session.pendingTargetPlayerId ? [session.pendingTargetPlayerId] : []))
@@ -63,7 +65,7 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
   const selectedSet = new Set(isRoleAction ? roleSelectedIds : selected ? [selected] : []);
   const players = [...session.players].sort((a, b) => (a.seat_position ?? 999) - (b.seat_position ?? 999));
   const actor = players.find((player) => player.id === (session.sourcePlayerId ?? session.participantIds[0]));
-  const confirmsSelection = session.mode === PHONE_MODE.PRIEST_CONFESSION || session.mode === PHONE_MODE.SLEEPWALKER_VISIT
+  const confirmsSelection = (session.mode === PHONE_MODE.PRIEST_CONFESSION && (!sharedPriest || gmControlled)) || session.mode === PHONE_MODE.SLEEPWALKER_VISIT
     || session.mode === PHONE_MODE.SPIDER_TAMER_WEB;
   const roleSelectionCount = session.targetCount ?? 1;
   const roleMinimumSelectionCount = session.minTargetCount ?? roleSelectionCount;
@@ -111,7 +113,7 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
   const selectingNow = !readOnly && !session.completed && !session.approvalResult && !session.priestReveal
     && !session.pendingTargetPlayerId && session.mode !== PHONE_MODE.WEREWOLF_ALLIES;
   const selectedNames = isRoleAction ? roleTargets.map((player) => player.name).join(", ") : target?.name;
-  const liveHuntVote = session.mode === PHONE_MODE.WEREWOLF_HUNT && !gmControlled;
+  const liveHuntVote = liveVote;
 
   const content = <>
       {showHeader && <header className="flex items-center gap-3 border-b border-gold/20 pb-3">
@@ -126,8 +128,8 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
         selection={selectedNames} selectionLabel={text.selectedTarget} emptyLabel={text.noTargetSelected}
       />}
       {session.shepherdReveal ? <div role="status" className="flex flex-col items-center gap-3 rounded-lg border border-primary/40 bg-primary/10 p-6 text-center">
-        <span aria-hidden="true">{session.shepherdReveal.sameAlignment ? <Check className="h-12 w-12" /> : <X className="h-12 w-12" />}</span>
-        <strong className="font-display text-xl">{session.shepherdReveal.sameAlignment ? actions.yes : actions.no}</strong>
+        {!session.shepherdReveal.confused && <span aria-hidden="true">{session.shepherdReveal.sameAlignment ? <Check className="h-12 w-12" /> : <X className="h-12 w-12" />}</span>}
+        <strong className="font-display text-xl">{session.shepherdReveal.confused ? ui.information.confused : session.shepherdReveal.sameAlignment ? actions.yes : actions.no}</strong>
       </div> : session.approvalResult ? <div role="status" className={`flex flex-col items-center gap-3 rounded-lg border p-6 text-center ${
         session.approvalResult === "accepted" ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-200" : "border-destructive/50 bg-destructive/10 text-destructive"
       }`}>
@@ -177,7 +179,7 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
                 type="button"
                 aria-label={player.name}
                 aria-pressed={session.mode === PHONE_MODE.WEREWOLF_ALLIES ? undefined : selectedSet.has(player.id)}
-                disabled={readOnly || !!session.pendingTargetPlayerId || !!session.approvalResult || !player.selectable || !connected || (pending && session.mode !== PHONE_MODE.WEREWOLF_HUNT)}
+                disabled={readOnly || !!session.pendingTargetPlayerId || !!session.approvalResult || !player.selectable || !connected || (pending && !liveHuntVote)}
                 onClick={() => liveHuntVote
                   ? onSend("select", player.id) : isRoleAction
                   ? setSelectedIds((current) => current.includes(player.id)
@@ -225,7 +227,7 @@ export function PhoneActionScreen({ session, playerId, language, pending, connec
         </div>
       </div>}
       {!connected && <p role="status" className="text-sm">{text.reconnecting}</p>}
-      {pending && session.mode !== PHONE_MODE.WEREWOLF_HUNT && <p role="status" className="text-sm text-muted-foreground">{text.waiting}</p>}
+      {pending && !liveHuntVote && <p role="status" className="text-sm text-muted-foreground">{text.waiting}</p>}
       {showSelectionStatus && !session.completed && !session.approvalResult && session.pendingTargetPlayerId && resultTarget && <div role="status">
         <ActionSelectionPrompt
           instruction={session.mode === PHONE_MODE.COLOSSUS_RETALIATION ? text.waiting : format(text.selection, { actor: actor?.name ?? "", target: resultTarget.name })}

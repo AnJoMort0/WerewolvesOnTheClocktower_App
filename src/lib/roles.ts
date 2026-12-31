@@ -4,7 +4,7 @@ import a02Img from "@/assets/display/roles/a02.webp";
 import a03Img from "@/assets/display/roles/a03.webp";
 import a04Img from "@/assets/display/roles/a04.webp";
 import a05Img from "@/assets/display/roles/a05.webp";
-import a06Img from "@/assets/display/roles/a06.webp";
+import m11Img from "@/assets/display/roles/m11.webp";
 import a07Img from "@/assets/display/roles/a07.webp";
 import as01bImg from "@/assets/display/roles/as01b.webp";
 import e01Img from "@/assets/display/roles/e01.webp";
@@ -36,7 +36,6 @@ import t02Img from "@/assets/display/roles/t02.webp";
 import t03Img from "@/assets/display/roles/t03.webp";
 import t04Img from "@/assets/display/roles/t04.webp";
 import t05Img from "@/assets/display/roles/t05.webp";
-import t06Img from "@/assets/display/roles/t06.webp";
 import t07Img from "@/assets/display/roles/t07.webp";
 import t08Img from "@/assets/display/roles/t08.webp";
 import t09Img from "@/assets/display/roles/t09.webp";
@@ -93,7 +92,6 @@ const ROLE_DEFINITIONS = {
   a03: { image: a03Img, category: "a" },
   a04: { image: a04Img, category: "a" },
   a05: { image: a05Img, category: "a" },
-  a06: { image: a06Img, category: "a" },
   a07: { image: a07Img, category: "a" },
   as01b: { image: as01bImg, category: "a", requires: "s01" },
   e01: { image: e01Img, category: "e" },
@@ -118,6 +116,7 @@ const ROLE_DEFINITIONS = {
   m08: { image: m08Img, category: "m" },
   m09: { image: m09Img, category: "m" },
   m10: { image: m10Img, category: "m" },
+  m11: { image: m11Img, category: "m" },
   s01: { image: s01Img, category: "s" },
   s02: { image: s02Img, category: "s" },
   t01: { image: t01Img, category: "t" },
@@ -125,7 +124,6 @@ const ROLE_DEFINITIONS = {
   t03: { image: t03Img, category: "t" },
   t04: { image: t04Img, category: "t" },
   t05: { image: t05Img, category: "t" },
-  t06: { image: t06Img, category: "t" },
   t07: { image: t07Img, category: "t" },
   t08: { image: t08Img, category: "t" },
   t09: { image: t09Img, category: "t" },
@@ -228,7 +226,7 @@ export const BEGINNER_ROLE_SET: ReadonlySet<RoleId> = new Set([
 ]);
 
 /** Individual Beginner Player eligibility (all Published roles with complexity <= 4
- *  plus staged t11/t06). Applied per marked player in ANY game mode. */
+ *  plus staged t11). Applied per marked player in ANY game mode. */
 export const BEGINNER_PLAYER_ROLES: readonly RoleId[] = [
   "e01", "e02", "e03", "e04",
   "f01", "f02",
@@ -237,7 +235,7 @@ export const BEGINNER_PLAYER_ROLES: readonly RoleId[] = [
   "s02",
   "v01", "v02", "v03", "v05", "v06", "v07", "v08", "v08b", "v10", "v11", "v13", "v14",
   "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v26", "v27", "v28", "v29", "v30", "v32",
-  "t11", "t01", "t03", "t04", "t06", "t07", "t08", "t09", "t10",
+  "t11", "t01", "t03", "t04", "t07", "t08", "t09", "t10",
   "x01",
 ];
 
@@ -257,7 +255,7 @@ export const EIGHT_TO_ELEVEN_ROLE_SET: ReadonlySet<RoleId> = new Set([
 
 /** All characters treated as Evil by alignment/information rules. */
 export const EVIL_ROLES: RoleId[] = [
-  "m09", "a06", "e01", "e02", "m01", "m02", "m03", "m04", "m05", "m07", "m08", "m10", "s02",
+  "m09", "m11", "e01", "e02", "m01", "m02", "m03", "m04", "m05", "m07", "m08", "m10", "s02",
 ];
 
 /** All characters that wake with the Werewolf pack (includes hidden m06 and Solo s02). */
@@ -270,7 +268,7 @@ const HIDDEN_WEREWOLF_ROLES: RoleId[] = ["m06"];
 export const EVIL_WEREWOLF_ROLES: readonly RoleId[] = WEREWOLF_ROLES.filter((role) => role !== "s02");
 
 /** Non-werewolf Evil Allies counted in the setup balance cap (excludes e02 Evil Witch). */
-export const EVIL_ALLY_ROLES: readonly RoleId[] = ["m04", "m05", "m09", "a06"];
+export const EVIL_ALLY_ROLES: readonly RoleId[] = ["m04", "m05", "m09", "m11"];
 
 /** Flexible / shifting-team characters counted alongside EVIL_ALLY_ROLES in setup balance. */
 export const RANDOM_FLEXIBLE_ROLES: readonly RoleId[] = ["a02", "a04", "a05", "f01", "f02", "l02", "l03"];
@@ -293,10 +291,10 @@ const VILLAGER_UNIQUE: RoleId[] = [
 ];
 
 /** Advanced roles added to the random pool only when Advanced mode is enabled. */
-const ADVANCED_ROLES: RoleId[] = ["a01", "a02", "a03", "a04", "a05", "a06", "a07", "as01b"];
+const ADVANCED_ROLES: RoleId[] = ["a01", "a02", "a03", "a04", "a05", "a07", "as01b"];
 
 /** Non-Villager, non-Advanced, non-Werewolf unique roles in the main random pool. */
-const OTHER_UNIQUE: RoleId[] = ["m09", "f01", "f02", "m04", "m05", "s01", "s02"];
+const OTHER_UNIQUE: RoleId[] = ["m09", "m11", "f01", "f02", "m04", "m05", "s01", "s02"];
 
 /** Single-seat Lame roles kept in the fallback pool unless requested or needed for balance. */
 const LAME_SINGLES: RoleId[] = ["l02", "l05", "l06"];
@@ -336,9 +334,9 @@ export const DRUNKARD_REPLACEMENT_CANDIDATE_IDS: readonly string[] = [
 /** Roles the Mime (a03) may copy (keys_info_chart.xlsx -> Copy Powers -> Mime).
  *  Mime also requires 5+ distinct cards from this list at random setup. */
 export const MIME_COPY_ROLES: RoleId[] = [
-  "a01", "a02", "a04", "a05", "a06", "a07",
+  "a01", "a02", "a04", "a05", "a07",
   "e01", "e02", "e03", "e04",
-  "f01", "l06", "m01", "m02",
+  "f01", "l06", "m01", "m02", "m11",
   "v01", "v02", "v03", "v04", "v05", "v08", "v09", "v10", "v11", "v12", "v15", "v17", "v18", "v19",
   "v20", "v21", "v24", "v26", "v27", "v28", "v29", "v30", "v32",
   "x01",
@@ -356,11 +354,11 @@ export const LIMITED_USE_ROLES: RoleId[] = [...LAMPLIGHTER_VISIBLE_ROLES];
 /** Roles that point/target at night and can be perceived by Spider Tamer (v23)
  *  (keys_info_chart.xlsx -> Information Powers -> Roles that point). */
 export const SPIDER_PERCEIVABLE_ROLES: ReadonlySet<RoleId> = new Set([
-  "a01", "a02", "a03", "a04", "a05", "a06", "a07", "as01b",
+  "a01", "a02", "a03", "a04", "a05", "a07", "as01b",
   "e01", "e02", "e03", "e04",
   "f01",
   "l02", "l06",
-  "m05", "m07", "m09",
+  "m05", "m07", "m09", "m11",
   "s01", "s02",
   "t02", "t04", "t08",
   "v04", "v08", "v09", "v11", "v12", "v15", "v16", "v17", "v19", "v24", "v25", "v26", "v27", "v29", "v32",
@@ -383,7 +381,7 @@ export function isEightToElevenPlayerCount(playerCount: number): boolean {
 /** Evil Witch (e02) is excluded from the random assignment Evil Being count. */
 export function isRandomEvilRole(role: RoleId): boolean {
   if (role === "e02") return false;
-  return ROLES[role].alignment === "evil" || ROLES[role].category === "m" || role === "e01" || role === "a06";
+  return ROLES[role].alignment === "evil" || ROLES[role].category === "m" || role === "e01";
 }
 
 export function isRandomAllyOrFlexible(role: RoleId): boolean {

@@ -1,3 +1,4 @@
+import { clearDisguiseForRoleChange } from "@/lib/disguiser";
 import { reconcileSourceEffects, removeSourceEffect, currentApplications, isSupportedEffect, projectSourceEffects } from "@/lib/sourceEffects";
 import { resetPowerUses, powerRoles, changeCharacter } from "@/lib/powerUsage";
 import { reconcileJesterExecutions } from "./jester";
@@ -48,7 +49,13 @@ export function inheritActorAfterDeath(state: GMGameState, actorId: string, idol
       .find(([, effects]) => effects.has("adoptive_dad"))?.[0] ?? null;
     dogWolfStates = { ...dogWolfStates, [actorId]: inherited };
   }
-  return linkDeathConsequence(state, { ...state, dogWolfStates, actorCopiedRole: copiedRole,
+  let playerEffects = state.playerEffects;
+  if (copiedRole === "as01b" && state.playerEffects[idolId]?.has("lover")) {
+    const idolEffects = new Set(state.playerEffects[idolId]); idolEffects.delete("lover");
+    const actorEffects = new Set(state.playerEffects[actorId]); actorEffects.add("lover");
+    playerEffects = { ...playerEffects, [idolId]: idolEffects, [actorId]: actorEffects };
+  }
+  return linkDeathConsequence(state, { ...state, playerEffects, dogWolfStates, actorCopiedRole: copiedRole,
     powerAllocationIds: { ...state.powerAllocationIds, [actorId]: createRandomId() },
     actorCopyNoticeNight: state.gameCyclePhase === "night" ? state.nightNumber : state.nightNumber + 1, actorPowerState: { ...EMPTY_POWER_STATE } }, [death.id], "inheritance");
 }
@@ -98,10 +105,18 @@ export function settleGraveExchanges(state: GMGameState, newlyDead: readonly str
     const death = currentDeath(next, targetId), targetRole = next.roleAssignments[targetId], actorRole = next.roleAssignments[actorId];
     if (!death?.finalized || actorId === targetId || !targetRole || !actorRole) continue;
     const before = next;
+    const hadDisguiser = actorRole === "m10" || targetRole === "m10" || abilities[actorId] === "m10";
+    const transferSecretLover = targetRole === "as01b" && !!next.playerEffects[targetId]?.has("lover");
     if (next.dogWolfStates[actorId]) next = exchangeDogGraveRoles(next, actorId, targetId);
     else {
       next = changeCharacter(next, actorId, targetRole);
       next = changeCharacter(next, targetId, actorRole);
+    }
+    if (hadDisguiser) next = clearDisguiseForRoleChange(next);
+    if (transferSecretLover) {
+      const targetEffects = new Set(next.playerEffects[targetId]); targetEffects.delete("lover");
+      const actorEffects = new Set(next.playerEffects[actorId]); actorEffects.add("lover");
+      next = { ...next, playerEffects: { ...next.playerEffects, [targetId]: targetEffects, [actorId]: actorEffects } };
     }
     next = removeSourceEffect(next, targetId, selection.effect);
     // The receipt remains for clothes/history; consumed selections cannot resolve twice.
@@ -222,7 +237,7 @@ export function returnFromDeath(state: GMGameState, playerId: string): GMGameSta
 
 const json = (value: unknown): Json => JSON.parse(JSON.stringify(value ?? null, (_key, v: unknown) => v instanceof Set ? [...v] : v)) as Json;
 const equal = (a: unknown, b: unknown) => JSON.stringify(json(a)) === JSON.stringify(json(b));
-const keyed = (field: DeathField) => ["roleAssignments", "collectorCopies", "dogWolfStates", "prophecyDeadAtNight", "playerEffects", "powerAllocationIds", "travellerUses", "bureaucratUsesByPlayer"].includes(field);
+const keyed = (field: DeathField) => ["roleAssignments", "collectorCopies", "dogWolfStates", "prophecyDeadAtNight", "playerEffects", "powerAllocationIds", "travellerUses"].includes(field);
 
 /** Journal only mutations made by a specific death-dependent operation. */
 export function linkDeathConsequence(before: GMGameState, after: GMGameState, deathIds: string[], kind: DeathConsequence["kind"]): GMGameState {

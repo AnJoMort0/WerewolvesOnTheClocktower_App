@@ -23,8 +23,8 @@ describe("explicit preferences", () => {
     for (const [count, selected] of [
       [8, ["v02", "v03", "v08"]], [10, ["l03", "v02", "v08", "v13"]], [10, ["l04", "v02", "a04"]],
       [11, ["a05", "v03", "v11", "v14", "v22"]], [12, ["m01", "m02", "f02", "v30"]],
-      [16, ["s02", "as01b", "m05", "v08b", "v30"]], [24, ["s02", "as01b", "m05", "a06", "l04", "v21", "v01", "x01"]],
-      [36, ["l03", "m05", "a06", "v21", "v01", "a03"]],
+      [16, ["s02", "as01b", "m05", "v08b", "v30"]], [24, ["s02", "as01b", "m05", "m11", "l04", "v21", "v01", "x01"]],
+      [36, ["l03", "m05", "m11", "v21", "v01", "a03"]],
     ] as [number, RoleId[]][]) {
       for (let draw = 0; draw < 25; draw++) {
         const deal = draw % 2 ? assignRoles(count, true, selected, false, winter, ["v24"])

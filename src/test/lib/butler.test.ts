@@ -66,7 +66,7 @@ function poisonPlayer(state: GMGameState, sourceId: string, targetId: string): G
 
 function illusionPlayer(state: GMGameState, sourceId: string, targetId: string): GMGameState {
   return applySourceEffect(state, {
-    source: effectSource(state, sourceId, state.roleAssignments[sourceId] ?? "a06"),
+    source: effectSource(state, sourceId, state.roleAssignments[sourceId] ?? "m11"),
     targetId,
     effect: "illusion",
   });
@@ -240,11 +240,11 @@ describe("Butler night eligibility, counting, shared lines, and persistence", ()
 
     // Checkpoint v22 encode/decode preserves butlerNight and rejects invalid masterPlayerId
     const encoded = encodeGMCheckpoint(s2) as { version: number; state: Record<string, unknown> };
-    expect(encoded.version).toBe(22);
+    expect(encoded.version).toBe(23);
     const decoded = decodeGMCheckpoint(encoded);
     expect(decoded?.butlerNight).toEqual(s2.butlerNight);
     expect(decodeGMCheckpoint({
-      version: 22,
+      version: 23,
       state: { ...encoded.state, butlerNight: { ...s2.butlerNight, masterPlayerId: "ghost-id" } },
     })).toBeNull();
 
@@ -296,7 +296,7 @@ describe("Butler poison, Drunkard, illusion matrix, and private GM projection", 
 
   it("ensures illusion always wins over poison across all information resolvers", () => {
     const roles: Record<string, RoleId> = {
-      butler: "v33", witch: "e02", ill: "a06", raven: "v03", bear: "v02",
+      butler: "v33", witch: "e02", ill: "m11", raven: "v03", bear: "v02",
       fox: "v04", monkey: "v26", washer: "a07", santa: "x01", shep: "v30", wolf: "e01",
     };
     const players = makePlayers(roles);
@@ -317,7 +317,7 @@ describe("Butler poison, Drunkard, illusion matrix, and private GM projection", 
     const fox = resolveFoxReveal("fox", "wolf", world);
     expect(fox?.result).toBe("confused");
     const monkey = resolveMonkeyReveal("monkey", "wolf", world);
-    expect(monkey?.roleId).toBe("a06");
+    expect(monkey?.roleId).toBe("m11");
     const washer = resolveWasherwomanReveal("washer", "wolf", world);
     expect(washer?.confused).toBe(true);
     const santa = resolveSantaReveal("santa", "wolf", world);

@@ -2,8 +2,10 @@ import { PHONE_MODE } from "@/lib/phoneActionModes";
 import { describe, expect, it } from "vitest";
 import { getScripts } from "@/lib/i18n";
 import type { RoleId } from "@/lib/roles";
+import { resolveShepherdReveal } from "@/lib/characterInformation";
+import { phoneInformationLogDetail } from "@/lib/informationPresentation";
 import {
-  applyPhoneCommand, getCompletedPhoneActionParticipants, getHuntConsensus, getPhoneMinimumTargetCount, getPhoneParticipants,
+  applyPhoneCommand, getCompletedPhoneActionParticipants, getHuntConsensus, getPriestConsensus, getPhoneMinimumTargetCount, getPhoneParticipants,
   isPhoneTarget, getPhoneTargetCount, getPhoneView, getRoleActionPhoneConfig, getScriptPhoneMode,
   reconcilePhoneSession, resolveFoxReveal, resolveGypsyReveal, resolveInvestigatorReveal, resolveWasherwomanReveal,
   type PhonePlayer, type PhoneSession, type PhoneWorld,
@@ -295,7 +297,7 @@ describe("GM-controlled phone rules", () => {
     const changed: PhoneWorld = { packBlocked: false, players: [
       phonePlayer("gambler", "t02", { seat_position: 0 }),
       phonePlayer("hiddenBear", "v02", { seat_position: 1, displayRole: "v02", illusion: true }),
-      phonePlayer("illusionist", "a06", { seat_position: 2, displayRole: "a06" }),
+      phonePlayer("illusionist", "m11", { seat_position: 2, displayRole: "m11" }),
     ] };
     const session: PhoneSession = {
       id: "gambler-illusion", lineKey: "gambler-line", mode: PHONE_MODE.GAMBLER_GUESS,
@@ -311,9 +313,9 @@ describe("GM-controlled phone rules", () => {
     expect(hiddenRoleGuess.action?.gamblerReveal).toMatchObject({ roleId: "v02", correct: false });
 
     const illusionistGuess = applyPhoneCommand(selected, "gambler", {
-      id: "illusionist", sessionId: session.id, sequence: 3, type: "guess", targetRoleId: "a06",
+      id: "illusionist", sessionId: session.id, sequence: 3, type: "guess", targetRoleId: "m11",
     }, changed);
-    expect(illusionistGuess.action?.gamblerReveal).toMatchObject({ roleId: "a06", correct: true });
+    expect(illusionistGuess.action?.gamblerReveal).toMatchObject({ roleId: "m11", correct: true });
   });
 
   it("does not wake a poisoned Gambler", () => {
@@ -388,7 +390,7 @@ describe("GM-controlled phone rules", () => {
       ["v24", PHONE_MODE.VINTNER_POISON],
       ["f01", PHONE_MODE.THIEF_REVOKE_VOTE],
       ["a05", PHONE_MODE.GRAVE_ROBBER_SWAP],
-      ["a06", PHONE_MODE.ILLUSIONIST_HIDE],
+      ["m11", PHONE_MODE.ILLUSIONIST_HIDE],
       ["as01b", PHONE_MODE.SECRET_LOVER_CHECK],
       ["l06", PHONE_MODE.DEVOUT_SERVANT_SAVE],
     ] as const;
@@ -725,4 +727,45 @@ it.each([PHONE_MODE.WEREWOLF_HUNT, PHONE_MODE.HUNTER_ASSASSINATION, PHONE_MODE.S
   const session: PhoneSession = { id: "action", lineKey: "line", mode, sourcePlayerId: "source", participantIds: ["source"], votes: {}, sequences: {} };
   const view = getPhoneView(session, "source", { packBlocked: false, players })!;
   expect(view.players.find(p => p.id === "target")).toMatchObject({ selectable: true, redX: false });
+});
+
+describe("Phase B Shepherd Illusion & Priest+Dog consensus", () => {
+  it("confuses Shepherd (v30) when either target has Illusion (healthy or poisoned) and logs confused", () => {
+    const shepherdWorld: PhoneWorld = { packBlocked: false, players: [
+      phonePlayer("s", "v30", { actingPoisoned: true }),
+      phonePlayer("a", "v02", { illusion: true }),
+      phonePlayer("b", "e01", { evil: true }),
+    ] };
+    const reveal = resolveShepherdReveal("s", ["a", "b"], shepherdWorld);
+    expect(reveal).toEqual({ playerIds: ["a", "b"], sameAlignment: false, confused: true });
+    expect(phoneInformationLogDetail({ shepherdReveal: reveal! }, "en", id => id)).toContain("Confused");
+  });
+
+  it("pairs unpoisoned Priest (v25) and Dog (a02) into a single unanimous consensus modal", () => {
+    const w: PhoneWorld = { packBlocked: false, players: [
+      phonePlayer("priest", "v25"),
+      phonePlayer("dog", "v25", { dogOwnerPlayerId: "priest" }),
+      phonePlayer("t1", "v02"),
+      phonePlayer("t2", "e01", { evil: true }),
+    ] };
+    expect(getPhoneParticipants(PHONE_MODE.PRIEST_CONFESSION, "priest", w)).toEqual(["priest", "dog"]);
+    const s: PhoneSession = {
+      id: "priest-shared", lineKey: "2:normal:v25", mode: PHONE_MODE.PRIEST_CONFESSION,
+      sourcePlayerId: "priest", participantIds: ["priest", "dog"], votes: {}, sequences: {},
+    };
+    expect(isPhoneTarget(s, w.players[0])).toBe(false);
+    expect(isPhoneTarget(s, w.players[1])).toBe(false);
+    expect(isPhoneTarget(s, w.players[2])).toBe(true);
+
+    const v1 = applyPhoneCommand(s, "priest", { id: "c1", sessionId: s.id, sequence: 1, type: "select", targetPlayerId: "t1" }, w).session!;
+    const v2 = applyPhoneCommand(v1, "dog", { id: "c2", sessionId: s.id, sequence: 1, type: "select", targetPlayerId: "t2" }, w).session!;
+    expect(getPriestConsensus(v2)).toBeNull();
+    const v3 = applyPhoneCommand(v2, "dog", { id: "c3", sessionId: s.id, sequence: 2, type: "select", targetPlayerId: "t1" }, w).session!;
+    expect(getPriestConsensus(v3)).toBe("t1");
+
+    // Poisoned Priest excludes Dog from Priest's session so Dog acts independently.
+    const poisonedPriestWorld: PhoneWorld = { ...w, players: w.players.map(p => p.id === "priest" ? { ...p, actingPoisoned: true } : p) };
+    expect(getPhoneParticipants(PHONE_MODE.PRIEST_CONFESSION, "priest", poisonedPriestWorld)).toEqual([]);
+    expect(getPhoneParticipants(PHONE_MODE.PRIEST_CONFESSION, "dog", poisonedPriestWorld)).toEqual(["dog"]);
+  });
 });

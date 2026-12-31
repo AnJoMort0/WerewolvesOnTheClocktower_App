@@ -59,7 +59,7 @@ try {
     ["Bear", "v02"],
     ["Wolf", "e01"],
     ["Witch", "e02"],
-    ["Illusionist", "a06"],
+    ["Illusionist", "m11"],
     ["Shaman", "e03"],
     ["Fortune", "e04"],
     ["Priest", "v25"],

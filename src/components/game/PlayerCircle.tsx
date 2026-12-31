@@ -40,7 +40,7 @@ type DragActionMeta = {
 const POISON_DRAG_ROLE: RoleId = "e02";
 const KILL_DRAG_ROLE: RoleId = "e01";
 const SHAMAN_ROLE: RoleId = "e03";
-const ILLUSION_DRAG_ROLE: RoleId = "a06";
+const ILLUSION_DRAG_ROLE: RoleId = "m11";
 const ROLE_DRAG_ACTIONS: Partial<Record<RoleId, string>> = {
   ...SHARED_ROLE_DRAG_ACTIONS,
   m06: "kill",
@@ -61,8 +61,6 @@ interface PlayerCircleProps {
   travellerUses?: Record<string, number>;
   onTravellerUseToggle?: (playerId: string, index: number) => void;
   onTravellerPowerUsedToggle?: (playerId: string) => void;
-  bureaucratUsesByPlayer?: Record<string, number>;
-  onBureaucratUseToggle?: (playerId: string, index: number) => void;
   baseRoleAssignments?: Record<string, RoleId>;
   objectiveRoleAssignments?: Record<string, RoleId>;
   playerStatuses?: Record<string, PlayerStatus>;
@@ -149,8 +147,6 @@ export const PlayerCircle = ({
   usedTravellerPowerIds = new Set(),
   travellerUses = {}, onTravellerUseToggle,
   onTravellerPowerUsedToggle,
-  bureaucratUsesByPlayer = {},
-  onBureaucratUseToggle,
   baseRoleAssignments,
   objectiveRoleAssignments,
   playerStatuses = {},
@@ -683,12 +679,6 @@ export const PlayerCircle = ({
                     title={t("powerUsed")} aria-label={t("powerUsed")}
                     onCheckedChange={() => onTravellerPowerUsedToggle(seated.id)}
                   />
-              )}
-              {isGM && !isPermanentlyDead && mechanicalRole === "t06" && onBureaucratUseToggle && (
-                <div className="flex" onClick={(event) => event.stopPropagation()}>
-                  <LimitedPowerUses consumedUses={(bureaucratUsesByPlayer[seated.id] ?? 0)} maxUses={2}
-                accessibleName={`${t("powerUsed")} · ${seated.name}`} onToggle={index => onBureaucratUseToggle(seated.id, index)} />
-                </div>
               )}
               {/* Cupid (s01) protection charges */}
               {isGM && mechanicalRole === ("s01" as RoleId) && showCupidCheckboxes && !isPermanentlyDead && onCupidChargeToggle && (

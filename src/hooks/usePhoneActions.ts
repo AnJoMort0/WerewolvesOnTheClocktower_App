@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { createPlayerActionRequestId } from "@/lib/playerActions";
 import { createRandomId } from "@/lib/randomId";
 import {
-  applyPhoneCommand, isRevealedAlly, getHuntConsensus, getPhoneMinimumTargetCount, getPhoneParticipants, getPhoneTargetCount, getPhoneView, isPhoneTarget, isWhiteWolfSolo, reconcilePhoneSession,
+  applyPhoneCommand, isRevealedAlly, getHuntConsensus, getPriestConsensus, getPhoneMinimumTargetCount, getPhoneParticipants, getPhoneTargetCount, getPhoneView, isPhoneTarget, isWhiteWolfSolo, reconcilePhoneSession,
   type PhoneAction, type PhoneCommand, type PhoneSession, type PhoneView, type PhoneWorld,
 } from "@/lib/phoneActions";
 import { PHONE_MODE, type PhoneMode } from "@/lib/phoneActionModes";
@@ -443,21 +443,23 @@ export function useGMPhoneActions({ roomId, contextKey, enabled, canAcceptComman
   }, [commit, saveProgress]);
   const resolvePriest = useCallback((sessionId: string, targetPlayerId: string, accepted: boolean) => {
     const latest = reconcilePhoneSession(current.current.sessions.find(s => s.id === sessionId) ?? null, current.current.world);
-    if (!latest || latest.mode !== PHONE_MODE.PRIEST_CONFESSION || latest.id !== sessionId || latest.pendingTargetPlayerId !== targetPlayerId) {
+    const consensus = getPriestConsensus(latest);
+    if (!latest || latest.mode !== PHONE_MODE.PRIEST_CONFESSION || latest.id !== sessionId
+      || (latest.pendingTargetPlayerId !== targetPlayerId && consensus !== targetPlayerId)) {
       commit(latest);
       return;
     }
     if (!accepted) {
-      void saveProgress({ ...latest, pendingTargetPlayerId: undefined });
+      void saveProgress({ ...latest, pendingTargetPlayerId: undefined, votes: {} });
       return;
     }
     const target = current.current.world.players.find((player) => player.id === targetPlayerId);
-    const roleId = target?.illusion ? "a06" : target?.disguisedRole ?? target?.displayRole ?? target?.abilityRole;
+    const roleId = target?.illusion ? "m11" : target?.disguisedRole ?? target?.displayRole ?? target?.abilityRole;
     if (!roleId) {
-      void saveProgress({ ...latest, pendingTargetPlayerId: undefined });
+      void saveProgress({ ...latest, pendingTargetPlayerId: undefined, votes: {} });
       return;
     }
-    const revealed = { ...latest, pendingTargetPlayerId: undefined, priestReveal: { targetPlayerId, roleId } };
+    const revealed = { ...latest, pendingTargetPlayerId: undefined, votes: {}, priestReveal: { targetPlayerId, roleId } };
     const action: PhoneAction = { action: PHONE_MODE.PRIEST_CONFESSION, targetPlayerId, sourcePlayerId: latest.sourcePlayerId };
     if (current.current.commitAction) {
       if (actionInFlight.current) return;

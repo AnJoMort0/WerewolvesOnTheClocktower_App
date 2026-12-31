@@ -15,7 +15,7 @@ type Base = { id: string; cycleId: string; source: AttackSource; requestId: stri
   targetId: string; allocationId: string | null; reverted: boolean; effectIds: string[]; requiredDeathIds: string[] };
 export type ReturnAction = Base & ({ kind: "angel"; deathId: string; dueNight: number; completed: boolean; spendsUse: boolean }
   | { kind: "conversion"; targetPowerId: string; keepsPower: boolean; saveIds: string[]; spendsUse: boolean;
-      targetAllocationId: string; previousAllocationId: string | null; previousUses: Partial<PowerState>; previousTravellerUses: number; previousBureaucratUses: number;
+      targetAllocationId: string; previousAllocationId: string | null; previousUses: Partial<PowerState>; previousTravellerUses: number;
       previousTravellerUsed: boolean; previousColossusUsed: boolean });
 
 const alreadyRequested = (state: GMGameState, requestId?: string) => !!requestId && state.returnActions.some(a => a.requestId === requestId);
@@ -70,7 +70,7 @@ export function convertVampireTarget(state: GMGameState, actorId: string, target
     || state.permanentlyDead.has(targetId) || state.playerEffects[targetId]?.has("werewolf_turned")) return state;
   const source = effectSource(state, actorId, "m03"), targetRole = powerRoles(state)[targetId];
   if (!targetRole) return state;
-  let next = saveAttacks(state, targetId, source, true);
+  let next = saveAttacks(state, targetId, source, true, true);
   // Conversion is supported by an actual successful pack attack, never by a flag.
   const saveIds = next.gameplay.attacks.events.filter(e => e.kind === "save" && !state.gameplay.attacks.events.some(old => old.id === e.id)).map(e => e.id);
   if (!saveIds.length) return state;
@@ -81,7 +81,7 @@ export function convertVampireTarget(state: GMGameState, actorId: string, target
     targetPowerId: effectSource(next, targetId, targetRole).powerId, keepsPower: true, saveIds, spendsUse,
     targetAllocationId: next.powerAllocationIds[targetId], previousAllocationId: state.powerAllocationIds[targetId] ?? null,
     previousUses: spentPowerUses(state, targetId, targetRole),
-    previousTravellerUses: state.travellerUses[targetId] ?? 0, previousBureaucratUses: state.bureaucratUsesByPlayer[targetId] ?? 0,
+    previousTravellerUses: state.travellerUses[targetId] ?? 0,
     previousTravellerUsed: state.usedTravellerPowerIds.has(targetId), previousColossusUsed: state.colossusUsedPlayerIds.has(targetId),
     effectIds: next.sourceEffects.applications.filter(a => !state.sourceEffects.applications.some(old => old.id === a.id)).map(a => a.id) };
   return { ...next, returnActions: [...next.returnActions, action] };
@@ -115,8 +115,7 @@ export function revertReturnAction(state: GMGameState, id: string): GMGameState 
       if (action.previousTravellerUsed) usedTravellerPowerIds.add(action.targetId);
       if (action.previousColossusUsed) colossusUsedPlayerIds.add(action.targetId);
       next = { ...next, usedTravellerPowerIds, colossusUsedPlayerIds, powerAllocationIds,
-        travellerUses: { ...next.travellerUses, [action.targetId]: (next.travellerUses[action.targetId] ?? 0) + action.previousTravellerUses },
-        bureaucratUsesByPlayer: { ...next.bureaucratUsesByPlayer, [action.targetId]: (next.bureaucratUsesByPlayer[action.targetId] ?? 0) + action.previousBureaucratUses } };
+        travellerUses: { ...next.travellerUses, [action.targetId]: (next.travellerUses[action.targetId] ?? 0) + action.previousTravellerUses } };
     }
   }
   const actor = action.source.playerId;
@@ -172,7 +171,7 @@ export function isReturnActions(value: unknown): value is ReturnAction[] {
       && typeof a.keepsPower === "boolean" && typeof a.spendsUse === "boolean" && ids(a.saveIds) && a.saveIds.length > 0 && id(a.targetAllocationId)
       && (a.previousAllocationId === null || id(a.previousAllocationId))
       && typeof a.previousTravellerUsed === "boolean" && typeof a.previousColossusUsed === "boolean"
-      && [a.previousTravellerUses, a.previousBureaucratUses].every(n => typeof n === "number" && Number.isSafeInteger(n) && n >= 0)
+      && typeof a.previousTravellerUses === "number" && Number.isSafeInteger(a.previousTravellerUses) && a.previousTravellerUses >= 0
       && obj(a.previousUses) && Object.entries(a.previousUses).every(([key, v]) => key in EMPTY_POWER_STATE
         && (typeof EMPTY_POWER_STATE[key as keyof PowerState] === "number" ? typeof v === "number" && Number.isSafeInteger(v) && v >= 0 : typeof v === "boolean"));
   });

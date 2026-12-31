@@ -88,7 +88,7 @@ describe("Monkey Tamer", () => {
 
   it("only selects living targets and resolves an illusion to the Illusionist card", () => {
     expect(reveal("seer", { ...world, players: world.players.map((p) => p.id === "seer" ? { ...p, dead: true } : p) }).action).toBeUndefined();
-    expect(reveal("seer", { ...world, players: world.players.map((p) => p.id === "seer" ? { ...p, illusion: true } : p) }).action?.monkeyReveal).toMatchObject({ roleId: "a06", evil: true });
+    expect(reveal("seer", { ...world, players: world.players.map((p) => p.id === "seer" ? { ...p, illusion: true } : p) }).action?.monkeyReveal).toMatchObject({ roleId: "m11", evil: true });
   });
 
   it.each(["pt", "fr", "en"] as const)("registers the card and ordered script in %s", (language) => {

@@ -193,7 +193,7 @@ describe("Shepherd selection and stable information", () => {
     expect(resolveShepherdReveal("source", ["a", "b"], w)?.sameAlignment).toBe(true);
     w.players[0].actingPoisoned = true; expect(resolveShepherdReveal("source", ["a", "b"], w)?.sameAlignment).toBe(false);
     w.players[1].illusion = true; w.players[2].effectiveObjective = { ref: { kind: "werewolves" }, supporter: false };
-    expect(resolveShepherdReveal("source", ["a", "b"], w)?.sameAlignment).toBe(true);
+    expect(resolveShepherdReveal("source", ["a", "b"], w)).toMatchObject({ sameAlignment: false, confused: true });
   });
 
   it("keeps saved answers stable until relevant inputs change, and refunds the same allocation only", () => {

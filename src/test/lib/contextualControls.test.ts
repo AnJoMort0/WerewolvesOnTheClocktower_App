@@ -67,7 +67,7 @@ describe("contextual apply/correction slots", () => {
   });
   it.each([false, true])("keeps source-owned poison/protection/effect slots after correction recovery (copy=%s)", copied => {
     for (const [role, effect] of [["e02", "poison"], ["v24", "poison"], ["v17", "immunity_full"],
-      ["a06", "illusion"], ["v09", "soldier"], ["v22", copied ? "accused_next_dog" : "accused_next"],
+      ["m11", "illusion"], ["v09", "soldier"], ["v22", copied ? "accused_next_dog" : "accused_next"],
       ["t04", "devil_advocate_execution"]] as const) {
       if (copied && role === "t04") continue; // Travellers cannot be copied.
       let state = game(role, copied);

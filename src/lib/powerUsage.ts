@@ -51,7 +51,7 @@ export function resetPowerUses(state: GMGameState, id: string, role = powerRoles
   const usedTravellerPowerIds = new Set(next.usedTravellerPowerIds), colossusUsedPlayerIds = new Set(next.colossusUsedPlayerIds);
   usedTravellerPowerIds.delete(id); colossusUsedPlayerIds.delete(id);
   next = { ...next, usedTravellerPowerIds, colossusUsedPlayerIds,
-    travellerUses: { ...next.travellerUses, [id]: 0 }, bureaucratUsesByPlayer: { ...next.bureaucratUsesByPlayer, [id]: 0 },
+    travellerUses: { ...next.travellerUses, [id]: 0 },
     powerAllocationIds: { ...next.powerAllocationIds, [id]: createRandomId() } };
   if (next.roleAssignments[id] === "a04") next = { ...next, actorIdolUses: 0 };
   if (next.dogWolfStates[id]) next = { ...next, dogWolfStates: { ...next.dogWolfStates,

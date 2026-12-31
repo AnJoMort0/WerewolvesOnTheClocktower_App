@@ -476,7 +476,6 @@ export const pt: Translation = {
     has2VotesAgainst: "tem 2 votos contra.",
     votesDouble: "vota a dobrar.",
     noVote: "não tem voto.",
-    bureaucratPoisoned: "está envenenado e não pode tornar os votos deste Tribunal anónimos.",
     currentObjective: "Objetivo atual: {objective}",
     objectiveSupportWhiteWolf: "apoiar a vitória do Lobisomem Branco (não precisas de sobreviver)",
     objectiveSupportSecretLover: "apoiar o Amante Secreto e o seu par (não precisas de sobreviver)",
@@ -553,8 +552,6 @@ export const pt: Translation = {
       investigatorCount: "Escolheu três vizinhos e descobriu que {count} agiram esta noite.",
       washerwomanResult: "Inspecionou a roupa e recebeu: {numbers}.",
       swanCount: "Recebeu o número de pares de Criaturas Malvadas vizinhas.",
-      bureaucratUse: "Pediu votos anónimos no Tribunal.",
-      bureaucratUseReversed: "Corrigiu uma utilização do Burocrata.",
       phaseLabels: {
         setup: "Preparação",
         night: "Noite",

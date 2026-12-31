@@ -154,7 +154,7 @@ export function saveInformation(state: GMGameState, receiverId: string, role: Ey
 }
 
 export function resolveIdentity(actual: RoleId, illusion: boolean, poisoned: boolean, candidates: readonly RoleId[], random = Math.random, disguised?: RoleId | null): RoleId {
-  if (illusion) return "a06";
+  if (illusion) return "m11";
   if (!poisoned) return disguised ?? actual;
   const unique = [...new Set(candidates)];
   const preferred = unique.filter(role => role !== actual && role !== disguised);

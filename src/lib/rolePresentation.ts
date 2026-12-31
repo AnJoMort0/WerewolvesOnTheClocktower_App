@@ -4,12 +4,12 @@ import { ROLES, type RoleCategory, type RoleId } from "@/lib/roles";
 export const ROLE_DISPLAY_ORDER: readonly RoleId[] = [
   "e01", "e02", "e03", "e04",
   "v01", "v02", "v03", "v28", "v30", "v04", "v05", "v26", "v23", "v06", "v31", "v33", "v20", "v21", "v29", "v25", "v16", "v07", "v08", "v08b", "v09", "v27", "v32", "v10", "v11", "v12", "v13", "v14", "v15", "v22", "v17", "v18", "v19", "v24",
-  "m01", "m02", "m03", "m06", "m07", "m08", "m10", "m04", "m05", "m09",
+  "m01", "m02", "m03", "m06", "m07", "m08", "m10", "m04", "m05", "m09", "m11",
   "s01", "s02",
   "f01", "f02",
-  "a01", "a07", "a03", "a04", "a05", "a06", "as01b", "a02",
+  "a01", "a07", "a03", "a04", "a05", "as01b", "a02",
   "l01", "l05", "l06", "l02", "l03", "l04",
-  "t02", "t03", "t07", "t11", "t04", "t09", "t05", "t08", "t01", "t06", "t10",
+  "t02", "t03", "t07", "t11", "t04", "t09", "t05", "t08", "t01", "t10",
   "x01",
 ];
 
@@ -61,7 +61,6 @@ const TEAM_OVERRIDES: Partial<Record<RoleId, RoleTeam>> = {
   a02: "flexible",
   a04: "villagersFlex",
   a05: "villagersFlex",
-  a06: "evilBeing",
   as01b: "solo",
   l02: "villagersFlex",
   l03: "villagersFlex",

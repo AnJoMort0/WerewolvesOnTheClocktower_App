@@ -28,7 +28,7 @@ try {
     const response = await fetch(`${base}/api/lan/query`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(r => r.json());
     assert.equal(response.error, null); return response.data;
   };
-  const roles = { Witch: "e02", Illusionist: "a06", Mother: "m07", Saviour: "v17", Cupid: "s01", Wolf: "m01", Target: "v02", Partner: "v01", Actor: "a04", Dog: "a02", Mime: "a03", Shepherd: "v30", Hood: "v08b", Hunter: "v08", Advocate: "t04", Host: "v16", Soldier: "v09", Prophet: "v19", Ankou: "m04", Vintner: "v24" };
+  const roles = { Witch: "e02", Illusionist: "m11", Mother: "m07", Saviour: "v17", Cupid: "s01", Wolf: "m01", Target: "v02", Partner: "v01", Actor: "a04", Dog: "a02", Mime: "a03", Shepherd: "v30", Hood: "v08b", Hunter: "v08", Advocate: "t04", Host: "v16", Soldier: "v09", Prophet: "v19", Ankou: "m04", Vintner: "v24" };
   await query({ table: "players", operation: "insert", values: Object.keys(roles).map((name, seat_position) => ({ room_id: roomId, name, seat_position })) });
   const players = await query({ table: "players", filters: [["room_id", roomId]], order: "seat_position" });
   const id = name => players.find(p => p.name === name).id;

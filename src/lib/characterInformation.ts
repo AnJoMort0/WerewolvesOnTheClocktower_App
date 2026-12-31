@@ -29,12 +29,15 @@ export function resolveSantaReveal(sourceId: string, targetId: string, world: Ph
   return { targetPlayerId: targetId, effect: coal ? "coal" : "immunity_full" };
 }
 
-export type ShepherdReveal = { playerIds: [string, string]; sameAlignment: boolean };
+export type ShepherdReveal = { playerIds: [string, string]; sameAlignment: boolean; confused?: boolean };
 export function resolveShepherdReveal(sourceId: string, ids: readonly string[], world: PhoneWorld): ShepherdReveal | null {
   const source = world.players.find(p => p.id === sourceId);
   const targets = ids.map(id => world.players.find(p => p.id === id));
   if (!source || ids.length !== 2 || ids[0] === ids[1] || ids.includes(sourceId) || targets.some(p => !p)) return null;
   const [first, second] = targets as [PhonePlayer, PhonePlayer];
+  if (first.illusion || second.illusion) {
+    return { playerIds: [ids[0], ids[1]], sameAlignment: false, confused: true };
+  }
   const same = broadAlignment(first) === broadAlignment(second);
-  return { playerIds: [ids[0], ids[1]], sameAlignment: source.actingPoisoned && !targets.some(p => p?.illusion) ? !same : same };
+  return { playerIds: [ids[0], ids[1]], sameAlignment: source.actingPoisoned ? !same : same };
 }

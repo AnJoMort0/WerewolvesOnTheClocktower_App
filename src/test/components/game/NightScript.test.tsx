@@ -653,7 +653,7 @@ describe("NightScript conditional behavior", () => {
     expect(container.textContent).toContain("The Bunny Tamer heard nothing tonight.");
   });
 
-  it("keeps the Dog's Boy accusation separate from the original Boy's answer", () => {
+  it("shares the Dog's Boy accusation with the living original Boy", () => {
     const props = { ...baseProps,
       activeRoles: new Set(["v22" as const, "a02" as const, "e01" as const]),
       roleAssignments: { boy: "v22" as const, dog: "a02" as const, wolf: "e01" as const },
@@ -664,7 +664,7 @@ describe("NightScript conditional behavior", () => {
       playerEffects: { wolf: new Set(["accused_next_dog"]) },
     };
     const { container } = render(<LanguageContext.Provider value="en"><NightScript {...props} /></LanguageContext.Provider>);
-    expect(container.textContent?.match(/wolf: YES/g)).toHaveLength(1);
+    expect(container.textContent?.match(/wolf: YES/g)).toHaveLength(2);
   });
   it("shows an eye action on the Mime script line", () => {
     const onMimeReveal = vi.fn();
@@ -967,12 +967,12 @@ describe("NightScript conditional behavior", () => {
     const { container, rerender } = render(
       <LanguageContext.Provider value="en"><NightScript {...props} /></LanguageContext.Provider>,
     );
-    expect(container.textContent).toContain("Wolf: YES, Villager: NO, Hidden: ILLUSION");
+    expect(container.textContent).toContain("Wolf: YES, Villager: NO, Hidden: NO");
     expect(container.textContent).not.toContain("Old target:");
 
     rerender(<LanguageContext.Provider value="en"><NightScript {...props}
       poisonedPlayerId="boy" poisonedPlayerIds={new Set(["boy"])} /></LanguageContext.Provider>);
-    expect(container.textContent).toContain("Wolf: NO, Villager: YES, Hidden: ILLUSION");
+    expect(container.textContent).toContain("Wolf: NO, Villager: YES, Hidden: NO");
   });
 
   it("shows (Were)wolf Tamer (m06) and non-wolf-disguised Disguiser (m10) as innocent to the Boy", () => {
@@ -1000,10 +1000,10 @@ describe("NightScript conditional behavior", () => {
       poisonedPlayerId="boy" poisonedPlayerIds={new Set(["boy"])} /></LanguageContext.Provider>);
     expect(container.textContent).toContain("Tamer: YES, Disg: YES");
 
-    // Werewolf disguise or undisguised m10 shows YES to healthy Boy; Illusion overrides m06.
+    // Werewolf disguise or undisguised m10 shows YES to healthy Boy; Illusion overrides m06 to innocent NO.
     rerender(<LanguageContext.Provider value="en"><NightScript {...props} disguisedRolesByPlayer={{ disg: "e01" }}
       illusionPlayerId="tamer" illusionPlayerIds={new Set(["tamer"])} /></LanguageContext.Provider>);
-    expect(container.textContent).toContain("Tamer: ILLUSION, Disg: YES");
+    expect(container.textContent).toContain("Tamer: NO, Disg: YES");
 
     rerender(<LanguageContext.Provider value="en"><NightScript {...props} /></LanguageContext.Provider>);
     expect(container.textContent).toContain("Tamer: NO, Disg: YES");
@@ -1775,5 +1775,74 @@ describe("NightScript Dog-Wolf copy", () => {
       .find((line) => line.textContent?.includes("continuam a acordar e a caçar"));
     expect(draggableWerewolfLine).toBeDefined();
     expect(draggableWerewolfLine).toHaveTextContent("o ataque não pode assassinar");
+  });
+
+  it("shows Boy (v22) innocent NO for an Illusion target even when poisoned and wolf", () => {
+    const { container } = render(
+      <LanguageContext.Provider value="en">
+        <NightScript
+          {...baseProps}
+          activeRoles={new Set(["v22", "e01"])}
+          roleAssignments={{ boy: "v22", wolf: "e01" }}
+          abilityRoleAssignments={{ boy: "v22", wolf: "e01" }}
+          poisonedPlayerIds={new Set(["boy"])}
+          illusionPlayerIds={new Set(["wolf"])}
+          playerEffects={{ wolf: new Set(["accused_next"]) }}
+          players={[
+            { id: "boy", name: "Boy", seat_position: 0 },
+            { id: "wolf", name: "Wolf", seat_position: 1 },
+          ]}
+        />
+      </LanguageContext.Provider>,
+    );
+    expect(container.textContent).toContain("Wolf: NO");
+    expect(container.textContent).not.toContain("ILLUSION");
+  });
+
+  it("suppresses poisoned Spider Tamer (v23) caught wake-up line when 0 eligible wrong perceivable roles exist", () => {
+    const { container } = render(
+      <LanguageContext.Provider value="en">
+        <NightScript
+          {...baseProps}
+          activeRoles={new Set(["v23", "e02", "v02"])}
+          roleAssignments={{ spider: "v23", witch: "e02", bear: "v02" }}
+          abilityRoleAssignments={{ spider: "v23", witch: "e02", bear: "v02" }}
+          poisonedPlayerIds={new Set(["spider"])}
+          spiderCaughtBySource={{ spider: ["witch"] }}
+          playerEffects={{ witch: new Set(["caught"]) }}
+          conditionKeys={{ spiderHasCaught: true }}
+          players={[
+            { id: "spider", name: "Spider", seat_position: 0 },
+            { id: "witch", name: "Witch", seat_position: 1 },
+            { id: "bear", name: "Bear", seat_position: 2 },
+          ]}
+        />
+      </LanguageContext.Provider>,
+    );
+    expect(container.querySelector('[data-script-condition="spiderHasCaught"]')).toBeNull();
+    expect(container.textContent).not.toContain("Spider Tamer");
+  });
+
+  it("shares Boy (v22) accused_next between a living Owner and paired Dog", () => {
+    const { container } = render(
+      <LanguageContext.Provider value="en">
+        <NightScript
+          {...baseProps}
+          activeRoles={new Set(["v22", "a02", "e01"])}
+          roleAssignments={{ boy: "v22", dog: "a02", wolf: "e01" }}
+          abilityRoleAssignments={{ boy: "v22", dog: "v22", wolf: "e01" }}
+          dogWolfPlayerIds={["dog"]}
+          dogWolfStates={{ dog: createDogWolfState("boy") }}
+          playerEffects={{ wolf: new Set(["accused_next"]) }}
+          players={[
+            { id: "boy", name: "Boy", seat_position: 0 },
+            { id: "dog", name: "Dog", seat_position: 1 },
+            { id: "wolf", name: "Wolf", seat_position: 2 },
+          ]}
+        />
+      </LanguageContext.Provider>,
+    );
+    const matches = container.textContent?.match(/Wolf: YES/g) ?? [];
+    expect(matches).toHaveLength(2);
   });
 });
