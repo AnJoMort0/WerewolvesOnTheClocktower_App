@@ -260,16 +260,21 @@ export const PlayerCircle = ({
   const publicDisplay = hideSensitiveInfo && !isGM;
   const containerRef = useRef<HTMLDivElement>(null);
   const measureRoleSeats = isGM && !hideSensitiveInfo && (isPlaying || !!onPlayerClick);
+  const measureSeats = publicDisplay || (isGM && !hideSensitiveInfo);
   const [seatSize, setSeatSize] = useState<{ width: number; height: number }>();
   useEffect(() => {
     const container = containerRef.current;
     if (!container || typeof ResizeObserver === "undefined") return;
-    const seats = Array.from(seatsRef.current?.querySelectorAll<HTMLElement>("[data-seated-player]") ?? []);
+    const seated = Array.from(seatsRef.current?.querySelectorAll<HTMLElement>("[data-seated-player]") ?? []);
+    const seats = seated.length > 0
+      ? seated
+      : Array.from(seatsRef.current?.querySelectorAll<HTMLElement>("[data-seat-position]") ?? []);
     const measure = () => {
-      setAvailableWidth(container.getBoundingClientRect().width);
-      const size = (publicDisplay || measureRoleSeats) && seats.length
-        ? { width: Math.max(...seats.map(seat => seat.offsetWidth)), height: Math.max(...seats.map(seat => seat.offsetHeight)) }
-        : undefined;
+      const nextWidth = container.getBoundingClientRect().width;
+      setAvailableWidth(previous => previous === nextWidth ? previous : nextWidth);
+      const maxWidth = measureSeats && seats.length ? Math.max(...seats.map(seat => seat.offsetWidth)) : 0;
+      const maxHeight = measureSeats && seats.length ? Math.max(...seats.map(seat => seat.offsetHeight)) : 0;
+      const size = maxWidth > 0 && maxHeight > 0 ? { width: maxWidth, height: maxHeight } : undefined;
       setSeatSize(previous => previous?.width === size?.width && previous?.height === size?.height ? previous : size);
     };
     const observer = new ResizeObserver(measure);
@@ -277,7 +282,7 @@ export const PlayerCircle = ({
     seats.forEach(seat => observer.observe(seat));
     measure();
     return () => observer.disconnect();
-  }, [players, measureRoleSeats, publicDisplay]);
+  }, [players, totalSlots, measureSeats]);
   const layout = useMemo(() => circleLayout(totalSlots, compact, availableWidth, seatSize, minCenterDiameter), [totalSlots, compact, availableWidth, seatSize, minCenterDiameter]);
   const { radiusX, radiusY } = layout;
   const seatW = seatSize?.width ?? 96;
@@ -826,7 +831,7 @@ export const PlayerCircle = ({
         .map((position) => {
         const midpoint = position + 0.5;
         const angle = layout.angle(midpoint);
-        const x = seatLeft(radiusX * Math.cos(angle));
+        const x = seatLeft(layout.offsetX(midpoint));
         const y = radiusY * Math.sin(angle) + containerH / 2;
         return <div
           key={`insert-${position}`}

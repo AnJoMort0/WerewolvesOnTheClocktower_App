@@ -115,4 +115,49 @@ describe("responsive circle geometry", () => {
       expect(Math.hypot(next.x - point.x, next.y - point.y)).toBeGreaterThan(65);
     });
   });
+
+  it("uses horizontal pancake geometry to keep medium desktop GM circles short without overlap", () => {
+    for (const seatSize of [{ width: 80, height: 112 }, { width: 80, height: 144 }]) {
+      for (const slots of [16, 20]) {
+        for (const width of [768, 900, 1024, 1200]) {
+          const layout = circleLayout(slots, false, width, seatSize);
+          expect(layout.width).toBeLessThanOrEqual(width);
+          const points = Array.from({ length: slots }, (_, i) => ({
+            x: layout.offsetX(i), y: layout.radiusY * Math.sin(layout.angle(i)),
+          }));
+          points.forEach((a, i) => points.slice(i + 1).forEach(b => {
+            expect(Math.abs(a.x - b.x) >= seatSize.width || Math.abs(a.y - b.y) >= seatSize.height,
+              JSON.stringify({ seatSize, slots, width, a, b })).toBe(true);
+          }));
+        }
+      }
+    }
+    const wide16 = circleLayout(16, false, 1024, { width: 80, height: 112 });
+    expect(wide16.height).toBeLessThanOrEqual(420);
+    expect(wide16.width).toBeGreaterThanOrEqual(900);
+    const medium16 = circleLayout(16, false, 768, { width: 80, height: 112 });
+    expect(medium16.height).toBeLessThanOrEqual(500);
+    expect(medium16.width).toBe(768);
+  });
+
+  it("keeps compact measured circles (lobby and Traveller reveal) non-overlapping and midpoints bounded", () => {
+    const size = { width: 68, height: 64 };
+    for (const slots of [8, 12, 16, 20, 24]) {
+      for (const width of [326, 620]) {
+        const layout = circleLayout(slots, true, width, size);
+        expect(layout.width).toBeLessThanOrEqual(width);
+        const points = Array.from({ length: slots }, (_, i) => ({
+          x: layout.offsetX(i), y: layout.radiusY * Math.sin(layout.angle(i)),
+        }));
+        points.forEach((a, i) => points.slice(i + 1).forEach(b => {
+          expect(Math.abs(a.x - b.x) >= size.width || Math.abs(a.y - b.y) >= size.height,
+            JSON.stringify({ slots, width, a, b })).toBe(true);
+        }));
+        for (let i = 0; i < slots; i++) {
+          const midX = layout.offsetX(i + 0.5);
+          expect(Math.abs(midX)).toBeLessThanOrEqual(layout.radiusX + 0.001);
+        }
+      }
+    }
+  });
 });

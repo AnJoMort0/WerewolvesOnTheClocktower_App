@@ -5187,7 +5187,7 @@ function GMRoomSession({ roomId }: { roomId?: string }) {
           alignment={revealingTraveller.traveller_alignment}
           roleId={revealingTraveller.traveller_role as RoleId}
           gmMirror
-          players={players.filter((player) => player.seat_position !== null).map((player) => ({
+          players={players.filter((player) => player.seat_position !== null).sort((a, b) => (a.seat_position ?? 0) - (b.seat_position ?? 0)).map((player) => ({
             id: player.id,
             name: player.name,
             isAlive: !permanentlyDead.has(player.id),

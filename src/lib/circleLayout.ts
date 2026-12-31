@@ -20,11 +20,67 @@ export function ellipseSeatAngles(slots: number, radiusX: number, radiusY: numbe
   };
 }
 
+/** Anisotropic p=4 superellipse sampler packed by seat-box-normalized arc length. */
+function buildPancakeCurve(slots: number, rx: number, ry: number, weightX: number, weightY: number, clampMinX: number) {
+  const N = 360;
+  const xs = new Float64Array(N + 1);
+  const ys = new Float64Array(N + 1);
+  const arc = new Float64Array(N + 1);
+  for (let i = 0; i <= N; i++) {
+    const t = Math.PI / 2 + (i / N) * 2 * Math.PI;
+    const c = Math.cos(t), s = Math.sin(t);
+    const x = rx * Math.sign(c) * Math.sqrt(Math.abs(c));
+    const y = ry * Math.sign(s) * Math.sqrt(Math.abs(s));
+    xs[i] = x;
+    ys[i] = y;
+    if (i > 0) {
+      arc[i] = arc[i - 1]! + Math.hypot((x - xs[i - 1]!) / weightX, (y - ys[i - 1]!) / weightY);
+    }
+  }
+  const totalArc = arc[N]!;
+  const sample = (seat: number) => {
+    const frac = ((seat / Math.max(slots, 1)) % 1 + 1) % 1;
+    const dist = frac * totalArc;
+    let lo = 0, hi = N;
+    while (lo + 1 < hi) {
+      const mid = (lo + hi) >> 1;
+      if (arc[mid]! < dist) lo = mid;
+      else hi = mid;
+    }
+    const seg = arc[hi]! - arc[lo]!;
+    const u = seg > 0 ? (dist - arc[lo]!) / seg : 0;
+    return {
+      x: xs[lo]! + u * (xs[hi]! - xs[lo]!),
+      y: ys[lo]! + u * (ys[hi]! - ys[lo]!),
+      leftHalf: frac <= 0.5,
+    };
+  };
+  const angle = (seat: number) => {
+    if (seat === 0) return Math.PI / 2;
+    const { y, leftHalf } = sample(seat);
+    const s = Math.max(-1, Math.min(1, ry > 0 ? y / ry : 1));
+    return leftHalf ? Math.PI - Math.asin(s) : 2 * Math.PI + Math.asin(s);
+  };
+  const offsetX = (seat: number) => {
+    const { x } = sample(seat);
+    // Mirrored integer seats at the same height need half a label each. Keep
+    // the Narrator, directly opposite seat, and fractional insertion midpoints un-clamped.
+    if (clampMinX > 0 && Number.isInteger(seat) && seat !== 0 && seat !== slots / 2) {
+      const clamped = Math.min(rx, clampMinX);
+      return Math.sign(x) * Math.max(clamped, Math.abs(x));
+    }
+    return x;
+  };
+  return { angle, offsetX };
+}
+
 /** Presentation geometry only. Seat identities and neighbour order never change. */
 export function circleLayout(slots: number, compact: boolean, availableWidth?: number, seatSize?: { width: number; height: number }, minCenterDiameter = 0) {
   const scale = compact ? 0.65 : 1;
   // Tighter spacing for fewer players; smoothly relax as seat count grows.
-  const gap = seatSize ? Math.min(8, Math.max(2, Math.round((slots - 4) * 0.5))) : 8;
+  const gap = seatSize
+    ? (compact ? 2 : Math.min(8, Math.max(2, Math.round((slots - 4) * 0.5))))
+    : 8;
   const base = Math.min(185, 36 + slots * 8);
   const aspect = 1.2 + Math.min(0.45, Math.max(0, slots - 8) * 0.04);
   const naturalX = Math.min(340, base * aspect) * scale;
@@ -33,160 +89,96 @@ export function circleLayout(slots: number, compact: boolean, availableWidth?: n
   const safeCenterDiameter = availableWidth !== undefined
     ? Math.min(minCenterDiameter, Math.max(0, availableWidth - edgeSpace - (seatSize?.width ?? 88) - 12))
     : minCenterDiameter;
-  const minCenterX = safeCenterDiameter > 0 ? (safeCenterDiameter + (seatSize?.width ?? 88) + 12) / 2 : 0;
-  const minCenterY = safeCenterDiameter > 0 ? (safeCenterDiameter + (seatSize?.height ?? 92) + 12) / 2 : 0;
+  const minCenterX = safeCenterDiameter > 0 ? (safeCenterDiameter + (seatSize?.width ?? 88) + 16) / 2 : 0;
+  const minCenterY = safeCenterDiameter > 0 ? (safeCenterDiameter + (seatSize?.height ?? 92) + 32) / 2 : 0;
   const maxRadiusX = Math.max(1, (maxWidth - edgeSpace) / 2);
-  const baseRadiusY = Math.max(Math.min(185, base * 0.78) * scale, minCenterY);
 
-  let radiusX = Math.min(maxRadiusX, Math.max(naturalX, minCenterX));
-  let width = Math.min(maxWidth, Math.ceil(radiusX * 2 + edgeSpace));
+  if (!seatSize) {
+    const baseRadiusY = Math.max(Math.min(185, base * 0.78) * scale, minCenterY);
+    const radiusX = Math.min(maxRadiusX, Math.max(naturalX, minCenterX));
+    const width = Math.min(maxWidth, Math.ceil(radiusX * 2 + edgeSpace));
+    const narrow = width < 600 && radiusX < naturalX;
+    const radiusY = narrow ? Math.max(baseRadiusY, slots * 88 / 4) : baseRadiusY;
+    const angle = narrow ? ellipseSeatAngles(slots, radiusX, radiusY) : (seat: number) => seatAngle(seat, slots);
+    return {
+      width,
+      height: Math.ceil(radiusY * 2 + 128),
+      radiusX,
+      radiusY,
+      angle,
+      offsetX: (seat: number) => radiusX * Math.cos(angle(seat)),
+    };
+  }
 
-  const seatSpacing = seatSize ? Math.ceil(Math.hypot(seatSize.width, seatSize.height)) + gap : 88;
-  const arcRadiusY = Math.max(baseRadiusY, slots * seatSpacing / 4);
+  const reqW = seatSize.width + gap;
+  const reqH = seatSize.height + gap;
+  const centerClearRadius = safeCenterDiameter > 0 ? safeCenterDiameter / 2 + 8 : 0;
+  const centerPad = compact ? 16 : 20 + Math.min(28, Math.max(0, slots - 6) * 3);
+  const minRy = Math.max(Math.ceil(seatSize.height / 2 + centerPad), Math.ceil(minCenterY));
+  const clampMinX = (seatSize.width + Math.max(4, gap)) / 2;
 
-  const requiredUniformRadiusY = (rx: number) => {
-    if (!seatSize || slots <= 1) return baseRadiusY;
-    let reqY = baseRadiusY;
+  const isValid = (rx: number, ry: number) => {
+    if (slots <= 1) return true;
+    const { angle, offsetX } = buildPancakeCurve(slots, rx, ry, reqW, reqH, clampMinX);
+    const xs = new Float64Array(slots);
+    const ys = new Float64Array(slots);
     for (let i = 0; i < slots; i++) {
-      const a = seatAngle(i, slots);
-      for (let j = i + 1; j < slots; j++) {
-        const b = seatAngle(j, slots);
-        if (rx * Math.abs(Math.cos(a) - Math.cos(b)) >= seatSize.width + gap) continue;
-        const dy = Math.abs(Math.sin(a) - Math.sin(b));
-        if (dy <= 0.001) return Infinity;
-        reqY = Math.max(reqY, (seatSize.height + gap) / dy);
+      const x = offsetX(i);
+      const y = ry * Math.sin(angle(i));
+      xs[i] = x;
+      ys[i] = y;
+      if (centerClearRadius > 0) {
+        const dx = Math.max(0, Math.abs(x) - seatSize.width / 2);
+        const dy = Math.max(0, Math.abs(y) - seatSize.height / 2);
+        if (Math.max(dx, dy) < centerClearRadius) return false;
       }
     }
-    return reqY;
+    for (let i = 0; i < slots; i++) {
+      for (let j = i + 1; j < slots; j++) {
+        if (Math.abs(xs[i]! - xs[j]!) < reqW && Math.abs(ys[i]! - ys[j]!) < reqH) return false;
+      }
+    }
+    return true;
   };
 
-  let narrow = false;
-  let radiusY = baseRadiusY;
+  const maxUsefulRx = Math.max(minCenterX, Math.ceil((slots * reqW) / 2) + seatSize.width);
+  const searchMaxRx = Math.min(maxRadiusX, maxUsefulRx);
+  const minRx = Math.min(searchMaxRx, Math.max(clampMinX, minCenterX, 1));
 
-  if (seatSize && slots > 2) {
-    const compactStartX = radiusX;
-    const candidates: number[] = [compactStartX, maxRadiusX];
-    const chordMin = ((seatSize.width + gap) / (2 * Math.sin(Math.PI / slots))) + 0.5;
-    if (chordMin > compactStartX && chordMin < maxRadiusX) candidates.push(chordMin);
-    for (let i = 0; i < slots; i++) {
-      const a = seatAngle(i, slots);
-      for (let j = i + 1; j < slots; j++) {
-        const b = seatAngle(j, slots);
-        const dx = Math.abs(Math.cos(a) - Math.cos(b));
-        if (dx <= 0.001) continue;
-        const threshold = ((seatSize.width + gap) / dx) + 0.5;
-        if (threshold > compactStartX && threshold < maxRadiusX) candidates.push(threshold);
-      }
+  // Scan upward from minRy in small steps so brief corner-transition dips never skip a shorter pancake.
+  const findMinRy = (rx: number) => {
+    if (isValid(rx, minRy)) return minRy;
+    const step = Math.max(6, Math.round(reqH / 12));
+    const maxRy = Math.max(minRy + 16, Math.ceil(slots * reqH));
+    let ry = minRy + step;
+    while (ry < maxRy && !isValid(rx, ry)) ry += step;
+    let lo = Math.max(minRy, ry - step), hi = ry;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (isValid(rx, mid)) hi = mid;
+      else lo = mid;
     }
-    const sorted = [...new Set(candidates.map((value) => Math.round(value * 100) / 100))].sort((a, b) => a - b);
-    let bestRx = compactStartX;
-    let bestRy = Infinity;
-    let minFiniteRy = Infinity;
-    const evaluated = sorted.map((rx) => {
-      const ry = requiredUniformRadiusY(rx);
-      if (ry < minFiniteRy) minFiniteRy = ry;
-      return { rx, ry };
-    });
-    const fitBase = evaluated.find(({ ry }) => ry <= baseRadiusY);
-    if (fitBase) {
-      bestRx = fitBase.rx;
-      bestRy = fitBase.ry;
-    } else if (Number.isFinite(minFiniteRy)) {
-      const best = evaluated.find(({ ry }) => ry <= minFiniteRy + 1);
-      if (best) {
-        bestRx = best.rx;
-        bestRy = best.ry;
-      }
-    }
-    if (bestRy === Infinity || bestRy > arcRadiusY) {
-      narrow = true;
-      radiusX = maxRadiusX;
-      width = Math.min(maxWidth, Math.ceil(radiusX * 2 + edgeSpace));
-      radiusY = arcRadiusY;
-    } else {
-      radiusX = bestRx;
-      width = Math.min(maxWidth, Math.ceil(radiusX * 2 + edgeSpace));
-      radiusY = bestRy;
-    }
-  } else if (width < 600 && radiusX < naturalX) {
-    narrow = true;
-    radiusY = arcRadiusY;
-  }
-
-  let angle = narrow ? ellipseSeatAngles(slots, radiusX, radiusY) : (seat: number) => seatAngle(seat, slots);
-  const computeOffsetX = (currentAngle: (seat: number) => number) => (seat: number) => {
-    const x = radiusX * Math.cos(currentAngle(seat));
-    // Mirrored seats at the same height need half a label each. Keep the
-    // Narrator and any directly opposite seat centred.
-    if (seatSize && narrow && seat !== 0 && seat !== slots / 2) {
-      const minimum = Math.min(radiusX, (seatSize.width + Math.max(4, gap)) / 2);
-      return Math.sign(x) * Math.max(minimum, Math.abs(x));
-    }
-    return x;
+    return hi;
   };
 
-  if (seatSize && narrow) {
-    for (let pass = 0; pass < 3; pass++) {
-      const ox = computeOffsetX(angle);
-      let scaleY = 1;
-      for (let i = 0; i < slots; i++) {
-        const ai = angle(i), xi = ox(i), yi = radiusY * Math.sin(ai);
-        for (let j = i + 1; j < slots; j++) {
-          const aj = angle(j), xj = ox(j), yj = radiusY * Math.sin(aj);
-          if (Math.abs(xi - xj) < seatSize.width && Math.abs(yi - yj) < seatSize.height) {
-            const dy = Math.abs(yi - yj);
-            if (dy > 0.001) scaleY = Math.max(scaleY, (seatSize.height + gap) / dy);
-            else scaleY = Math.max(scaleY, 1.15);
-          }
-        }
-      }
-      if (scaleY <= 1.001) break;
-      radiusY = Math.ceil(radiusY * scaleY);
-      angle = ellipseSeatAngles(slots, radiusX, radiusY);
+  const radiusY = findMinRy(searchMaxRx);
+  let radiusX = searchMaxRx;
+  // Only shrink width when the flattest pancake height is already achieved.
+  if (radiusY === minRy && minRx < searchMaxRx) {
+    let lo = minRx, hi = searchMaxRx;
+    while (hi - lo > 4) {
+      const mid = Math.round((lo + hi) / 2);
+      if (isValid(mid, radiusY)) hi = mid;
+      else lo = mid;
     }
+    radiusX = hi;
   }
 
-  if (safeCenterDiameter > 0 && seatSize && slots > 2) {
-    const requiredClearRadius = safeCenterDiameter / 2 + 8;
-    for (let pass = 0; pass < 3; pass++) {
-      const ox = computeOffsetX(angle);
-      let needScaleX = 1;
-      let needScaleY = 1;
-      for (let i = 0; i < slots; i++) {
-        const cx = Math.abs(ox(i));
-        const cy = Math.abs(radiusY * Math.sin(angle(i)));
-        const dx = Math.max(0, cx - seatSize.width / 2);
-        const dy = Math.max(0, cy - seatSize.height / 2);
-        if (Math.max(dx, dy) >= requiredClearRadius) continue;
-        if (cx > 0.001 && radiusX < maxRadiusX) {
-          const sx = (requiredClearRadius + seatSize.width / 2) / cx;
-          if (dx >= dy) needScaleX = Math.max(needScaleX, sx);
-        }
-        if (cy > 0.001) {
-          const sy = (requiredClearRadius + seatSize.height / 2) / cy;
-          needScaleY = Math.max(needScaleY, sy);
-        }
-      }
-      if (needScaleX <= 1.001 && needScaleY <= 1.001) break;
-      if (needScaleX > 1.001 && radiusX < maxRadiusX) {
-        const nextRadiusX = Math.min(maxRadiusX, Math.ceil(radiusX * needScaleX));
-        const appliedX = nextRadiusX / radiusX;
-        radiusX = nextRadiusX;
-        width = Math.min(maxWidth, Math.ceil(radiusX * 2 + edgeSpace));
-        // Only fall back to vertical expansion if horizontal room wasn't enough.
-        if (appliedX >= needScaleX - 0.001) needScaleY = 1;
-      }
-      if (needScaleY > 1.001) {
-        radiusY = Math.ceil(radiusY * needScaleY);
-      }
-      if (narrow) angle = ellipseSeatAngles(slots, radiusX, radiusY);
-    }
-  }
-
-  const offsetX = computeOffsetX(angle);
+  const width = Math.min(maxWidth, Math.ceil(radiusX * 2 + edgeSpace));
+  const { angle, offsetX } = buildPancakeCurve(slots, radiusX, radiusY, reqW, reqH, clampMinX);
   return {
     width,
-    height: Math.ceil(radiusY * 2 + (seatSize ? seatSize.height + 16 : 128)),
+    height: Math.ceil(radiusY * 2 + seatSize.height + 16),
     radiusX,
     radiusY,
     angle,

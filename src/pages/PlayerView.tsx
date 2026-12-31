@@ -1084,7 +1084,7 @@ function PlayerSessionView({ playerId, moveToRoom }: { playerId?: string; moveTo
           language={language}
           alignment={player.traveller_alignment}
           roleId={travellerRoleId}
-          players={roomPlayers.filter((roomPlayer) => roomPlayer.seat_position !== null).map((roomPlayer) => ({
+          players={seatedPlayers.map((roomPlayer) => ({
             id: roomPlayer.id,
             name: roomPlayer.name,
             isAlive: roomPlayer.is_alive,
