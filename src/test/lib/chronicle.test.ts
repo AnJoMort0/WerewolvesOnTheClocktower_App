@@ -5,11 +5,11 @@ import { applyAttack, revertAttackEvent } from "@/lib/attackState";
 import { finalizeDeaths, identifyDeaths, reconcileDeaths } from "@/lib/deathLifecycle";
 
 const players = [{ id: "target", name: "Alex" }];
-function attack(attackKind: "individual" | "execution", blocked = false) {
+function attack(attackKind: "individual" | "execution" | "permanent", blocked = false, mechanicalRole = "v10") {
   const state = createGMGameState();
   state.roleAssignments = { target: "v01" };
   return applyAttack(state, { attackKind, targetId: "target", selectedTargetId: "target", blocked,
-    source: { kind: "manual", playerId: null, powerId: "private", mechanicalRole: "v10", label: "private" },
+    source: { kind: mechanicalRole === "manual" ? "manual" : "player", playerId: null, powerId: "private", mechanicalRole, label: "private" },
     intrinsicProtection: false, bypassProtection: false, observations: [] });
 }
 
@@ -46,17 +46,61 @@ describe("Village Chronicle", () => {
     }
   });
 
-  it.each(["day", "tribunal"] as const)("keeps the %s phase of a Paranoid death through later settlement", phase => {
-    const hit = attack("individual");
+  it.each(["day", "tribunal"] as const)("keeps the %s phase of a Paranoid death and auto-publishes on settlement", phase => {
+    const hit = attack("individual", false, "v10");
     hit.state.gameCyclePhase = "day";
     hit.state.dayPhase = phase;
     const identified = identifyDeaths(hit.state);
     identified.dayPhase = "tribunal";
+    identified.dayKilledPlayerIds = ["target"];
+    expect(announcementChoices(identified, players).map(n => n.kind)).toEqual(phase === "tribunal" ? ["tribunal-death"] : []);
+    expect(reconcileChronicle(identified, players, hit.state).chronicle).toEqual([]);
     const state = finalizeDeaths(identified, ["target"]);
     state.lastNightDeadPlayerIds = ["target"];
     const restored = decodeGMCheckpoint(encodeGMCheckpoint(state))!;
     expect(announcementChoices(restored, players).map(n => n.kind)).toEqual([phase === "day" ? "death" : "tribunal-death"]);
-    expect(reconcileChronicle(restored, players, hit.state).chronicle.map(n => n.kind)).toEqual(phase === "day" ? ["death"] : []);
+    const published = reconcileChronicle(restored, players, identified);
+    expect(published.chronicle.map(n => n.kind)).toEqual([phase === "day" ? "death" : "tribunal-death"]);
+    const retracted = { ...published, chronicle: [] };
+    expect(reconcileChronicle(retracted, players, published).chronicle).toEqual([]);
+    const corrected = reconcileDeaths(revertAttackEvent(published, hit.attack.id));
+    expect(reconcileChronicle(corrected, players, published).chronicle).toEqual([]);
+  });
+
+  it("holds Doomsayer Tribunal Red X until manual perma-death finalization", () => {
+    const hit = attack("individual", false, "t11");
+    hit.state.gameCyclePhase = "day";
+    hit.state.dayPhase = "tribunal";
+    const pending = identifyDeaths(hit.state);
+    pending.dayKilledPlayerIds = ["target"];
+    expect(announcementChoices(pending, players).map(n => n.kind)).toEqual(["tribunal-death"]);
+    expect(reconcileChronicle(pending, players, hit.state).chronicle).toEqual([]);
+    const finalized = finalizeDeaths(pending, ["target"]);
+    const published = reconcileChronicle(finalized, players, pending);
+    expect(published.chronicle.map(n => n.kind)).toEqual(["tribunal-death"]);
+  });
+
+  it.each(["t03", "t07"] as const)("auto-publishes %s Tribunal assassination immediately without duplicating on finalization", role => {
+    const hit = attack("individual", false, role);
+    hit.state.gameCyclePhase = "day";
+    hit.state.dayPhase = "tribunal";
+    const pending = identifyDeaths(hit.state);
+    const published = reconcileChronicle(pending, players, hit.state);
+    expect(published.chronicle.map(n => n.kind)).toEqual(["tribunal-death"]);
+    const retracted = { ...published, chronicle: [] };
+    const finalized = finalizeDeaths(retracted, ["target"]);
+    expect(reconcileChronicle(finalized, players, retracted).chronicle).toEqual([]);
+    const corrected = reconcileDeaths(revertAttackEvent(published, hit.attack.id));
+    expect(reconcileChronicle(corrected, players, published).chronicle).toEqual([]);
+  });
+
+  it("keeps direct manual Perma-Kill during Tribunal as a manual publish choice", () => {
+    const hit = attack("permanent", false, "manual");
+    hit.state.gameCyclePhase = "day";
+    hit.state.dayPhase = "tribunal";
+    const finalized = finalizeDeaths(hit.state, ["target"]);
+    expect(announcementChoices(finalized, players).map(n => n.kind)).toEqual(["tribunal-death"]);
+    expect(reconcileChronicle(finalized, players, hit.state).chronicle).toEqual([]);
   });
 
   it("exposes only eligible anonymous gossip for publication and drops it after correction", () => {
